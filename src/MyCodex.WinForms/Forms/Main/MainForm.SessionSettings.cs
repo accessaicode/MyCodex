@@ -447,6 +447,7 @@ namespace MyCodex.WinForms.Forms
                 officeAttachmentCatalogOperator,
                 modeSettingsLoader: config => _modeSettingsStore.LoadForCurrentRuntimeAsync(config));
             var planExecutionResponder = new WinFormsCodingRemotePlanExecutionResponder(RespondRemotePlanExecutionAsync);
+            var goalEvents = new RemoteGoalEventState();
             var dispatcher = new RemoteCommandDispatcher(
                 codingRemoteService,
                 officeRemoteService,
@@ -455,8 +456,18 @@ namespace MyCodex.WinForms.Forms
                 planExecutionResponder,
                 BuildHostSettingsOperator(),
                 _appServerClient,
-                pendingInteractions: _pendingRemoteInteractions.ListPending,
-                asyncInputResponder: new WinFormsCodingRemoteAsyncInputResponder(this, _asyncInputRequests, SendAsyncInputResponseAsync, CompleteAsyncInputRequest));
+                pendingInteractions: _pendingRemoteInteractions.ListPending, providerUsageClient: CreateCurrentAuthenticationCenterClient,
+                asyncInputResponder: new WinFormsCodingRemoteAsyncInputResponder(this, _asyncInputRequests, SendAsyncInputResponseAsync, CompleteAsyncInputRequest),
+                sessionInsights: new WinFormsRemoteSessionInsights(this, new RemoteSessionInsights(
+                    _appServerClient, FindSessionById, session => FindWorkspaceById(session.WorkspaceId),
+                    CanManageSessionGoal, EnsureSessionThreadCreatedAsync, GetEffectiveApprovalMode,
+                    GetEffectiveModelId, GetEffectiveReasoningEffort,
+                    (session, goal) =>
+                    {
+                        if (goal == null) ClearThreadGoalFromSession(session);
+                        else ApplyThreadGoalToSession(session, BuildEffectiveThreadGoalForSession(session, goal));
+                    },
+                    (request, office, token) => (office ? officeRemoteService : codingRemoteService).SendMessageAsync(request, token), goalEvents)));
             _remoteCommandDispatcher = dispatcher;
             var realtimeClient = new RelayHostRealtimeClient(
                 dispatcher,
@@ -470,7 +481,8 @@ namespace MyCodex.WinForms.Forms
                 realtimeClient,
                 WinFormsCodingRemoteEventMapper.TryMap,
                 snapshotCache,
-                pendingInteractions: _pendingRemoteInteractions);
+                pendingInteractions: _pendingRemoteInteractions,
+                goalEvents: goalEvents);
             return realtimeClient;
         }
 

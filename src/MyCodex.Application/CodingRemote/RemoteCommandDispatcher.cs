@@ -18,8 +18,10 @@ namespace MyCodex.Application.CodingRemote
         private readonly ICodingRemotePlanExecutionResponder _planExecutionResponder;
         private readonly IHostSettingsOperator _hostSettingsOperator;
         private readonly IAppServerAuthenticationClient _accountClient;
+        private readonly Func<IAuthenticationCenterClient> _providerUsageClient;
         private readonly Func<IReadOnlyList<RemoteRelayEvent>> _pendingInteractions;
         private readonly ICodingRemoteAsyncInputResponder _asyncInputResponder;
+        private readonly IRemoteSessionInsights _sessionInsights;
 
         public RemoteCommandDispatcher(ICodingRemoteService codingRemoteService, RemoteWriteCoordinator writeCoordinator)
             : this(codingRemoteService, writeCoordinator, null)
@@ -49,7 +51,9 @@ namespace MyCodex.Application.CodingRemote
             IHostSettingsOperator hostSettingsOperator = null,
             IAppServerAuthenticationClient accountClient = null,
             Func<IReadOnlyList<RemoteRelayEvent>> pendingInteractions = null,
-            ICodingRemoteAsyncInputResponder asyncInputResponder = null)
+            ICodingRemoteAsyncInputResponder asyncInputResponder = null,
+            Func<IAuthenticationCenterClient> providerUsageClient = null,
+            IRemoteSessionInsights sessionInsights = null)
         {
             _codingRemoteService = codingRemoteService ?? throw new ArgumentNullException(nameof(codingRemoteService));
             _officeRemoteService = officeRemoteService;
@@ -58,8 +62,10 @@ namespace MyCodex.Application.CodingRemote
             _planExecutionResponder = planExecutionResponder;
             _hostSettingsOperator = hostSettingsOperator;
             _accountClient = accountClient;
+            _providerUsageClient = providerUsageClient;
             _pendingInteractions = pendingInteractions;
             _asyncInputResponder = asyncInputResponder;
+            _sessionInsights = sessionInsights;
         }
 
         private async Task<RemoteRelayEvent> DispatchCoreAsync(RemoteRelayCommand command, CancellationToken cancellationToken)
@@ -73,6 +79,15 @@ namespace MyCodex.Application.CodingRemote
             {
                 switch (command.CommandType)
                 {
+                    case "coding.session.statistics.get":
+                    case "office.session.statistics.get":
+                    case "coding.session.goal.get":
+                    case "office.session.goal.get":
+                    case "coding.session.goal.set":
+                    case "office.session.goal.set":
+                    case "coding.session.goal.clear":
+                    case "office.session.goal.clear":
+                        return await DispatchSessionInsightsAsync(command, cancellationToken).ConfigureAwait(false);
                     case RemoteCommandTypes.InteractionPendingList:
                         return DispatchPendingInteractions(command);
                     case RemoteCommandTypes.CodingWorkspacesList:
@@ -128,7 +143,9 @@ namespace MyCodex.Application.CodingRemote
                     case RemoteCommandTypes.HostCapabilitiesGet:
                         return CreateEvent(command, RemoteEventTypes.HostCapabilitiesResult, new Dictionary<string, object>
                         {
-                            { "capabilities", new[] { "conversation.messages.pagination.v1", "conversation.message.contentChunks.v1" } }
+                            { "capabilities", _sessionInsights == null
+                                ? new[] { "conversation.messages.pagination.v1", "conversation.message.contentChunks.v1" }
+                                : new[] { "conversation.messages.pagination.v1", "conversation.message.contentChunks.v1", "conversation.statistics.v1", "conversation.goals.v1" } }
                         });
                     case RemoteCommandTypes.OfficeMessageSend:
                         return await DispatchMessageSendAsync(command, GetOfficeRemoteService(), RemoteEventTypes.OfficeMessageAccepted, cancellationToken).ConfigureAwait(false);

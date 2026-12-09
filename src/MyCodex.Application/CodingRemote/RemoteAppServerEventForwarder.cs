@@ -19,19 +19,22 @@ namespace MyCodex.Application.CodingRemote
         private readonly TryMapRemoteAppServerEvent _mapper;
         private readonly IRemoteConversationSnapshotInvalidator _snapshotInvalidator;
         private readonly RemotePendingInteractionState _pendingInteractions;
+        private readonly RemoteGoalEventState _goalEvents;
 
         public RemoteAppServerEventForwarder(
             Func<string, ChatSession> sessionResolver,
             IRemoteRealtimeEventSink sink,
             TryMapRemoteAppServerEvent mapper = null,
             IRemoteConversationSnapshotInvalidator snapshotInvalidator = null,
-            RemotePendingInteractionState pendingInteractions = null)
+            RemotePendingInteractionState pendingInteractions = null,
+            RemoteGoalEventState goalEvents = null)
         {
             _sessionResolver = sessionResolver ?? throw new ArgumentNullException(nameof(sessionResolver));
             _sink = sink ?? throw new ArgumentNullException(nameof(sink));
             _mapper = mapper ?? CodingRemoteEventMapper.TryMap;
             _snapshotInvalidator = snapshotInvalidator;
             _pendingInteractions = pendingInteractions;
+            _goalEvents = goalEvents ?? new RemoteGoalEventState();
         }
 
         public async Task ForwardAsync(AppServerEventArgs appEvent, CancellationToken cancellationToken)
@@ -43,14 +46,17 @@ namespace MyCodex.Application.CodingRemote
             }
 
             var session = _sessionResolver(appEvent.ThreadId);
+            var goalEvent = _goalEvents.Observe(appEvent, session);
             RemoteRelayEvent remoteEvent;
             if (!_mapper(appEvent, session, out remoteEvent))
             {
                 _pendingInteractions?.Observe(appEvent, null);
+                if (goalEvent != null) await _sink.PublishAsync(goalEvent, cancellationToken).ConfigureAwait(false);
                 return;
             }
 
             _pendingInteractions?.Observe(appEvent, remoteEvent);
+            if (_goalEvents.IsManagedTurn(session)) remoteEvent.Payload["goalManaged"] = true;
 
             if (_snapshotInvalidator != null && session != null)
             {
@@ -64,6 +70,7 @@ namespace MyCodex.Application.CodingRemote
                 }
             }
 
+            if (goalEvent != null) await _sink.PublishAsync(goalEvent, cancellationToken).ConfigureAwait(false);
             await _sink.PublishAsync(remoteEvent, cancellationToken).ConfigureAwait(false);
         }
     }

@@ -16,8 +16,8 @@ namespace MyCodex.Application.Tests.SourceGuards
     [Category(SourceGuardCategory.Placement)]
     public sealed class CodeHealthRatchetTests
     {
-        // +1 each: startup repeats a silent browser control setup failure after later status messages.
-        private const int MainFormPartialNonEmptyLinesCeiling = 22528;
+        // +12: compose the separate mobile insights service and shared goal event state; no new form fields.
+        private const int MainFormPartialNonEmptyLinesCeiling = 22540;
         private const int MainFormCoreFileNonEmptyLinesCeiling = 2879;
         private const int MainFormFieldCeiling = 363;
         private const int MethodsOver150LinesCeiling = 13;
