@@ -10,12 +10,11 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    public sealed class InsertPluginForm : Form
+    public sealed class InsertPluginForm : DismissibleDialog
     {
         private readonly ListView _pluginListView;
         private readonly Label _statusLabel;
         private readonly Button _insertButton;
-        private readonly Button _closeButton;
 
         public InsertPluginForm(IReadOnlyCollection<AppServerPluginSummary> plugins)
         {
@@ -70,23 +69,10 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_insertButton, UiGlyph.Ok);
             _insertButton.Click += InsertButton_Click;
 
-            _closeButton = new Button
-            {
-                Text = UiLocalization.Text("InsertPluginForm.Button.Close", "Close(&C)"),
-                AccessibleName = UiLocalization.Text("InsertPluginForm.Accessible.Close", "Close"),
-                Width = 96,
-                Height = 32,
-                UseMnemonic = true,
-                TabIndex = 2
-            };
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
-            _closeButton.Click += CloseButton_Click;
-
             BuildLayout();
             BindPlugins(plugins);
 
             AcceptButton = _insertButton;
-            CancelButton = _closeButton;
             Shown += InsertPluginForm_Shown;
         }
 
@@ -102,7 +88,6 @@ namespace MyCodex.WinForms.Forms
                 BackColor = UiTheme.WindowBackColor,
                 TabStop = false
             };
-            buttonPanel.Controls.Add(_closeButton);
             buttonPanel.Controls.Add(_insertButton);
 
             var footerLayout = new TableLayoutPanel
@@ -166,6 +151,7 @@ namespace MyCodex.WinForms.Forms
             _statusLabel.Text = string.Format(
                 UiLocalization.Text("InsertPluginForm.Status.TotalPlugins", "Total {0} plugins"),
                 _pluginListView.Items.Count);
+            _pluginListView.AccessibleDescription = _pluginListView.Items.Count == 0 ? _statusLabel.Text : null;
             _insertButton.Enabled = _pluginListView.Items.Count > 0;
         }
 
@@ -176,12 +162,8 @@ namespace MyCodex.WinForms.Forms
                 _pluginListView.Items[0].Selected = true;
                 _pluginListView.Items[0].Focused = true;
                 _pluginListView.EnsureVisible(0);
-                _pluginListView.Focus();
             }
-            else
-            {
-                _closeButton.Focus();
-            }
+            _pluginListView.Focus();
         }
 
         private void PluginListView_SelectedIndexChanged(object sender, EventArgs e)
@@ -197,12 +179,6 @@ namespace MyCodex.WinForms.Forms
         private void InsertButton_Click(object sender, EventArgs e)
         {
             ConfirmSelection();
-        }
-
-        private void CloseButton_Click(object sender, EventArgs e)
-        {
-            DialogResult = DialogResult.Cancel;
-            Close();
         }
 
         private void ConfirmSelection()

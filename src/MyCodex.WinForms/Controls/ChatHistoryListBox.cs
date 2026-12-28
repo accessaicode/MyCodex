@@ -131,6 +131,22 @@ namespace MyCodex.WinForms.Controls
 
         internal event EventHandler<ChatHistoryAnchorNavigationEventArgs> AnchorNavigationRequested;
 
+        internal void ClearHistory()
+        {
+            ClearLogicalSelection();
+            _focusedIndex = _selectionAnchorIndex = -1;
+            Items.Clear();
+        }
+
+        internal void ScrollToEndIfNeeded()
+        {
+            var visibleCount = Math.Max(1, ClientSize.Height / Math.Max(1, ItemHeight));
+            if (Items.Count > TopIndex + visibleCount)
+            {
+                TopIndex = Items.Count - 1;
+            }
+        }
+
         internal int FocusedIndex
         {
             get { return GetFocusedIndex(); }
@@ -187,7 +203,7 @@ namespace MyCodex.WinForms.Controls
                 return false;
             }
 
-            Clipboard.SetText(text, TextDataFormat.UnicodeText);
+            MessageClipboard.Copy(this, text);
             return true;
         }
 
@@ -303,9 +319,9 @@ namespace MyCodex.WinForms.Controls
             var stripeColor = isSelected
                 ? UiTheme.ActiveBorderColor
                 : UiTheme.GetChatCategoryColor(chatItem);
+            var icon = UiTheme.GetSharedChatCategoryGlyph(chatItem, 16);
             using (var backBrush = new SolidBrush(backColor))
             using (var stripeBrush = new SolidBrush(stripeColor))
-            using (var icon = UiTheme.CreateChatCategoryGlyph(chatItem, 16))
             {
                 e.Graphics.FillRectangle(backBrush, e.Bounds);
                 e.Graphics.FillRectangle(stripeBrush, e.Bounds.Left, e.Bounds.Top, UiTheme.Scale(4), e.Bounds.Height);

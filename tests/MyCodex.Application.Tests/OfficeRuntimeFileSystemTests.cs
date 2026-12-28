@@ -201,6 +201,9 @@ namespace MyCodex.Application.Tests
                 return Task.CompletedTask;
             }
 
+            public Task<IReadOnlyList<WorkspaceGitInfoSnapshot>> ReadWorkspaceGitInfoBatchAsync(WslAppServerConfigSnapshot config, string[] workspacePaths)
+                => throw new System.NotSupportedException();
+
             public Task<WorkspaceGitInfoSnapshot> ReadGitInfoAsync(WslAppServerConfigSnapshot config, string workspacePath)
             {
                 return Task.FromResult(new WorkspaceGitInfoSnapshot());
@@ -260,10 +263,8 @@ namespace MyCodex.Application.Tests
                 return Task.CompletedTask;
             }
 
-            public Task<string> ReadTextFileAsync(RemoteMacSshConfigSnapshot config, string path)
-            {
-                return Task.FromResult(string.Empty);
-            }
+            public Task<IReadOnlyList<WorkspaceGitInfoSnapshot>> ReadWorkspaceGitInfoBatchAsync(RemoteMacSshConfigSnapshot config, string[] workspacePaths)
+                => throw new System.NotSupportedException();
 
             public Task<WorkspaceGitInfoSnapshot> ReadGitInfoAsync(RemoteMacSshConfigSnapshot config, string workspacePath)
             {

@@ -4,6 +4,7 @@ using System.Linq;
 using MyCodex.Application.DTOs;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Application.Services
 {
@@ -56,8 +57,8 @@ namespace MyCodex.Application.Services
             var models = NormalizeModels(observedModels);
             var required = configRequirements != null ? configRequirements.NewThreadModelDefaults : null;
             var recommendedModel = models.FirstOrDefault(model => model.IsDefault);
-            var modelId = Normalize(required != null ? required.ModelId : null) ??
-                Normalize(officialConfig != null ? officialConfig.ModelId : null) ??
+            var modelId = TextValueHelper.TrimToNull(required != null ? required.ModelId : null) ??
+                TextValueHelper.TrimToNull(officialConfig != null ? officialConfig.ModelId : null) ??
                 (recommendedModel != null ? recommendedModel.ModelId : null);
             var selectedModel = FindModel(models, modelId);
             var officialEffort = officialConfig != null &&
@@ -70,7 +71,7 @@ namespace MyCodex.Application.Services
                 RuntimeProfileId = _runtimeProfileService.NormalizeRuntimeProfileId(runtimeProfileId),
                 ModelId = modelId,
                 ReasoningEffort = ResolveDefaultReasoningEffort(selectedModel,
-                    Normalize(required != null ? required.ModelReasoningEffort : null) ?? Normalize(officialEffort)),
+                    TextValueHelper.TrimToNull(required != null ? required.ModelReasoningEffort : null) ?? TextValueHelper.TrimToNull(officialEffort)),
                 ApprovalMode = runtimeConfig != null && runtimeConfig.DefaultApprovalMode.HasValue
                     ? runtimeConfig.DefaultApprovalMode.Value
                     : BuiltInDefaultApprovalMode,
@@ -84,16 +85,16 @@ namespace MyCodex.Application.Services
             IEnumerable<AppServerModelOption> models)
         {
             defaults = defaults ?? new SessionDefaultsResolution();
-            var modelId = Normalize(session != null ? session.ModelId : null) ?? defaults.ModelId;
+            var modelId = TextValueHelper.TrimToNull(session != null ? session.ModelId : null) ?? defaults.ModelId;
             var model = FindModel(models, modelId);
             return new SessionDefaultsResolution
             {
                 RuntimeProfileId = defaults.RuntimeProfileId,
                 ModelId = modelId,
-                ReasoningEffort = Normalize(session != null ? session.ReasoningEffort : null) ??
+                ReasoningEffort = TextValueHelper.TrimToNull(session != null ? session.ReasoningEffort : null) ??
                     (string.Equals(modelId, defaults.ModelId, StringComparison.OrdinalIgnoreCase)
                         ? defaults.ReasoningEffort
-                        : Normalize(model != null ? model.DefaultReasoningEffort : null)),
+                        : TextValueHelper.TrimToNull(model != null ? model.DefaultReasoningEffort : null)),
                 ApprovalMode = defaults.ApprovalMode
             };
         }
@@ -108,8 +109,8 @@ namespace MyCodex.Application.Services
 
         private static string ResolveDefaultReasoningEffort(AppServerModelOption model, string configuredEffort)
         {
-            var defaultEffort = Normalize(model != null ? model.DefaultReasoningEffort : null);
-            var preferred = Normalize(configuredEffort) ?? defaultEffort;
+            var defaultEffort = TextValueHelper.TrimToNull(model != null ? model.DefaultReasoningEffort : null);
+            var preferred = TextValueHelper.TrimToNull(configuredEffort) ?? defaultEffort;
             var efforts = model != null
                 ? model.ReasoningEfforts.Where(option => option != null && !string.IsNullOrWhiteSpace(option.EffortId)).ToList()
                 : new List<AppServerModelEffortOption>();
@@ -187,7 +188,7 @@ namespace MyCodex.Application.Services
 
         private static AppServerModelOption FindModel(IEnumerable<AppServerModelOption> models, string modelId)
         {
-            var normalizedModelId = Normalize(modelId);
+            var normalizedModelId = TextValueHelper.TrimToNull(modelId);
             return normalizedModelId == null
                 ? null
                 : (models ?? Enumerable.Empty<AppServerModelOption>()).FirstOrDefault(model =>
@@ -207,11 +208,6 @@ namespace MyCodex.Application.Services
             return appConfigSnapshot.RuntimeProfiles.FirstOrDefault(profile =>
                 profile != null &&
                 string.Equals(profile.RuntimeProfileId, runtimeProfileId, StringComparison.OrdinalIgnoreCase));
-        }
-
-        private static string Normalize(string value)
-        {
-            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
     }
 }

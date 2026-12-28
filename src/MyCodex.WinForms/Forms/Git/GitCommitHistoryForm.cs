@@ -15,7 +15,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class GitCommitHistoryForm : Form, IRuntimeTransitionWindow
+    internal sealed class GitCommitHistoryForm : DismissibleDialog, IRuntimeTransitionWindow
     {
         bool IRuntimeTransitionWindow.IsBusyForRuntimeTransition => _isLoading || _operationCancellationSource != null;
 
@@ -32,7 +32,6 @@ namespace MyCodex.WinForms.Forms
         private readonly TextBox _diffTextBox;
         private readonly Button _refreshButton;
         private readonly Button _loadDetailsButton;
-        private readonly Button _closeButton;
         private readonly ContextMenu _commitContextMenu;
         private readonly MenuItem _loadDetailsMenuItem;
         private readonly MenuItem _cherryPickMenuItem;
@@ -137,7 +136,7 @@ namespace MyCodex.WinForms.Forms
             _loadBranchHistoryMenuItem = new MenuItem(UiLocalization.Text("GitCommitHistoryForm.Menu.LoadBranchHistory", "Load History(&L)"));
             _checkoutBranchMenuItem = new MenuItem(UiLocalization.Text("GitCommitHistoryForm.Menu.CheckoutBranch", "Checkout(&C)"));
             _fetchBranchesMenuItem = new MenuItem(UiLocalization.Text("GitCommitHistoryForm.Menu.Fetch", "Fetch(&F)"));
-            _pullBranchMenuItem = new MenuItem(UiLocalization.Text("GitCommitHistoryForm.Menu.PullCurrent", "Pull Current(&U)"));
+            _pullBranchMenuItem = new MenuItem(UiLocalization.Text("GitCommitHistoryForm.Menu.PullCurrent", "Pull Current(&T)"));
             _pushBranchMenuItem = new MenuItem(UiLocalization.Text("GitCommitHistoryForm.Menu.PushCurrent", "Push Current(&P)"));
             _forcePushBranchMenuItem = new MenuItem(UiLocalization.Text("GitCommitHistoryForm.Menu.ForcePushCurrent", "Force Push Current(&W)"));
             _publishBranchMenuItem = new MenuItem(UiLocalization.Text("GitCommitHistoryForm.Menu.PublishCurrent", "Publish Current(&B)"));
@@ -186,19 +185,12 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("GitCommitHistoryForm.Accessible.LoadDetails", "Load details"),
                 2,
                 118);
-            _closeButton = UiControlFactory.CreateActionButton(
-                UiLocalization.Text("GitCommitHistoryForm.Button.Close", "Close(&E)"),
-                UiLocalization.Text("GitCommitHistoryForm.Accessible.Close", "Close"),
-                3,
-                118);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
             UiTheme.ApplyButton(_loadDetailsButton, UiGlyph.Info);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _refreshButton.Click += async (sender, e) => await RefreshAllAsync();
             _loadDetailsButton.Click += async (sender, e) => await LoadSelectedCommitDetailsAsync();
-            _closeButton.Click += (sender, e) => Close();
             _loadDetailsMenuItem.Click += async (sender, e) => await LoadSelectedCommitDetailsAsync();
             _cherryPickMenuItem.Click += async (sender, e) => await CherryPickSelectedCommitAsync();
             _revertMenuItem.Click += async (sender, e) => await RevertSelectedCommitAsync();
@@ -248,7 +240,6 @@ namespace MyCodex.WinForms.Forms
             };
 
             BuildLayout();
-            CancelButton = _closeButton;
             SetStatus(UiLocalization.Text("GitCommitHistoryForm.Status.Preparing", "Preparing commit history..."));
         }
 
@@ -2184,7 +2175,7 @@ namespace MyCodex.WinForms.Forms
                 }
 
                 Activate();
-                if (_commitListView.Items.Count > 0 && _commitListView.CanFocus)
+                if (_commitListView.CanFocus)
                 {
                     RestoreCommitSelection();
                     _commitListView.Focus();
@@ -2194,12 +2185,6 @@ namespace MyCodex.WinForms.Forms
                 if (_refreshButton.Enabled && _refreshButton.CanFocus)
                 {
                     _refreshButton.Focus();
-                    return;
-                }
-
-                if (_closeButton.CanFocus)
-                {
-                    _closeButton.Focus();
                 }
             });
         }
@@ -2317,6 +2302,7 @@ namespace MyCodex.WinForms.Forms
         private void SetStatus(string text)
         {
             _statusLabel.Text = text ?? string.Empty;
+            _commitListView.AccessibleDescription = _commitListView.Items.Count == 0 ? _statusLabel.Text : null;
         }
 
         private void SetWindowTitle(string historyRefDisplayText)
@@ -3000,5 +2986,4 @@ namespace MyCodex.WinForms.Forms
         }
     }
 }
-
 

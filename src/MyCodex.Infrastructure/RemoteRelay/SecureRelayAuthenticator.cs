@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using MyCodex.Application.RemoteRelay;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Infrastructure.RemoteRelay
 {
@@ -18,11 +19,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
         private readonly Func<long> _utcNowMilliseconds;
         private readonly CngSecureRemoteCrypto _crypto;
         private readonly JavaScriptSerializer _serializer;
-
-        internal IRemoteIdentityStore IdentityStore
-        {
-            get { return _identityStore; }
-        }
 
         public SecureRelayAuthenticator(
             IRelayHttpTransport transport,
@@ -122,24 +118,8 @@ namespace MyCodex.Infrastructure.RemoteRelay
         {
             switch (purpose)
             {
-                case RelayTicketPurpose.CreatePairingInvite:
-                    return "pairing_invite_create";
-                case RelayTicketPurpose.CancelPairingInvite:
-                    return "pairing_invite_cancel";
-                case RelayTicketPurpose.ListPairingClaims:
-                    return "pairing_claim_list";
-                case RelayTicketPurpose.ApprovePairingClaim:
-                    return "pairing_claim_approve";
-                case RelayTicketPurpose.RejectPairingClaim:
-                    return "pairing_claim_reject";
-                case RelayTicketPurpose.DeviceList:
-                    return "device_list";
                 case RelayTicketPurpose.DeviceRevoke:
                     return "device_revoke";
-                case RelayTicketPurpose.WebSocketHost:
-                    return "websocket_host";
-                case RelayTicketPurpose.WebSocketDevice:
-                    return "websocket_device";
                 default:
                     throw new ArgumentOutOfRangeException(nameof(purpose));
             }
@@ -262,8 +242,8 @@ namespace MyCodex.Infrastructure.RemoteRelay
         private string ParseAndValidateTicket(string json, string purpose, long now)
         {
             var root = ParseObject(json);
-            var ticket = GetString(root, "ticket");
-            var returnedPurpose = GetString(root, "purpose");
+            var ticket = JsonValueReader.GetInvariantString(root, "ticket");
+            var returnedPurpose = JsonValueReader.GetInvariantString(root, "purpose");
             long expiresAt;
             try
             {
@@ -303,18 +283,18 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 return new AuthChallenge
                 {
                     ProtocolVersion = GetInt64(root, "protocolVersion"),
-                    RelaySigningKeyFingerprint = GetString(root, "relayFingerprint"),
-                    ChallengeId = GetString(root, "challengeId"),
-                    Challenge = GetString(root, "challenge"),
-                    SubjectType = GetString(root, "subjectType"),
-                    SubjectId = GetString(root, "subjectId"),
-                    TenantId = GetString(root, "tenantId"),
-                    HostId = GetString(root, "hostId"),
-                    DeviceId = GetString(root, "deviceId"),
-                    Purpose = GetString(root, "purpose"),
+                    RelaySigningKeyFingerprint = JsonValueReader.GetInvariantString(root, "relayFingerprint"),
+                    ChallengeId = JsonValueReader.GetInvariantString(root, "challengeId"),
+                    Challenge = JsonValueReader.GetInvariantString(root, "challenge"),
+                    SubjectType = JsonValueReader.GetInvariantString(root, "subjectType"),
+                    SubjectId = JsonValueReader.GetInvariantString(root, "subjectId"),
+                    TenantId = JsonValueReader.GetInvariantString(root, "tenantId"),
+                    HostId = JsonValueReader.GetInvariantString(root, "hostId"),
+                    DeviceId = JsonValueReader.GetInvariantString(root, "deviceId"),
+                    Purpose = JsonValueReader.GetInvariantString(root, "purpose"),
                     IssuedAt = GetInt64(root, "issuedAt"),
                     ExpiresAt = GetInt64(root, "expiresAt"),
-                    RelaySignature = GetString(root, "relaySignature")
+                    RelaySignature = JsonValueReader.GetInvariantString(root, "relaySignature")
                 };
             }
             catch (Exception ex) when (ex is FormatException || ex is OverflowException)
@@ -338,7 +318,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
 
         private void ThrowRelayError(RelayHttpResponse response, RelayHostConfig config)
         {
-            var code = GetString(ParseObject(response.Body), "code");
+            var code = JsonValueReader.GetInvariantString(ParseObject(response.Body), "code");
             var message = "Relay authentication failed with HTTP " +
                 response.StatusCode.ToString(CultureInfo.InvariantCulture);
             if (!string.IsNullOrWhiteSpace(code))
@@ -373,14 +353,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
             }
 
             return config;
-        }
-
-        private static string GetString(IDictionary<string, object> value, string key)
-        {
-            object item;
-            return value != null && value.TryGetValue(key, out item)
-                ? Convert.ToString(item, CultureInfo.InvariantCulture)
-                : null;
         }
 
         private static long GetInt64(IDictionary<string, object> value, string key)

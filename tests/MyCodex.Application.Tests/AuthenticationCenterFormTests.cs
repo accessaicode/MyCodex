@@ -38,6 +38,20 @@ namespace MyCodex.Application.Tests
             Assert.That(text, Is.Not.EqualTo(AuthenticationCenterUiText.Error(new AuthenticationCenterException("unmapped_code"))));
         }
 
+        [TestCase("live_files_readonly")]
+        [TestCase("account_prepare_failed")]
+        [TestCase("account_prepare_network_failed")]
+        public void PreSwitchFailuresExplainTheirCauseInsteadOfAnUnknownResult(string code)
+        {
+            var text = AuthenticationCenterUiText.Error(new AuthenticationCenterException(code));
+            Assert.That(text, Is.Not.EqualTo(AuthenticationCenterUiText.Error(new AuthenticationCenterException("operation_unknown"))));
+            Assert.That(text, Is.Not.EqualTo(AuthenticationCenterUiText.Error(new AuthenticationCenterException("unmapped_code"))));
+            if (code == "live_files_readonly")
+            {
+                Assert.That(text, Does.Contain("auth.json").And.Contain("config.toml"));
+            }
+        }
+
         [Test]
         public void OnlyLinuxDependencyFailureSuggestsAptPackages()
         {
@@ -101,7 +115,7 @@ namespace MyCodex.Application.Tests
                 var list = FormTestDriver.Field<ListView>(form, "_providersList");
                 Assert.That(toggle.Checked, Is.False);
                 Assert.That(list.TabIndex, Is.LessThan(toggle.Parent.TabIndex));
-                Assert.That(toggle.Parent.TabIndex, Is.LessThan(((Control)form.CancelButton).Parent.TabIndex));
+                Assert.That(toggle.Parent.TabIndex, Is.LessThan(FormTestDriver.Field<Button>(form, "_addButton").Parent.TabIndex));
 
                 await form.ToggleSessionHistoryAsync();
                 Assert.That(explained, Does.Contain("3"));
@@ -194,48 +208,40 @@ namespace MyCodex.Application.Tests
             var client = new FakeClient { ReadReply = reply };
             using (var form = new AuthenticationCenterForm(client) { ShowInTaskbar = false })
             {
-                var closeFocusCount = 0;
-                ((Control)form.CancelButton).GotFocus += (sender, args) => closeFocusCount++;
                 form.Show();
                 System.Windows.Forms.Application.DoEvents();
                 var list = FormTestDriver.Field<ListView>(form, "_providersList");
                 Assert.That(client.ReadCalls, Is.EqualTo(1));
                 Assert.That(list.Focused, Is.True);
-                Assert.That(closeFocusCount, Is.Zero);
                 reply.SetResult(new AuthenticationCenterSnapshot { Providers = new List<AuthenticationProvider> { Provider("a") } });
                 System.Windows.Forms.Application.DoEvents();
                 Assert.That(list.Focused, Is.True);
                 Assert.That(list.SelectedItems.Count, Is.EqualTo(1));
-                Assert.That(closeFocusCount, Is.Zero);
             }
         }
 
         [TestCase(true, false)]
         [TestCase(false, false)]
         [TestCase(true, true)]
-        public void EnablingDoesNotMoveFocusOrStealItAfterUserTabsAway(bool reconnected, bool moveFocus)
+        public void EnablingKeepsListFocusOrLeavesOtherWindowActive(bool reconnected, bool moveFocus)
         {
             var reply = new TaskCompletionSource<AuthenticationApplyResult>();
             var client = new FakeClient();
             client.Providers.Add(Provider("a"));
+            using (var other = new Form { ShowInTaskbar = false })
             using (var form = new AuthenticationCenterForm(client, apply: (provider, token) => reply.Task) { ShowInTaskbar = false })
             {
                 form.Show();
                 System.Windows.Forms.Application.DoEvents();
                 var list = FormTestDriver.Field<ListView>(form, "_providersList");
                 list.Focus();
-                var close = (Control)form.CancelButton;
-                var closeFocusCount = 0;
-                close.GotFocus += (sender, args) => closeFocusCount++;
                 var applying = form.ApplySelectedAsync();
                 Assert.That(applying.IsCompleted, Is.False);
                 Assert.That(list.Focused, Is.True);
-                Assert.That(closeFocusCount, Is.Zero);
-                if (moveFocus) close.Focus();
+                if (moveFocus) other.Show(form);
                 reply.SetResult(new AuthenticationApplyResult { GlobalApplied = true, Reconnected = reconnected });
                 applying.GetAwaiter().GetResult();
-                Assert.That(moveFocus ? close.Focused : list.Focused, Is.True);
-                Assert.That(closeFocusCount, Is.EqualTo(moveFocus ? 1 : 0));
+                Assert.That(moveFocus ? other.ContainsFocus : list.Focused, Is.True);
             }
         }
 
@@ -266,8 +272,7 @@ namespace MyCodex.Application.Tests
                     list.Focus();
                     Assert.That(applies, Is.Zero);
                     Assert.That(reader.SpeakCalls, Is.Zero);
-                    var message = Message.Create(list.Handle, 0x100, (IntPtr)Keys.Enter, IntPtr.Zero);
-                    Assert.That(list.PreProcessControlMessage(ref message), Is.EqualTo(PreProcessControlState.MessageNeeded));
+                    Assert.That(FormTestDriver.PreprocessPlainEnter(list), Is.EqualTo(PreProcessControlState.MessageNeeded));
                     var modifiedKey = new KeyEventArgs(Keys.Control | Keys.Enter);
                     typeof(Control).GetMethod("OnKeyDown", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(list, new object[] { modifiedKey });
                     Assert.That(applies, Is.Zero);
@@ -505,7 +510,7 @@ namespace MyCodex.Application.Tests
                 }
                 Assert.That(FormTestDriver.Field<Button>(center, "_refreshButton").TabStop, Is.False);
                 Assert.That(FormTestDriver.Field<TextBox>(editor, "_keyTextBox").UseSystemPasswordChar, Is.True);
-                Assert.That(Descendants(center).OfType<Button>().Any(button => button.DialogResult == DialogResult.Cancel), Is.True);
+                Assert.That(Descendants(center).OfType<Button>().Any(button => button.DialogResult == DialogResult.Cancel), Is.False);
                 Assert.That(FormTestDriver.Field<TextBox>(editor, "_nameTextBox").TabIndex, Is.LessThan(FormTestDriver.Field<TextBox>(editor, "_keyTextBox").TabIndex));
             }
         }
@@ -514,8 +519,8 @@ namespace MyCodex.Application.Tests
         public void LoginAndModelValidationKeepStatusWithoutSpeaking()
         {
             var reader = new Reader();
-            using (var login = new AuthenticationLoginControl(new FakeClient(), reader, null, code => { }, url => { }))
-            using (var model = new AuthenticationModelEditForm(null, reader))
+            using (var login = new AuthenticationLoginControl(new FakeClient(), null, code => { }, url => { }))
+            using (var model = new AuthenticationModelEditForm(null))
             {
                 login.StartLoginAsync().GetAwaiter().GetResult();
                 Assert.That(FormTestDriver.Field<TextBox>(login, "_status").Text, Is.Not.Empty);
@@ -795,7 +800,7 @@ namespace MyCodex.Application.Tests
         {
             var client = new FakeClient();
             var reader = new Reader();
-            using (var editor = new AuthenticationProviderEditForm(client, null, reader, save: async (edit, token) => new AuthenticationSaveResult { Provider = await client.SaveAsync(edit, token), Reconnected = true }))
+            using (var editor = new AuthenticationProviderEditForm(client, null, save: async (edit, token) => new AuthenticationSaveResult { Provider = await client.SaveAsync(edit, token), Reconnected = true }))
             {
                 FormTestDriver.Field<TextBox>(editor, "_nameTextBox").Text = "New provider";
                 FormTestDriver.Field<AuthenticationModelsControl>(editor, "_models").DefaultModel = "test-model";
@@ -856,7 +861,7 @@ namespace MyCodex.Application.Tests
                 Assert.That(FormTestDriver.Field<Label>(form, "_statusLabel").Text, Does.Not.Contain("sensitive-provider-payload"));
                 Assert.That(reader.SpeakCalls, Is.Zero);
             }
-            using (var editor = new AuthenticationProviderEditForm(client, Provider("a"), reader, save: async (edit, token) => new AuthenticationSaveResult { Provider = await client.SaveAsync(edit, token), Reconnected = true }))
+            using (var editor = new AuthenticationProviderEditForm(client, Provider("a"), save: async (edit, token) => new AuthenticationSaveResult { Provider = await client.SaveAsync(edit, token), Reconnected = true }))
             {
                 editor.SaveAsync().GetAwaiter().GetResult();
                 Assert.That(editor.DialogResult, Is.Not.EqualTo(DialogResult.OK));
@@ -1067,7 +1072,7 @@ namespace MyCodex.Application.Tests
                 var member = FormTestDriver.Field<Button>(form, "_aggregationMemberButton");
                 var row = FormTestDriver.Field<FlowLayoutPanel>(form, "_aggregationRow");
                 Assert.That(list.TabIndex, Is.LessThan(row.TabIndex));
-                Assert.That(row.TabIndex, Is.LessThan(((Control)form.CancelButton).Parent.TabIndex));
+                Assert.That(row.TabIndex, Is.LessThan(FormTestDriver.Field<Button>(form, "_addButton").Parent.TabIndex));
                 var startText = start.Text;
 
                 await form.ToggleAggregationAsync();
@@ -1175,7 +1180,8 @@ namespace MyCodex.Application.Tests
             public Task<AuthenticationMcpSnapshot> ReadMcpAsync(CancellationToken token) { throw new NotSupportedException(); }
             public Task SaveMcpAsync(string id, IDictionary<string, object> config, bool enabled, string version, CancellationToken token) { throw new NotSupportedException(); }
             public Task DeleteMcpAsync(string id, string version, CancellationToken token) { throw new NotSupportedException(); }
-            public Task<int> ImportMcpAsync(string version, CancellationToken token) { throw new NotSupportedException(); }
+            public Task ToggleMcpApplicationAsync(string id, string application, bool enabled, string version, CancellationToken token) { throw new NotSupportedException(); }
+            public Task SetMcpApplicationAuthorizedAsync(string application, bool authorized, string version, CancellationToken token) { throw new NotSupportedException(); }
             public Task<AuthenticationProvider> ReadForEditAsync(AuthenticationProvider provider, CancellationToken cancellationToken)
             {
                 ReadForEditCalls++;

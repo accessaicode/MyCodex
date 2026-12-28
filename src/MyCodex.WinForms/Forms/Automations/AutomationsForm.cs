@@ -110,7 +110,7 @@ namespace MyCodex.WinForms.Forms
                 RefreshData();
             };
             _automationContextMenu = new ContextMenu();
-            _editAutomationMenuItem = new MenuItem(UiLocalization.Text("AutomationsForm.Menu.EditAutomation", "Edit(&E)..."));
+            _editAutomationMenuItem = new MenuItem(UiLocalization.Text("AutomationsForm.Menu.EditAutomation", "Edit(&E)"));
             _toggleAutomationEnabledMenuItem = new MenuItem(UiLocalization.Text("AutomationsForm.Menu.DisableAutomation", "Disable(&B)"));
             _deleteAutomationMenuItem = new MenuItem(UiLocalization.Text("AutomationsForm.Menu.DeleteAutomation", "Delete(&D)"));
             _automationContextMenu.MenuItems.Add(_editAutomationMenuItem);

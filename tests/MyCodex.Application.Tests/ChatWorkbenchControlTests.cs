@@ -127,8 +127,13 @@ namespace MyCodex.Application.Tests
                 replacement.TurnIndex = 3;
                 replacement.TurnCount = 5;
 
+                var history = FormTestDriver.Single<ChatHistoryListBox>(control);
+                var handle = history.Handle;
+                var invalidations = 0;
+                history.Invalidated += (sender, args) => invalidations++;
                 control.ReplaceHistoryItems(new[] { replacement });
 
+                Assert.That(invalidations, Is.Zero, "A send acknowledgement must not redraw the message list.");
                 Assert.That(control.GetHistoryItems()[0], Is.SameAs(original));
                 Assert.That(original.TurnId, Is.EqualTo("new-turn"));
                 Assert.That(original.TurnIndex, Is.EqualTo(3));
@@ -1016,6 +1021,45 @@ namespace MyCodex.Application.Tests
 
                 Assert.That(sendCount, Is.EqualTo(1));
                 Assert.That(control.InputText, Is.EqualTo("next message"));
+            }
+        }
+
+        [Test]
+        public async Task SendCurrentInput_KeepsTheDraftDuringAProviderSwitchAndBlocksOneWhileCheckingAttachments()
+        {
+            var sent = 0;
+            var update = new AuthenticationBackendUpdate();
+            var check = new TaskCompletionSource<IReadOnlyList<PendingAttachmentItem>>();
+            var callbacks = CreateCallbacks();
+            callbacks.BeginSend = update.BeginSend;
+            callbacks.ValidateAttachmentsAsync = _ => check.Task;
+            callbacks.SendAsync = request =>
+            {
+                Assert.That(update.IsSending, Is.True);
+                sent++;
+                return Task.FromResult(new ChatWorkbenchSendResult(true, true, "sent"));
+            };
+
+            using (var control = new ChatWorkbenchControl(callbacks))
+            {
+                control.SetInputText("message");
+                using (var transition = MyCodex.Application.Services.RuntimeOperationGate.Shared.TryEnterTransition())
+                {
+                    Assert.That(transition, Is.Not.Null);
+                    await control.SendCurrentInputAsync();
+                    Assert.That(update.IsSending, Is.False);
+                    Assert.That(control.InputText, Is.EqualTo("message"));
+                }
+
+                var sending = control.SendCurrentInputAsync();
+                // Closing the window does not take the message back, so it still counts as being sent.
+                control.Dispose();
+                Assert.That(update.IsSending, Is.True);
+                Assert.That(sent, Is.Zero);
+                check.SetResult(Array.Empty<PendingAttachmentItem>());
+                await sending;
+                Assert.That(sent, Is.EqualTo(1));
+                Assert.That(update.IsSending, Is.False);
             }
         }
 

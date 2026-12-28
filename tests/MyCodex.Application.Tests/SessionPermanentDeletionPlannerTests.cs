@@ -40,6 +40,16 @@ namespace MyCodex.Application.Tests
             Assert.Throws<InvalidOperationException>(() => SessionPermanentDeletionPlanner.Build(new[] { Session("a") }, new[] { Thread("a"), child }));
         }
 
+        [TestCase("active", "a")]
+        [TestCase("idle", "other")]
+        public void Build_ConflictingDescendantCannotBeOverwrittenByANewerRoot(string status, string parent)
+        {
+            var reported = Thread("b", parent);
+            reported.ThreadStatus.Type = status;
+            Assert.Throws<InvalidOperationException>(() => SessionPermanentDeletionPlanner.Build(
+                new[] { Session("a"), Session("b") }, new[] { Thread("a"), reported, Thread("b", "a") }));
+        }
+
         [Test]
         public void Build_MissingRootAndCyclicRelationsFailClosed()
         {
@@ -107,6 +117,15 @@ namespace MyCodex.Application.Tests
                 () => true, id => id == "child");
             Assert.That(result.DeletedThreadIds, Is.EqualTo(new[] { "child" }));
             Assert.That(result.FailedThreadIds, Is.EqualTo(new[] { "a" }));
+        }
+
+        [Test]
+        public void SameScope_RejectsMovedSubAgentEvenWhenIdsAreUnchanged()
+        {
+            var selected = new[] { Session("child") };
+            var before = SessionPermanentDeletionPlanner.Build(selected, new[] { Thread("child", "parent") });
+            var after = SessionPermanentDeletionPlanner.Build(selected, new[] { Thread("child", "another") });
+            Assert.That(SessionPermanentDeletionPlanner.SameScope(before, after), Is.False);
         }
 
         [Test]

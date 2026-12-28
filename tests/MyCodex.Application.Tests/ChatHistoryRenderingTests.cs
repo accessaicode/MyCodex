@@ -15,6 +15,39 @@ namespace MyCodex.Application.Tests
     [Apartment(ApartmentState.STA)]
     public sealed class ChatHistoryRenderingTests
     {
+        [TestCase(false)]
+        [TestCase(true)]
+        public void BusyClipboardLetsUserCancelOrRetryCopy(bool retry)
+        {
+            var writes = 0;
+            var prompts = 0;
+            var copied = MessageClipboard.Copy(() =>
+            {
+                if (++writes == 1)
+                {
+                    throw new ExternalException("Clipboard busy", unchecked((int)0x800401D0));
+                }
+            }, () =>
+            {
+                prompts++;
+                return retry;
+            });
+
+            Assert.That(writes, Is.EqualTo(retry ? 2 : 1));
+            Assert.That(copied, Is.EqualTo(retry));
+            Assert.That(prompts, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ClipboardCopyOnlyPromptsForClipboardContention()
+        {
+            Func<bool> unexpectedPrompt = () => throw new AssertionException("Unexpected retry prompt");
+            MessageClipboard.Copy(() => { }, unexpectedPrompt);
+            var denied = new ExternalException("Access denied", unchecked((int)0x80070005));
+            Assert.That(Assert.Throws<ExternalException>(() =>
+                MessageClipboard.Copy(() => throw denied, unexpectedPrompt)), Is.SameAs(denied));
+        }
+
         [TestCase(null)]
         [TestCase("")]
         [TestCase("short message\r\nnext line")]
@@ -93,7 +126,7 @@ namespace MyCodex.Application.Tests
                     Assert.That(ReadNativeItemText(handle), Is.EqualTo(accessible));
                     Assert.That(history.AccessibilityObject.GetType().Name, Does.Contain("ListBoxAccessibleObject"));
                     Assert.That(history.BuildClipboardTextForSelection(), Is.EqualTo(full));
-                    Assert.That(ChatHistorySpeechFormatter.BuildAutoReadText(item, true), Is.EqualTo(full.Replace("\r\n", "\n")));
+                    Assert.That(ChatHistorySpeechFormatter.BuildSpeechText(item), Is.EqualTo(full.Replace("\r\n", "\n")));
                     Assert.That(ChatHistorySpeechFormatter.BuildReadableLines(item), Does.Contain("complete-tail-marker \ud83d\ude00"));
                     Assert.That(history.FocusedIndex, Is.Zero);
                 });

@@ -26,6 +26,7 @@ namespace MyCodex.Application.Tests
             var paths = new AppConfigService(_root);
             new TargetDataMigration(paths).Run();
             _catalog = new TargetCatalogStore(paths);
+            _catalog.SetRememberLastTarget(true, "windows");
         }
 
         [Test]
@@ -51,6 +52,72 @@ namespace MyCodex.Application.Tests
                 Assert.That(TargetInstanceCoordinator.Send(_channel, linux.Id, _root,
                     new TargetInstanceRequest { Operation = TargetInstanceOperation.Status }).Status.IsWorking, Is.True);
             }
+        }
+
+        [Test]
+        public async Task RequestedWorkspaceReachesTheSameStartingTargetExactlyOnce()
+        {
+            var linux = _catalog.AddWsl("Linux", new WslAppServerConfigSnapshot { DistributionName = "Debian" });
+            using (var owner = TargetInstanceCoordinator.Acquire(_channel, linux.Id, _root))
+            {
+                var calls = 0;
+                string path = null;
+                owner.StartServer(request =>
+                {
+                    calls++;
+                    path = request.WorkspacePath;
+                    return Task.FromResult(new TargetInstanceReply { Success = true });
+                });
+                var activation = Task.Run(() => TargetWindowLauncher.ActivateExisting(_channel, linux.Id, _root, "/home/test"));
+                await Task.Delay(350);
+                Assert.That(activation.IsCompleted, Is.False);
+                owner.UpdateStatus(new TargetInstanceStatus { Lifecycle = TargetInstanceLifecycle.Running });
+                Assert.That((await activation).Success, Is.True);
+                Assert.That(calls, Is.EqualTo(1));
+                Assert.That(path, Is.EqualTo("/home/test"));
+            }
+        }
+
+        [Test]
+        public async Task OpeningATargetThatIsStillStartingInTheTrayShowsItOnceReady()
+        {
+            var linux = _catalog.AddWsl("Linux", new WslAppServerConfigSnapshot { DistributionName = "Debian" });
+            using (var owner = TargetInstanceCoordinator.Acquire(_channel, linux.Id, _root))
+            {
+                var calls = 0;
+                owner.StartServer(request => { calls++; return Task.FromResult(new TargetInstanceReply { Success = true }); });
+                var activation = Task.Run(() => TargetWindowLauncher.ActivateExisting(_channel, linux.Id, _root, null));
+                await Task.Delay(350);
+                Assert.That(activation.IsCompleted, Is.False);
+                owner.UpdateStatus(new TargetInstanceStatus { Lifecycle = TargetInstanceLifecycle.Running });
+                Assert.That((await activation).Success, Is.True);
+                Assert.That(calls, Is.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public void RemoteWakeOnlyStartsAnUnoccupiedSharedTarget()
+        {
+            var linux = _catalog.AddWsl("Linux", new WslAppServerConfigSnapshot { DistributionName = "Debian" });
+            var launches = 0;
+            var launcher = new TargetWindowLauncher(_catalog, _channel, _root, args =>
+            {
+                Assert.That(args, Is.EqualTo(new[] { "--channel", _channel, "--target", linux.Id, "--in-tray" }));
+                launches++;
+            });
+            using (var owner = TargetInstanceCoordinator.Acquire(_channel, linux.Id, _root))
+            {
+                Assert.That(owner.IsPrimaryInstance, Is.True);
+                launcher.WakeForRemoteAccess(linux.Id);
+                Assert.That(launches, Is.Zero);
+            }
+            launcher.WakeForRemoteAccess(linux.Id);
+            Assert.That(launches, Is.EqualTo(1));
+            var settings = _catalog.LoadRuntimeSettings(linux.Id);
+            settings.AllowRemoteControl = false;
+            _catalog.SaveRuntimeSettings(linux.Id, settings);
+            launcher.WakeForRemoteAccess(linux.Id);
+            Assert.That(launches, Is.EqualTo(1));
         }
 
         [Test]

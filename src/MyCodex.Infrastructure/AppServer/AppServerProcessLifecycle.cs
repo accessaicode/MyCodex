@@ -15,7 +15,7 @@ namespace MyCodex.Infrastructure.AppServer
         public TextWriter InputWriter { get; set; }
 
         public CancellationTokenSource LifetimeCts { get; set; }
-        public IDisposable ComputerUse { get; set; }
+        public IDisposable BrowserUse { get; set; }
     }
 
     internal static class AppServerProcessLifecycle

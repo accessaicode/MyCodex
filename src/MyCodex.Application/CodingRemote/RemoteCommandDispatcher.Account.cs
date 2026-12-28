@@ -20,7 +20,7 @@ namespace MyCodex.Application.CodingRemote
                     command.OperationId,
                     command.DeviceId,
                     RemoteErrorCodes.OperationNotAvailable,
-                    "User Center is unavailable.");
+                    "Quota and usage data is unavailable.");
             }
 
             var authentication = await _accountClient
@@ -51,10 +51,16 @@ namespace MyCodex.Application.CodingRemote
                 }
             }
 
+            var payload = MapHostAccount(authentication, rateLimits, tokenUsage, isChatGpt);
+            if (!isChatGpt && GetBool(command.Payload, "includeProviderUsage"))
+            {
+                payload["providerUsage"] = await RemoteProviderUsageReader.ReadAsync(
+                    _providerUsageClient, cancellationToken).ConfigureAwait(false);
+            }
             return CreateEvent(
                 command,
                 RemoteEventTypes.HostAccountResult,
-                MapHostAccount(authentication, rateLimits, tokenUsage, isChatGpt));
+                payload);
         }
 
         private static Dictionary<string, object> MapHostAccount(

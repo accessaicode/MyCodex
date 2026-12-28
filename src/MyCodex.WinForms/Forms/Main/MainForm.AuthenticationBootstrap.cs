@@ -9,7 +9,7 @@ namespace MyCodex.WinForms.Forms
 
         private void ShowAuthenticationBootstrapIfRequired()
         {
-            if (_isAuthenticationBootstrapOpen || _isAuthenticationCenterOpen || _isRuntimeWindowTransitionInProgress ||
+            if (IsOptionsBusy || _isAuthenticationBootstrapOpen || _isAuthenticationCenterOpen || _isRuntimeWindowTransitionInProgress ||
                 !MainFormAuthenticationStatePlanner.RequiresOfficialLogin(_authenticationState))
             {
                 return;
@@ -24,7 +24,7 @@ namespace MyCodex.WinForms.Forms
             _isAuthenticationBootstrapOpen = true;
             try
             {
-                using (var form = new AuthenticationBootstrapForm(_appServerClient, _screenReaderService))
+                using (var form = new AuthenticationBootstrapForm(_appServerClient))
                 {
                     form.ShowDialog(this);
                     if (form.AuthenticationState != null && form.AuthenticationState.HasAccount)

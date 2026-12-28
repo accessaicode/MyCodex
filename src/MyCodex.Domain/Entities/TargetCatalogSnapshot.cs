@@ -9,6 +9,9 @@ namespace MyCodex.Domain.Entities
         [DataMember]
         public int SchemaVersion { get; set; } = 1;
 
+        [DataMember(EmitDefaultValue = false)]
+        public bool RememberLastTarget { get; set; }
+
         [DataMember]
         public string LastOpenedTargetId { get; set; }
 
@@ -30,6 +33,9 @@ namespace MyCodex.Domain.Entities
 
         [DataMember]
         public string RuntimeScopeId { get; set; }
+
+        [DataMember(EmitDefaultValue = false)]
+        public bool? AllowRemoteControl { get; set; }
 
         [DataMember]
         public string SshProfileId { get; set; }

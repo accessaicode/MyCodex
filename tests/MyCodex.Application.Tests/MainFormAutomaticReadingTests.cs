@@ -94,12 +94,14 @@ namespace MyCodex.Application.Tests
                 try
                 {
                     FormTestDriver.SetField(form, "_currentSession", new ChatSession { Id = "selected", ThreadId = "selected" });
-                    var item = ChatHistoryItemFactory.Create("Codex", "new reply");
+                    var reply = new string('\u6D4B', 6000) + "\r\n~~~\r\n# keep code\r\n~~~\r\n**complete tail**";
+                    var item = ChatHistoryItemFactory.Create("Codex", reply);
                     Assert.That(form.Visible, Is.False);
                     FormTestDriver.Invoke(form, "TryAutoReadIncomingMessage", item, "other-thread");
                     Assert.That(reader.Texts, Is.Empty);
                     FormTestDriver.Invoke(form, "TryAutoReadIncomingMessage", item, "selected");
-                    Assert.That(reader.Texts, Has.Count.EqualTo(1));
+                    Assert.That(reader.Texts, Is.EqualTo(new[] { item.AccessibleText }));
+                    Assert.That(reader.Texts[0], Does.Contain("# keep code").And.EndWith("complete tail"));
                     FormTestDriver.Invoke(form, "HandleApprovalRequestedNotification", new AppServerEventArgs(
                         "approval_requested", "Approval needed", threadId: "selected", requestId: "test-approval"));
                     Assert.That(reader.Texts, Has.Count.EqualTo(2), "A hidden target speaks a request that opens a dialog.");

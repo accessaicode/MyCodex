@@ -41,6 +41,11 @@ namespace MyCodex.Infrastructure.AppServer
                 return path;
             }
 
+            // Additional directories from the Unix browser are already validated native paths.
+            if (pathKind == "additional directory" && HostPlatform != AppServerHostPlatform.Windows &&
+                path.StartsWith("/", StringComparison.Ordinal))
+                return path;
+
             var trimmedPath = path.Trim();
             if (_mapper == null)
             {

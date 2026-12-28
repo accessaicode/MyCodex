@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using MyCodex.Application.Tests.TestSupport;
 using MyCodex.Infrastructure.BrowserUse;
-using MyCodex.Infrastructure.ComputerUse;
 using NUnit.Framework;
 
 namespace MyCodex.Application.Tests
@@ -15,8 +14,24 @@ namespace MyCodex.Application.Tests
     {
         private const string Executor = "64f1084d-52b5-4054-8597-63fe07ecedbb";
 
+        [TestCase("{'computer_use':{'default_app_access':'deny'}}", true)]
+        [TestCase("{'features':{'computer_use':false}}", true)]
+        [TestCase("{'features':{'computer_use':false,'browser_use':false}}", false)]
+        public async Task ProjectTrustRefreshIgnoresOnlyRetiredDesktopPolicy(string layer, bool expected)
+        {
+            using (var manager = Create((method, _, __) => Task.FromResult(Json(method == "config/read"
+                ? "{'config':{},'layers':[{'disabledReason':'Project is not trusted','config':" + layer + "}]}"
+                : "{'requirements':{}}"))))
+            {
+                var binding = FormTestDriver.Field<Dictionary<string, BrowserUseSessionBinding>>(manager, "_threads")["thread"];
+                binding.TrustOverrides = Json("{'projects':{'E:/workspace':{'trust_level':'trusted'}}}");
+                if (expected) Assert.That(await Authorize(manager, "turn", Executor), Is.True);
+                else Assert.ThrowsAsync<InvalidOperationException>(async () => await Authorize(manager, "turn", Executor));
+            }
+        }
+
         [Test]
-        public async Task MasterSwitchRejectsExistingBindingWithoutReadingPolicyAndKeepsNativeTurn()
+        public async Task MasterSwitchRejectsExistingBindingWithoutReadingPolicyAndKeepsConversationTurn()
         {
             var resets = 0;
             using (var manager = Create((method, parameters, _) =>
@@ -31,7 +46,7 @@ namespace MyCodex.Application.Tests
                 FormTestDriver.SetField(manager, "_browserEnabled", (Func<bool>)(() => false));
                 Assert.That(await Authorize(manager, "turn", Executor), Is.False);
                 await manager.RevokeBrowserAsync();
-                var binding = FormTestDriver.Field<Dictionary<string, ComputerUseSessionBinding>>(manager, "_threads")["thread"];
+                var binding = FormTestDriver.Field<Dictionary<string, BrowserUseSessionBinding>>(manager, "_threads")["thread"];
                 Assert.That(binding.BrowserAccess, Is.Null);
                 Assert.That(binding.Turn, Is.EqualTo("turn"));
                 Assert.That(binding.TurnLifetime.IsCancellationRequested, Is.False);
@@ -53,8 +68,8 @@ namespace MyCodex.Application.Tests
             var resets = 0;
             using (var manager = Create((_, __, ___) => Task.FromResult(Json(++resets == 1 ? "{'isError':true}" : "{}"))))
             {
-                var threads = FormTestDriver.Field<Dictionary<string, ComputerUseSessionBinding>>(manager, "_threads");
-                threads.Add("second", new ComputerUseSessionBinding
+                var threads = FormTestDriver.Field<Dictionary<string, BrowserUseSessionBinding>>(manager, "_threads");
+                threads.Add("second", new BrowserUseSessionBinding
                 {
                     Thread = "second", Turn = "turn", BrowserAccess = threads["thread"].BrowserAccess,
                     TurnLifetime = new CancellationTokenSource()
@@ -104,15 +119,15 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        private static ComputerUseSessionManager Create(Func<string, IDictionary<string, object>, CancellationToken, Task<IDictionary<string, object>>> send)
+        private static BrowserUseSessionManager Create(Func<string, IDictionary<string, object>, CancellationToken, Task<IDictionary<string, object>>> send)
         {
-            var manager = new ComputerUseSessionManager(@"D:\codex.exe", "0.164.0", @"C:\users\test\.codex", send, null, (_, __, ___) => { });
+            var manager = new BrowserUseSessionManager(@"D:\codex.exe", @"C:\users\test\.codex", send, null, (_, __, ___) => { });
             var access = new BrowserUseAccessBinding
             {
                 ExecutorId = Executor, PipePath = @"\\.\pipe\mycodex-browser-access-" + Executor,
                 VerifyingIdentity = Convert.ToBase64String(new byte[44])
             };
-            FormTestDriver.Field<Dictionary<string, ComputerUseSessionBinding>>(manager, "_threads").Add("thread", new ComputerUseSessionBinding
+            FormTestDriver.Field<Dictionary<string, BrowserUseSessionBinding>>(manager, "_threads").Add("thread", new BrowserUseSessionBinding
             {
                 Thread = "thread", Turn = "turn", TurnLifetime = new CancellationTokenSource(),
                 Workspace = @"E:\workspace", BrowserAccess = access
@@ -129,7 +144,7 @@ namespace MyCodex.Application.Tests
             return manager;
         }
 
-        private static Task<bool> Authorize(ComputerUseSessionManager manager, string turn, string executor)
+        private static Task<bool> Authorize(BrowserUseSessionManager manager, string turn, string executor)
         {
             return FormTestDriver.Invoke<Task<bool>>(manager, "PrepareBrowserExecutionAsync", null, "thread", turn, executor, CancellationToken.None);
         }

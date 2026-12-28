@@ -12,8 +12,8 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    // User Center for a provider other than a ChatGPT account: the usage its saved query reports.
-    public sealed class ProviderUsageForm : Form
+    // Quota and Usage for a provider other than a ChatGPT account: the usage its saved query reports.
+    public sealed class ProviderUsageForm : DismissibleDialog
     {
         private readonly IAuthenticationCenterClient _client;
         private readonly IScreenReaderService _screenReaderService;
@@ -31,7 +31,7 @@ namespace MyCodex.WinForms.Forms
         {
             _client = client ?? throw new ArgumentNullException(nameof(client));
             _screenReaderService = screenReaderService;
-            Text = UiLocalization.Text("UserCenterForm.Title", "User Center");
+            Text = UiLocalization.Text("UserCenterForm.Title", "Quota and Usage");
             StartPosition = FormStartPosition.CenterParent;
             MinimumSize = new Size(560, 420);
             Size = new Size(720, 520);
@@ -69,11 +69,8 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             _settingsButton = AuthenticationCenterUiText.Button(UiLocalization.Text("ProviderUsage.Button.Settings", "Usage &settings"), 2);
-            var close = AuthenticationCenterUiText.Button(UiLocalization.Text("UserCenterForm.Button.Close", "&Close"), 3);
-            close.DialogResult = DialogResult.Cancel;
-            UiTheme.ApplyButton(close, UiGlyph.Cancel);
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, TabStop = false };
-            buttons.Controls.AddRange(new Control[] { _refreshButton, _settingsButton, close });
+            buttons.Controls.AddRange(new Control[] { _refreshButton, _settingsButton });
             var footer = new Panel { Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(0, 12, 0, 0), TabStop = false };
             footer.Controls.Add(_statusLabel);
             footer.Controls.Add(buttons);
@@ -82,7 +79,6 @@ namespace MyCodex.WinForms.Forms
             main.Controls.Add(footer);
             main.Controls.Add(title);
             Controls.Add(main);
-            CancelButton = close;
             _refreshButton.Click += async (sender, args) => await RefreshAsync(true);
             _settingsButton.Click += async (sender, args) => await OpenSettingsAsync();
             // Automatic refreshes update the list quietly; only requested ones are spoken.

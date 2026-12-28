@@ -6,12 +6,11 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    public sealed class MessageSearchForm : Form
+    public sealed class MessageSearchForm : DismissibleDialog
     {
         private readonly TextBox _keywordTextBox;
         private readonly Button _findNextButton;
         private readonly Button _findPreviousButton;
-        private readonly Button _cancelButton;
 
         public MessageSearchForm(string initialKeyword)
         {
@@ -99,7 +98,7 @@ namespace MyCodex.WinForms.Forms
             var buttonPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Right,
-                Width = 336,
+                AutoSize = true,
                 FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = false,
                 BackColor = UiTheme.WindowBackColor,
@@ -130,20 +129,8 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_findPreviousButton, UiGlyph.Search);
             _findPreviousButton.Click += FindPreviousButton_Click;
 
-            _cancelButton = new Button
-            {
-                Text = UiLocalization.Text("MessageSearchForm.Close", "&Close"),
-                AccessibleName = UiLocalization.Text("MessageSearchForm.Accessible.Close", "Close"),
-                Width = 96,
-                Height = 32,
-                UseMnemonic = true,
-                DialogResult = DialogResult.Cancel
-            };
-            UiTheme.ApplyButton(_cancelButton, UiGlyph.Cancel);
-
             buttonPanel.Controls.Add(_findNextButton);
             buttonPanel.Controls.Add(_findPreviousButton);
-            buttonPanel.Controls.Add(_cancelButton);
             footerPanel.Controls.Add(buttonPanel);
 
             contentPanel.Controls.Add(formTable);
@@ -153,7 +140,6 @@ namespace MyCodex.WinForms.Forms
             Controls.Add(titleLabel);
 
             AcceptButton = _findNextButton;
-            CancelButton = _cancelButton;
             Shown += MessageSearchForm_Shown;
         }
 

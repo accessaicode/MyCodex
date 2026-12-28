@@ -31,13 +31,13 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyTextBox(_branchNameTextBox, false, false);
 
             _createButton = UiControlFactory.CreateActionButton(
-                UiLocalization.Text("GitStashBranchCreateForm.Button.Create", "Create(&C)"),
+                UiLocalization.Text("GitStashBranchCreateForm.Button.Create", "Create(&O)"),
                 UiLocalization.Text("GitStashBranchCreateForm.Accessible.Create", "Create"),
                 1,
                 104,
                 DialogResult.OK);
             _cancelButton = UiControlFactory.CreateActionButton(
-                UiLocalization.Text("GitStashBranchCreateForm.Button.Cancel", "Cancel(&A)"),
+                UiLocalization.Text("GitStashBranchCreateForm.Button.Cancel", "&Cancel"),
                 UiLocalization.Text("GitStashBranchCreateForm.Accessible.Cancel", "Cancel"),
                 2,
                 104,

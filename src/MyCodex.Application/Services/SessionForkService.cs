@@ -51,7 +51,7 @@ namespace MyCodex.Application.Services
 
             cancellationToken.ThrowIfCancellationRequested();
             var summary = await _client.ForkThreadAsync(source.ThreadId, lastTurnId, workspace.RootPath,
-                approvalMode, modelId, effort).ConfigureAwait(false);
+                approvalMode, modelId, effort, WorkspaceService.GetAdditionalDirectories(workspace)).ConfigureAwait(false);
             if (summary == null || string.IsNullOrWhiteSpace(summary.ThreadId) ||
                 string.Equals(summary.ThreadId, source.ThreadId, StringComparison.Ordinal))
             {

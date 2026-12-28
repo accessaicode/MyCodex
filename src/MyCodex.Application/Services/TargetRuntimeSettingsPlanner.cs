@@ -20,6 +20,7 @@ namespace MyCodex.Application.Services
             var settings = new TargetRuntimeSettings
             {
                 Name = target.Name,
+                AllowRemoteControl = target.AllowRemoteControl,
                 CodexRuntimeSource = config.CodexRuntimeSource,
                 CodexCustomExecutablePath = config.CodexCustomExecutablePath,
                 WindowsShellPreference = config.WindowsShellPreference,

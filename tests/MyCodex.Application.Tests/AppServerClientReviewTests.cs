@@ -8,7 +8,6 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MyCodex.Application.DTOs;
-using MyCodex.Application.InternalTools;
 using MyCodex.Application.Tests.TestSupport;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
@@ -42,23 +41,19 @@ namespace MyCodex.Application.Tests
                 FormTestDriver.SetField(client, "_inputWriter", writer);
                 var modes = FormTestDriver.Field<Dictionary<string, ApprovalMode>>(client, "_threadApprovalModes");
                 modes["thread-1"] = ApprovalMode.Custom;
-                var toolContexts = FormTestDriver.Field<Dictionary<string, InternalToolExecutionContext>>(client, "_internalToolContexts");
-                var toolContext = new InternalToolExecutionContext { WorkspacePath = @"E:\Repo" };
-                toolContexts["thread-1"] = toolContext;
                 var operation = client.StartReviewAsync("thread-1", @"E:\Repo", mode, "model",
-                    AppServerReviewTarget.CreateUncommittedChanges(), false, "high");
+                    AppServerReviewTarget.CreateUncommittedChanges(), false, "high", additionalDirectories: Array.Empty<string>());
                 await CompleteReviewPreparationAsync(client, stream, mode, false, null);
 
                 var review = ReadLastWrittenMessage(await WaitForWrittenLineCountAsync(stream, 5));
                 Assert.That(review["method"], Is.EqualTo("review/start"));
                 Assert.That(modes.ContainsKey("thread-1"), Is.EqualTo(mode.HasValue));
-                Assert.That(toolContexts["thread-1"], Is.SameAs(toolContext));
                 if (mode.HasValue) Assert.That(modes["thread-1"], Is.EqualTo(mode.Value));
                 if (mode == ApprovalMode.Custom)
                 {
                     var events = new List<AppServerEventArgs>();
                     client.EventReceived += (sender, item) => events.Add(item);
-                    FormTestDriver.Invoke(client, "HandleCommandApprovalRequest", "review-approval", "review-approval", new Dictionary<string, object>
+                    DynamicRequests(client).HandleCommandApprovalRequest("review-approval", "review-approval", new Dictionary<string, object>
                         {
                             { "threadId", "thread-1" }, { "turnId", "review-turn" },
                             { "itemId", "item-1" }, { "command", "git add README.md" }, { "cwd", @"E:\Repo" }
@@ -94,7 +89,7 @@ namespace MyCodex.Application.Tests
                 var modes = FormTestDriver.Field<Dictionary<string, ApprovalMode>>(client, "_threadApprovalModes");
                 modes["thread-1"] = ApprovalMode.Custom;
                 var operation = client.StartReviewAsync("thread-1", @"E:\Repo", ApprovalMode.Custom, "model",
-                    AppServerReviewTarget.CreateUncommittedChanges(), false, "high");
+                    AppServerReviewTarget.CreateUncommittedChanges(), false, "high", additionalDirectories: Array.Empty<string>());
                 await CompleteReviewPreparationAsync(client, stream, ApprovalMode.Custom, !cancel,
                     cancel ? (Action)cancellation.Cancel : null);
                 if (cancel) Assert.CatchAsync<OperationCanceledException>(async () => await operation);
@@ -127,14 +122,12 @@ namespace MyCodex.Application.Tests
                 FormTestDriver.SetField(client, "_inputWriter", writer);
                 var modes = FormTestDriver.Field<Dictionary<string, ApprovalMode>>(client, "_threadApprovalModes");
                 modes["source"] = ApprovalMode.ReadOnly;
-                var contexts = FormTestDriver.Field<Dictionary<string, InternalToolExecutionContext>>(client, "_internalToolContexts");
-                var sourceContext = new InternalToolExecutionContext { WorkspacePath = @"E:\Repo" };
-                contexts["source"] = sourceContext;
                 var operation = client.StartReviewAsync("source", @"E:\Repo", mode, "model",
-                    AppServerReviewTarget.CreateCustom("Check errors"), true, "high");
+                    AppServerReviewTarget.CreateCustom("Check errors"), true, "high", additionalDirectories: new[] { @"D:\Shared" });
                 var start = ReadLastWrittenMessage(await WaitForWrittenLineCountAsync(stream, 1));
                 Assert.That(start["method"], Is.EqualTo("thread/start"));
-                var startParameters = AppServerJsonValue.GetDictionary(start, "params");
+                var startParameters = AppServerJsonValueReader.GetDictionary(start, "params");
+                Assert.That(startParameters["runtimeWorkspaceRoots"], Is.EqualTo(new[] { @"E:\Repo", @"D:\Shared" }));
                 Assert.That(startParameters.ContainsKey("approvalsReviewer"), Is.EqualTo(mode.HasValue));
                 if (mode.HasValue) Assert.That(startParameters["approvalsReviewer"], Is.EqualTo("user"));
                 CompleteRequest(client, Convert.ToString(start["id"], CultureInfo.InvariantCulture),
@@ -150,13 +143,11 @@ namespace MyCodex.Application.Tests
                 Assert.That(review["method"], Is.EqualTo("review/start"));
                 Assert.That(((IDictionary<string, object>)review["params"])["threadId"], Is.EqualTo("new-review"));
                 Assert.That(modes["source"], Is.EqualTo(ApprovalMode.ReadOnly));
-                Assert.That(contexts["source"], Is.SameAs(sourceContext));
-                Assert.That(contexts["new-review"], Is.SameAs(sourceContext));
                 Assert.That(modes.ContainsKey("new-review"), Is.EqualTo(mode.HasValue));
                 if (mode.HasValue) Assert.That(modes["new-review"], Is.EqualTo(mode));
                 if (mode == ApprovalMode.Custom)
                 {
-                    FormTestDriver.Invoke(client, "HandleCommandApprovalRequest", "new-approval", "new-approval", new Dictionary<string, object>
+                    DynamicRequests(client).HandleCommandApprovalRequest("new-approval", "new-approval", new Dictionary<string, object>
                         {
                             { "threadId", "new-review" }, { "turnId", "review-turn" },
                             { "itemId", "item-1" }, { "command", "git add README.md" }, { "cwd", @"E:\Repo" }
@@ -199,7 +190,8 @@ namespace MyCodex.Application.Tests
             await CompleteResumeProviderReadAsync(client, stream, 3);
             var resume = ReadLastWrittenMessage(await WaitForWrittenLineCountAsync(stream, 4));
             Assert.That(resume["method"], Is.EqualTo("thread/resume"));
-            var resumeParameters = AppServerJsonValue.GetDictionary(resume, "params");
+            var resumeParameters = AppServerJsonValueReader.GetDictionary(resume, "params");
+            Assert.That(resumeParameters["runtimeWorkspaceRoots"], Is.EqualTo(new[] { @"E:\Repo" }));
             Assert.That(resumeParameters["modelProvider"], Is.EqualTo("current-provider"));
             Assert.That(resumeParameters.ContainsKey("approvalsReviewer"), Is.EqualTo(mode.HasValue));
             if (mode.HasValue) Assert.That(resumeParameters["approvalsReviewer"], Is.EqualTo("user"));

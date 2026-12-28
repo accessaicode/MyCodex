@@ -32,6 +32,9 @@ namespace MyCodex.Application.DTOs
 
         public string AgentRole { get; set; }
 
+        /// <summary>The server's own answer to whether a loaded thread takes direct turn input; null when it does not say.</summary>
+        public bool? CanAcceptDirectInput { get; set; }
+
         public DateTime CreatedAt { get; set; }
 
         public DateTime UpdatedAt { get; set; }

@@ -110,7 +110,7 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             if (args == null || args.Length != 1 || args[0] != "--resume-authentication-hosts") return false;
             try
             {
-                using (var reservation = TargetInstanceCoordinator.TryReserveSharedUpdate())
+                using (var reservation = TargetInstanceCoordinator.ReserveSharedUpdate())
                     exitCode = reservation == null ? 1 : ResumeAsync().GetAwaiter().GetResult();
             }
             catch { exitCode = 1; }

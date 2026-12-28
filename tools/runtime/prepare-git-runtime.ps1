@@ -33,7 +33,7 @@ if (($repoRoot + '\').StartsWith($destination + '\', [StringComparison]::Ordinal
     ($destination + '\').StartsWith($cacheRoot + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe Git runtime destination.' }
 Assert-UnlinkedPath $cacheRoot
 [IO.Directory]::CreateDirectory($cacheRoot) | Out-Null
-$version = $pin.version -replace '\.windows\.\d+$', ''
+$version = $pin.version -replace '\.windows\.1$', '' -replace '\.windows\.', '.'
 $name = "MinGit-$version-64-bit.zip"
 $archivePath = Join-Path $cacheRoot $name
 Assert-UnlinkedPath $archivePath

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using MyCodex.Application.DTOs;
@@ -15,7 +16,6 @@ namespace MyCodex.Infrastructure.AppServer
     {
         internal static bool TryResolveLocalCodexHomePathForThreadScan(
             AppServerHostPlatform hostPlatform,
-            AppConfigSnapshot appConfig,
             out string codexHomePath)
         {
             codexHomePath = null;
@@ -34,13 +34,12 @@ namespace MyCodex.Infrastructure.AppServer
         }
 
         internal static IReadOnlyList<string> ResolveLocalCodexHomePathsForThreadScan(
-            AppServerHostPlatform hostPlatform,
-            AppConfigSnapshot appConfig)
+            AppServerHostPlatform hostPlatform)
         {
             var paths = new List<string>();
 
             string sharedCodexHomePath;
-            if (TryResolveLocalCodexHomePathForThreadScan(hostPlatform, appConfig, out sharedCodexHomePath))
+            if (TryResolveLocalCodexHomePathForThreadScan(hostPlatform, out sharedCodexHomePath))
             {
                 AddDistinctPath(paths, sharedCodexHomePath);
             }
@@ -77,8 +76,14 @@ namespace MyCodex.Infrastructure.AppServer
 
             var sessionIndexEntries = LoadLocalSessionIndexEntries(codexHomePath);
             var emittedCount = 0;
-            var sessionPaths = new List<string>(Directory.EnumerateFiles(sessionsRoot, "*.jsonl", SearchOption.AllDirectories));
-            sessionPaths.Sort(CompareSessionFileNewestFirst);
+            // Read each modification time once: a comparer that re-reads a file being written can
+            // return inconsistent results and make the sort throw.
+            var sessionPaths = Directory.EnumerateFiles(sessionsRoot, "*.jsonl", SearchOption.AllDirectories)
+                .Select(path => new KeyValuePair<string, DateTime>(path, File.GetLastWriteTimeUtc(path)))
+                .OrderByDescending(entry => entry.Value)
+                .ThenBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(entry => entry.Key)
+                .ToList();
             foreach (var sessionPath in sessionPaths)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -118,17 +123,6 @@ namespace MyCodex.Infrastructure.AppServer
                     yield break;
                 }
             }
-        }
-
-        private static int CompareSessionFileNewestFirst(string leftPath, string rightPath)
-        {
-            var updatedComparison = File.GetLastWriteTimeUtc(rightPath).CompareTo(File.GetLastWriteTimeUtc(leftPath));
-            if (updatedComparison != 0)
-            {
-                return updatedComparison;
-            }
-
-            return string.Compare(leftPath, rightPath, StringComparison.OrdinalIgnoreCase);
         }
 
         internal static string NormalizeLocalThreadWorkingDirectory(string path)
@@ -261,36 +255,36 @@ namespace MyCodex.Infrastructure.AppServer
             try
             {
                 var envelope = AppServerJsonValue.DeserializeDictionary(firstLine);
-                if (!string.Equals(AppServerJsonValue.GetString(envelope, "type"), "session_meta", StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(AppServerJsonValueReader.GetString(envelope, "type"), "session_meta", StringComparison.OrdinalIgnoreCase))
                 {
                     return null;
                 }
 
-                var payload = AppServerJsonValue.GetDictionary(envelope, "payload");
-                var threadId = AppServerJsonValue.GetString(payload, "id");
+                var payload = AppServerJsonValueReader.GetDictionary(envelope, "payload");
+                var threadId = AppServerJsonValueReader.GetString(payload, "id");
                 if (string.IsNullOrWhiteSpace(threadId))
                 {
                     return null;
                 }
 
-                var createdAt = ParseIsoDateTime(AppServerJsonValue.GetString(payload, "timestamp"));
-                var threadSource = AppServerJsonValue.GetString(payload, "thread_source");
+                var createdAt = ParseIsoDateTime(AppServerJsonValueReader.GetString(payload, "timestamp"));
+                var threadSource = AppServerJsonValueReader.GetString(payload, "thread_source");
                 var source = threadSource;
                 if (string.IsNullOrWhiteSpace(source))
                 {
                     source = GetScalarString(payload, "source");
                     if (string.IsNullOrWhiteSpace(source))
                     {
-                        source = AppServerJsonValue.GetString(payload, "originator");
+                        source = AppServerJsonValueReader.GetString(payload, "originator");
                     }
                 }
 
-                var threadSpawn = AppServerJsonValue.GetDictionary(
-                    AppServerJsonValue.GetDictionary(
-                        AppServerJsonValue.GetDictionary(payload, "source"),
+                var threadSpawn = AppServerJsonValueReader.GetDictionary(
+                    AppServerJsonValueReader.GetDictionary(
+                        AppServerJsonValueReader.GetDictionary(payload, "source"),
                         "subagent"),
                     "thread_spawn");
-                var parentThreadId = AppServerJsonValue.GetString(threadSpawn, "parent_thread_id");
+                var parentThreadId = AppServerJsonValueReader.GetString(threadSpawn, "parent_thread_id");
                 var subagentDepth = AppServerJsonValueReader.GetNullableInt(threadSpawn, "depth");
                 if (string.IsNullOrWhiteSpace(threadSource) && !string.IsNullOrWhiteSpace(parentThreadId))
                 {
@@ -302,13 +296,13 @@ namespace MyCodex.Infrastructure.AppServer
                     ThreadId = threadId,
                     Title = title,
                     Preview = string.Empty,
-                    WorkingDirectory = NormalizeLocalThreadWorkingDirectory(AppServerJsonValue.GetString(payload, "cwd")),
+                    WorkingDirectory = NormalizeLocalThreadWorkingDirectory(AppServerJsonValueReader.GetString(payload, "cwd")),
                     Source = source,
                     ThreadSource = threadSource,
                     ParentThreadId = parentThreadId,
                     SubagentDepth = subagentDepth,
-                    AgentNickname = AppServerJsonValue.GetString(payload, "agent_nickname"),
-                    AgentRole = AppServerJsonValue.GetString(payload, "agent_role"),
+                    AgentNickname = AppServerJsonValueReader.GetString(payload, "agent_nickname"),
+                    AgentRole = AppServerJsonValueReader.GetString(payload, "agent_role"),
                     CreatedAt = createdAt,
                     UpdatedAt = updatedAt,
                     SessionPath = sessionPath
@@ -348,13 +342,13 @@ namespace MyCodex.Infrastructure.AppServer
                 }
 
                 var envelope = AppServerJsonValue.DeserializeDictionary(firstLine);
-                if (!string.Equals(AppServerJsonValue.GetString(envelope, "type"), "session_meta", StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(AppServerJsonValueReader.GetString(envelope, "type"), "session_meta", StringComparison.OrdinalIgnoreCase))
                 {
                     return null;
                 }
 
-                var payload = AppServerJsonValue.GetDictionary(envelope, "payload");
-                var threadId = AppServerJsonValue.GetString(payload, "id");
+                var payload = AppServerJsonValueReader.GetDictionary(envelope, "payload");
+                var threadId = AppServerJsonValueReader.GetString(payload, "id");
                 if (string.IsNullOrWhiteSpace(threadId))
                 {
                     return null;
@@ -364,27 +358,27 @@ namespace MyCodex.Infrastructure.AppServer
                 sessionIndexEntries.TryGetValue(threadId, out sessionIndexEntry);
 
                 var fileInfo = new FileInfo(sessionPath);
-                var createdAt = ParseIsoDateTime(AppServerJsonValue.GetString(payload, "timestamp"));
+                var createdAt = ParseIsoDateTime(AppServerJsonValueReader.GetString(payload, "timestamp"));
                 var updatedAt = sessionIndexEntry != null && sessionIndexEntry.UpdatedAt != default(DateTime)
                     ? sessionIndexEntry.UpdatedAt
                     : fileInfo.LastWriteTime;
                 var title = sessionIndexEntry != null ? sessionIndexEntry.Title : null;
-                var threadSource = AppServerJsonValue.GetString(payload, "thread_source");
+                var threadSource = AppServerJsonValueReader.GetString(payload, "thread_source");
                 var source = threadSource;
                 if (string.IsNullOrWhiteSpace(source))
                 {
                     source = GetScalarString(payload, "source");
                     if (string.IsNullOrWhiteSpace(source))
                     {
-                        source = AppServerJsonValue.GetString(payload, "originator");
+                        source = AppServerJsonValueReader.GetString(payload, "originator");
                     }
                 }
-                var threadSpawn = AppServerJsonValue.GetDictionary(
-                    AppServerJsonValue.GetDictionary(
-                        AppServerJsonValue.GetDictionary(payload, "source"),
+                var threadSpawn = AppServerJsonValueReader.GetDictionary(
+                    AppServerJsonValueReader.GetDictionary(
+                        AppServerJsonValueReader.GetDictionary(payload, "source"),
                         "subagent"),
                     "thread_spawn");
-                var parentThreadId = AppServerJsonValue.GetString(threadSpawn, "parent_thread_id");
+                var parentThreadId = AppServerJsonValueReader.GetString(threadSpawn, "parent_thread_id");
                 var subagentDepth = AppServerJsonValueReader.GetNullableInt(threadSpawn, "depth");
                 if (string.IsNullOrWhiteSpace(threadSource) && !string.IsNullOrWhiteSpace(parentThreadId))
                 {
@@ -396,13 +390,13 @@ namespace MyCodex.Infrastructure.AppServer
                     ThreadId = threadId,
                     Title = title,
                     Preview = string.Empty,
-                    WorkingDirectory = NormalizeLocalThreadWorkingDirectory(AppServerJsonValue.GetString(payload, "cwd")),
+                    WorkingDirectory = NormalizeLocalThreadWorkingDirectory(AppServerJsonValueReader.GetString(payload, "cwd")),
                     Source = source,
                     ThreadSource = threadSource,
                     ParentThreadId = parentThreadId,
                     SubagentDepth = subagentDepth,
-                    AgentNickname = AppServerJsonValue.GetString(payload, "agent_nickname"),
-                    AgentRole = AppServerJsonValue.GetString(payload, "agent_role"),
+                    AgentNickname = AppServerJsonValueReader.GetString(payload, "agent_nickname"),
+                    AgentRole = AppServerJsonValueReader.GetString(payload, "agent_role"),
                     CreatedAt = createdAt == default(DateTime) ? fileInfo.CreationTime : createdAt,
                     UpdatedAt = updatedAt,
                     SessionPath = sessionPath
@@ -440,14 +434,14 @@ namespace MyCodex.Infrastructure.AppServer
                     continue;
                 }
 
-                var threadId = AppServerJsonValue.GetString(entry, "id");
+                var threadId = AppServerJsonValueReader.GetString(entry, "id");
                 if (string.IsNullOrWhiteSpace(threadId))
                 {
                     continue;
                 }
 
-                var updatedAt = ParseIsoDateTime(AppServerJsonValue.GetString(entry, "updated_at"));
-                var title = AppServerJsonValue.GetString(entry, "thread_name");
+                var updatedAt = ParseIsoDateTime(AppServerJsonValueReader.GetString(entry, "updated_at"));
+                var title = AppServerJsonValueReader.GetString(entry, "thread_name");
 
                 LocalSessionIndexEntry existingEntry;
                 if (!result.TryGetValue(threadId, out existingEntry))

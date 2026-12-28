@@ -48,6 +48,8 @@ class RuntimeWorkflowTests(unittest.TestCase):
                     raise urllib.error.HTTPError(url, 404, 'missing', None, None)
                 if published == 'corrupt':
                     return io.BytesIO(b'<html>')
+                if published == 'different_app':
+                    return io.BytesIO(b'{"app":{"version":"9.0.0"},"runtimes":[]}')
                 return io.BytesIO(manifest_path.read_bytes())
             if url.endswith('/latest'):
                 data = {'version': VERSION}
@@ -108,6 +110,9 @@ class RuntimeWorkflowTests(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, 'integrity'):
                             exec(compile(CODE, str(WORKFLOW), 'exec'), {})
                         self.assertEqual(json.loads(manifest_path.read_text()), manifest)
+                    elif published == 'different_app':
+                        with self.assertRaisesRegex(RuntimeError, 'App release changed'):
+                            exec(compile(CODE, str(WORKFLOW), 'exec'), {})
                     elif upload_failures >= 3 or check_error is not None:
                         with self.assertRaises(OSError):
                             exec(compile(CODE, str(WORKFLOW), 'exec'), {})
@@ -179,6 +184,10 @@ class RuntimeWorkflowTests(unittest.TestCase):
                 self.assertEqual(releases, ['updates-stable'])
                 self.assertEqual(uploads[0]['runtimes'][0]['version'], VERSION)
                 self.assertFalse([url for _, url in requests if url.endswith('.tgz')])
+
+    def test_runtime_updates_never_replace_a_different_published_app(self):
+        _, uploads, releases = self.run_workflow(published='different_app')
+        self.assertEqual((uploads, releases), ([], []))
 
     def test_interrupted_upload_is_retried_in_the_same_run(self):
         _, uploads, releases = self.run_workflow(upload_failures=1)

@@ -11,6 +11,7 @@ $productionRegistry = $false
 $failOfficialMetadata = $false
 $failMirror = $false
 $corruptMirror = $false
+$differentApp = $false
 $downloadRequests = [Collections.Generic.List[string]]::new()
 $archiveHash = $null
 $archiveIntegrity = $null
@@ -41,6 +42,11 @@ function Invoke-RestMethod {
         return [pscustomobject]@{ dist = [pscustomobject]@{
             tarball = "$packageBase/codex-$fixtureVersion-$suffix.tgz"; integrity = $integrity; shasum = ''
         } }
+    }
+    if ($Uri -like '*/updates-stable/attach_files/stable.json/download') {
+        $live = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+        if ($differentApp) { $live.app.version = '9.0.0' }
+        return $live
     }
     if ($Uri -like '*upload_url?*') {
         return [pscustomobject]@{ url = $Uri; headers = [pscustomobject]@{} }
@@ -99,7 +105,7 @@ function Invoke-GitCodeFileUpload {
     try { $archiveIntegrity = 'sha512-' + [Convert]::ToBase64String($sha512.ComputeHash([IO.File]::ReadAllBytes((Join-Path $fixtureRoot 'package.tgz')))) }
     finally { $sha512.Dispose() }
     $manifestPath = Join-Path $fixtureRoot 'updates\stable.json'
-    [IO.File]::WriteAllText($manifestPath, '{"schemaVersion":"1","channel":"stable","generatedAt":"old","app":{"version":"8.0.0"},"runtimes":[{"source":"Other","targetTriple":"unrelated","version":"keep"}]}')
+    [IO.File]::WriteAllText($manifestPath, '{"schemaVersion":"1","channel":"stable","generatedAt":"old","packageBaseUrl":"https://fixture/","app":{"version":"8.0.0","asset":{"url":"old.exe","fileName":"old.exe","sha256":"old","size":42}},"runtimes":[{"source":"Other","targetTriple":"unrelated","version":"keep"}]}')
     $prepare = Join-Path $fixtureRoot 'tools\runtime\prepare-bundled-codex-runtime.ps1'
     $publish = Join-Path $fixtureRoot 'tools\gitcode\Publish-GitCodeRuntime.ps1'
     $old = Join-Path $fixtureRoot 'runtime\codex\0.1.0'
@@ -151,6 +157,13 @@ function Invoke-GitCodeFileUpload {
     & $publish -Token 'fixture' -RegistryBaseUrl 'https://registry.fixture' -TargetTriple $triples -LocalManifestOnly
     Assert-True ($global:codexRuntimeFixture.Uploads.Count -eq 0) 'Local-only runtime publication uploaded the stable pointer.'
     Assert-True ($global:codexRuntimeFixture.SizeChecks -eq $triples.Count) 'Local-only runtime publication skipped package checks.'
+    $differentApp = $true
+    try {
+        & $publish -Token 'fixture' -RegistryBaseUrl 'https://registry.fixture'
+        throw 'Different app was replaced.'
+    } catch { Assert-True ($_.Exception.Message -like '*does not match the expected installer*') $_.Exception.Message }
+    Assert-True ($global:codexRuntimeFixture.Uploads.Count -eq 0) 'Runtime publisher overwrote a newer app.'
+    $differentApp = $false
 
     try {
         & $prepare -Version '../escape' -RegistryBaseUrl 'https://registry.fixture'
@@ -177,6 +190,10 @@ function Invoke-GitCodeFileUpload {
     # Production origins are still intercepted: no external network or real credentials.
     $productionRegistry = $true
     $failOfficialMetadata = $true
+    try {
+        & $prepare -RequireOfficialMetadata
+        throw 'Accepted fallback metadata when signing.'
+    } catch { Assert-True ($_.Exception.Message -like '*Injected official metadata failure*') $_.Exception.Message }
     $archiveDirectory = Join-Path $fixtureRoot 'verified'
     $downloadRequests.Clear()
     $prepared = & $prepare -ArchiveDirectory $archiveDirectory

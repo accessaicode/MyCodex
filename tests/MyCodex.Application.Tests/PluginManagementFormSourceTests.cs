@@ -779,12 +779,6 @@ namespace MyCodex.Application.Tests
                 .Invoke(null, new object[] { plugin });
         }
 
-        private static bool InvokeIsPluginCacheInUseError(Exception exception)
-        {
-            return (bool)GetPrivateStaticMethod("IsPluginCacheInUseError")
-                .Invoke(null, new object[] { exception });
-        }
-
         private static MethodInfo GetPrivateStaticMethod(string methodName)
         {
             var method = typeof(PluginManagementForm).GetMethod(

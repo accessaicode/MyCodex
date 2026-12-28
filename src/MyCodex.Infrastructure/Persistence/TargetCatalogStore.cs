@@ -75,6 +75,46 @@ namespace MyCodex.Infrastructure.Persistence
             });
         }
 
+        public bool IsRemoteControlAllowed(string id)
+        {
+            return WithLock(() => ReadRemotePreference(Find(ReadCatalog(), id), CreatePaths(id)));
+        }
+
+        private bool ReadRemotePreference(TargetProfileSnapshot target, AppConfigService paths)
+        {
+            if (target.AllowRemoteControl.HasValue) return target.AllowRemoteControl.Value;
+            // The old switch wrote an empty marker on explicit opt-out. RemoteEnabled was false even on untouched targets.
+            var marker = Path.Combine(paths.GetConfigDirectory(), "cloud-v2-remote-account");
+            RejectReparsePath(marker);
+            return !File.Exists(marker) || new FileInfo(marker).Length > 0;
+        }
+
+        public (bool Complete, List<(string Id, string HostId, string Name, bool Enabled)> Targets) ReadRemoteDirectory()
+        {
+            return WithLock(() =>
+            {
+                var entries = new List<(string Id, string HostId, string Name, bool Enabled)>();
+                bool complete = true;
+                foreach (var target in ReadCatalog().Targets)
+                {
+                    try
+                    {
+                        var paths = CreatePaths(target.Id);
+                        var identity = ReadRemoteIdentity(paths);
+                        TargetRuntimeSettingsPlanner.ValidateName(target.Name);
+                        var allow = ReadRemotePreference(target, paths);
+                        entries.Add((target.Id, identity.HostId, target.Name, allow));
+                    }
+                    catch (Exception e)
+                    {
+                        complete = false;
+                        System.Diagnostics.Trace.TraceWarning("Target directory entry unavailable ({0}).", e.GetType().Name);
+                    }
+                }
+                return (complete, entries);
+            });
+        }
+
         public TargetRuntimeSettings LoadRuntimeSettings(string id)
         {
             return WithLock(() =>
@@ -82,7 +122,22 @@ namespace MyCodex.Infrastructure.Persistence
                 var target = Find(ReadCatalog(), id);
                 var paths = CreatePaths(target.Id);
                 ValidateTargetData(paths, target);
-                return _planner.Build(target, new JsonAppConfigStore(paths).Load());
+                var settings = _planner.Build(target, new JsonAppConfigStore(paths).Load());
+                settings.AllowRemoteControl = ReadRemotePreference(target, paths);
+                return settings;
+            });
+        }
+
+        public void SetRememberLastTarget(bool enabled, string currentTargetId)
+        {
+            WithLock(() =>
+            {
+                var catalog = ReadCatalog();
+                if (catalog.RememberLastTarget == enabled) return false;
+                catalog.LastOpenedTargetId = enabled ? Find(catalog, currentTargetId).Id : "windows";
+                catalog.RememberLastTarget = enabled;
+                WriteAtomic(_catalogPath, catalog);
+                return true;
             });
         }
 
@@ -92,6 +147,7 @@ namespace MyCodex.Infrastructure.Persistence
             {
                 var catalog = ReadCatalog();
                 Find(catalog, id);
+                if (!catalog.RememberLastTarget) return false;
                 catalog.LastOpenedTargetId = id;
                 WriteAtomic(_catalogPath, catalog);
                 return true;
@@ -110,7 +166,7 @@ namespace MyCodex.Infrastructure.Persistence
             });
         }
 
-        public TargetProfileSnapshot AddWsl(string name, WslAppServerConfigSnapshot wsl)
+        public TargetProfileSnapshot AddWsl(string name, WslAppServerConfigSnapshot wsl, bool allowRemoteControl = true)
         {
             TargetRuntimeSettingsPlanner.ValidateName(name);
             if (wsl == null) throw new ArgumentNullException(nameof(wsl));
@@ -126,7 +182,7 @@ namespace MyCodex.Infrastructure.Persistence
                 var target = new TargetProfileSnapshot
                 {
                     Id = TargetMigrationPlanner.GetTargetId("Wsl", scope), Kind = "Wsl", Name = name.Trim(),
-                    RuntimeScopeId = scope, WslDistributionName = distribution
+                    AllowRemoteControl = allowRemoteControl, RuntimeScopeId = scope, WslDistributionName = distribution
                 };
                 var settings = new TargetRuntimeSettings
                 {
@@ -136,7 +192,7 @@ namespace MyCodex.Infrastructure.Persistence
             });
         }
 
-        public TargetProfileSnapshot AddSsh(string name, RemoteMacSshConfigSnapshot ssh)
+        public TargetProfileSnapshot AddSsh(string name, RemoteMacSshConfigSnapshot ssh, bool allowRemoteControl = true)
         {
             TargetRuntimeSettingsPlanner.ValidateName(name);
             TargetRuntimeSettingsPlanner.ValidateSsh(ssh);
@@ -150,7 +206,7 @@ namespace MyCodex.Infrastructure.Persistence
                 var target = new TargetProfileSnapshot
                 {
                     Id = TargetMigrationPlanner.GetTargetId("Ssh", scope), Kind = "Ssh", Name = name.Trim(),
-                    RuntimeScopeId = scope, SshProfileId = profileId
+                    AllowRemoteControl = allowRemoteControl, RuntimeScopeId = scope, SshProfileId = profileId
                 };
                 return Add(catalog, target, new TargetRuntimeSettings
                 {
@@ -205,6 +261,7 @@ namespace MyCodex.Infrastructure.Persistence
                 identityStore.SaveTargetIdentity(identity);
                 _saveCheckpoint?.Invoke("identity");
                 target.Name = settings.Name.Trim();
+                target.AllowRemoteControl = settings.AllowRemoteControl ?? target.AllowRemoteControl;
                 attempted = 3;
                 WriteAtomic(_catalogPath, catalog);
                 _saveCheckpoint?.Invoke("catalog");
@@ -269,7 +326,7 @@ namespace MyCodex.Infrastructure.Persistence
                 });
                 ValidateTargetData(paths, target);
                 // Complete local data appears before its catalog entry. No remote home or runtime is touched.
-                Directory.Move(staging, destination);
+                PublishStagedDirectory(staging, destination, RejectReparsePath);
                 moved = true;
                 catalog.Targets.Add(target);
                 WriteAtomic(_catalogPath, catalog);
@@ -353,7 +410,12 @@ namespace MyCodex.Infrastructure.Persistence
             });
             Read<AppStateSnapshot>(paths.GetAppStateFilePath());
             Read<AutomationStateSnapshot>(paths.GetAutomationsFilePath());
-            Read<TargetRemoteIdentitySnapshot>(paths.GetRemoteServiceConfigFilePath(), identity =>
+            ReadRemoteIdentity(paths);
+        }
+
+        private TargetRemoteIdentitySnapshot ReadRemoteIdentity(AppConfigService paths)
+        {
+            return Read<TargetRemoteIdentitySnapshot>(paths.GetRemoteServiceConfigFilePath(), identity =>
             {
                 Guid hostId;
                 if (!Guid.TryParseExact(identity.HostId, "D", out hostId) || identity.HostId != hostId.ToString("D"))
@@ -408,6 +470,35 @@ namespace MyCodex.Infrastructure.Persistence
                 if (string.Equals(current, _sharedRoot, StringComparison.OrdinalIgnoreCase)) break;
                 current = Path.GetDirectoryName(current);
             }
+        }
+
+        internal static void PublishStagedDirectory(string staging, string destination,
+            Action<string> validatePath, Action<string> checkpoint = null)
+        {
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    Directory.Move(staging, destination);
+                    return;
+                }
+                catch (IOException error) when (attempt < 5 && IsDirectoryBusy(error) &&
+                    Directory.Exists(staging) && !Directory.Exists(destination) && !File.Exists(destination))
+                {
+                    // A reader of a newly written file can briefly block the whole directory rename on Windows.
+                    checkpoint?.Invoke("publish-retry");
+                    Thread.Sleep(10 << attempt);
+                    validatePath(Path.GetDirectoryName(staging));
+                    validatePath(staging);
+                    validatePath(destination);
+                }
+            }
+        }
+
+        private static bool IsDirectoryBusy(IOException error)
+        {
+            var code = error.HResult & 0xffff;
+            return code == 5 || code == 32 || code == 33; // Access denied, sharing violation, lock violation.
         }
 
         private void DeleteOwnedStaging(string staging)

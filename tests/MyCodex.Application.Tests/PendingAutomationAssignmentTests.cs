@@ -89,10 +89,11 @@ namespace MyCodex.Application.Tests
                 directory.Text = "/srv/chosen-project";
                 Assert.That(save.Enabled, Is.True);
                 Assert.That(tasks.View, Is.EqualTo(View.Details));
-                foreach (var control in new Control[] { tasks, target, directory, save, (Button)form.CancelButton })
+                foreach (var control in new Control[] { tasks, target, directory, save })
                     Assert.That(control.AccessibleName, Is.Not.Empty);
-                ((Button)form.CancelButton).PerformClick();
-                form.Close();
+                Assert.That(FormTestDriver.Single<Button>(form), Is.SameAs(save));
+                Assert.That(FormTestDriver.PreprocessPlainKey(directory, Keys.Escape), Is.EqualTo(PreProcessControlState.MessageProcessed));
+                Assert.That(form.IsDisposed, Is.True);
             }
             AssertFilesUnchanged(before);
             Assert.That(_catalog.ListPendingAutomations().Count, Is.EqualTo(2));

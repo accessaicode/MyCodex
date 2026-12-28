@@ -19,7 +19,7 @@ namespace MyCodex.WinForms.Forms
     {
         private async void OnTargetReloadMenuItemClick(object sender, EventArgs e)
         {
-            if (!IsCurrentExecutionTargetWindows())
+            if (_activeDeletion != null || !IsCurrentExecutionTargetWindows())
             {
                 return;
             }
@@ -53,7 +53,6 @@ namespace MyCodex.WinForms.Forms
 
             _connectionStatus = GetConnectionStatusConnectedText();
             _ = CaptureGlobalAuthenticationAfterConnectAsync();
-            await EnsureMyCodexOfficialMarketplaceRegisteredAsync();
             await RestoreBrowserControlAsync();
             if (!await WaitForTargetExitDecisionAsync()) return;
             await RefreshAuthenticationStateAsync(false);
@@ -90,7 +89,7 @@ namespace MyCodex.WinForms.Forms
                     var startupWorkspacePath = GetStartupWorkspacePath();
                     if (!string.IsNullOrWhiteSpace(startupWorkspacePath))
                     {
-                        await LoadWorkspaceAsync(startupWorkspacePath, false, true);
+                        await LoadWorkspaceAsync(startupWorkspacePath, false, true, reuseStartupScan: true);
                         if (!await WaitForTargetExitDecisionAsync()) return;
                     }
                 }
@@ -159,22 +158,26 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
-        private async Task<bool> TryRecoverAppServerConnectionAsync(string initialStatus, string failureStatus, bool announceSuccess)
+        private async Task<bool> TryRecoverAppServerConnectionAsync(
+            string initialStatus, string failureStatus, bool announceSuccess, bool promptForLogin = true)
         {
-            if (_isRecoveringAppServerConnection)
+            // A provider switch reconnects by itself; a second recovery would cancel the model read that decides its result.
+            if (_appServerRecovery != null || RuntimeOperationGate.Shared.HasTransition)
             {
                 SetStatus(UiLocalization.Text("MainForm.Status.ReconnectingAppServer", "Reconnecting to App Server..."));
                 return false;
             }
 
-            _isRecoveringAppServerConnection = true;
-            _connectionStatus = GetConnectionStatusReconnectingText();
-            RefreshHeader();
-            RefreshInputState();
-            SetStatus(initialStatus);
-
+            _marketplaceBootstrap?.Cancel();
+            var recovery = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _appServerRecovery = recovery.Task;
+            var succeeded = false;
             try
             {
+                _connectionStatus = GetConnectionStatusReconnectingText();
+                RefreshHeader();
+                RefreshInputState();
+                SetStatus(initialStatus);
                 if (!await EnsureAppServerConnectedAsync())
                 {
                     _connectionStatus = GetConnectionStatusDisconnectedText();
@@ -185,10 +188,16 @@ namespace MyCodex.WinForms.Forms
                 }
 
                 _connectionStatus = GetConnectionStatusConnectedText();
+                if (_targetReconnectPending)
+                {
+                    await ReloadLocalStateForCurrentRuntimeProfileAsync(true);
+                    if (!await WaitForTargetExitDecisionAsync()) return false;
+                    _targetReconnectPending = false;
+                }
                 _ = CaptureGlobalAuthenticationAfterConnectAsync();
                 await RestoreAppServerFileWindowWatchesAsync();
                 if (!await WaitForTargetExitDecisionAsync()) return false;
-                await RefreshAuthenticationStateAsync(false);
+                await RefreshAuthenticationStateAsync(false, promptForLogin: promptForLogin);
                 if (!await WaitForTargetExitDecisionAsync()) return false;
                 await LoadAvailableModelsAsync(false);
                 if (!await WaitForTargetExitDecisionAsync()) return false;
@@ -207,6 +216,7 @@ namespace MyCodex.WinForms.Forms
                 }
 
                 SetStatus(UiLocalization.Text("MainForm.Status.ReconnectedToAppServer", "Reconnected to App Server"));
+                succeeded = true;
                 return true;
             }
             catch (Exception ex)
@@ -221,11 +231,12 @@ namespace MyCodex.WinForms.Forms
             }
             finally
             {
-                _isRecoveringAppServerConnection = false;
+                _appServerRecovery = null;
+                recovery.TrySetResult(succeeded);
             }
         }
 
-        private async Task<bool> EnsureAppServerAvailableForActionAsync(string actionName)
+        private async Task<bool> EnsureAppServerAvailableForActionAsync(string actionName, bool promptForLogin = true)
         {
             if (IsTargetExitPreparing || _isExitRequested) return false;
             if (!await EnsurePendingBundledRuntimeUpdateAsync()) return false;
@@ -262,7 +273,7 @@ namespace MyCodex.WinForms.Forms
                 string.Format(
                     UiLocalization.Text("MainForm.Status.ActionFailedDisconnected.Template", "{0} failed because App Server is not connected"),
                     actionName),
-                false);
+                false, promptForLogin);
             return recovered && !IsTargetExitPreparing && !_isExitRequested;
         }
 
@@ -277,7 +288,7 @@ namespace MyCodex.WinForms.Forms
                 !CodexRuntimeSources.IsRemoteUnixSsh(_appConfigSnapshot.CodexRuntimeSource);
         }
 
-        private async Task RefreshAuthenticationStateAsync(bool refreshToken, bool ensureConnection = true)
+        private async Task RefreshAuthenticationStateAsync(bool refreshToken, bool ensureConnection = true, bool promptForLogin = true)
         {
             if (!await WaitForTargetExitDecisionAsync()) return;
             if (_isRefreshingAuthenticationState)
@@ -300,7 +311,7 @@ namespace MyCodex.WinForms.Forms
                 var authenticationState = await _appServerClient.GetAuthenticationStateAsync(refreshToken);
                 if (!await WaitForTargetExitDecisionAsync()) return;
                 _authenticationState = authenticationState;
-                ShowAuthenticationBootstrapIfRequired();
+                if (promptForLogin) ShowAuthenticationBootstrapIfRequired();
             }
             catch (Exception ex)
             {

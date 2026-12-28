@@ -12,7 +12,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class PendingAutomationAssignmentForm : Form
+    internal sealed class PendingAutomationAssignmentForm : DismissibleDialog
     {
         private readonly TargetCatalogStore _catalog;
         private readonly ListView _tasks;
@@ -63,14 +63,6 @@ namespace MyCodex.WinForms.Forms
                 AutoSize = true, TabIndex = 0
             };
             UiTheme.ApplyDialogButton(_save, UiGlyph.Ok);
-            var close = new Button
-            {
-                Text = UiLocalization.Text("Dialog.Button.Close", "Close(&C)"),
-                AccessibleName = UiLocalization.Text("Dialog.Accessible.Close", "Close"), AutoSize = true,
-                TabIndex = 1, DialogResult = DialogResult.Cancel
-            };
-            UiTheme.ApplyDialogButton(close, UiGlyph.Cancel);
-            CancelButton = close;
             _status = new Label
             {
                 Dock = DockStyle.Fill, AutoSize = true, TabStop = false,
@@ -94,7 +86,6 @@ namespace MyCodex.WinForms.Forms
             layout.Controls.Add(_workspace, 1, 2);
             var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, TabStop = false, TabIndex = 5 };
             actions.Controls.Add(_save);
-            actions.Controls.Add(close);
             layout.Controls.Add(actions, 0, 3);
             layout.SetColumnSpan(actions, 2);
             layout.Controls.Add(_status, 0, 4);

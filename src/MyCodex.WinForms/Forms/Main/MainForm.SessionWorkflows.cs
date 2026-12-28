@@ -48,7 +48,7 @@ namespace MyCodex.WinForms.Forms
 
             var forkIndex = GetNextForkIndex(sourceSession);
             var defaultForkTitle = BuildUniqueSessionTitle(
-                SessionTitleStrategy.BuildForkTitle(sourceSession.Title, forkIndex),
+                SessionTitleStrategy.BuildForkTitle(sourceSession.Title),
                 true,
                 false);
             using (var form = new ForkSessionForm(defaultForkTitle, forkIndex, forkTipText))
@@ -213,8 +213,7 @@ namespace MyCodex.WinForms.Forms
                 await _sessionThreadOperationWorkflow.SubmitCompactionAsync(
                     session,
                     workspace,
-                    GetEffectiveApprovalMode(session),
-                    GetEffectiveModelId(session));
+                    GetEffectiveApprovalMode(session));
             }
             catch (Exception ex)
             {
@@ -271,7 +270,6 @@ namespace MyCodex.WinForms.Forms
             return SessionHistoryAnchorPlanner.TryGetForkTrimTurns(
                 _currentSession,
                 item,
-                ChatHistoryItemFactory.IsUserSender,
                 out trimTurnsAfterAnchor);
         }
 

@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Interfaces;
-using MyCodex.Application.InternalTools;
 using MyCodex.Application.Services;
 using MyCodex.Infrastructure.Codex;
 using MyCodex.Infrastructure.Markets;
@@ -21,7 +20,7 @@ using MyCodex.Shared.Localization;
 
 namespace MyCodex.Infrastructure.AppServer
 {
-    public partial class AppServerClient : IAppServerClient, IAppServerLocalThreadCatalogClient, IAppServerSubAgentClient, IDisposable
+    public partial class AppServerClient : IAppServerClient, IAppServerLocalMarketplaceClient, IAppServerLocalThreadCatalogClient, IAppServerSubAgentClient, IDisposable
     {
         private const int DefaultRequestTimeoutMs = 60000;
         private const int LongRunningRequestTimeoutMs = 300000;
@@ -48,9 +47,6 @@ namespace MyCodex.Infrastructure.AppServer
         private readonly Dictionary<string, ApprovalMode> _threadApprovalModes = new Dictionary<string, ApprovalMode>(StringComparer.Ordinal);
         // The last turn that ended on each thread; a late turn/start reply must not mark it active again.
         private readonly Dictionary<string, string> _endedTurnIds = new Dictionary<string, string>(StringComparer.Ordinal);
-        private IInternalToolRegistry _internalToolRegistry = new InternalToolRegistry(null);
-        private readonly Dictionary<string, InternalToolExecutionContext> _internalToolContexts =
-            new Dictionary<string, InternalToolExecutionContext>(StringComparer.OrdinalIgnoreCase);
         private readonly AppServerPendingRequestRegistry _pendingRequestRegistry = new AppServerPendingRequestRegistry();
         private readonly CodexRuntimeManager _runtimeManager;
         private readonly IAppConfigStore _appConfigStore;
@@ -77,26 +73,22 @@ namespace MyCodex.Infrastructure.AppServer
 
         public AppServerClient(
             CodexRuntimeManager runtimeManager,
-            IAppConfigStore appConfigStore,
-            IInternalToolRegistry internalToolRegistry = null)
+            IAppConfigStore appConfigStore)
             : this(
                 runtimeManager,
                 appConfigStore,
-                new WslNetworkReadinessProbe(),
-                internalToolRegistry)
+                new WslNetworkReadinessProbe())
         {
         }
 
         internal AppServerClient(
             CodexRuntimeManager runtimeManager,
             IAppConfigStore appConfigStore,
-            IWslNetworkReadinessProbe wslNetworkReadinessProbe,
-            IInternalToolRegistry internalToolRegistry = null)
+            IWslNetworkReadinessProbe wslNetworkReadinessProbe)
         {
             _runtimeManager = runtimeManager ?? throw new ArgumentNullException(nameof(runtimeManager));
             _appConfigStore = appConfigStore ?? throw new ArgumentNullException(nameof(appConfigStore));
             _wslNetworkReadinessProbe = wslNetworkReadinessProbe ?? throw new ArgumentNullException(nameof(wslNetworkReadinessProbe));
-            _internalToolRegistry = internalToolRegistry ?? new InternalToolRegistry(null);
             _runtimeStartupCoordinator = new AppServerRuntimeStartupCoordinator(
                 _wslNetworkReadinessProbe,
                 GetCurrentHostPlatform);
@@ -126,7 +118,7 @@ namespace MyCodex.Infrastructure.AppServer
                 SendRequestAsync,
                 MapRequiredClientPathToServer,
                 MapServerPathToClient,
-                EnsureThreadLoadedAsync,
+                (thread, path, mode) => EnsureThreadLoadedAsync(thread, path, mode),
                 EnsureWslNetworkReadyForConnectedActionAsync,
                 ResolveLocalCodexHomePathsForThreadScanAsync,
                 ListRuntimeThreadSummariesForThreadScanAsync,
@@ -137,9 +129,7 @@ namespace MyCodex.Infrastructure.AppServer
             _dynamicRequestCoordinator = new AppServerDynamicRequestCoordinator(
                 _syncRoot,
                 _pendingRequestRegistry,
-                () => _internalToolRegistry,
                 GetThreadApprovalMode,
-                GetInternalToolContext,
                 GetConnectionEpoch,
                 SendServerRequestResponseAsync,
                 SendErrorResponseAsync,
@@ -258,7 +248,7 @@ namespace MyCodex.Infrastructure.AppServer
             lock (_processStartGate)
             {
                 ThrowIfDisposed();
-                InitializeComputerUse(launchInfo);
+                InitializeBrowserUse(launchInfo);
             }
             Trace.TraceInformation(
                 "Connected to Codex App Server. HostPlatform={0}; Platform={1}; Agent={2}; RuntimeSource={3}; RuntimeVersion={4}; ProtocolProfile={5}; RuntimeProfile={6}; CodexHome={7}",
@@ -269,7 +259,7 @@ namespace MyCodex.Infrastructure.AppServer
                 ProtocolCapabilities.RuntimeVersion,
                 ProtocolCapabilities.ProtocolProfile,
                 BuildDiagnosticRuntimeProfileId(appConfig),
-                BuildDiagnosticCodexHomeText(appConfig));
+                BuildDiagnosticCodexHomeText());
 
             try
             {
@@ -334,7 +324,7 @@ namespace MyCodex.Infrastructure.AppServer
             ApprovalMode? approvalMode,
             string modelId,
             string reasoningEffort,
-            AppServerThreadToolContext toolContext = null)
+            string[] additionalDirectories = null)
         {
             EnsureConnected();
             var serverWorkspacePath = MapRequiredClientPathToServer(workspacePath, "workspace");
@@ -343,8 +333,8 @@ namespace MyCodex.Infrastructure.AppServer
                 serverWorkspacePath,
                 approvalMode,
                 modelId,
-                reasoningEffort,
-                toolContext);
+                reasoningEffort);
+            AppServerThreadStartParameterBuilder.ApplyRoots(parameters, additionalDirectories, MapRequiredClientPathToServer);
             var result = await SendRequestAsync("thread/start", parameters).ConfigureAwait(false);
 
             var thread = AppServerJsonValueReader.GetDictionary(result, "thread");
@@ -365,21 +355,6 @@ namespace MyCodex.Infrastructure.AppServer
                 {
                     _threadApprovalModes.Remove(threadId);
                 }
-
-                if (toolContext != null && toolContext.ExecutionContext != null)
-                {
-                    _internalToolContexts[threadId] = toolContext.ExecutionContext;
-                }
-                else
-                {
-                    _internalToolContexts.Remove(threadId);
-                }
-            }
-
-            var registeredToolsEvent = CreateInternalToolsRegisteredEvent(threadId, toolContext);
-            if (registeredToolsEvent != null)
-            {
-                OnEventReceived(registeredToolsEvent);
             }
 
             return threadId;
@@ -392,10 +367,11 @@ namespace MyCodex.Infrastructure.AppServer
             ApprovalMode? approvalMode,
             string modelId,
             string reasoningEffort,
-            AppServerCollaborationMode collaborationMode = null)
+            AppServerCollaborationMode collaborationMode,
+            string[] additionalDirectories)
         {
             EnsureConnected();
-            await EnsureThreadLoadedAsync(threadId, workspacePath, approvalMode).ConfigureAwait(false);
+            await EnsureThreadLoadedAsync(threadId, workspacePath, approvalMode, additionalDirectories).ConfigureAwait(false);
             await EnsureWslNetworkReadyForConnectedActionAsync("turn/start").ConfigureAwait(false);
             await RefreshSkillInventoryBeforeTurnStartAsync(workspacePath).ConfigureAwait(false);
 
@@ -412,15 +388,16 @@ namespace MyCodex.Infrastructure.AppServer
                 { "cwd", serverWorkspacePath },
                 { "input", serializedInputs.ToArray() }
             };
+            var roots = AppServerThreadStartParameterBuilder.ApplyRoots(parameters, additionalDirectories, MapRequiredClientPathToServer);
             if (approvalMode.HasValue)
             {
                 parameters["approvalPolicy"] = MapApprovalPolicy(approvalMode.Value);
                 parameters["approvalsReviewer"] = AppServerThreadStartParameterBuilder.MapApprovalsReviewer(approvalMode.Value);
-                parameters["sandboxPolicy"] = BuildSandboxPolicy(approvalMode.Value, workspacePath);
+                parameters["sandboxPolicy"] = AppServerThreadStartParameterBuilder.BuildSandboxPolicy(approvalMode.Value, roots);
             }
 
-            AddOptionalString(parameters, "model", modelId);
-            AddOptionalString(parameters, "effort", reasoningEffort);
+            AppServerJsonValue.AddOptionalString(parameters, "model", modelId);
+            AppServerJsonValue.AddOptionalString(parameters, "effort", reasoningEffort);
             AppServerCollaborationParameters.AddTo(parameters, collaborationMode);
 
             // Approval requests of this turn can arrive before its reply, so they must already see the new mode.
@@ -603,7 +580,7 @@ namespace MyCodex.Infrastructure.AppServer
                     BuildDiagnosticRuntimeProfileId(config),
                     GetCurrentHostPlatform(),
                     config == null ? string.Empty : config.CodexRuntimeSource,
-                    AbbreviateForLog(workspacePath, 500),
+                    AppServerEventDiagnostics.AbbreviateForLog(workspacePath, 500),
                     skillCount,
                     errorCount);
             }
@@ -615,8 +592,8 @@ namespace MyCodex.Infrastructure.AppServer
                     BuildDiagnosticRuntimeProfileId(config),
                     GetCurrentHostPlatform(),
                     config == null ? string.Empty : config.CodexRuntimeSource,
-                    AbbreviateForLog(workspacePath, 500),
-                    AbbreviateForLog(ex.Message, 1000));
+                    AppServerEventDiagnostics.AbbreviateForLog(workspacePath, 500),
+                    AppServerEventDiagnostics.AbbreviateForLog(ex.Message, 1000));
             }
             finally { Trace.TraceInformation("[SendTiming] Phase=skills; ElapsedMs={0}", watch.ElapsedMilliseconds); }
         }
@@ -740,7 +717,7 @@ namespace MyCodex.Infrastructure.AppServer
                     Trace.TraceWarning(
                         "Rate limits read failed transiently; retrying. Attempt={0}; Message={1}",
                         attempt,
-                        AbbreviateForLog(ex.Message, 1000));
+                        AppServerEventDiagnostics.AbbreviateForLog(ex.Message, 1000));
                     await EnsureWslNetworkReadyForConnectedActionAsync("account/rateLimits/read retry").ConfigureAwait(false);
                     await Task.Delay(attempt * 750).ConfigureAwait(false);
                 }
@@ -821,13 +798,14 @@ namespace MyCodex.Infrastructure.AppServer
                     outputReceived).ConfigureAwait(false);
             }
 
+            var serverWorkspacePath = MapRequiredClientPathToServer(workspacePath, "workspace");
             var parameters = new Dictionary<string, object>
             {
                 { "command", command },
-                { "cwd", MapRequiredClientPathToServer(workspacePath, "workspace") },
+                { "cwd", serverWorkspacePath },
                 { "processId", processId },
                 { "timeoutMs", timeoutMs },
-                { "sandboxPolicy", BuildSandboxPolicy(approvalMode, workspacePath) }
+                { "sandboxPolicy", AppServerThreadStartParameterBuilder.BuildSandboxPolicy(approvalMode, new[] { serverWorkspacePath }) }
             };
             if (streamLocalWindowsOutput)
             {
@@ -1199,6 +1177,11 @@ namespace MyCodex.Infrastructure.AppServer
             return await _operations.StartWindowsSandboxSetupAsync(mode, cwd).ConfigureAwait(false);
         }
 
+        public Task<bool> HasLocalMarketplaceAsync(string name, CancellationToken cancellationToken)
+        {
+            return _operations.HasLocalMarketplaceAsync(name, cancellationToken);
+        }
+
         public async Task<List<AppServerPluginSummary>> ListPluginsAsync()
         {
             return await _operations.ListPluginsAsync(CancellationToken.None).ConfigureAwait(false);
@@ -1342,34 +1325,13 @@ namespace MyCodex.Infrastructure.AppServer
             return _operations.GetGitDiffToRemoteAsync(workspacePath, cancellationToken);
         }
 
-        internal static Dictionary<string, object> BuildThreadListParameters(
-            bool archived,
-            string mappedWorkspacePath,
-            string cursor)
-        {
-            return AppServerThreadOperations.BuildThreadListParameters(archived, mappedWorkspacePath, cursor);
-        }
-
-        private Task TryEnrichLocalThreadSummariesWithConversationSummaryAsync(
-            List<AppServerThreadSummary> summaries,
-            ISet<string> appServerThreadIds,
-            CancellationToken cancellationToken)
-        {
-            return _threadOperations.TryEnrichLocalThreadSummariesWithConversationSummaryAsync(
-                summaries,
-                appServerThreadIds,
-                cancellationToken);
-        }
-
         private Task<IReadOnlyList<string>> ResolveLocalCodexHomePathsForThreadScanAsync()
         {
-            var config = _appConfigStore != null ? _appConfigStore.Load() : null;
             var hostPlatform = GetCurrentHostPlatform();
             var codexHomePaths = new List<string>();
             string officialCodexHomePath;
             if (!LocalSessionCatalog.TryResolveLocalCodexHomePathForThreadScan(
                 hostPlatform,
-                config,
                 out officialCodexHomePath))
             {
                 officialCodexHomePath = null;
@@ -1426,7 +1388,7 @@ namespace MyCodex.Infrastructure.AppServer
             return result;
         }
 
-        public async Task<List<AppServerThreadSummary>> ListLocalThreadSummariesForThreadScanAsync(int maxSummaries)
+        private async Task<List<AppServerThreadSummary>> ListLocalThreadSummariesForThreadScanAsync(int maxSummaries)
         {
             var threads = new List<AppServerThreadSummary>();
             var mergedThreadMap = new Dictionary<string, AppServerThreadSummary>(StringComparer.OrdinalIgnoreCase);
@@ -1467,6 +1429,9 @@ namespace MyCodex.Infrastructure.AppServer
             return await ReadThreadAsync(threadId, CancellationToken.None).ConfigureAwait(false);
         }
 
+        public Task<AppServerThreadDetails> ReadSubAgentForDeletionAsync(string threadId) =>
+            _threadOperations.ReadSubAgentForDeletionAsync(threadId);
+
         public Task<bool> ConfirmThreadMissingAsync(string threadId, string sessionPath)
         {
             return _threadOperations.ConfirmThreadMissingAsync(threadId, sessionPath, GetMetadataAsync);
@@ -1504,14 +1469,14 @@ namespace MyCodex.Infrastructure.AppServer
             return await _threadOperations.ForkThreadAsync(threadId, lastTurnId).ConfigureAwait(false);
         }
 
-        public Task<AppServerThreadSummary> ForkThreadAsync(string threadId, string lastTurnId, string workspacePath, ApprovalMode? approvalMode, string modelId, string reasoningEffort)
+        public Task<AppServerThreadSummary> ForkThreadAsync(string threadId, string lastTurnId, string workspacePath, ApprovalMode? approvalMode, string modelId, string reasoningEffort, string[] additionalDirectories = null)
         {
-            return _threadOperations.ForkThreadAsync(threadId, lastTurnId, workspacePath, approvalMode, modelId, reasoningEffort);
+            return _threadOperations.ForkThreadAsync(threadId, lastTurnId, workspacePath, approvalMode, modelId, reasoningEffort, additionalDirectories);
         }
 
-        public async Task CompactThreadAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId)
+        public async Task CompactThreadAsync(string threadId, string workspacePath, ApprovalMode? approvalMode)
         {
-            await _threadOperations.CompactThreadAsync(threadId, workspacePath, approvalMode, modelId).ConfigureAwait(false);
+            await _threadOperations.CompactThreadAsync(threadId, workspacePath, approvalMode).ConfigureAwait(false);
         }
 
         public Task<AppServerTurnSteerResult> TrySteerTurnAsync(
@@ -1595,7 +1560,7 @@ namespace MyCodex.Infrastructure.AppServer
                 { "expectedTurnId", expectedTurnId },
                 { "input", serializedInputs.ToArray() }
             };
-            AddOptionalString(parameters, "clientUserMessageId", clientUserMessageId);
+            AppServerJsonValue.AddOptionalString(parameters, "clientUserMessageId", clientUserMessageId);
 
             try
             {
@@ -1629,7 +1594,7 @@ namespace MyCodex.Infrastructure.AppServer
             }
         }
 
-        private async Task SubmitCompactThreadForAuthenticationGateAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId)
+        private async Task SubmitCompactThreadForAuthenticationGateAsync(string threadId, string workspacePath, ApprovalMode? approvalMode)
         {
             EnsureConnected();
 
@@ -1659,17 +1624,16 @@ namespace MyCodex.Infrastructure.AppServer
             }
         }
 
-        public Task<AppServerReviewStartResult> StartReviewAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, AppServerReviewTarget target, bool runDetached, string reasoningEffort = null, string reviewModelId = null)
+        public Task<AppServerReviewStartResult> StartReviewAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, AppServerReviewTarget target, bool runDetached, string reasoningEffort = null, string reviewModelId = null, string[] additionalDirectories = null)
         {
             return WithProviderRecoveryAsync(threadId, workspacePath, () => StartReviewCoreAsync(threadId,
-                workspacePath, approvalMode, modelId, target, runDetached, reasoningEffort, reviewModelId));
+                workspacePath, approvalMode, modelId, target, runDetached, reasoningEffort, reviewModelId, additionalDirectories));
         }
 
-        private async Task<AppServerReviewStartResult> StartReviewCoreAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, AppServerReviewTarget target, bool runDetached, string reasoningEffort, string reviewModelId)
+        private async Task<AppServerReviewStartResult> StartReviewCoreAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, AppServerReviewTarget target, bool runDetached, string reasoningEffort, string reviewModelId, string[] additionalDirectories)
         {
             EnsureConnected();
             var epoch = GetConnectionEpoch();
-            var toolContext = GetInternalToolContext(threadId);
             var operations = new AppServerReviewOperations((method, parameters, cancellationToken, timeout) =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -1680,10 +1644,9 @@ namespace MyCodex.Infrastructure.AppServer
                     {
                         var reviewThreadId = AppServerJsonValueReader.GetString((IDictionary<string, object>)parameters, "threadId");
                         // thread/closed clears host state during review preparation. Restore
-                        // it before review/start can emit an approval or an internal tool call.
+                        // it before review/start can emit an approval.
                         if (approvalMode.HasValue) _threadApprovalModes[reviewThreadId] = approvalMode.Value;
                         else _threadApprovalModes.Remove(reviewThreadId);
-                        if (toolContext != null) _internalToolContexts[reviewThreadId] = toolContext;
                     }
                 }
                 return SendRequestAsync(method, parameters, cancellationToken, timeout);
@@ -1693,7 +1656,7 @@ namespace MyCodex.Infrastructure.AppServer
                 var result = await operations.StartAsync(threadId,
                     MapRequiredClientPathToServer(workspacePath, "workspace"), approvalMode,
                     modelId, reasoningEffort, reviewModelId, target, runDetached,
-                    GetLifetimeToken()).ConfigureAwait(false);
+                    GetLifetimeToken(), additionalDirectories, MapRequiredClientPathToServer).ConfigureAwait(false);
                 RememberLoadedThreadId(result.ReviewThreadId);
                 // turn/started owns active state. Re-adding it from a late response can
                 // resurrect a turn already cleared by turn/completed.
@@ -1706,16 +1669,6 @@ namespace MyCodex.Infrastructure.AppServer
                 ex.CreatedReview.WorkingDirectory = MapServerPathToClient(ex.CreatedReview.WorkingDirectory);
                 ex.CreatedReview.CreatedThread.WorkingDirectory = MapServerPathToClient(ex.CreatedReview.CreatedThread.WorkingDirectory);
                 throw;
-            }
-            finally
-            {
-                lock (_syncRoot)
-                {
-                    if (!runDetached && toolContext != null && epoch == GetConnectionEpoch())
-                    {
-                        _internalToolContexts[threadId] = toolContext;
-                    }
-                }
             }
         }
 
@@ -1754,7 +1707,6 @@ namespace MyCodex.Infrastructure.AppServer
                 _loadedThreadIds.Remove(threadId);
                 _activeTurnIds.Remove(threadId);
                 _threadApprovalModes.Remove(threadId);
-                _internalToolContexts.Remove(threadId);
             }
         }
 
@@ -1832,29 +1784,26 @@ namespace MyCodex.Infrastructure.AppServer
             string threadId,
             string workspacePath,
             ApprovalMode? approvalMode,
-            string modelId,
             string objective,
             long? tokenBudget = null)
         {
-            return await _threadOperations.SetThreadGoalAsync(threadId, workspacePath, approvalMode, modelId, objective, tokenBudget).ConfigureAwait(false);
+            return await _threadOperations.SetThreadGoalAsync(threadId, workspacePath, approvalMode, objective, tokenBudget).ConfigureAwait(false);
         }
 
         public async Task<AppServerThreadGoal> GetThreadGoalAsync(
             string threadId,
             string workspacePath,
-            ApprovalMode? approvalMode,
-            string modelId)
+            ApprovalMode? approvalMode)
         {
-            return await _threadOperations.GetThreadGoalAsync(threadId, workspacePath, approvalMode, modelId).ConfigureAwait(false);
+            return await _threadOperations.GetThreadGoalAsync(threadId, workspacePath, approvalMode).ConfigureAwait(false);
         }
 
         public async Task ClearThreadGoalAsync(
             string threadId,
             string workspacePath,
-            ApprovalMode? approvalMode,
-            string modelId)
+            ApprovalMode? approvalMode)
         {
-            await _threadOperations.ClearThreadGoalAsync(threadId, workspacePath, approvalMode, modelId).ConfigureAwait(false);
+            await _threadOperations.ClearThreadGoalAsync(threadId, workspacePath, approvalMode).ConfigureAwait(false);
         }
 
         public async Task UpdateThreadGitMetadataAsync(string threadId, AppServerThreadGitInfoUpdate gitInfo)
@@ -1948,11 +1897,6 @@ namespace MyCodex.Infrastructure.AppServer
             return AppServerRuntimeStartupCoordinator.BuildRuntimeConnectionKey(
                 appConfig,
                 launchInfo);
-        }
-
-        private static string BuildConnectionKeyArguments(AppServerLaunchInfo launchInfo)
-        {
-            return AppServerRuntimeStartupCoordinator.BuildConnectionKeyArguments(launchInfo);
         }
 
         private void StartBackgroundReaders()
@@ -2195,11 +2139,6 @@ namespace MyCodex.Infrastructure.AppServer
             }
         }
 
-        private void HandleServerRequest(IDictionary<string, object> message)
-        {
-            _dynamicRequestCoordinator.HandleServerRequest(message);
-        }
-
         private void HandleNotification(IDictionary<string, object> message)
         {
             var method = AppServerJsonValueReader.GetString(message, "method");
@@ -2210,7 +2149,7 @@ namespace MyCodex.Infrastructure.AppServer
             }
 
             AppServerEventDiagnostics.TraceNotification(method, parameters);
-            HandleComputerUseNotification(method, parameters);
+            HandleBrowserUseNotification(method, parameters);
             _notificationEventProcessor.HandleNotification(method, parameters);
         }
         // Runs while the thread is not loaded, before thread/resume reads its session file.
@@ -2234,7 +2173,7 @@ namespace MyCodex.Infrastructure.AppServer
             }
         }
 
-        private async Task EnsureThreadLoadedAsync(string threadId, string workspacePath, ApprovalMode? approvalMode)
+        private async Task EnsureThreadLoadedAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string[] additionalDirectories = null)
         {
             var shouldResume = false;
             lock (_syncRoot)
@@ -2266,11 +2205,8 @@ namespace MyCodex.Infrastructure.AppServer
                 parameters["approvalsReviewer"] = AppServerThreadStartParameterBuilder.MapApprovalsReviewer(approvalMode.Value);
                 parameters["sandbox"] = MapSandboxMode(approvalMode.Value);
             }
-            AppServerThreadStartParameterBuilder.AddProjectTrustOverride(
-                parameters,
-                serverWorkspacePath,
-                approvalMode);
 
+            AppServerThreadStartParameterBuilder.ApplyRoots(parameters, additionalDirectories, MapRequiredClientPathToServer);
             var result = await SendRequestAsync("thread/resume", parameters).ConfigureAwait(false);
 
             var thread = AppServerJsonValueReader.GetDictionary(result, "thread");
@@ -2349,7 +2285,7 @@ namespace MyCodex.Infrastructure.AppServer
             CancellationToken cancellationToken,
             int timeoutMs = DefaultRequestTimeoutMs)
         {
-            return await SendComputerUseRequestAsync(method, ToProtocolParameters(parameters), cancellationToken, timeoutMs).ConfigureAwait(false);
+            return await SendBrowserUseRequestAsync(method, ToProtocolParameters(parameters), cancellationToken, timeoutMs).ConfigureAwait(false);
         }
 
         private async Task<IDictionary<string, object>> SendRequestDirectAsync(
@@ -2520,13 +2456,13 @@ namespace MyCodex.Infrastructure.AppServer
                 Process = _process,
                 InputWriter = _inputWriter,
                 LifetimeCts = _lifetimeCts,
-                ComputerUse = _computerUse
+                BrowserUse = _browserUse
             };
 
             _process = null;
             _inputWriter = null;
             _lifetimeCts = null;
-            _computerUse = null;
+            _browserUse = null;
             _pathMappingPolicy = AppServerPathMappingPolicy.ForHostPlatform(AppServerHostPlatform.Windows);
             _commandLinePolicy = AppServerCommandLinePolicy.ForHostPlatform(AppServerHostPlatform.Windows, null);
             return resources;
@@ -2534,7 +2470,7 @@ namespace MyCodex.Infrastructure.AppServer
 
         private void CleanupProcessResources(AppServerProcessResources resources)
         {
-            resources.ComputerUse?.Dispose();
+            resources.BrowserUse?.Dispose();
             AppServerProcessLifecycle.CleanupResources(
                 resources,
                 processToUnbind => processToUnbind.Exited -= OnProcessExited);
@@ -2574,38 +2510,9 @@ namespace MyCodex.Infrastructure.AppServer
                 CancellationToken.None);
         }
 
-        private AppServerEventArgs CreateInternalToolsRegisteredEvent(string threadId, AppServerThreadToolContext toolContext)
-        {
-            if (toolContext == null || toolContext.DynamicTools == null)
-            {
-                return null;
-            }
-
-            var toolNames = toolContext.DynamicTools
-                .Where(item => item != null && !string.IsNullOrWhiteSpace(item.Name))
-                .Select(item => string.IsNullOrWhiteSpace(item.Namespace) ? item.Name : item.Namespace + "/" + item.Name)
-                .Distinct(StringComparer.Ordinal)
-                .OrderBy(item => item, StringComparer.Ordinal)
-                .ToArray();
-            if (toolNames.Length == 0)
-            {
-                return null;
-            }
-
-            return new AppServerEventArgs(
-                "internal_tools_registered",
-                "Internal tools registered: " + string.Join(", ", toolNames),
-                threadId: threadId);
-        }
-
         private void ClearResolvedInteractionRequest(string requestId)
         {
             _dynamicRequestCoordinator.ClearResolvedInteractionRequest(requestId);
-        }
-
-        private void HandleCommandApprovalRequest(object rawRequestId, string requestId, IDictionary<string, object> parameters)
-        {
-            _dynamicRequestCoordinator.HandleCommandApprovalRequest(rawRequestId, requestId, parameters);
         }
 
         private ApprovalMode GetThreadApprovalMode(string threadId)
@@ -2639,20 +2546,6 @@ namespace MyCodex.Infrastructure.AppServer
                 pendingRequest.Classification,
                 pendingRequest.Kind,
                 pendingRequest.CommandText);
-        }
-
-        private InternalToolExecutionContext GetInternalToolContext(string threadId)
-        {
-            if (string.IsNullOrWhiteSpace(threadId))
-            {
-                return null;
-            }
-
-            lock (_syncRoot)
-            {
-                InternalToolExecutionContext context;
-                return _internalToolContexts.TryGetValue(threadId, out context) ? context : null;
-            }
         }
 
         private static string MapApprovalPolicy(ApprovalMode approvalMode)
@@ -2704,35 +2597,6 @@ namespace MyCodex.Infrastructure.AppServer
             return policy != null ? policy.HostPlatform : AppServerHostPlatform.Windows;
         }
 
-        private IDictionary<string, object> BuildSandboxPolicy(ApprovalMode approvalMode, string workspacePath)
-        {
-            switch (approvalMode)
-            {
-                case ApprovalMode.ReadOnly:
-                case ApprovalMode.Custom:
-                    return new Dictionary<string, object>
-                    {
-                        { "type", "readOnly" },
-                        { "access", new Dictionary<string, object> { { "type", "fullAccess" } } },
-                        { "networkAccess", false }
-                    };
-                case ApprovalMode.FullAccess:
-                case ApprovalMode.FullAccessAutoApprove:
-                    return new Dictionary<string, object> { { "type", "dangerFullAccess" } };
-                default:
-                    var serverWorkspacePath = MapRequiredClientPathToServer(workspacePath, "workspace");
-                    return new Dictionary<string, object>
-                    {
-                        { "type", "workspaceWrite" },
-                        { "writableRoots", new[] { serverWorkspacePath } },
-                        { "readOnlyAccess", new Dictionary<string, object> { { "type", "fullAccess" } } },
-                        { "networkAccess", false },
-                        { "excludeTmpdirEnvVar", false },
-                        { "excludeSlashTmp", false }
-                    };
-            }
-        }
-
         private static string GetClientVersion()
         {
             var version = typeof(AppServerClient).Assembly.GetName().Version;
@@ -2742,16 +2606,6 @@ namespace MyCodex.Infrastructure.AppServer
         private static IDictionary<string, object> DeserializeDictionary(string json)
         {
             return AppServerJsonValue.DeserializeDictionary(json);
-        }
-
-        private static string AbbreviateForLog(string text, int maxLength)
-        {
-            if (string.IsNullOrEmpty(text) || maxLength <= 0 || text.Length <= maxLength)
-            {
-                return text ?? string.Empty;
-            }
-
-            return text.Substring(0, maxLength) + "...";
         }
 
         private string ResolveCurrentPluginSkillPath(string path, string operation, string name)
@@ -2782,9 +2636,9 @@ namespace MyCodex.Infrastructure.AppServer
                 GetCurrentHostPlatform(),
                 config == null ? string.Empty : config.CodexRuntimeSource,
                 operation ?? string.Empty,
-                AbbreviateForLog(name, 160),
-                AbbreviateForLog(originalPath, 500),
-                AbbreviateForLog(resolvedPath, 500),
+                AppServerEventDiagnostics.AbbreviateForLog(name, 160),
+                AppServerEventDiagnostics.AbbreviateForLog(originalPath, 500),
+                AppServerEventDiagnostics.AbbreviateForLog(resolvedPath, 500),
                 GetDiagnosticPathExistsText(originalPath),
                 GetDiagnosticPathExistsText(resolvedPath),
                 reason ?? string.Empty);
@@ -2799,10 +2653,10 @@ namespace MyCodex.Infrastructure.AppServer
                 GetCurrentHostPlatform(),
                 config == null ? string.Empty : config.CodexRuntimeSource,
                 inputType ?? string.Empty,
-                AbbreviateForLog(name, 160),
-                AbbreviateForLog(originalPath, 500),
-                AbbreviateForLog(resolvedPath, 500),
-                AbbreviateForLog(serverPath, 500),
+                AppServerEventDiagnostics.AbbreviateForLog(name, 160),
+                AppServerEventDiagnostics.AbbreviateForLog(originalPath, 500),
+                AppServerEventDiagnostics.AbbreviateForLog(resolvedPath, 500),
+                AppServerEventDiagnostics.AbbreviateForLog(serverPath, 500),
                 GetDiagnosticPathExistsText(originalPath),
                 GetDiagnosticPathExistsText(resolvedPath),
                 GetDiagnosticPathExistsText(serverPath));
@@ -2813,26 +2667,29 @@ namespace MyCodex.Infrastructure.AppServer
             var config = LoadAppConfigForDiagnostics();
             var pluginItems = plugins ?? new List<AppServerPluginSummary>();
             Trace.TraceInformation(
-                "Skill/plugin diagnostic. Operation=plugin/list; RuntimeProfile={0}; HostPlatform={1}; RuntimeSource={2}; PluginCount={3}",
+                "Skill/plugin diagnostic. Operation=plugin/list; RuntimeProfile={0}; HostPlatform={1}; RuntimeSource={2}; PluginCount={3}; InstalledCount={4}; EnabledCount={5}",
                 BuildDiagnosticRuntimeProfileId(config),
                 GetCurrentHostPlatform(),
                 config == null ? string.Empty : config.CodexRuntimeSource,
-                pluginItems.Count);
+                pluginItems.Count,
+                pluginItems.Count(item => item != null && item.Installed),
+                pluginItems.Count(item => item != null && item.Enabled));
+            if (!AppServerEventDiagnostics.IsEnabled()) return;
 
             foreach (var plugin in pluginItems.Where(item => item != null))
             {
                 Trace.TraceInformation(
                     "Skill/plugin diagnostic. Operation=plugin/list; Item=plugin; RuntimeProfile={0}; PluginId={1}; Name={2}; DisplayName={3}; Marketplace={4}; MarketplacePath={5}; Installed={6}; Enabled={7}; SourceType={8}; SourcePath={9}; SourcePathExists={10}",
                     BuildDiagnosticRuntimeProfileId(config),
-                    AbbreviateForLog(plugin.PluginId, 160),
-                    AbbreviateForLog(plugin.Name, 160),
-                    AbbreviateForLog(plugin.DisplayName, 160),
-                    AbbreviateForLog(plugin.MarketplaceName, 160),
-                    AbbreviateForLog(plugin.MarketplacePath, 500),
+                    AppServerEventDiagnostics.AbbreviateForLog(plugin.PluginId, 160),
+                    AppServerEventDiagnostics.AbbreviateForLog(plugin.Name, 160),
+                    AppServerEventDiagnostics.AbbreviateForLog(plugin.DisplayName, 160),
+                    AppServerEventDiagnostics.AbbreviateForLog(plugin.MarketplaceName, 160),
+                    AppServerEventDiagnostics.AbbreviateForLog(plugin.MarketplacePath, 500),
                     plugin.Installed,
                     plugin.Enabled,
-                    AbbreviateForLog(plugin.SourceType, 80),
-                    AbbreviateForLog(plugin.SourcePath, 500),
+                    AppServerEventDiagnostics.AbbreviateForLog(plugin.SourceType, 80),
+                    AppServerEventDiagnostics.AbbreviateForLog(plugin.SourcePath, 500),
                     GetDiagnosticPathExistsText(plugin.SourcePath));
             }
         }
@@ -2852,7 +2709,7 @@ namespace MyCodex.Infrastructure.AppServer
                 GetCurrentHostPlatform(),
                 config == null ? string.Empty : config.CodexRuntimeSource,
                 forceReload,
-                AbbreviateForLog(string.Join("|", (workspacePaths ?? new string[0]).Where(item => !string.IsNullOrWhiteSpace(item)).ToArray()), 1000),
+                AppServerEventDiagnostics.AbbreviateForLog(string.Join("|", (workspacePaths ?? new string[0]).Where(item => !string.IsNullOrWhiteSpace(item)).ToArray()), 1000),
                 snapshotItems.Count,
                 skillCount,
                 errorCount);
@@ -2865,12 +2722,12 @@ namespace MyCodex.Infrastructure.AppServer
                     Trace.TraceInformation(
                         "Skill/plugin diagnostic. Operation=skills/list; Item=skill; RuntimeProfile={0}; Workspace={1}; Name={2}; DisplayName={3}; Scope={4}; Enabled={5}; Path={6}; PathExists={7}",
                         BuildDiagnosticRuntimeProfileId(config),
-                        AbbreviateForLog(workspacePath, 500),
-                        AbbreviateForLog(skill.Name, 160),
-                        AbbreviateForLog(skill.DisplayName, 160),
-                        AbbreviateForLog(skill.Scope, 80),
+                        AppServerEventDiagnostics.AbbreviateForLog(workspacePath, 500),
+                        AppServerEventDiagnostics.AbbreviateForLog(skill.Name, 160),
+                        AppServerEventDiagnostics.AbbreviateForLog(skill.DisplayName, 160),
+                        AppServerEventDiagnostics.AbbreviateForLog(skill.Scope, 80),
                         skill.Enabled,
-                        AbbreviateForLog(skill.Path, 500),
+                        AppServerEventDiagnostics.AbbreviateForLog(skill.Path, 500),
                         GetDiagnosticPathExistsText(skill.Path));
                 }
 
@@ -2879,10 +2736,10 @@ namespace MyCodex.Infrastructure.AppServer
                     Trace.TraceWarning(
                         "Skill/plugin diagnostic. Operation=skills/list; Item=error; RuntimeProfile={0}; Workspace={1}; Path={2}; PathExists={3}; Message={4}",
                         BuildDiagnosticRuntimeProfileId(config),
-                        AbbreviateForLog(workspacePath, 500),
-                        AbbreviateForLog(error.Path, 500),
+                        AppServerEventDiagnostics.AbbreviateForLog(workspacePath, 500),
+                        AppServerEventDiagnostics.AbbreviateForLog(error.Path, 500),
                         GetDiagnosticPathExistsText(error.Path),
-                        AbbreviateForLog(error.Message, 1000));
+                        AppServerEventDiagnostics.AbbreviateForLog(error.Message, 1000));
                 }
             }
         }
@@ -2911,7 +2768,7 @@ namespace MyCodex.Infrastructure.AppServer
             }
         }
 
-        private string BuildDiagnosticCodexHomeText(AppConfigSnapshot config)
+        private string BuildDiagnosticCodexHomeText()
         {
             return "target-owned";
         }
@@ -2948,7 +2805,7 @@ namespace MyCodex.Infrastructure.AppServer
             }
             catch (Exception ex)
             {
-                return "error: " + AbbreviateForLog(ex.Message, 160);
+                return "error: " + AppServerEventDiagnostics.AbbreviateForLog(ex.Message, 160);
             }
         }
 
@@ -3037,16 +2894,6 @@ namespace MyCodex.Infrastructure.AppServer
         private static string LF(string key, string fallback, params object[] args)
         {
             return string.Format(CultureInfo.CurrentCulture, SharedLocalization.Text(key, fallback), args ?? Array.Empty<object>());
-        }
-
-        private static void AddOptionalString(IDictionary<string, object> target, string key, string value)
-        {
-            if (target == null || string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(value))
-            {
-                return;
-            }
-
-            target[key] = value;
         }
 
         private bool IsCurrentConnectionSource(long expectedConnectionEpoch, Process expectedProcess)

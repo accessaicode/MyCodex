@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -13,58 +14,10 @@ using MyCodex.WinForms.Localization;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class ModeHistoryViewState
-    {
-        private readonly string _runtimeProfileId;
-        private readonly string _workspaceId;
-        private readonly string _sessionId;
-        private readonly ChatHistorySelectionSnapshot _selectionSnapshot;
-        private readonly ChatHistorySelectionSnapshot _topItemSnapshot;
-
-        internal ModeHistoryViewState(
-            string runtimeProfileId,
-            string workspaceId,
-            string sessionId,
-            ChatHistoryItem[] historyItems,
-            ChatHistorySelectionSnapshot selectionSnapshot,
-            ChatHistorySelectionSnapshot topItemSnapshot)
-        {
-            _runtimeProfileId = runtimeProfileId ?? string.Empty;
-            _workspaceId = workspaceId ?? string.Empty;
-            _sessionId = sessionId ?? string.Empty;
-            HistoryItems = historyItems ?? Array.Empty<ChatHistoryItem>();
-            _selectionSnapshot = selectionSnapshot;
-            _topItemSnapshot = topItemSnapshot;
-        }
-
-        internal ChatHistoryItem[] HistoryItems { get; }
-
-        internal bool Matches(string runtimeProfileId, string workspaceId, string sessionId)
-        {
-            return string.Equals(_runtimeProfileId, runtimeProfileId ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
-                   string.Equals(_workspaceId, workspaceId ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
-                   string.Equals(_sessionId, sessionId ?? string.Empty, StringComparison.OrdinalIgnoreCase);
-        }
-
-        internal int ResolveSelectedIndex(ChatHistoryItem[] visibleItems)
-        {
-            return _selectionSnapshot != null
-                ? _selectionSnapshot.ResolveSelectedIndex(visibleItems)
-                : -1;
-        }
-
-        internal int ResolveTopIndex(ChatHistoryItem[] visibleItems)
-        {
-            return _topItemSnapshot != null
-                ? _topItemSnapshot.ResolveSelectedIndex(visibleItems)
-                : -1;
-        }
-    }
-
     public partial class MainForm
     {
-        private ModeHistoryViewState _codingModeHistoryViewState;
-        private ModeHistoryViewState _officeModeHistoryViewState;
+        private ModeHistoryViewState _inactiveHistory =
+            new ModeHistoryViewState(CreateChatHistoryListBox(), new List<ChatHistoryItem>());
 
         private void InitializeModeTabsAfterStateLoad()
         {
@@ -127,19 +80,28 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            CaptureCurrentModeHistoryViewState();
             SaveCurrentComposeState();
             CaptureCurrentModeSelection();
+            // Retain the native list, its caret and viewport. Re-inserting long messages stalls arrow navigation.
+            var nextHistory = _inactiveHistory;
+            _inactiveHistory = new ModeHistoryViewState(_chatHistoryListBox, _allChatHistoryItems,
+                GetConfiguredRuntimeProfileId(), _currentWorkspace?.Id, _currentSession,
+                _sessionHistoryStateStore.GetGeneration(_currentSession?.ThreadId), _mainManualBrowseContext);
+            _mainManualBrowseContext = nextHistory.Browse ?? CreateMainManualBrowseContext();
+            _chatHistoryListBox.Visible = false;
+            _chatHistoryListBox = nextHistory.ListBox;
+            _allChatHistoryItems = nextHistory.Items;
             _currentInteractionMode = nextMode;
             MoveSharedWorkbenchToSelectedModeTab();
             RestoreSelectionForCurrentMode();
             ApplyModeVisibility();
 
-            if (!RestoreCurrentModeHistoryViewState())
+            var restored = nextHistory.Matches(GetConfiguredRuntimeProfileId(), _currentWorkspace?.Id, _currentSession?.Id);
+            if (!restored)
             {
+                ClearChatHistoryItems();
                 if (_currentSession == null)
                 {
-                    ClearChatHistoryItems();
                     if (_currentWorkspace != null)
                     {
                         AddChatHistoryItem(
@@ -154,81 +116,25 @@ namespace MyCodex.WinForms.Forms
                 }
             }
 
+            _chatHistoryListBox.Visible = true;
             ApplyComposeState(_currentSession);
             RefreshModeProjectionFromCache();
             SetLowPriorityStatus(nextMode == AppInteractionMode.Office
                 ? UiLocalization.Text("MainForm.Status.OfficeModeActive", "Office Mode active")
                 : UiLocalization.Text("MainForm.Status.CodingModeActive", "Coding Mode active"));
             _modeTabControl.Focus();
-        }
-
-        private void CaptureCurrentModeHistoryViewState()
-        {
-            var topIndex = _chatHistoryListBox.Items.Count > 0 ? _chatHistoryListBox.TopIndex : -1;
-            var topItem = topIndex >= 0 && topIndex < _chatHistoryListBox.Items.Count
-                ? _chatHistoryListBox.Items[topIndex] as ChatHistoryItem
-                : null;
-            var state = new ModeHistoryViewState(
-                GetConfiguredRuntimeProfileId(),
-                _currentWorkspace != null ? _currentWorkspace.Id : null,
-                _currentSession != null ? _currentSession.Id : null,
-                _allChatHistoryItems.ToArray(),
-                ChatHistorySelectionSnapshot.Capture(
-                    GetPrimaryChatHistoryItem(),
-                    _chatHistoryListBox.FocusedIndex),
-                ChatHistorySelectionSnapshot.Capture(topItem, topIndex));
-
-            if (_currentInteractionMode == AppInteractionMode.Office)
+            if (restored && _currentSession != null && nextHistory.HasChanged(_currentSession, _sessionHistoryStateStore))
             {
-                _officeModeHistoryViewState = state;
+                MarkPendingHistoryReload(_currentSession);
+                if (IsConnectedStatus() || _sessionHistoryStateStore.TryGetCached(_currentSession.ThreadId, out _))
+                    _ = LoadSessionHistoryAsync(_currentSession, true);
             }
-            else
-            {
-                _codingModeHistoryViewState = state;
-            }
-        }
-
-        private bool RestoreCurrentModeHistoryViewState()
-        {
-            var state = GetCurrentModeHistoryViewState();
-            if (!MatchesCurrentModeHistoryViewState(state))
-            {
-                return false;
-            }
-
-            ReplaceChatHistoryItems(state.HistoryItems, false);
-            var visibleItems = _chatHistoryListBox.Items.OfType<ChatHistoryItem>().ToArray();
-            var selectedIndex = state.ResolveSelectedIndex(visibleItems);
-            if (selectedIndex >= 0)
-            {
-                _chatHistoryListBox.SelectSingleIndex(selectedIndex);
-            }
-
-            RestoreChatHistoryTopIndex(state.ResolveTopIndex(visibleItems));
-            return true;
-        }
-
-        private ModeHistoryViewState GetCurrentModeHistoryViewState()
-        {
-            return _currentInteractionMode == AppInteractionMode.Office
-                ? _officeModeHistoryViewState
-                : _codingModeHistoryViewState;
-        }
-
-        private bool MatchesCurrentModeHistoryViewState(ModeHistoryViewState state)
-        {
-            return state != null &&
-                (_currentSession == null || state.HistoryItems.Length > 0) &&
-                state.Matches(
-                GetConfiguredRuntimeProfileId(),
-                _currentWorkspace != null ? _currentWorkspace.Id : null,
-                _currentSession != null ? _currentSession.Id : null);
         }
 
         private void ClearModeHistoryViewStates()
         {
-            _codingModeHistoryViewState = null;
-            _officeModeHistoryViewState = null;
+            _inactiveHistory.ListBox.Items.Clear();
+            _inactiveHistory = new ModeHistoryViewState(_inactiveHistory.ListBox, new List<ChatHistoryItem>());
         }
 
         private void RefreshModeProjectionFromCache()
@@ -336,7 +242,8 @@ namespace MyCodex.WinForms.Forms
                 _currentSession = null;
             }
 
-            RestoreCurrentSession();
+            if (_currentSession != null || !_composeDraftStore.HasDraft(GetCurrentModeDraftScopeKey(), UnboundComposeDraftSessionId))
+                RestoreCurrentSession();
             CaptureCurrentModeSelection();
         }
 

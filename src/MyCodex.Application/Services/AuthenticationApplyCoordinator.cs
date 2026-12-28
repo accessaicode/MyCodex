@@ -45,7 +45,9 @@ namespace MyCodex.Application.Services
                 }
                 catch (AuthenticationCenterException error) when (error.Code == "version_conflict" || error.Code == "config_conflict" || error.Code == "route_requests_active" ||
                     error.Code == "provider_not_found" || error.Code == "invalid_params" || error.Code == "config_backup_failed" ||
-                    error.Code == "credential_recovery_confirmation_required" || error.Code == "invalid_live_config")
+                    error.Code == "credential_recovery_confirmation_required" || error.Code == "invalid_live_config" ||
+                    error.Code == "reauth_required" || error.Code == "account_not_found" || error.Code == "account_unavailable" ||
+                    error.Code == "account_prepare_failed" || error.Code == "account_prepare_network_failed" || error.Code == "live_files_readonly")
                 {
                     // These checks run before the native switch begins.
                     throw;
@@ -111,6 +113,22 @@ namespace MyCodex.Application.Services
             }
         }
 
+        public async Task ImportVaultAsync(Func<Task<bool>> import)
+        {
+            using (var lease = _acquireTransition())
+            {
+                if (lease == null) throw new AuthenticationCenterException("runtime_busy");
+                await CheckAuthenticationAsync();
+                bool applied;
+                try { applied = await import(); }
+                catch (Exception error) when (IsUncertainWrite(error))
+                {
+                    throw new AuthenticationCenterException("operation_unknown");
+                }
+                if (applied && !await TryReconnectAsync()) throw new AuthenticationCenterException("operation_unknown");
+            }
+        }
+
         // Moving sessions runs inside the transition, so no turn writes the files being rewritten.
         public async Task<AuthenticationSessionHistoryResult> SetSessionHistoryAsync(bool unified, CancellationToken cancellationToken)
         {
@@ -168,6 +186,21 @@ namespace MyCodex.Application.Services
             }
         }
 
+        public async Task<AuthenticationDeleteResult> DeleteProviderAsync(AuthenticationProvider provider, CancellationToken cancellationToken)
+        {
+            using (var lease = _acquireTransition())
+            {
+                if (lease == null) throw new AuthenticationCenterException("runtime_busy");
+                cancellationToken.ThrowIfCancellationRequested();
+                var accountRemoved = await _client.DeleteAsync(provider, cancellationToken);
+                return new AuthenticationDeleteResult
+                {
+                    AccountRemoved = accountRemoved,
+                    Reconnected = !accountRemoved || await TryReconnectAsync()
+                };
+            }
+        }
+
         private async Task<bool> TryReconnectAsync()
         {
             try { return await _reconnect(); }
@@ -176,24 +209,36 @@ namespace MyCodex.Application.Services
 
         private async Task CheckAuthenticationAsync()
         {
+            // These reads are an early check only: the backend refuses non-file credentials itself
+            // (unsupported_auth_store, unsupported_auth_source). When App Server cannot answer, for example
+            // because the current provider no longer connects, switching away must still reach the backend.
             if (_readAuthentication != null)
             {
                 // Read without refreshing tokens while the transition excludes other writers.
-                var state = await _readAuthentication();
-                if (state == null || !IsFileCompatibleMode(state.AccountType) || !IsFileCompatibleMode(state.AuthMode))
+                var state = await ReadFromAppServerAsync(_readAuthentication);
+                if (state.Read && (state.Value == null || !IsFileCompatibleMode(state.Value.AccountType) ||
+                    !IsFileCompatibleMode(state.Value.AuthMode)))
                 {
                     throw new AuthenticationCenterException("auth_backend_unsupported");
                 }
             }
             if (_readConfig != null)
             {
-                var config = await _readConfig();
-                if (config == null || (!string.IsNullOrWhiteSpace(config.AuthCredentialsStore) &&
-                    !string.Equals(config.AuthCredentialsStore, "file", StringComparison.OrdinalIgnoreCase)))
+                var read = await ReadFromAppServerAsync(_readConfig);
+                var config = read.Value;
+                if (read.Read && (config == null || (!string.IsNullOrWhiteSpace(config.AuthCredentialsStore) &&
+                    !string.Equals(config.AuthCredentialsStore, "file", StringComparison.OrdinalIgnoreCase))))
                 {
                     throw new AuthenticationCenterException("auth_backend_unsupported");
                 }
             }
+        }
+
+        // These reads take no user token, so even a cancellation here means App Server could not answer.
+        private static async Task<(bool Read, T Value)> ReadFromAppServerAsync<T>(Func<Task<T>> read)
+        {
+            try { return (true, await read()); }
+            catch { return (false, default(T)); }
         }
 
         private static bool IsFileCompatibleMode(string mode)

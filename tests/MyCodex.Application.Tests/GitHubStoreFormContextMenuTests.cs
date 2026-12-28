@@ -22,6 +22,54 @@ namespace MyCodex.Application.Tests
     public sealed class GitHubStoreFormContextMenuTests
     {
         [Test]
+        public void FilterMnemonics_FocusTheMatchingFieldOnTheActiveTab()
+        {
+            using (var form = CreateForm())
+            {
+                form.TopLevel = false;
+                form.Show();
+                Assert.That(FormTestDriver.Invoke<bool>(form, "ProcessMnemonic", 'c'), Is.False);
+                FormTestDriver.Field<CheckBox>(form, "_showAdvancedSearchCheckBox").Checked = true;
+                Assert.That(FormTestDriver.Invoke<bool>(form, "ProcessMnemonic", 'c'), Is.True);
+                Assert.That(form.ActiveControl, Is.SameAs(FormTestDriver.Field<TextBox>(form, "_licenseTextBox")));
+                Assert.That(FormTestDriver.Invoke<bool>(form, "ProcessMnemonic", 'o'), Is.True);
+                Assert.That(form.ActiveControl, Is.SameAs(FormTestDriver.Field<ComboBox>(form, "_sortComboBox")));
+
+                var tabs = FormTestDriver.Field<TabControl>(form, "_modeTabControl");
+                tabs.SelectedIndex = 1;
+                Assert.That(form.AcceptButton, Is.SameAs(FormTestDriver.Field<Button>(form, "_rankingRefreshButton")));
+                Assert.That(FormTestDriver.Invoke<bool>(form, "ProcessMnemonic", 'k'), Is.True);
+                Assert.That(form.ActiveControl, Is.SameAs(FormTestDriver.Field<ComboBox>(form, "_storePresetComboBox")));
+                tabs.SelectedIndex = 0;
+                Assert.That(form.AcceptButton, Is.SameAs(FormTestDriver.Field<Button>(form, "_searchButton")));
+            }
+        }
+
+        [Test]
+        public void MinimumSize_ShowsMultilineAuthenticationHintWithoutCoveringRepositories()
+        {
+            using (var form = CreateForm())
+            {
+                form.ShowInTaskbar = false;
+                form.Size = form.MinimumSize;
+                form.Show();
+                var status = FormTestDriver.Field<Label>(form, "_statusLabel");
+                var list = FormTestDriver.Field<ListView>(form, "_repositoriesListView");
+                var message = FormTestDriver.InvokeStatic<string>(typeof(GitHubStoreForm), "BuildCloneFailureStatusMessage",
+                    new InvalidOperationException("Authentication failed\nAccess denied\nCheck your credentials."));
+                FormTestDriver.Invoke(form, "SetStatus", message, false);
+
+                Assert.That(status.Visible, Is.True);
+                Assert.That(status.Height, Is.GreaterThanOrEqualTo(status.GetPreferredSize(new System.Drawing.Size(status.Width, 0)).Height));
+                Assert.That(list.Height, Is.GreaterThan(0));
+                Assert.That(list.Bottom, Is.LessThanOrEqualTo(status.Top));
+
+                FormTestDriver.Invoke(form, "SetStatus", string.Join(Environment.NewLine, Enumerable.Repeat(message, 30)), false);
+                Assert.That(list.Height, Is.GreaterThan(0), "A long error must leave the repository list usable.");
+            }
+        }
+
+        [Test]
         public void RefreshRepositoryContextMenu_HidesActions_WhenNoRepositoryIsAvailable()
         {
             using (var form = CreateForm())
@@ -75,7 +123,7 @@ namespace MyCodex.Application.Tests
                             UiLocalization.Text("GitHubStoreForm.Menu.CopyFullName", "Copy Full Name(&N)"),
                             "-",
                             UiLocalization.Text("GitHubStoreForm.Menu.Clone", "Clone(&L)"),
-                            UiLocalization.Text("GitHubStoreForm.Menu.ForkAndClone", "Fork and Clone(&F)")
+                            UiLocalization.Text("GitHubStoreForm.Menu.ForkAndClone", "Fork and Clone(&K)")
                 }));
             }
         }
@@ -114,7 +162,7 @@ namespace MyCodex.Application.Tests
                                 UiLocalization.Text("GitHubStoreForm.Menu.CopyFullName", "Copy Full Name(&N)"),
                                 "-",
                                 UiLocalization.Text("GitHubStoreForm.Menu.Clone", "Clone(&L)"),
-                                UiLocalization.Text("GitHubStoreForm.Menu.ForkAndClone", "Fork and Clone(&F)"),
+                                UiLocalization.Text("GitHubStoreForm.Menu.ForkAndClone", "Fork and Clone(&K)"),
                                 "-",
                                 UiLocalization.Text("GitHubStoreForm.Menu.Fetch", "Fetch(&F)"),
                                 UiLocalization.Text("GitHubStoreForm.Menu.Pull", "Pull(&P)")
@@ -156,7 +204,7 @@ namespace MyCodex.Application.Tests
                             UiLocalization.Text("GitHubStoreForm.Menu.CopyFullName", "Copy Full Name(&N)"),
                             "-",
                             UiLocalization.Text("GitHubStoreForm.Menu.Clone", "Clone(&L)"),
-                            UiLocalization.Text("GitHubStoreForm.Menu.ForkAndClone", "Fork and Clone(&F)")
+                            UiLocalization.Text("GitHubStoreForm.Menu.ForkAndClone", "Fork and Clone(&K)")
                         }));
             }
         }

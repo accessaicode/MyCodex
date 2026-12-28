@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using MyCodex.Application.DTOs;
 using MyCodex.Domain.Entities;
-using MyCodex.Shared.Constants;
 using MyCodex.Shared.Helpers;
 using MyCodex.WinForms.Controls;
 using MyCodex.WinForms.Localization;
@@ -127,15 +126,16 @@ namespace MyCodex.WinForms.Forms
                 AnnounceStatus = callbacks.AnnounceStatus,
                 DeleteTemporaryAttachment = callbacks.DeleteTemporaryAttachment,
                 GetSendMessageShortcutMode = callbacks.GetSendMessageShortcutMode,
+                BeginSend = callbacks.BeginSend,
                 SendAsync = SendCurrentInputAsync,
                 StopAsync = StopActiveSubAgentAsync,
                 CanSend = () =>
                     ActiveSession != null &&
                     !_pendingSendThreadIds.Contains(ActiveSession.ThreadId ?? string.Empty) &&
                     !_isLoadingHistory &&
-                    !_isDeleting &&
+                    !IsDeleting(ActiveSession) &&
                     (callbacks.CanSend == null || callbacks.CanSend()),
-                CanStop = () => !_isDeleting && CanStopActiveSession()
+                CanStop = () => !IsDeleting(ActiveSession) && CanStopActiveSession()
             };
         }
 
@@ -145,9 +145,7 @@ namespace MyCodex.WinForms.Forms
             var selectedSession = GetSelectedListSession();
             var selectedSessionId = selectedSession != null ? selectedSession.Id : null;
             var listHadFocus = _subAgentListView.Focused || _subAgentListView.ContainsFocus;
-            var nextSubAgents = (subAgents ?? Array.Empty<ChatSession>())
-                .Where(session => session != null)
-                .ToList();
+            var nextSubAgents = SubAgentDisplayPlanner.OrderAsTree(subAgents);
             var activeSessionRemoved = ActiveSession != null &&
                 !nextSubAgents.Any(session => string.Equals(session.Id, ActiveSession.Id, StringComparison.OrdinalIgnoreCase));
             if (!activeSessionRemoved && IsSameSubAgentIdentityList(_subAgents, nextSubAgents))
@@ -169,7 +167,8 @@ namespace MyCodex.WinForms.Forms
                 activeSessionId = null;
             }
 
-            BindSubAgentList(activeSessionId ?? selectedSessionId);
+            BindSubAgentList(_subAgents.Any(item => string.Equals(item.Id, selectedSessionId, StringComparison.OrdinalIgnoreCase))
+                ? selectedSessionId : activeSessionId);
             if (activeSessionRemoved && _subAgents.Count > 0)
             {
                 ShowNoActiveSubAgentMessage();
@@ -183,10 +182,7 @@ namespace MyCodex.WinForms.Forms
         internal async Task ActivateSelectedSubAgentAsync()
         {
             var session = GetSelectedListSession();
-            if (session == null)
-            {
-                return;
-            }
+            if (session == null || IsDeleting(session)) return;
 
             if (!ReferenceEquals(ActiveSession, session))
             {
@@ -194,7 +190,7 @@ namespace MyCodex.WinForms.Forms
                 _chatWorkbench.RestoreDraftState(_agentDrafts.TryGetValue(session.Id, out var draft) ? draft : null);
             }
             ActiveSession = session;
-            await LoadActiveSessionHistoryAsync(true);
+            await LoadActiveSessionHistoryAsync();
             RefreshActivityDisplay();
             RefreshActionState();
         }
@@ -237,21 +233,24 @@ namespace MyCodex.WinForms.Forms
             {
                 var activity = e.SubAgentActivity;
                 var id = activity.AgentThreadId;
-                if (!string.IsNullOrWhiteSpace(id))
+                if (!string.IsNullOrWhiteSpace(id) && _operations.IsDeletionPending?.Invoke(id) != true)
                 {
                     _operations.HistoryLoadWorkflow?.Invalidate(id);
-                    if (activity.Kind == "started" || activity.Kind == "interacted") _runningTurns[id] = null;
+                    // "interacted" only delivers input; the reloaded thread shows whether a turn started.
+                    if (activity.Kind == "started") _runningTurns[id] = null;
                     else if (activity.Kind == "completed" || activity.Kind == "interrupted") _runningTurns.Remove(id);
                     if (string.Equals(ActiveSession?.ThreadId, id, StringComparison.OrdinalIgnoreCase))
                     {
                         _historyRevision++;
-                        _ = LoadActiveSessionHistoryAsync(false);
+                        _ = LoadActiveSessionHistoryAsync();
                     }
                     else if (!_subAgents.Any(session => string.Equals(session.ThreadId, id, StringComparison.OrdinalIgnoreCase)))
                         _ = RefreshObservedSubAgentsAsync();
                     RefreshActionState();
                 }
             }
+            // MainForm has already recorded the event, so the status column can follow it at once.
+            if (e != null && (e.ThreadStatus != null || e.SubAgentActivity != null || e.Collaboration != null)) UpdateSubAgentListItems(_subAgents);
             if (e == null || string.IsNullOrWhiteSpace(e.ThreadId))
             {
                 return;
@@ -269,6 +268,7 @@ namespace MyCodex.WinForms.Forms
                 if (ActiveSession != null && string.Equals(ActiveSession.ThreadId, e.ThreadId, StringComparison.OrdinalIgnoreCase))
                 {
                     _historyRevision++;
+                    ScheduleLiveReload();
                 }
             }
             var route = AppServerEventRouting.Resolve(e);
@@ -292,6 +292,12 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
+            if (e.EventType == "user_message_changed")
+            {
+                _ = LoadActiveSessionHistoryAsync();
+                return;
+            }
+
             if (route == AppServerEventRoute.TurnStarted)
             {
                 SetStatus(e.Content);
@@ -303,7 +309,7 @@ namespace MyCodex.WinForms.Forms
             {
                 SetStatus(e.Content);
                 RefreshActionState();
-                _ = LoadActiveSessionHistoryAsync(false);
+                _ = LoadActiveSessionHistoryAsync();
                 if (!AppServerEventRouting.IsErrorDisplayEvent(route))
                 {
                     return;
@@ -464,7 +470,7 @@ namespace MyCodex.WinForms.Forms
 
         private async Task<ChatWorkbenchSendResult> SendCurrentInputAsync(ChatWorkbenchSendRequest request)
         {
-            if (ActiveSession == null || _operations.SendAsync == null)
+            if (ActiveSession == null || IsDeleting(ActiveSession) || _operations.SendAsync == null)
             {
                 return new ChatWorkbenchSendResult(
                     false,
@@ -536,7 +542,7 @@ namespace MyCodex.WinForms.Forms
 
         private async Task StopActiveSubAgentAsync()
         {
-            if (ActiveSession == null || _operations.StopAsync == null)
+            if (ActiveSession == null || IsDeleting(ActiveSession) || _operations.StopAsync == null)
             {
                 return;
             }
@@ -563,7 +569,7 @@ namespace MyCodex.WinForms.Forms
 
         private async Task DeleteSubAgentsAsync(IReadOnlyList<ChatSession> sessions, bool isDeleteAll)
         {
-            if (_isDeleting || _operations.DeleteAsync == null)
+            if (_isDeleting || _operations.DeleteAsync == null || sessions.Any(IsDeleting))
             {
                 return;
             }
@@ -576,32 +582,40 @@ namespace MyCodex.WinForms.Forms
 
             _isDeleting = true;
             RefreshActionState();
-            SetStatus(isDeleteAll
+            var previousStatus = _chatWorkbench.StatusText;
+            var deleting = isDeleteAll
                 ? string.Format(UiLocalization.Text("SubAgentWorkbenchForm.Status.DeletingAll.Template", "Deleting {0} subagents..."), targets.Count)
-                : UiLocalization.Text("SubAgentWorkbenchForm.Status.Deleting", "Deleting subagent..."));
+                : UiLocalization.Text("SubAgentWorkbenchForm.Status.Deleting", "Deleting subagent...");
+            SetStatus(deleting);
             try
             {
-                await _operations.DeleteAsync(targets);
-                if (_operations.RefreshAsync != null)
+                var count = await _operations.DeleteAsync(this, targets);
+                if (IsDisposed || Disposing) return;
+                if (count == 0)
                 {
-                    await _operations.RefreshAsync();
+                    if (_chatWorkbench.StatusText == deleting) SetStatus(previousStatus);
                     return;
                 }
-                var targetKeys = new HashSet<string>(targets.Select(BuildSessionIdentityKey), StringComparer.OrdinalIgnoreCase);
-                RefreshSubAgents(_subAgents.Where(session => !targetKeys.Contains(BuildSessionIdentityKey(session))).ToArray());
+                if (_operations.RefreshAsync == null)
+                {
+                    var targetKeys = new HashSet<string>(targets.Select(BuildSessionIdentityKey), StringComparer.OrdinalIgnoreCase);
+                    RefreshSubAgents(_subAgents.Where(session => !targetKeys.Contains(BuildSessionIdentityKey(session))).ToArray());
+                }
+                if (_chatWorkbench.StatusText != deleting) return;
                 SetStatus(isDeleteAll
-                    ? string.Format(UiLocalization.Text("SubAgentWorkbenchForm.Status.DeletedAll.Template", "Deleted {0} subagents."), targets.Count)
+                    ? string.Format(UiLocalization.Text("SubAgentWorkbenchForm.Status.DeletedAll.Template", "Deleted {0} subagents."), count)
                     : UiLocalization.Text("SubAgentWorkbenchForm.Status.Deleted", "Subagent deleted"));
             }
             catch (Exception ex)
             {
+                if (IsDisposed || Disposing) return;
                 AddHistoryItem(UiLocalization.Text("MainForm.Chat.Sender.Error", "Error"), ex.Message, ChatHistoryCategory.Error);
                 SetStatus(UiLocalization.Text("SubAgentWorkbenchForm.Status.DeleteFailed", "Delete failed"));
             }
             finally
             {
                 _isDeleting = false;
-                RefreshActionState();
+                if (!IsDisposed) RefreshActionState();
             }
         }
 
@@ -625,13 +639,7 @@ namespace MyCodex.WinForms.Forms
                         "Permanently delete subagent \"{0}\"?{1}{1}This cannot be undone."),
                     BuildDeleteDisplayTitle(sessions[0]),
                     Environment.NewLine);
-            return MessageBox.Show(
-                this,
-                message,
-                AppConstants.AppName,
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning,
-                MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+            return FormInteractionConventions.ConfirmPermanentDeletion(this, message);
         }
 
         private void BindSubAgentList(string preferredSessionId)
@@ -691,7 +699,8 @@ namespace MyCodex.WinForms.Forms
             var summary = _operations.GetSummary?.Invoke(session.ThreadId);
             var status = SubAgentDisplayPlanner.BuildStatus(summary?.ThreadStatus, _operations.GetAgentStatus?.Invoke(session.ThreadId));
             var work = _operations.GetRecentWork?.Invoke(session.ThreadId) ?? session.Preview ?? string.Empty;
-            return new ListViewItem(new[] { name, role, title, status, SubAgentDisplayPlanner.Abbreviate(work), session.LastActiveAt.ToString("g"), session.ParentThreadId ?? string.Empty })
+            return new ListViewItem(new[] { name, role, title, status, SubAgentDisplayPlanner.Abbreviate(work), session.LastActiveAt.ToString("g"),
+                SubAgentDisplayPlanner.BuildParentName(session, _subAgents, _parentSession?.ThreadId) })
             {
                 Tag = session,
                 ToolTipText = string.Format("{0}, {1}, {2}, {3}\r\n{4}", name, role, title, status, work)
@@ -781,7 +790,7 @@ namespace MyCodex.WinForms.Forms
                 : _subAgentListView.SelectedItems[0].Tag as ChatSession;
         }
 
-        private static List<ChatSession> NormalizeDeleteTargets(IEnumerable<ChatSession> sessions)
+        internal static List<ChatSession> NormalizeDeleteTargets(IEnumerable<ChatSession> sessions)
         {
             if (sessions == null)
             {
@@ -853,11 +862,14 @@ namespace MyCodex.WinForms.Forms
             };
         }
 
-        private void RefreshActionState()
+        private bool IsDeleting(ChatSession session) =>
+            session != null && _operations.IsDeletionPending?.Invoke(session.ThreadId) == true;
+
+        internal void RefreshActionState()
         {
             var selectedSession = GetSelectedListSession();
-            var canDelete = !_isDeleting && _operations.DeleteAsync != null;
-            _openSubAgentMenuItem.Enabled = selectedSession != null && !_isLoadingHistory && !_isDeleting;
+            var canDelete = !_isDeleting && !IsDeleting(selectedSession) && _operations.DeleteAsync != null;
+            _openSubAgentMenuItem.Enabled = selectedSession != null && !_isLoadingHistory && !IsDeleting(selectedSession);
             _deleteSubAgentMenuItem.Enabled = canDelete && selectedSession != null;
             _deleteAllSubAgentsMenuItem.Enabled = canDelete && _subAgents.Count > 0;
             _chatWorkbench.SetSendingState(_isSending);
@@ -1005,7 +1017,7 @@ namespace MyCodex.WinForms.Forms
             listView.Columns.Add(UiLocalization.Text("SubAgentWorkbenchForm.Column.Status", "Status"), 180, HorizontalAlignment.Left);
             listView.Columns.Add(UiLocalization.Text("SubAgentWorkbenchForm.Column.Work", "Recent work"), 220, HorizontalAlignment.Left);
             listView.Columns.Add(UiLocalization.Text("SubAgentWorkbenchForm.Column.Updated", "Updated"), 130, HorizontalAlignment.Left);
-            listView.Columns.Add(UiLocalization.Text("SubAgentWorkbenchForm.Column.Parent", "Parent thread"), 180, HorizontalAlignment.Left);
+            listView.Columns.Add(UiLocalization.Text("SubAgentWorkbenchForm.Column.Parent", "Parent"), 180, HorizontalAlignment.Left);
             listView.Columns[3].DisplayIndex = 1;
             return listView;
         }
@@ -1095,10 +1107,10 @@ namespace MyCodex.WinForms.Forms
 
         private async Task ActivateSelectedSubAgentFromListAsync()
         {
+            if (IsDeleting(GetSelectedListSession())) return;
             var activationTask = ActivateSelectedSubAgentAsync();
             _chatWorkbench.FocusMessages();
             await activationTask;
-            _chatWorkbench.FocusMessages();
         }
 
         private void SubAgentListView_MouseDown(object sender, MouseEventArgs e)

@@ -40,26 +40,17 @@ namespace MyCodex.WinForms.Forms
                     return;
                 }
 
-                var title = isMcpElicitation
-                    ? UiLocalization.Text("ToolUserInputForm.Title.McpElicitation", "MCP Request")
-                    : null;
-                var header = isMcpElicitation
-                    ? string.Format(
-                        System.Globalization.CultureInfo.CurrentCulture,
-                        UiLocalization.Text("ToolUserInputForm.Header.McpElicitation.Template", "MCP server {0} needs additional input before it can continue."),
-                        string.IsNullOrWhiteSpace(request.McpServerName)
-                            ? UiLocalization.Text("MainForm.McpElicitation.UnknownServer", "MCP server")
-                            : request.McpServerName)
-                    : null;
-
-                var isMcpApproval = isMcpElicitation && request.IsMcpElicitationConfirmation;
-                if (isMcpApproval)
-                {
-                    title = UiLocalization.Text("MainForm.McpElicitation.ConfirmationPrompt.Title", "MCP Confirmation");
-                    header = request.Content;
-                }
                 if (!await WaitToPresentTargetInteractionAsync(request.RequestId)) return;
-                using (var form = new ToolUserInputForm(request.ToolQuestions, title, header, isMcpApproval))
+                string title = null;
+                if (isMcpElicitation)
+                {
+                    title = request.IsMcpElicitationConfirmation
+                        ? UiLocalization.Text("MainForm.McpElicitation.ConfirmationPrompt.Title", "MCP Confirmation")
+                        : UiLocalization.Text("ToolUserInputForm.Title.McpElicitation", "MCP Request");
+                }
+
+                using (var form = new ToolUserInputForm(request.ToolQuestions, title,
+                    isMcpElicitation ? request.Content : null, GetSubAgentRequesterName(request.ThreadId)))
                 {
                     var registration = _remoteInteractionDialogs.Register(request.RequestId, delegate
                     {
@@ -79,11 +70,6 @@ namespace MyCodex.WinForms.Forms
                     }
 
                     if (form.WasExternallyResolved)
-                    {
-                        return;
-                    }
-
-                    if (!await EnsureAppServerAvailableForActionAsync(UiLocalization.Text("MainForm.Action.SubmitToolInput", "Submit tool input")))
                     {
                         return;
                     }
@@ -131,7 +117,7 @@ namespace MyCodex.WinForms.Forms
             await McpElicitationFlow.RunConfirmationAsync(
                 () => MessageBox.Show(
                     this,
-                    message,
+                    SubAgentDisplayPlanner.WithRequester(GetSubAgentRequesterName(request.ThreadId), message),
                     UiLocalization.Text("MainForm.McpElicitation.ConfirmationPrompt.Title", "MCP Confirmation"),
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Question,
@@ -158,11 +144,11 @@ namespace MyCodex.WinForms.Forms
                     request.Url,
                     allowedUrl => MessageBox.Show(
                         this,
-                        string.Format(
+                        SubAgentDisplayPlanner.WithRequester(GetSubAgentRequesterName(request.ThreadId), string.Format(
                             System.Globalization.CultureInfo.CurrentCulture,
                             UiLocalization.Text("MainForm.McpElicitation.UrlPrompt.Template", "{0} wants to open this URL:\r\n\r\n{1}\r\n\r\nOpen it and continue?"),
                             serverName,
-                            allowedUrl),
+                            allowedUrl)),
                         UiLocalization.Text("MainForm.McpElicitation.UrlPrompt.Title", "MCP Request"),
                         MessageBoxButtons.YesNo,
                         MessageBoxIcon.Question) == DialogResult.Yes,

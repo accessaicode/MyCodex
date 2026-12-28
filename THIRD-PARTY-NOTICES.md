@@ -9,7 +9,6 @@ MyCodex 自身代码按 [MIT 许可证](LICENSE) 发布。下列第三方组件�
 | PuTTY Plink | `runtime/putty/plink.exe` | Copyright 1997-2026 Simon Tatham 等，MIT 风格许可，全文见 [`runtime/putty/LICENCE.txt`](runtime/putty/LICENCE.txt) |
 | NVDA Controller Client | `tts/nvdaControllerClient/nvdaControllerClient.dll` | Copyright NV Access Limited，GNU LGPL 2.1，见 <https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html> |
 | 争渡读屏接口 ZDSRAPI | `tts/ZDSRAPI/ZDSRAPI_x64.dll` | 争渡读屏公开发布的读屏控制接口，版权归其开发者所有 |
-| 保益悦听控制接口 | `tts/byctrl/byctrl-x64.dll` | 保益悦听公开发布的读屏控制接口，版权归其开发者所有 |
 
 读屏接口只用于把朗读文本交给用户已安装的读屏软件，MyCodex 不修改这些文件。
 
@@ -33,9 +32,8 @@ MyCodex 自身代码按 [MIT 许可证](LICENSE) 发布。下列第三方组件�
 |---|---|---|
 | OpenAI Codex CLI 运行时 | npm `@openai/codex`，版本由 `tools/runtime` 固定 | Apache-2.0 |
 | Git for Windows（MinGit） | git-for-windows 官方 Release，版本见 `tools/runtime/git-runtime.json` | GPL-2.0，源码见 <https://github.com/git-for-windows/git> |
-| MyCodex 认证后端 | [MyCodex-auth-host](https://github.com/jintonglu6688/MyCodex-auth-host) 固定 Release（基于 [CC Switch](https://github.com/farion1231/cc-switch)） | MIT |
-| MyCodex Relay | [MyCodex-relay](https://github.com/jintonglu6688/MyCodex-relay) 固定 Release | MIT |
-| Computer Use 组件 | 构建时从本机已安装的官方 Codex 客户端复制 | 归 OpenAI 所有，按其条款使用 |
+| MyCodex 认证后端 | [MyCodex-auth-host](https://github.com/accessaicode/MyCodex-auth-host) 固定 Release（基于 [CC Switch](https://github.com/farion1231/cc-switch)） | MIT |
+| 浏览器自动化组件 | 构建时从经过校验的官方客户端组件包准备，只保留浏览器控制所需的文件（Node、Node REPL、浏览器服务及其依赖），不含桌面执行程序 | 归 OpenAI 所有，按其条款使用；Node.js 许可见组件内 `bin/LICENSE`，所含 npm 依赖按各包许可 |
 
 ## 其他资源
 

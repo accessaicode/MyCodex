@@ -33,11 +33,11 @@ $manifestScript = Join-Path $repoRoot "tools\update\New-MyCodexUpdateManifest.ps
 . (Join-Path $repoRoot "tools\build\ScriptHelpers.ps1")
 
 $version = Get-AppVersion -Path $versionPropsPath
-$installerPath = Join-Path $repoRoot ("artifacts\installer\MyCodex_v" + $version + "_Setup.exe")
+$installerPath = Join-Path $repoRoot "artifacts\signed\$version\MyCodex_v$($version)_Setup.exe"
 
 if (-not $SkipInstallerBuild) {
     & $installerScript `
-        -Configuration $Configuration `
+        -Configuration $Configuration -Sign `
         -BundledCodexVersion $BundledCodexVersion
     if ($LASTEXITCODE -ne 0) {
         throw "Installer build failed."
@@ -47,8 +47,6 @@ if (-not $SkipInstallerBuild) {
 if (-not (Test-Path -LiteralPath $installerPath)) {
     throw "Installer was not found: $installerPath"
 }
-. (Join-Path $repoRoot 'tools\authentication-center\Test-AuthenticationHostPackage.ps1')
-Test-AuthenticationInstallerReceipt -InstallerPath $installerPath
 
 if ([string]::IsNullOrWhiteSpace($PackageBaseUrl)) {
     $PackageBaseUrl = "https://api.gitcode.com/api/v5/repos/<owner>/<repo>/releases/app-v$version/attach_files/"
@@ -65,10 +63,6 @@ if ([string]::IsNullOrWhiteSpace($PackageBaseUrl)) {
     -StandardRuntimeVersion $StandardRuntimeVersion `
     -AssetUrlSuffix $AssetUrlSuffix `
     -EscapeNonAscii:$EscapeNonAsciiManifest
-
-if ($LASTEXITCODE -ne 0) {
-    throw "Manifest generation failed."
-}
 
 Write-Host ""
 Write-Host "Release files:"

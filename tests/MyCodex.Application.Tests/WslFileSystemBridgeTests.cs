@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MyCodex.Domain.Entities;
@@ -133,7 +135,9 @@ namespace MyCodex.Application.Tests
             };
             var bridge = new WslFileSystemBridge(executor);
 
-            bridge.ListDirectoryAsync(new WslAppServerConfigSnapshot(), "/home/demo").GetAwaiter().GetResult();
+            const string path = @"/home/demo/archive\2026 ";
+            bridge.ListDirectoryAsync(new WslAppServerConfigSnapshot(), path).GetAwaiter().GetResult();
+            Assert.That(executor.Arguments, Is.EqualTo(new[] { path }));
 
             Assert.That(executor.Script, Does.Contain("enc() { printf '%s' \"$1\" | base64 | tr -d '\\n'; }"));
             Assert.That(executor.Script, Does.Not.Contain("perl -MMIME::Base64=encode_base64"));
@@ -177,22 +181,31 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
-        public void WslGitEnvironmentService_ReadStatusUsesCommandKeysWithoutEval()
+        public void WslGitEnvironmentService_ReadStatusUsesSingleBatchCommandWithoutEval()
         {
             var executor = new FakeWslCommandExecutor
             {
-                Result = new WslCommandExecutionResult { ExitCode = 0, StandardOutput = "ok" }
+                Result = new WslCommandExecutionResult
+                {
+                    ExitCode = 0,
+                    StandardOutput = "git-version\t0\t" + Convert.ToBase64String(Encoding.UTF8.GetBytes("git version 2.45.0")) + "\n" +
+                        "gcm\t127\t\n" +
+                        "gcm-legacy\t0\t" + Convert.ToBase64String(Encoding.UTF8.GetBytes("2.6.0")) + "\n"
+                }
             };
             var service = new WslGitEnvironmentService(new WslAppServerConfigSnapshot(), executor);
 
-            service.ReadStatusAsync(CancellationToken.None).GetAwaiter().GetResult();
+            var snapshot = service.ReadStatusAsync(CancellationToken.None).GetAwaiter().GetResult();
 
+            Assert.That(executor.ArgumentsByCall, Has.Count.EqualTo(1));
+            Assert.That(executor.OperationName, Is.EqualTo("mycodex-wsl-git-env"));
             Assert.That(executor.Script, Does.Not.Contain("eval"));
-            Assert.That(executor.ArgumentsByCall[0], Is.EquivalentTo(new[] { "git-version" }));
-            Assert.That(executor.ArgumentsByCall[1], Is.EquivalentTo(new[] { "git-path" }));
+            Assert.That(executor.Script, Does.Contain("base64 | tr -d"), "WSL distributions without perl still encode output.");
+            Assert.That(snapshot.GitVersion, Is.EqualTo("git version 2.45.0"));
+            Assert.That(snapshot.GitCredentialManager, Is.EqualTo("2.6.0"));
         }
 
-        private sealed class FakeWslCommandExecutor : IWslCommandExecutor
+        internal sealed class FakeWslCommandExecutor : IWslCommandExecutor
         {
             public Task<WslCommandExecutionResult> ExecuteWithInputAsync(
                 WslAppServerConfigSnapshot config, string script, string operationName,

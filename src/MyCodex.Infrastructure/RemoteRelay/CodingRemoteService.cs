@@ -467,7 +467,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 return new OfficeWorkspaceEnsureResult(null, false);
             }
 
-            EnsureLists(snapshot);
+            CodingRemoteStateLists.Ensure(snapshot);
             var appConfig = LoadAppConfig();
             var officeWorkspaceService = ResolveOfficeWorkspaceService();
             var context = await ResolveOfficeRuntimeContextAsync(appConfig, cancellationToken);
@@ -585,8 +585,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
                         context.Target.RuntimeScopeId,
                         context.Target.HostPlatform,
                         context.RootPath,
-                        workspace.RootPath,
-                        snapshot.RecentWorkspaces);
+                        workspace.RootPath);
                 }
                 catch
                 {
@@ -692,19 +691,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
         private OfficeWorkspaceService ResolveOfficeWorkspaceService()
         {
             return _officeWorkspaceService ?? new OfficeWorkspaceService();
-        }
-
-        private static void EnsureLists(AppStateSnapshot snapshot)
-        {
-            if (snapshot.RecentWorkspaces == null)
-            {
-                snapshot.RecentWorkspaces = new List<WorkspaceInfo>();
-            }
-
-            if (snapshot.Sessions == null)
-            {
-                snapshot.Sessions = new List<ChatSession>();
-            }
         }
 
         private static bool PathsEqual(string firstPath, string secondPath)

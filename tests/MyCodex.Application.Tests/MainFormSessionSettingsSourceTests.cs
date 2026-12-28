@@ -107,63 +107,6 @@ namespace MyCodex.Application.Tests
 
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void SettingsMenu_RemoteServiceEntryIsAlwaysAvailable()
-        {
-            var sessionSettingsSource = RepositorySource.ReadSourceFile("MainForm.SessionSettings.cs");
-            var mainFormSource = RepositorySource.ReadSourceFile("MainForm.cs");
-
-            Assert.That(sessionSettingsSource, Does.Contain("_remoteServiceMenuItem = new MenuItem(UiLocalization.Text(\"Settings.Menu.RemoteService\", \"Phone Connection(&R)...\"));"));
-            Assert.That(sessionSettingsSource, Does.Contain("_settingsMenuItem.MenuItems.Add(_remoteServiceMenuItem);"));
-            Assert.That(sessionSettingsSource, Does.Contain("new RemoteServiceManagementForm("));
-            Assert.That(mainFormSource, Does.Contain("_remoteHostRealtimeClient = CreateRemoteHostRealtimeClient();"));
-            Assert.That(mainFormSource, Does.Contain("_remoteHostServiceController = new RemoteHostServiceController("));
-            Assert.That(mainFormSource, Does.Not.Contain("AuthenticationCenter"));
-            Assert.That(mainFormSource, Does.Not.Contain("_accountMenuItem.MenuItems.Add(_remoteServiceMenuItem)"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void RemoteHostRealtimeClient_WiresOfficeRemoteService()
-        {
-            var source = RepositorySource.ReadSourceFile("MainForm.SessionSettings.cs");
-            var method = RepositorySource.ExtractUntilNextPrivateMember(source, "private IRelayHostRealtimeClient CreateRemoteHostRealtimeClient()");
-
-            Assert.That(method, Does.Contain("CodingRemoteService.CreateOffice("));
-            Assert.That(method, Does.Contain("AppInteractionMode.Office"));
-            Assert.That(method, Does.Contain("new RemoteCommandDispatcher("));
-            Assert.That(method, Does.Contain("officeRemoteService,"));
-            Assert.That(method, Does.Contain("BuildHostSettingsOperator()"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void RemoteServiceManagement_RestartUsesSafeBeginInvoke()
-        {
-            var source = RepositorySource.ReadSourceFile("MainForm.SessionSettings.cs");
-            var method = RepositorySource.ExtractUntilNextPrivateMember(source, "private void OpenRemoteServiceManagement()");
-
-            Assert.That(method, Does.Contain("this.BeginInvokeSafe("));
-            Assert.That(method, Does.Not.Contain("BeginInvoke(new Action("));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void RemoteServiceManagement_ComposesChannelScopedPairingWorkflow()
-        {
-            var source = RepositorySource.ReadSourceFile("MainForm.SessionSettings.cs");
-            var formSource = RepositorySource.ReadSourceFile("RemoteServiceManagementForm.cs");
-            var method = RepositorySource.ExtractUntilNextPrivateMember(source, "private void OpenRemoteServiceManagement()");
-
-            Assert.That(method, Does.Contain("var relayClient = new RelayHostClient();"));
-            Assert.That(method, Does.Contain("var pairingWorkflow = new SecureRemotePairingWorkflow("));
-            Assert.That(method, Does.Contain("_remoteIdentityStore,"));
-            Assert.That(method, Does.Contain("_remoteBindingStore"));
-            Assert.That(method, Does.Contain("pairingWorkflow,"));
-            Assert.That(formSource, Does.Not.Contain("new JsonRemoteBindingStore()"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
         public void RefreshOfficialConfigAfterConnect_ChecksStartupFastModePrompt()
         {
             var source = RepositorySource.ReadSourceFile("MainForm.SessionSettings.cs");

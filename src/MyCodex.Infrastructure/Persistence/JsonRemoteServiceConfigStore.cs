@@ -156,22 +156,6 @@ namespace MyCodex.Infrastructure.Persistence
                 RemoteServiceConfigProjection.SplitTargetIdentity(current)));
         }
 
-        internal void SaveSharedFromService(SharedRelayServiceConfigSnapshot shared)
-        {
-            if (_separatedStore == null)
-            {
-                throw new InvalidOperationException("The shared Relay helper requires separated configuration storage.");
-            }
-
-            _separatedStore.SaveSharedFromService(shared);
-        }
-
-        internal void SaveSharedForManagement(SharedRelayServiceConfigSnapshot shared, string[] confirmedLeaseIds, Action validateOwners = null)
-        {
-            if (_separatedStore == null) throw new InvalidOperationException("Shared settings require separated configuration.");
-            _separatedStore.SaveSharedForManagement(shared, confirmedLeaseIds, validateOwners);
-        }
-
         public TargetRemoteIdentitySnapshot LoadTargetIdentity()
         {
             return _separatedStore != null

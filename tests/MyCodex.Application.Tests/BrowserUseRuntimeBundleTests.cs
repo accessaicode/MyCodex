@@ -41,7 +41,9 @@ namespace MyCodex.Application.Tests
             pin = new Dictionary<string, object>
             {
                 { "bundleId", "test-1" }, { "runtimeVersion", "runtime-test" }, { "nodeVersion", "node-test" },
-                { "browserVersion", "0.1.1" }, { "cuaReplVersion", "0.1.2" }
+                { "browserVersion", "0.1.1" }, { "cuaReplVersion", "0.1.2" },
+                { "retainedPaths", new[] { "manifest.json", "bin/node.exe", "bin/node_repl.exe",
+                    "bin/node_modules/@oai/cua-repl/", "bin/node_modules/@oai/browser-desktop/", "bin/node_modules/@oai/cua/bin/" } }
             };
             Repin();
         }
@@ -61,7 +63,6 @@ namespace MyCodex.Application.Tests
             Assert.That(components.CuaReplPath, Does.StartWith(components.NodeModulesPath));
             Assert.That(components.BrowserServicePath, Does.StartWith(components.NodeModulesPath));
             Assert.That(components.SelectedCodexPath, Is.EqualTo(codex));
-            Assert.That(components.SkyPipePath, Is.Null);
         }
 
         [TestCase("changed")]
@@ -127,12 +128,13 @@ namespace MyCodex.Application.Tests
         [Test]
         public void Load_RejectsLinkedEntryEvenAfterInventoryRepin()
         {
-            var target = Path.Combine(installation, "link-target.mjs");
-            File.WriteAllText(target, "linked code");
-            if (!CreateSymbolicLink(Path.Combine(root, "link.mjs"), target, 2))
+            // Preserve the pinned bytes without following a symlink while preparing the test.
+            var entry = Path.Combine(root, "bin", "node.exe");
+            var target = Path.Combine(installation, "link-target.exe");
+            File.Move(entry, target);
+            if (!CreateSymbolicLink(entry, target, 2))
                 Assert.Ignore("Creating an unprivileged test symlink is unavailable.");
-            Repin();
-            Assert.Throws<InvalidDataException>(() => Load());
+            Assert.That(Assert.Throws<InvalidDataException>(() => Load()).Message, Is.EqualTo("BROWSER_BUNDLE_LINK_INVALID"));
         }
 
         [Test]
@@ -146,6 +148,36 @@ namespace MyCodex.Application.Tests
             Write("manifest.json", "{\"platform\":\"linux\"}");
             Repin();
             Assert.Throws<InvalidDataException>(() => Load());
+        }
+
+        [TestCase("bin/node_modules/@oai/sky/bin/windows/codex-computer-use.exe")]
+        [TestCase("bin/node_modules/@oai/sky/bin/windows/swift/x64/codex-computer-use-swift.exe")]
+        [TestCase("bin/node_modules/@oai/cua/bin/windows/codex-computer-use.exe")]
+        [TestCase("bin/node_modules/@oai/cua/bin/windows/swift/x64/codex-computer-use-swift.exe")]
+        public void Load_RejectsDesktopBinariesEvenAfterInventoryRepin(string relative)
+        {
+            Write(relative, "retired desktop executable");
+            Repin();
+            Assert.Throws<InvalidDataException>(() => Load());
+        }
+
+        [TestCase("bin/node_modules/sharp/lib/index.js")]
+        [TestCase("bin/node_modules/@oai/cua-repl-extra/index.js")]
+        [TestCase("bin/README.md")]
+        public void Load_RejectsFilesOutsideRetainedPathsEvenAfterInventoryRepin(string relative)
+        {
+            Write(relative, "unused upstream file");
+            Repin();
+            Assert.That(Assert.Throws<InvalidDataException>(() => Load()).Message, Is.EqualTo("BROWSER_BUNDLE_PATH_NOT_RETAINED"));
+        }
+
+        [TestCase(null)]
+        [TestCase("bin/")]
+        public void Load_RequiresRetainedPathListInPin(string value)
+        {
+            if (value == null) pin.Remove("retainedPaths");
+            else pin["retainedPaths"] = value;
+            Assert.That(Assert.Throws<InvalidDataException>(() => Load()).Message, Is.EqualTo("BROWSER_BUNDLE_PIN_INVALID"));
         }
 
         private BrowserUseComponents Load() => BrowserUseRuntimeBundle.Load(installation, codex, pin);

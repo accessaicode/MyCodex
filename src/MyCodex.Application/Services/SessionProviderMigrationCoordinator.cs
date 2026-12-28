@@ -35,13 +35,14 @@ namespace MyCodex.Application.Services
             }
         }
 
-        public async Task RecoverBeforeConnectAsync()
+        public async Task<ISessionProviderMigrationClient> RecoverBeforeConnectAsync()
         {
             var client = _client();
-            if (client == null) return;
+            if (client == null) return null;
             using (var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2)))
             {
                 await client.RecoverSessionProvidersAsync(timeout.Token).ConfigureAwait(false);
+                return client;
             }
         }
 

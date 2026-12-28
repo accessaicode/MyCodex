@@ -10,6 +10,17 @@ namespace MyCodex.Application.Tests
     public sealed class AppServerThreadMapperTests
     {
         [Test]
+        public void ReferenceOnlyUserMessageSurvivesHistoryReload()
+        {
+            var item = new Dictionary<string, object> { ["content"] = new[]
+            {
+                new Dictionary<string, object> { ["type"] = "skill", ["name"] = "review", ["path"] = "/skills/review" },
+                new Dictionary<string, object> { ["type"] = "mention", ["name"] = "office", ["path"] = "plugin://office" }
+            } };
+            Assert.That(AppServerThreadMapper.ExtractUserMessageText(item), Is.EqualTo("review、office"));
+        }
+
+        [Test]
         public void BuildThreadSummary_MapsCoreThreadFields()
         {
             var createdAt = 1710000000L;
@@ -38,6 +49,21 @@ namespace MyCodex.Application.Tests
             Assert.That(summary.CreatedAt, Is.EqualTo(DateTimeOffset.FromUnixTimeSeconds(createdAt).LocalDateTime));
             Assert.That(summary.UpdatedAt, Is.EqualTo(DateTimeOffset.FromUnixTimeSeconds(updatedAt).LocalDateTime));
             Assert.That(summary.SessionPath, Is.EqualTo(@"E:\sessions\thread-1.jsonl"));
+        }
+
+        [TestCase("user")]
+        [TestCase("guardian_review")]
+        public void BuildThreadSummary_ReadsTheCamelCaseThreadSource(string threadSource)
+        {
+            var thread = new Dictionary<string, object>
+            {
+                { "id", "thread-1" },
+                { "threadSource", threadSource },
+                { "parentThreadId", "parent-thread" }
+            };
+
+            Assert.That(AppServerThreadMapper.BuildThreadSummary(thread, MapServerPathToClient).ThreadSource, Is.EqualTo(threadSource),
+                "The server's own classification wins over the subagent guess made from the parent id.");
         }
 
         [Test]

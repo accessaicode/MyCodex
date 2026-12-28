@@ -33,6 +33,27 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public async Task LiveVaultImportsRequireAnIdleRuntimeAndReconnectUnderTheLease()
+        {
+            var gate = new RuntimeOperationGate();
+            var writes = 0;
+            var reconnects = 0;
+            var client = new AuthenticationCenterClient("Test", (m, p, t) => throw new AssertionException("Unexpected provider operation"));
+            var coordinator = new AuthenticationApplyCoordinator(client, gate.TryEnterTransition, () =>
+            {
+                Assert.That(gate.TryEnterTransition(), Is.Null);
+                reconnects++;
+                return Task.FromResult(true);
+            });
+            Task<bool> Write() { writes++; return Task.FromResult(true); }
+            using (gate.EnterOperation())
+                Assert.That(Assert.ThrowsAsync<AuthenticationCenterException>(() => coordinator.ImportVaultAsync(Write)).Code, Is.EqualTo("runtime_busy"));
+            await coordinator.ImportVaultAsync(Write);
+            Assert.That(writes, Is.EqualTo(1));
+            Assert.That(reconnects, Is.EqualTo(1));
+        }
+
+        [Test]
         public void BusyDoesNotPreflightOrWrite()
         {
             var client = new AuthenticationCenterClient("Test", (method, parameters, token) => throw new AssertionException("Backend must not be called."));
@@ -171,13 +192,45 @@ namespace MyCodex.Application.Tests
                 Is.EqualTo("auth_backend_unsupported"));
         }
 
+        [Test]
+        public async Task UnreachableAppServerStillLetsTheBackendSwitchAwayFromABrokenProvider()
+        {
+            // A provider that no longer connects leaves App Server down; the backend checks the credential store itself.
+            var gate = new RuntimeOperationGate();
+            var methods = new List<string>();
+            var client = new AuthenticationCenterClient("Test", (method, parameters, token) =>
+            {
+                methods.Add(method);
+                IDictionary<string, object> reply = method == "gui/provider/preflight"
+                    ? new Dictionary<string, object> { { "providerId", "a" }, { "version", "v1" }, { "fingerprint", "fingerprint" } }
+                    : new Dictionary<string, object> { { "operationId", parameters["operationId"] }, { "providerId", "a" }, { "status", "applied" } };
+                return Task.FromResult(reply);
+            });
+            var coordinator = new AuthenticationApplyCoordinator(client, gate.TryEnterTransition, () => Task.FromResult(true),
+                () => Task.FromException<AppServerAuthenticationState>(new InvalidOperationException("App Server is not connected.")),
+                () => Task.FromException<AppServerConfigSnapshot>(new TimeoutException("App Server request timed out.")));
+
+            var result = await coordinator.ApplyAsync(Provider(), CancellationToken.None);
+
+            Assert.That(result.GlobalApplied, Is.True);
+            Assert.That(result.Reconnected, Is.True);
+            Assert.That(methods, Is.EqualTo(new[] { "gui/provider/preflight", "gui/provider/apply" }));
+        }
+
         [TestCase("config_conflict")]
         [TestCase("config_backup_failed")]
         [TestCase("credential_recovery_confirmation_required")]
+        [TestCase("reauth_required")]
+        [TestCase("account_not_found")]
+        [TestCase("account_unavailable")]
+        [TestCase("account_prepare_failed")]
+        [TestCase("account_prepare_network_failed")]
+        [TestCase("live_files_readonly")]
         public void RefusedWriteDoesNotReconnectOrRetryMutation(string code)
         {
             var gate = new RuntimeOperationGate();
             var writes = 0;
+            var queries = 0;
             var client = new AuthenticationCenterClient("Test", (method, parameters, token) =>
             {
                 if (method == "gui/provider/preflight")
@@ -192,11 +245,13 @@ namespace MyCodex.Application.Tests
                     writes++;
                     throw new AuthenticationCenterException(code);
                 }
-                throw new AuthenticationCenterException("operation_not_found");
+                queries++;
+                throw new AuthenticationCenterException("operation_unknown");
             });
             var coordinator = new AuthenticationApplyCoordinator(client, gate.TryEnterTransition, () => throw new AssertionException("Must not restart."));
             Assert.That(Assert.ThrowsAsync<AuthenticationCenterException>(() => coordinator.ApplyAsync(Provider(), CancellationToken.None)).Code, Is.EqualTo(code));
             Assert.That(writes, Is.EqualTo(1));
+            Assert.That(queries, Is.Zero, "Known pre-switch failures keep their specific error.");
             using (var available = gate.TryEnterTransition())
             {
                 Assert.That(available, Is.Not.Null);

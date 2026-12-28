@@ -1,5 +1,7 @@
 using System;
 using System.Security.Cryptography;
+using System.Text;
+using MyCodex.Application.RemoteRelay;
 using MyCodex.Infrastructure.RemoteRelay;
 using NUnit.Framework;
 
@@ -412,6 +414,50 @@ namespace MyCodex.Application.Tests
             Buffer.BlockCopy(first, 0, result, 0, first.Length);
             Buffer.BlockCopy(second, 0, result, first.Length, second.Length);
             return result;
+        }
+
+        [Test]
+        public void OfficialV2_VerifiesBothPeersAndDecryptsBothDirections()
+        {
+            var vector = SecureRemoteVector.Load(2);
+            var codec = new SecureRelayFrameCodec();
+            var crypto = new CngSecureRemoteCrypto();
+            var client = (SessionHello)codec.Deserialize(vector.FrameJson("clientHello"));
+            var server = (SessionHello)codec.Deserialize(vector.FrameJson("serverHello"));
+            Assert.That(crypto.VerifyRawEcdsa(vector.Bytes("controllerSigningPublicKey"),
+                SecureRemoteTranscript.EncodeSessionHello(client), vector.Bytes("clientHello", "signature")), Is.True);
+            Assert.That(crypto.VerifyRawEcdsa(vector.Bytes("hostSigningPublicKey"),
+                SecureRemoteTranscript.EncodeServerHelloSignature(client, server), vector.Bytes("serverHello", "signature")), Is.True);
+            var complete = SecureRemoteTranscript.EncodeCompleteSessionHello(client, server);
+            Assert.That(complete, Is.EqualTo(vector.Bytes("completeTranscript")));
+
+            var scalar = new byte[32];
+            scalar[31] = (byte)vector.Long("controllerEphemeralTestScalar");
+            using (var privateKey = ImportEcdhPrivateKey(scalar, vector.Bytes("clientHello", "ephemeralPublicKey")))
+            {
+                var shared = crypto.DeriveAgreement(privateKey, vector.Bytes("serverHello", "ephemeralPublicKey"));
+                var salt = Hash(Join(vector.Bytes("clientHello", "nonce"), vector.Bytes("serverHello", "nonce")));
+                var master = crypto.HkdfSha256(shared, salt, complete, 32);
+                Assert.That(master, Is.EqualTo(vector.Bytes("sessionMaster")));
+                var confirmKey = crypto.HkdfSha256(master, new byte[0], Encoding.UTF8.GetBytes("session confirmation"), 32);
+                foreach (var role in new[] { SecureRelayRoles.Controller, SecureRelayRoles.Host })
+                {
+                    var confirmation = (SessionConfirmationFrame)codec.Deserialize(vector.FrameJson(role + "Confirmation"));
+                    using (var mac = new HMACSHA256(confirmKey))
+                    {
+                        Assert.That(mac.ComputeHash(SecureRemoteTranscript.EncodeConfirmationTranscript(complete, role, SecureRelayFrameTypes.Version)),
+                            Is.EqualTo(SecureRemoteBase64Url.Decode(confirmation.Confirmation)));
+                    }
+                    var envelope = (SecureRelayEnvelope)codec.Deserialize(vector.FrameJson(role + "Envelope"));
+                    var label = envelope.Direction.Replace('_', ' ');
+                    var key = crypto.HkdfSha256(master, new byte[0], Encoding.UTF8.GetBytes(label + " key"), 32);
+                    var prefix = crypto.HkdfSha256(master, new byte[0], Encoding.UTF8.GetBytes(label + " nonce prefix"), 4);
+                    var nonce = Join(prefix, new byte[] { 0, 0, 0, 0, 0, 0, 0, 1 });
+                    Assert.That(nonce, Is.EqualTo(SecureRemoteBase64Url.Decode(envelope.Nonce)));
+                    AssertAesGcm(crypto, key, nonce, Encoding.UTF8.GetBytes(vector.String(role + "Plaintext")),
+                        SecureRemoteTranscript.EncodeEnvelopeAad(envelope), SecureRemoteBase64Url.Decode(envelope.Ciphertext));
+                }
+            }
         }
 
         private static void AssertAesGcm(

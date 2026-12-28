@@ -107,7 +107,7 @@ namespace MyCodex.WinForms.Forms
             _saveButton = CreateButton(
                 _fileExists
                     ? UiLocalization.Text("ProjectInstructionsForm.Button.Save", "Save(&S)")
-                    : UiLocalization.Text("ProjectInstructionsForm.Button.Create", "Create(&C)"),
+                    : UiLocalization.Text("ProjectInstructionsForm.Button.Create", "Create(&S)"),
                 _fileExists
                     ? UiLocalization.Text("ProjectInstructionsForm.Accessible.Save", "Save")
                     : UiLocalization.Text("ProjectInstructionsForm.Accessible.Create", "Create"),
@@ -116,7 +116,7 @@ namespace MyCodex.WinForms.Forms
             _saveButton.Click += async (sender, e) => await SaveAsync();
 
             _cancelButton = CreateButton(
-                UiLocalization.Text("ProjectInstructionsForm.Button.Cancel", "Cancel(&N)"),
+                UiLocalization.Text("ProjectInstructionsForm.Button.Cancel", "&Cancel"),
                 UiLocalization.Text("ProjectInstructionsForm.Accessible.Cancel", "Cancel"),
                 5,
                 UiGlyph.Cancel);
@@ -146,8 +146,8 @@ namespace MyCodex.WinForms.Forms
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            var pathLabel = CreateLabel(UiLocalization.Text("ProjectInstructionsForm.Label.Path", "Path(&P)"), _pathTextBox);
-            var contentLabel = CreateLabel(UiLocalization.Text("ProjectInstructionsForm.Label.Content", "Content(&O)"), _contentTextBox);
+            var pathLabel = CreateLabel(UiLocalization.Text("ProjectInstructionsForm.Label.Path", "Path(&P)"));
+            var contentLabel = CreateLabel(UiLocalization.Text("ProjectInstructionsForm.Label.Content", "Content(&O)"));
 
             var pathPanel = new TableLayoutPanel
             {
@@ -312,8 +312,8 @@ namespace MyCodex.WinForms.Forms
                 ? UiLocalization.Text("ProjectInstructionsForm.Title.Generating", "Project Instructions - Generating")
                 : UiLocalization.Text("ProjectInstructionsForm.Title", "Project Instructions");
             _cancelButton.Text = busy
-                ? UiLocalization.Text("ProjectInstructionsForm.Button.CancelGeneration", "Cancel Generation(&N)")
-                : UiLocalization.Text("ProjectInstructionsForm.Button.Cancel", "Cancel(&N)");
+                ? UiLocalization.Text("ProjectInstructionsForm.Button.CancelGeneration", "Cancel Generation(&C)")
+                : UiLocalization.Text("ProjectInstructionsForm.Button.Cancel", "&Cancel");
             _cancelButton.AccessibleName = busy
                 ? UiLocalization.Text("ProjectInstructionsForm.Accessible.CancelGeneration", "Cancel generation")
                 : UiLocalization.Text("ProjectInstructionsForm.Accessible.Cancel", "Cancel");
@@ -417,7 +417,7 @@ namespace MyCodex.WinForms.Forms
                 : UiLocalization.Text("ProjectInstructionsForm.Status.ReadyToGenerate", "No project instructions found. Generate smart content or apply the basic template.");
         }
 
-        private static Label CreateLabel(string text, Control target)
+        private static Label CreateLabel(string text)
         {
             return new Label
             {

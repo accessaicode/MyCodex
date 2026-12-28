@@ -17,7 +17,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    public sealed class SkillsManagementForm : Form
+    public sealed class SkillsManagementForm : DismissibleDialog
     {
         private readonly IAppServerConnectionClient _connectionClient;
         private readonly IAppServerSkillClient _skillClient;
@@ -36,7 +36,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _uninstallButton;
         private readonly Button _openFolderButton;
         private readonly Button _errorsButton;
-        private readonly Button _closeButton;
         private readonly ContextMenu _skillContextMenu;
         private readonly MenuItem _editMenuItem;
         private readonly MenuItem _enableMenuItem;
@@ -49,6 +48,8 @@ namespace MyCodex.WinForms.Forms
         private string _preferredSkillPath;
         private AppServerSkillsSnapshot _currentSnapshot;
         private List<AppServerPluginSummary> _skillSourcePlugins;
+
+        protected override bool CanCloseOnEscape => !_isBusy;
 
         public SkillsManagementForm(IAppServerClient appServerClient, string workspacePath)
             : this(
@@ -130,10 +131,6 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("SkillsManagementForm.Button.Errors", "Errors(&W)..."),
                 UiLocalization.Text("SkillsManagementForm.Accessible.Errors", "Errors"),
                 7);
-            _closeButton = CreateButton(
-                UiLocalization.Text("SkillsManagementForm.Button.Close", "Close(&C)"),
-                UiLocalization.Text("SkillsManagementForm.Accessible.Close", "Close"),
-                8);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
             UiTheme.ApplyButton(_newButton, UiGlyph.NewSession);
@@ -143,10 +140,9 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_uninstallButton, UiGlyph.Delete);
             UiTheme.ApplyButton(_openFolderButton, UiGlyph.Workspace);
             UiTheme.ApplyButton(_errorsButton, UiGlyph.Error);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _skillContextMenu = new ContextMenu();
-            _editMenuItem = new MenuItem(UiLocalization.Text("SkillsManagementForm.Menu.Edit", "Edit(&T)..."));
+            _editMenuItem = new MenuItem(UiLocalization.Text("SkillsManagementForm.Menu.Edit", "Edit(&T)"));
             _enableMenuItem = new MenuItem(UiLocalization.Text("SkillsManagementForm.Menu.Enable", "Enable(&E)"));
             _disableMenuItem = new MenuItem(UiLocalization.Text("SkillsManagementForm.Menu.Disable", "Disable(&D)"));
             _uninstallMenuItem = new MenuItem(UiLocalization.Text("SkillsManagementForm.Menu.Uninstall", "Uninstall(&U)"));
@@ -173,7 +169,6 @@ namespace MyCodex.WinForms.Forms
             _uninstallButton.Click += UninstallButton_Click;
             _openFolderButton.Click += OpenFolderButton_Click;
             _errorsButton.Click += ErrorsButton_Click;
-            _closeButton.Click += CloseButton_Click;
             _editMenuItem.Click += EditButton_Click;
             _enableMenuItem.Click += EnableButton_Click;
             _disableMenuItem.Click += DisableButton_Click;
@@ -185,7 +180,6 @@ namespace MyCodex.WinForms.Forms
             KeyDown += SkillsManagementForm_KeyDown;
             _connectionClient.EventReceived += AppServerClient_EventReceived;
             BuildLayout();
-            CancelButton = _closeButton;
             SetStatus(UiLocalization.Text("SkillsManagementForm.Status.Preparing", "Preparing to read skill list."));
             RefreshActionButtons();
         }
@@ -258,12 +252,6 @@ namespace MyCodex.WinForms.Forms
         private void ErrorsButton_Click(object sender, EventArgs e)
         {
             ShowErrorsDialog();
-        }
-
-        private void CloseButton_Click(object sender, EventArgs e)
-        {
-            DialogResult = DialogResult.Cancel;
-            Close();
         }
 
         private void FilterComboBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -556,7 +544,6 @@ namespace MyCodex.WinForms.Forms
                     ? SkillFileEditor.CreateNewModel(locations)
                     : await _skillFileOperations.LoadForEditAsync(skill);
                 using (var form = new SkillEditForm(
-                    _workspacePath,
                     isNew,
                     model,
                     locations,
@@ -740,14 +727,15 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            using (var form = new SkillDetailsForm(
+            using (var form = new ExtensionDetailsForm(
                 string.Format(
                     UiLocalization.Text("SkillDetailsForm.Title.Template", "Skill Details - {0}"),
                     GetSkillDisplayName(skill)),
                 string.Format(
                     UiLocalization.Text("SkillDetailsForm.Header.Template", "Details for {0}"),
                     GetSkillDisplayName(skill)),
-                BuildSkillDetailText(skill)))
+                BuildSkillDetailText(skill),
+                UiLocalization.Text("SkillDetailsForm.Accessible.Details", "Skill Details")))
             {
                 form.ShowDialog(this);
             }
@@ -910,7 +898,6 @@ namespace MyCodex.WinForms.Forms
             _uninstallButton.Enabled = !_isBusy && hasSelection && CanUninstallSkill(skill);
             _openFolderButton.Enabled = false;
             _errorsButton.Enabled = !_isBusy && _currentSnapshot != null && _currentSnapshot.Errors != null && _currentSnapshot.Errors.Count > 0;
-            _closeButton.Enabled = !_isBusy;
         }
 
 
@@ -949,36 +936,18 @@ namespace MyCodex.WinForms.Forms
             _statusLabel.Text = string.IsNullOrWhiteSpace(text) ? string.Empty : text;
         }
 
-        private async System.Threading.Tasks.Task<bool> EnsureAppServerAvailableForActionAsync(string actionName)
+        private System.Threading.Tasks.Task<bool> EnsureAppServerAvailableForActionAsync(string actionName)
         {
-            try
-            {
-                await _connectionClient.ConnectAsync();
-                if (!AppServerProtocolFeatureSupport.IsSupported(
-                        _connectionClient.ProtocolCapabilities,
-                        AppServerProtocolFeature.Skills))
-                {
-                    var featureName = UiLocalization.Text("SkillsManagementForm.Feature.Skills", "Skills");
-                    var message = string.Format(
-                        UiLocalization.Text(
-                            "ProtocolCapabilities.Message.FeatureNotSupported.Template",
-                            "Current Codex runtime does not support {0}. Switch to a standard or newer runtime to use this feature."),
-                        featureName);
-                    SetStatus(message);
-                    MessageBox.Show(this, message, AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return false;
-                }
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                SetStatus(string.Format(
+            return AppServerFeatureAvailabilityGuard.EnsureAsync(
+                this,
+                _connectionClient,
+                AppServerProtocolFeature.Skills,
+                UiLocalization.Text("SkillsManagementForm.Feature.Skills", "Skills"),
+                string.Format(
                     UiLocalization.Text("SkillsManagementForm.Status.ActionFailedDisconnected", "{0} failed because App Server is not connected."),
-                    actionName));
-                MessageBox.Show(this, ex.Message, AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return false;
-            }
+                    actionName),
+                SetStatus,
+                _lifetimeCancellation.Token);
         }
 
         private AppServerSkillInfo GetSelectedSkill()

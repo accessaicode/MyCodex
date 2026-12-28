@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MyCodex.Application.DTOs;
+using MyCodex.Application.Services;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.WinForms.Forms
 {
@@ -52,7 +54,7 @@ namespace MyCodex.WinForms.Forms
                 return null;
             }
 
-            var marketplaceId = Normalize(plugin.MarketplaceId);
+            var marketplaceId = TextValueHelper.TrimToNull(plugin.MarketplaceId);
             if (!string.IsNullOrWhiteSpace(marketplaceId))
             {
                 return marketplaceId;
@@ -64,7 +66,7 @@ namespace MyCodex.WinForms.Forms
                 return suffix;
             }
 
-            return Normalize(plugin.MarketplaceName);
+            return TextValueHelper.TrimToNull(plugin.MarketplaceName);
         }
 
         public static string ResolveRemotePluginId(AppServerPluginSummary plugin)
@@ -74,19 +76,19 @@ namespace MyCodex.WinForms.Forms
                 return null;
             }
 
-            var remotePluginId = Normalize(plugin.RemotePluginId);
+            var remotePluginId = TextValueHelper.TrimToNull(plugin.RemotePluginId);
             if (!string.IsNullOrWhiteSpace(remotePluginId))
             {
                 return remotePluginId;
             }
 
-            var pluginName = Normalize(plugin.Name);
+            var pluginName = TextValueHelper.TrimToNull(plugin.Name);
             if (!string.IsNullOrWhiteSpace(pluginName))
             {
                 return pluginName;
             }
 
-            return Normalize(GetPluginBaseKey(plugin.PluginId));
+            return TextValueHelper.TrimToNull(AppServerPluginIdentity.GetBaseName(plugin.PluginId));
         }
 
         public static string ResolveUninstallPluginId(AppServerPluginSummary plugin)
@@ -98,10 +100,10 @@ namespace MyCodex.WinForms.Forms
 
             if (IsRemoteMarketplacePlugin(plugin))
             {
-                return ResolveRemotePluginId(plugin) ?? Normalize(plugin.PluginId);
+                return ResolveRemotePluginId(plugin) ?? TextValueHelper.TrimToNull(plugin.PluginId);
             }
 
-            return Normalize(plugin.PluginId);
+            return TextValueHelper.TrimToNull(plugin.PluginId);
         }
 
         public static List<string> BuildCacheKeys(AppServerPluginSummary plugin)
@@ -121,7 +123,7 @@ namespace MyCodex.WinForms.Forms
 
             AddKey(keys, plugin.Name);
             AddKey(keys, plugin.RemotePluginId);
-            AddKey(keys, GetPluginBaseKey(plugin.PluginId));
+            AddKey(keys, AppServerPluginIdentity.GetBaseName(plugin.PluginId));
 
             var remoteMarketplaceName = ResolveRemoteMarketplaceName(plugin);
             var remotePluginId = ResolveRemotePluginId(plugin);
@@ -136,7 +138,7 @@ namespace MyCodex.WinForms.Forms
 
         private static void AddKey(List<string> keys, string value)
         {
-            var key = Normalize(value);
+            var key = TextValueHelper.TrimToNull(value);
             if (string.IsNullOrWhiteSpace(key) ||
                 keys.Any(existing => string.Equals(existing, key, StringComparison.OrdinalIgnoreCase)))
             {
@@ -165,23 +167,6 @@ namespace MyCodex.WinForms.Forms
             return separatorIndex > 0 && separatorIndex < text.Length - 1
                 ? text.Substring(separatorIndex + 1)
                 : null;
-        }
-
-        private static string GetPluginBaseKey(string pluginId)
-        {
-            if (string.IsNullOrWhiteSpace(pluginId))
-            {
-                return null;
-            }
-
-            var text = pluginId.Trim();
-            var separatorIndex = text.LastIndexOf('@');
-            return separatorIndex > 0 ? text.Substring(0, separatorIndex) : text;
-        }
-
-        private static string Normalize(string value)
-        {
-            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
     }
 }

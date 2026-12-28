@@ -22,7 +22,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _refreshButton;
         private readonly Button _openThreadButton;
         private readonly Button _openWorkspaceButton;
-        private readonly Button _closeButton;
         private IDisposable _activitySubscription;
         private bool _conversationLoadStarted;
         private bool _conversationLoadInProgress;
@@ -78,13 +77,10 @@ namespace MyCodex.WinForms.Forms
             _refreshButton = CreateButton(UiLocalization.Text("AutomationRunDetailsForm.Button.Refresh", "Refresh(&R)"), 2, UiGlyph.Refresh);
             _openThreadButton = CreateButton(UiLocalization.Text("AutomationRunDetailsForm.Button.OpenThread", "Open in main window(&T)"), 3, UiGlyph.Info);
             _openWorkspaceButton = CreateButton(UiLocalization.Text("AutomationRunDetailsForm.Button.OpenWorkspace", "Open workspace(&W)"), 4, UiGlyph.Workspace);
-            _closeButton = CreateButton(UiLocalization.Text("AutomationRunDetailsForm.Button.Close", "Close(&C)"), 5, UiGlyph.Ok);
-            _closeButton.DialogResult = DialogResult.OK;
 
             _refreshButton.Click += async (sender, e) => await LoadConversationAsync(true).ConfigureAwait(true);
             _openThreadButton.Click += async (sender, e) => await OpenThreadAsync();
             _openWorkspaceButton.Click += async (sender, e) => await OpenWorkspaceAsync();
-            _closeButton.Click += (sender, e) => Close();
             _conversationListBox.SelectionSummaryRequested += ConversationListBox_SelectionSummaryRequested;
 
             BuildLayout(automationName);
@@ -181,7 +177,6 @@ namespace MyCodex.WinForms.Forms
                 AutoSize = true,
                 TabStop = false
             };
-            buttons.Controls.Add(_closeButton);
             buttons.Controls.Add(_openWorkspaceButton);
             buttons.Controls.Add(_openThreadButton);
             buttons.Controls.Add(_refreshButton);
@@ -283,7 +278,7 @@ namespace MyCodex.WinForms.Forms
             var button = new Button
             {
                 Text = text,
-                AccessibleName = StripMnemonic(text),
+                AccessibleName = UiLocalization.WithoutMnemonic(text),
                 AutoSize = true,
                 TabIndex = tabIndex,
                 UseMnemonic = true
@@ -558,16 +553,6 @@ namespace MyCodex.WinForms.Forms
             return string.IsNullOrWhiteSpace(reasoningEffort)
                 ? modelId.Trim()
                 : modelId.Trim() + " (" + reasoningEffort.Trim() + ")";
-        }
-
-        private static string StripMnemonic(string value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return string.Empty;
-            }
-
-            return value.Replace("&", string.Empty).Replace("...", string.Empty).Trim();
         }
     }
 }

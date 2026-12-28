@@ -34,7 +34,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _cancelButton;
 
         internal SkillEditForm(
-            string workspacePath,
             bool isNew,
             SkillFileModel loadedModel,
             IList<SkillSaveLocation> saveLocations,

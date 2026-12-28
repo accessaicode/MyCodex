@@ -48,6 +48,7 @@ SetupLogging=yes
 Source: "$NewBuildDirectory\MyCodex.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "$NewBuildDirectory\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "$repo\tools\installer\Test-MyCodexResourceUsers.ps1"; Flags: dontcopy
+Source: "$repo\tools\installer\InstallerImageGuard.cs"; Flags: dontcopy
 Source: "$repo\tools\installer\Close-LegacyMyCodexTargets.ps1"; Flags: dontcopy
 Source: "$repo\tools\installer\LegacyTargetExit.cs"; Flags: dontcopy
 Source: "$repo\tools\installer\Stop-MyCodexManagedProcesses.ps1"; Flags: dontcopy

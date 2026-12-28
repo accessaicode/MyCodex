@@ -6,12 +6,11 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class AppServerFilePreviewGoToLineDialog : Form
+    internal sealed class AppServerFilePreviewGoToLineDialog : DismissibleDialog
     {
         private readonly AppServerFilePreviewForm _ownerForm;
         private readonly NumericUpDown _lineNumberBox;
         private readonly Button _goToLineButton;
-        private readonly Button _closeButton;
         private readonly Control _initialFocusControl;
 
         internal AppServerFilePreviewGoToLineDialog(AppServerFilePreviewForm ownerForm)
@@ -46,15 +45,7 @@ namespace MyCodex.WinForms.Forms
                 UiTheme.ButtonWidth);
             UiTheme.ApplyDialogButton(_goToLineButton, UiGlyph.Ok);
             _goToLineButton.Click += (sender, e) => _ownerForm.GoToLineFromDialog((int)_lineNumberBox.Value);
-            _closeButton = UiControlFactory.CreateActionButton(
-                UiLocalization.Text("AppServerFilePreviewForm.Button.Close", "Close(&C)"),
-                UiLocalization.Text("AppServerFilePreviewForm.Accessible.Close", "Close"),
-                2,
-                UiTheme.ButtonWidth);
-            UiTheme.ApplyDialogButton(_closeButton, UiGlyph.Cancel);
-            _closeButton.Click += (sender, e) => Close();
             AcceptButton = _goToLineButton;
-            CancelButton = _closeButton;
             _initialFocusControl = _lineNumberBox;
 
             ConfigureLayout();
@@ -114,7 +105,6 @@ namespace MyCodex.WinForms.Forms
                 WrapContents = false
             };
             buttonRow.Controls.Add(_goToLineButton);
-            buttonRow.Controls.Add(_closeButton);
 
             root.Controls.Add(inputRow, 0, 0);
             root.Controls.Add(buttonRow, 0, 1);

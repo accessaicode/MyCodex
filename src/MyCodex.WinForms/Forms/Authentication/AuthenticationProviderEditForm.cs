@@ -55,16 +55,15 @@ namespace MyCodex.WinForms.Forms
         public AuthenticationSaveResult SaveResult { get; private set; }
         public bool SaveOutcomeUnknown { get; private set; }
 
-        public AuthenticationProviderEditForm(IAuthenticationCenterClient client, AuthenticationProvider provider = null, IScreenReaderService screenReader = null,
+        public AuthenticationProviderEditForm(IAuthenticationCenterClient client, AuthenticationProvider provider = null,
             AuthenticationProviderPreset template = null, bool reauthenticate = false,
             Func<AuthenticationProviderEdit, CancellationToken, Task<AuthenticationSaveResult>> save = null, bool supportsContextSettings = false, bool supportsConfigEditing = false,
             AuthenticationModelMetadataService modelMetadata = null, bool supportsFullConfigEditor = false)
-            : this(client, provider, screenReader, template, reauthenticate, Clipboard.SetText, ExternalUrlLauncher.Open, save, supportsContextSettings, supportsConfigEditing, modelMetadata, supportsFullConfigEditor)
+            : this(client, provider, template, reauthenticate, Clipboard.SetText, ExternalUrlLauncher.Open, save, supportsContextSettings, supportsConfigEditing, modelMetadata, supportsFullConfigEditor)
         {
         }
 
-        internal AuthenticationProviderEditForm(IAuthenticationCenterClient client, AuthenticationProvider provider, IScreenReaderService screenReader,
-            AuthenticationProviderPreset template, bool reauthenticate, Action<string> copyCode, Action<string> openUrl,
+        internal AuthenticationProviderEditForm(IAuthenticationCenterClient client, AuthenticationProvider provider, AuthenticationProviderPreset template, bool reauthenticate, Action<string> copyCode, Action<string> openUrl,
             Func<AuthenticationProviderEdit, CancellationToken, Task<AuthenticationSaveResult>> save = null, bool supportsContextSettings = false, bool supportsConfigEditing = false,
             AuthenticationModelMetadataService modelMetadata = null, bool supportsFullConfigEditor = false)
         {
@@ -99,7 +98,7 @@ namespace MyCodex.WinForms.Forms
             _keyTextBox = TextBox(UiLocalization.Text("AuthenticationProviderEdit.Label.Key", "API &key"), 3, null);
             _keyTextBox.UseSystemPasswordChar = true;
             var clearCaption = UiLocalization.Text("AuthenticationProviderEdit.ClearKey", "C&lear stored API key");
-            _clearKeyCheckBox = new ThemedCheckBox { Text = clearCaption, AccessibleName = AuthenticationCenterUiText.Name(clearCaption), AutoSize = true, TabIndex = 8 };
+            _clearKeyCheckBox = new ThemedCheckBox { Text = clearCaption, AccessibleName = UiLocalization.WithoutMnemonic(clearCaption), AutoSize = true, TabIndex = 8 };
             UiTheme.ApplyCheckBox(_clearKeyCheckBox);
             _clearKeyCheckBox.CheckedChanged += (sender, args) => { _keyTextBox.Enabled = !_clearKeyCheckBox.Checked; if (_clearKeyCheckBox.Checked) { _keyTextBox.Clear(); } };
             _fields.Controls.Add(_clearKeyCheckBox, 1, 4);
@@ -132,7 +131,7 @@ namespace MyCodex.WinForms.Forms
                     _fields.RowStyles[row].Height = 0;
                 }
                 _clearKeyCheckBox.Visible = false;
-                _login = new AuthenticationLoginControl(client, null, provider?.AccountId, copyCode, openUrl) { Dock = DockStyle.Top, TabIndex = 9 };
+                _login = new AuthenticationLoginControl(client, provider?.AccountId, copyCode, openUrl) { Dock = DockStyle.Top, TabIndex = 9 };
                 _fields.Controls.Add(_login, 0, 5);
                 _fields.SetColumnSpan(_login, 2);
                 _login.StateChanged += (sender, args) =>
@@ -215,7 +214,7 @@ namespace MyCodex.WinForms.Forms
         }
         private void AddField(string caption, Control control, int row)
         {
-            control.AccessibleName = AuthenticationCenterUiText.Name(caption);
+            control.AccessibleName = UiLocalization.WithoutMnemonic(caption);
             _fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
             _fields.Controls.Add(new Label { Text = caption, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, TabIndex = row * 2, TabStop = false, UseMnemonic = true }, 0, row);
             _fields.Controls.Add(control, 1, row);

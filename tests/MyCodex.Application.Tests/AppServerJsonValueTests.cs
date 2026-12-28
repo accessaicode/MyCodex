@@ -13,8 +13,8 @@ namespace MyCodex.Application.Tests
         {
             var result = AppServerJsonValue.DeserializeDictionary("{\"text\":\"hello\",\"count\":3}");
 
-            Assert.That(AppServerJsonValue.GetString(result, "text"), Is.EqualTo("hello"));
-            Assert.That(AppServerJsonValue.GetString(result, "count"), Is.EqualTo("3"));
+            Assert.That(AppServerJsonValueReader.GetString(result, "text"), Is.EqualTo("hello"));
+            Assert.That(AppServerJsonValueReader.GetString(result, "count"), Is.EqualTo("3"));
         }
 
         [Test]
@@ -37,7 +37,7 @@ namespace MyCodex.Application.Tests
                 { "payload", nested }
             };
 
-            var result = AppServerJsonValue.GetDictionary(source, "payload");
+            var result = AppServerJsonValueReader.GetDictionary(source, "payload");
 
             Assert.That(result, Is.SameAs(nested));
         }
@@ -50,8 +50,8 @@ namespace MyCodex.Application.Tests
                 { "payload", "not-object" }
             };
 
-            Assert.That(AppServerJsonValue.GetDictionary(source, "missing"), Is.Empty);
-            Assert.That(AppServerJsonValue.GetDictionary(source, "payload"), Is.Empty);
+            Assert.That(AppServerJsonValueReader.GetDictionary(source, "missing"), Is.Empty);
+            Assert.That(AppServerJsonValueReader.GetDictionary(source, "payload"), Is.Empty);
         }
 
         [Test]
@@ -64,10 +64,10 @@ namespace MyCodex.Application.Tests
                 { "empty", null }
             };
 
-            Assert.That(AppServerJsonValue.GetString(source, "number"), Is.EqualTo("42"));
-            Assert.That(AppServerJsonValue.GetString(source, "flag"), Is.EqualTo("True"));
-            Assert.That(AppServerJsonValue.GetString(source, "empty"), Is.Null);
-            Assert.That(AppServerJsonValue.GetString(source, "missing"), Is.Null);
+            Assert.That(AppServerJsonValueReader.GetString(source, "number"), Is.EqualTo("42"));
+            Assert.That(AppServerJsonValueReader.GetString(source, "flag"), Is.EqualTo("True"));
+            Assert.That(AppServerJsonValueReader.GetString(source, "empty"), Is.Null);
+            Assert.That(AppServerJsonValueReader.GetString(source, "missing"), Is.Null);
         }
     }
 }

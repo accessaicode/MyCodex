@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using MyCodex.Application.Interfaces;
-using MyCodex.Infrastructure.ComputerUse;
+using MyCodex.Infrastructure.BrowserUse;
 
 namespace MyCodex.Infrastructure.AppServer
 {
@@ -14,8 +14,8 @@ namespace MyCodex.Infrastructure.AppServer
 
         public Task RevokeBrowserControlAsync()
         {
-            ComputerUseSessionManager manager;
-            lock (_syncRoot) manager = _computerUse;
+            BrowserUseSessionManager manager;
+            lock (_syncRoot) manager = _browserUse;
             return manager == null ? Task.CompletedTask : manager.RevokeBrowserAsync();
         }
     }

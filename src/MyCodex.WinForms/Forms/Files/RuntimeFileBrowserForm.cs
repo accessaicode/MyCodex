@@ -48,11 +48,12 @@ namespace MyCodex.WinForms.Forms
         public bool IsDirectory { get; }
     }
 
-    internal sealed class RuntimeFileBrowserForm : Form
+    internal sealed class RuntimeFileBrowserForm : DismissibleDialog
     {
         private readonly Func<string, Task<IReadOnlyList<RuntimeFileSystemEntrySnapshot>>> _listDirectoryAsync;
         private readonly RuntimeFileBrowserSelectionMode _selectionMode;
         private readonly bool _allowMultiSelect;
+        private readonly bool _openingTrustedWorkspace;
         private readonly TextBox _pathTextBox;
         private readonly ToolStrip _navigationToolStrip;
         private readonly ToolStripButton _goButton;
@@ -63,7 +64,6 @@ namespace MyCodex.WinForms.Forms
         private readonly TextBox _targetTextBox;
         private readonly Label _statusLabel;
         private readonly Button _selectButton;
-        private readonly Button _closeButton;
         private string _currentPath;
         private bool _isLoading;
 
@@ -77,7 +77,8 @@ namespace MyCodex.WinForms.Forms
             string initialPath,
             RuntimeFileBrowserSelectionMode selectionMode,
             Func<string, Task<IReadOnlyList<RuntimeFileSystemEntrySnapshot>>> listDirectoryAsync,
-            bool allowMultiSelect = false)
+            bool allowMultiSelect = false,
+            bool openingTrustedWorkspace = false)
         {
             if (listDirectoryAsync == null)
             {
@@ -85,6 +86,7 @@ namespace MyCodex.WinForms.Forms
             }
 
             _selectionMode = selectionMode;
+            _openingTrustedWorkspace = openingTrustedWorkspace;
             _allowMultiSelect = allowMultiSelect;
             _listDirectoryAsync = listDirectoryAsync;
             _currentPath = NormalizeInitialPath(initialPath);
@@ -158,23 +160,22 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("RuntimeFileBrowserForm.Accessible.Select", "Select"),
                 _selectionMode == RuntimeFileBrowserSelectionMode.File ? UiGlyph.Attach : UiGlyph.Ok,
                 7);
-            _closeButton = CreateButton(
-                UiLocalization.Text("RuntimeFileBrowserForm.Button.Close", "Close(&C)"),
-                UiLocalization.Text("RuntimeFileBrowserForm.Accessible.Close", "Close"),
-                UiGlyph.Cancel,
-                8);
 
             _goButton.Click += async (sender, e) => await LoadEntriesAsync(_pathTextBox.Text);
             _homeButton.Click += async (sender, e) => await LoadEntriesAsync(NormalizeInitialPath(initialPath));
             _upButton.Click += async (sender, e) => await NavigateUpAsync();
             _refreshButton.Click += async (sender, e) => await LoadEntriesAsync(_currentPath, GetSelectedEntryName());
+            if (openingTrustedWorkspace)
+            {
+                _selectButton.Text = UiLocalization.Text("ProjectTrust.Button.OpenFolder", "Open and tru&st workspace");
+                _selectButton.AccessibleName = ProjectTrustForm.OpenFolderText;
+                _selectButton.AutoSize = true;
+            }
             _selectButton.Click += (sender, e) => SelectCurrentTarget();
-            _closeButton.Click += (sender, e) => Close();
             _entryListView.ItemActivate += async (sender, e) => await ActivateSelectedEntryAsync();
             _entryListView.KeyDown += EntryListView_KeyDown;
             _entryListView.SelectedIndexChanged += (sender, e) => UpdateTargetText();
 
-            CancelButton = _closeButton;
             BuildLayout();
         }
 
@@ -206,7 +207,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            var normalizedPath = NormalizeTypedPath(path);
+            var normalizedPath = WorkspacePathUtilities.NormalizeUnixAbsolutePath(path, native: true);
             if (string.IsNullOrWhiteSpace(normalizedPath))
             {
                 ShowValidationMessage(UiLocalization.Text("RuntimeFileBrowserForm.Message.PathRequired", "Please enter a path."));
@@ -219,11 +220,12 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
+            if (!ValidateTrustPath(path)) return;
             SetLoadingState(true);
             try
             {
                 var entries = await _listDirectoryAsync(normalizedPath);
-                _currentPath = WorkspacePathUtilities.NormalizeUnixAbsolutePath(normalizedPath);
+                _currentPath = normalizedPath;
                 _pathTextBox.Text = _currentPath;
                 PopulateEntries(entries ?? new List<RuntimeFileSystemEntrySnapshot>(), childToSelect);
                 UpdateNavigationState();
@@ -293,7 +295,7 @@ namespace MyCodex.WinForms.Forms
             {
                 itemToFocus = _entryListView.Items
                     .Cast<ListViewItem>()
-                    .FirstOrDefault(item => string.Equals(item.Text, childToSelect, StringComparison.OrdinalIgnoreCase));
+                    .FirstOrDefault(item => string.Equals(item.Text, childToSelect, StringComparison.Ordinal));
             }
 
             if (itemToFocus == null && _entryListView.Items.Count > 0)
@@ -353,6 +355,11 @@ namespace MyCodex.WinForms.Forms
 
         private void SelectCurrentTarget()
         {
+            if (_openingTrustedWorkspace && _pathTextBox.Text != _currentPath)
+            {
+                _ = LoadEntriesAsync(_pathTextBox.Text, forceListFocus: true);
+                return;
+            }
             var selectedEntries = GetSelectedEntries();
             if (_selectionMode == RuntimeFileBrowserSelectionMode.File)
             {
@@ -396,8 +403,8 @@ namespace MyCodex.WinForms.Forms
         {
             var normalizedPaths = (selectedPaths ?? Enumerable.Empty<RuntimeFileBrowserSelectedPath>())
                 .Where(item => item != null && !string.IsNullOrWhiteSpace(item.Path))
-                .Select(item => new RuntimeFileBrowserSelectedPath(WorkspacePathUtilities.NormalizeUnixAbsolutePath(item.Path), item.IsDirectory))
                 .ToList();
+            if (normalizedPaths.Any(item => !ValidateTrustPath(item.Path))) return;
             if (normalizedPaths.Count == 0)
             {
                 return;
@@ -423,6 +430,12 @@ namespace MyCodex.WinForms.Forms
 
         private void EntryListView_KeyDown(object sender, KeyEventArgs e)
         {
+            if (e.KeyCode == Keys.Enter && _openingTrustedWorkspace)
+            {
+                e.Handled = e.SuppressKeyPress = true;
+                _ = ActivateSelectedEntryAsync();
+                return;
+            }
             if (e.KeyCode == Keys.Enter && _selectionMode == RuntimeFileBrowserSelectionMode.Directory && GetSelectedEntry() == null)
             {
                 e.Handled = true;
@@ -553,12 +566,15 @@ namespace MyCodex.WinForms.Forms
 
         private static string NormalizeInitialPath(string path)
         {
-            return string.IsNullOrWhiteSpace(path) ? "/home" : NormalizeTypedPath(path);
+            return string.IsNullOrWhiteSpace(path) ? "/home" : path;
         }
 
-        private static string NormalizeTypedPath(string path)
+        private bool ValidateTrustPath(string path)
         {
-            return string.IsNullOrWhiteSpace(path) ? string.Empty : path.Trim();
+            if (!_openingTrustedWorkspace || WorkspacePathUtilities.IsExactUnixWorkspacePath(path)) return true;
+            ShowValidationMessage(UiLocalization.Text("RuntimeFileBrowserForm.Message.UnsafeTrustPath",
+                "This path would change when opened. Use an exact absolute path before trusting a workspace."));
+            return false;
         }
 
         private static string GetPathName(string path)

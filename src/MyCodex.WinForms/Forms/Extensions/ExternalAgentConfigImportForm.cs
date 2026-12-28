@@ -15,7 +15,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    public sealed class ExternalAgentConfigImportForm : Form
+    public sealed class ExternalAgentConfigImportForm : DismissibleDialog
     {
         private readonly IAppServerExternalAgentConfigClient _client;
         private readonly string _currentWorkspacePath;
@@ -27,7 +27,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _selectAllButton;
         private readonly Button _clearSelectionButton;
         private readonly Button _importButton;
-        private readonly Button _closeButton;
 
         private bool _isBusy;
 
@@ -81,26 +80,23 @@ namespace MyCodex.WinForms.Forms
             _selectAllButton = CreateButton("ExternalAgentConfigImportForm.Button.SelectAll", "Select All(&A)", "ExternalAgentConfigImportForm.Accessible.SelectAll", "Select All", 4);
             _clearSelectionButton = CreateButton("ExternalAgentConfigImportForm.Button.ClearSelection", "Clear Selection(&N)", "ExternalAgentConfigImportForm.Accessible.ClearSelection", "Clear Selection", 5);
             _importButton = CreateButton("ExternalAgentConfigImportForm.Button.Import", "Import(&I)", "ExternalAgentConfigImportForm.Accessible.Import", "Import", 6);
-            _closeButton = CreateButton("ExternalAgentConfigImportForm.Button.Close", "Close(&C)", "ExternalAgentConfigImportForm.Accessible.Close", "Close", 7);
 
             UiTheme.ApplyButton(_detectButton, UiGlyph.Search);
             UiTheme.ApplyButton(_selectAllButton, UiGlyph.Ok);
             UiTheme.ApplyButton(_clearSelectionButton, UiGlyph.Cancel);
             UiTheme.ApplyButton(_importButton, UiGlyph.Download);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _detectButton.Click += DetectButton_Click;
             _selectAllButton.Click += SelectAllButton_Click;
             _clearSelectionButton.Click += ClearSelectionButton_Click;
             _importButton.Click += ImportButton_Click;
-            _closeButton.Click += CloseButton_Click;
             _migrationListView.ItemChecked += MigrationListView_ItemChecked;
             _migrationListView.KeyDown += MigrationListView_KeyDown;
             KeyDown += ExternalAgentConfigImportForm_KeyDown;
 
             BuildLayout();
             AcceptButton = _importButton;
-            CancelButton = _closeButton;
+            FormClosing += (sender, e) => DialogResult = ImportCompleted ? DialogResult.OK : DialogResult.Cancel;
             ImportCompleted = false;
             SetStatus(UiLocalization.Text("ExternalAgentConfigImportForm.Status.Ready", "Ready."));
             RefreshActionButtons();
@@ -153,12 +149,6 @@ namespace MyCodex.WinForms.Forms
             await ImportSelectedItemsAsync();
         }
 
-        private void CloseButton_Click(object sender, EventArgs e)
-        {
-            DialogResult = ImportCompleted ? DialogResult.OK : DialogResult.Cancel;
-            Close();
-        }
-
         private void MigrationListView_ItemChecked(object sender, ItemCheckedEventArgs e)
         {
             RefreshActionButtons();
@@ -176,14 +166,6 @@ namespace MyCodex.WinForms.Forms
 
         private async void ExternalAgentConfigImportForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.Escape)
-            {
-                e.Handled = true;
-                e.SuppressKeyPress = true;
-                CloseButton_Click(_closeButton, EventArgs.Empty);
-                return;
-            }
-
             if (e.KeyCode == Keys.F5)
             {
                 e.Handled = true;
@@ -201,7 +183,6 @@ namespace MyCodex.WinForms.Forms
 
             SetBusy(true);
             ImportCompleted = false;
-            var shouldFocusMigrationList = false;
             SetStatus(UiLocalization.Text("ExternalAgentConfigImportForm.Status.Detecting", "Detecting external agent configuration..."));
 
             try
@@ -214,7 +195,6 @@ namespace MyCodex.WinForms.Forms
                 SetStatus(_migrationListView.Items.Count == 0
                     ? UiLocalization.Text("ExternalAgentConfigImportForm.Status.NoItems", "No external agent configuration items were detected.")
                     : UiLocalization.Text("ExternalAgentConfigImportForm.Status.SelectItems", "Select items to import."));
-                shouldFocusMigrationList = _migrationListView.Items.Count > 0;
             }
             catch (Exception ex)
             {
@@ -225,10 +205,7 @@ namespace MyCodex.WinForms.Forms
             finally
             {
                 SetBusy(false);
-                if (shouldFocusMigrationList)
-                {
-                    FocusMigrationList();
-                }
+                FocusMigrationList();
             }
         }
 
@@ -271,6 +248,8 @@ namespace MyCodex.WinForms.Forms
             finally
             {
                 SetBusy(false);
+                if (!ImportCompleted)
+                    FormInteractionConventions.RestoreDialogFocus(this, _importButton);
             }
         }
 
@@ -353,6 +332,7 @@ namespace MyCodex.WinForms.Forms
         {
             if (_migrationListView.Items.Count == 0)
             {
+                FormInteractionConventions.RestoreDialogFocus(this, _detectButton);
                 return;
             }
 
@@ -362,10 +342,7 @@ namespace MyCodex.WinForms.Forms
             }
 
             _migrationListView.Items[0].EnsureVisible();
-            if (_migrationListView.CanFocus)
-            {
-                _migrationListView.Focus();
-            }
+            FormInteractionConventions.RestoreDialogFocus(this, _migrationListView);
         }
 
         private void SetBusy(bool busy)
@@ -378,7 +355,6 @@ namespace MyCodex.WinForms.Forms
             _selectAllButton.Enabled = !busy && _migrationListView.Items.Count > 0;
             _clearSelectionButton.Enabled = !busy && _migrationListView.Items.Count > 0;
             _importButton.Enabled = !busy && _migrationListView.CheckedItems.Count > 0;
-            _closeButton.Enabled = true;
         }
 
         private void RefreshActionButtons()
@@ -443,7 +419,6 @@ namespace MyCodex.WinForms.Forms
                 BackColor = UiTheme.WindowBackColor,
                 TabStop = false
             };
-            buttonsPanel.Controls.Add(_closeButton);
             buttonsPanel.Controls.Add(_importButton);
             buttonsPanel.Controls.Add(_clearSelectionButton);
             buttonsPanel.Controls.Add(_selectAllButton);

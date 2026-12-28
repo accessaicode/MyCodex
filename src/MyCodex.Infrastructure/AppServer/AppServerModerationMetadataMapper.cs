@@ -17,8 +17,8 @@ namespace MyCodex.Infrastructure.AppServer
             var summary = BuildSummary(metadata);
             return new AppServerModerationMetadataEvent
             {
-                ThreadId = AppServerJsonValue.GetString(parameters, "threadId"),
-                TurnId = AppServerJsonValue.GetString(parameters, "turnId"),
+                ThreadId = AppServerJsonValueReader.GetString(parameters, "threadId"),
+                TurnId = AppServerJsonValueReader.GetString(parameters, "turnId"),
                 Summary = string.IsNullOrWhiteSpace(summary) ? "moderation metadata received" : summary,
                 Details = BuildDetails(metadata)
             };

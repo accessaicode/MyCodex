@@ -6,7 +6,8 @@ param(
     [string]$RegistryBaseUrl = "https://registry.npmjs.org",
     # Retain the verified archive for publication and return its metadata.
     [string]$ArchiveDirectory,
-    [switch]$PruneOldVersions
+    [switch]$PruneOldVersions,
+    [switch]$RequireOfficialMetadata
 )
 
 Set-StrictMode -Version Latest
@@ -98,7 +99,7 @@ function Invoke-CodexMetadataRequest {
 
     try { return Invoke-RestMethod -Uri $Url -TimeoutSec 4 -UseBasicParsing }
     catch [System.Net.WebException] {
-        if (-not $Url.StartsWith('https://registry.npmjs.org/', [StringComparison]::Ordinal)) { throw }
+        if ($RequireOfficialMetadata -or -not $Url.StartsWith('https://registry.npmjs.org/', [StringComparison]::Ordinal)) { throw }
         $mirrorUrl = 'https://registry.npmmirror.com/' + $Url.Substring('https://registry.npmjs.org/'.Length)
         return Invoke-RestMethod -Uri $mirrorUrl -TimeoutSec 4 -UseBasicParsing
     }
@@ -309,6 +310,7 @@ function Resolve-CodexExecutablePath {
 
 $packageSuffix = Get-PackageSuffix $TargetTriple
 $registryBase = $RegistryBaseUrl.TrimEnd("/")
+if ($RequireOfficialMetadata -and $registryBase -cne 'https://registry.npmjs.org') { throw 'Official npm metadata is required.' }
 $resolvedVersion = Resolve-CodexVersion -RequestedVersion $Version -RegistryBase $registryBase
 if ($resolvedVersion -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') {
     throw 'Invalid Codex runtime version.'
@@ -316,6 +318,9 @@ if ($resolvedVersion -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-
 $packageMetadata = Get-PlatformPackageMetadata -ResolvedVersion $resolvedVersion -PackageSuffix $packageSuffix -RegistryBase $registryBase
 $tarballUrl = $packageMetadata.TarballUrl
 $integrity = $packageMetadata.Integrity
+if ($RequireOfficialMetadata -and $integrity -notmatch '(?:^|\s)sha(?:256|384|512)-') {
+    throw 'An official strong Codex runtime integrity hash is required for signing.'
+}
 $shaSum = $packageMetadata.ShaSum
 $expectedFileName = $packageMetadata.ExpectedFileName
 

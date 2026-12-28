@@ -70,10 +70,10 @@ namespace MyCodex.Application.Tests
             Assert.That(coordinatorSource, Does.Contain("public bool TryHandleServerRequest("));
             Assert.That(coordinatorSource, Does.Contain("public async Task ResolveApprovalRequestAsync("));
             Assert.That(coordinatorSource, Does.Contain("public async Task ResolveToolUserInputRequestAsync("));
-            Assert.That(coordinatorSource, Does.Contain("private async Task<InternalToolResult> ExecuteDynamicToolCallAsync("));
-            Assert.That(clientSource, Does.Contain("_dynamicRequestCoordinator.HandleServerRequest(message);"));
+            Assert.That(coordinatorSource, Does.Contain("private void RejectDynamicToolCall("));
+            Assert.That(clientSource, Does.Contain("_dynamicRequestCoordinator.HandleServerRequest(message, connectionEpoch);"));
             Assert.That(clientSource, Does.Contain("_dynamicRequestCoordinator.ResolveApprovalRequestAsync(requestId, decision)"));
-            Assert.That(clientSource, Does.Not.Contain("private async Task<InternalToolResult> ExecuteDynamicToolCallAsync("));
+            Assert.That(clientSource, Does.Not.Contain("private void RejectDynamicToolCall("));
             Assert.That(clientSource, Does.Not.Contain("private void RegisterToolUserInputRequest("));
             Assert.That(clientSource, Does.Not.Contain("private void RegisterMcpElicitationRequest("));
         }

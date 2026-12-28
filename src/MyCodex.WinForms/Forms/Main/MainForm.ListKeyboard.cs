@@ -71,22 +71,15 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.Control && e.KeyCode == Keys.Enter)
-            {
-                OpenSelectedSessionWorkbench();
-                e.SuppressKeyPress = true;
-                e.Handled = true;
-                return;
-            }
-
             if (e.KeyCode != Keys.Enter)
             {
                 return;
             }
 
-            await OpenSelectedSessionFromListAsync();
             e.SuppressKeyPress = true;
             e.Handled = true;
+            if (e.Control) OpenSelectedSessionWorkbench();
+            else await OpenSelectedSessionFromListAsync();
         }
 
         private async Task DeleteSelectedSessionAsync()

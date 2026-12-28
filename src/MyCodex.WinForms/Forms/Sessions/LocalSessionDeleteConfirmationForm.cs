@@ -50,6 +50,7 @@ namespace MyCodex.WinForms.Forms
                 Dock = DockStyle.Fill,
                 AutoSize = false,
                 TextAlign = ContentAlignment.TopLeft,
+                UseMnemonic = false,
                 TabStop = false,
                 Margin = new Padding(0, 0, 0, 10)
             };

@@ -123,6 +123,8 @@ namespace MyCodex.WinForms.Forms
 
         private async Task SendAsyncInputResponseAsync(PendingAsyncInputRequest pending, string responseText)
         {
+            if (_isRuntimeWindowTransitionInProgress) throw new InvalidOperationException(UiLocalization.Text("MainForm.Status.SendAfterTransition", "The target is updating. Your message was not sent. Try again when the update finishes."));
+            using var sending = _backendUpdate.BeginSend();
             if (!await EnsureAppServerAvailableForActionAsync(UiLocalization.Text("MainForm.Action.SendAsyncInput", "Send additional information")))
             {
                 throw new InvalidOperationException(UiLocalization.Text("MainForm.Status.AppServerUnavailable", "App Server is unavailable"));
@@ -231,7 +233,7 @@ namespace MyCodex.WinForms.Forms
 
             _pendingAsyncInputButton.Text = string.Format(
                 CultureInfo.CurrentCulture,
-                UiLocalization.Text("MainForm.Button.PendingAsyncInput.Template", "&Questions ({0})"),
+                UiLocalization.Text("MainForm.Button.PendingAsyncInput.Template", "Questions ({0})(&P)"),
                 _asyncInputRequests.Count);
             _pendingAsyncInputButton.AccessibleName = string.Format(
                 CultureInfo.CurrentCulture,
@@ -243,7 +245,8 @@ namespace MyCodex.WinForms.Forms
         private string BuildAsyncInputSourceName(string threadId)
         {
             var session = FindSessionByThreadId(threadId);
-            return AsyncInputSourceNameBuilder.Build(threadId, session, session == null ? null : FindWorkspaceById(session.WorkspaceId));
+            return AsyncInputSourceNameBuilder.Build(threadId, session, session == null ? null : FindWorkspaceById(session.WorkspaceId),
+                GetSubAgentRequesterName(threadId));
         }
 
     }

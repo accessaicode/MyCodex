@@ -239,7 +239,7 @@ namespace MyCodex.Infrastructure.AppServer
                     process.BeginOutputReadLine();
                     process.BeginErrorReadLine();
 
-                    using (cancellationToken.Register(() => TryKill(process)))
+                    using (cancellationToken.Register(() => ProcessTreeTerminator.TryKill(process)))
                     {
                         var timeout = timeoutMilliseconds > 0 ? timeoutMilliseconds : 10000;
                         var stopwatch = Stopwatch.StartNew();
@@ -251,7 +251,7 @@ namespace MyCodex.Infrastructure.AppServer
                                 continue;
                             }
 
-                            TryKill(process);
+                            ProcessTreeTerminator.TryKill(process);
                             WaitForKilledProcess(process, 5000);
                             throw new TimeoutException("Remote SSH command timed out.");
                         }
@@ -316,11 +316,6 @@ namespace MyCodex.Infrastructure.AppServer
             }
         }
 
-        private static void TryKill(Process process)
-        {
-            MyCodex.Infrastructure.Processes.ProcessTreeTerminator.TryKill(process);
-        }
-
         private static string BuildRemoteShellCommand(
             RemoteMacSshConfigSnapshot config,
             string script,
@@ -330,7 +325,8 @@ namespace MyCodex.Infrastructure.AppServer
             var builder = new StringBuilder();
             builder.Append(RemoteSshCommandLine.NormalizeShellCommand(config != null ? config.ShellCommand : null));
             builder.Append(" -lc ");
-            builder.Append(QuoteRemoteShellArgument(script));
+            // Keep the script's errexit setting out of login-shell logout hooks.
+            builder.Append(QuoteRemoteShellArgument("(\n" + script + "\n)"));
             builder.Append(' ');
             builder.Append(QuoteRemoteShellArgument(string.IsNullOrWhiteSpace(operationName) ? "mycodex-remote" : operationName.Trim()));
             if (arguments != null)

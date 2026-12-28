@@ -6,11 +6,11 @@ namespace MyCodex.Application.CodingRemote
 {
     public static class RemoteHostMutationTypes
     {
-        public const string WorkspaceCreated = "workspace.created";
         public const string WorkspaceArchived = "workspace.archived";
         public const string WorkspaceDeleted = "workspace.deleted";
         public const string SessionCreated = "session.created";
         public const string SessionThreadUpdated = "session.thread.updated";
+        public const string SessionMessagesChanged = "session.messages.changed";
         public const string SessionArchived = "session.archived";
         public const string SessionDeleted = "session.deleted";
         public const string SessionRenamed = "session.renamed";

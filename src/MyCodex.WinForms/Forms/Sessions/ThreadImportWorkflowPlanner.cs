@@ -149,19 +149,10 @@ namespace MyCodex.WinForms.Forms
                 return result;
             }
 
+            var availability = new Dictionary<string, bool>(StringComparer.Ordinal);
             foreach (var thread in threads)
             {
                 if (thread == null || string.IsNullOrWhiteSpace(thread.ThreadId) || string.IsNullOrWhiteSpace(thread.WorkingDirectory))
-                {
-                    continue;
-                }
-
-                if (isWorkspacePathAvailable == null || !isWorkspacePathAvailable(thread.WorkingDirectory))
-                {
-                    continue;
-                }
-
-                if (!MatchesInteractionMode(thread.WorkingDirectory, interactionMode, officeRootPath))
                 {
                     continue;
                 }
@@ -184,12 +175,20 @@ namespace MyCodex.WinForms.Forms
                     continue;
                 }
 
-                if (!allowUnknownWorkspaces &&
-                    !isKnownParentSubAgent &&
-                    (belongsToKnownWorkspace == null || !belongsToKnownWorkspace(thread.WorkingDirectory)))
+                var path = thread.WorkingDirectory;
+                if (!MatchesInteractionMode(path, interactionMode, officeRootPath) ||
+                    (!allowUnknownWorkspaces && !isKnownParentSubAgent &&
+                        (belongsToKnownWorkspace == null || !belongsToKnownWorkspace(path))))
                 {
                     continue;
                 }
+
+                if (!availability.TryGetValue(path, out var available))
+                {
+                    available = isWorkspacePathAvailable != null && isWorkspacePathAvailable(path);
+                    availability.Add(path, available);
+                }
+                if (!available) continue;
 
                 result.Add(thread);
             }

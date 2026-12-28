@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using MyCodex.Application.DTOs;
-using MyCodex.Application.Tests.SourceGuards;
 using MyCodex.Application.Tests.TestSupport;
 using MyCodex.WinForms.Forms;
 using MyCodex.WinForms.Localization;
@@ -340,14 +339,15 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
         public void EscapeClose_IsHandledByPreviewFormWithoutCancelButton()
         {
-            var source = RepositorySource.ReadSourceFile("AppServerFilePreviewForm.cs");
-
-            Assert.That(source, Does.Contain("keyData == Keys.Escape"));
-            Assert.That(source, Does.Not.Contain("CancelButton = _closeButton;"));
+            using (var form = AppServerFilePreviewForm.CreateForTests("sample.txt", Convert.ToBase64String(Encoding.UTF8.GetBytes("hello"))))
+            {
+                form.Show();
+                Assert.That(FormTestDriver.ProcessCmdKey(form, Keys.Escape), Is.True);
+                Assert.That(form.IsDisposed, Is.True);
+            }
         }
 
         [TestCase(Keys.Control | Keys.F, false)]
@@ -497,24 +497,36 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        [Test]
-        public void FindReplaceDialog_ReplaceModeKeepsTextFieldsTogetherAndCloseLastInTabOrder()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void FindReplaceDialog_TabCyclesThroughOnlyTheFieldsAndActions(bool replace)
         {
             using (var form = AppServerFilePreviewForm.CreateForTests(
                 @"E:\Repo\sample.txt",
                 Convert.ToBase64String(Encoding.UTF8.GetBytes("hello"))))
-            using (var dialog = new AppServerFilePreviewFindReplaceDialog(form, true))
+            using (var dialog = new AppServerFilePreviewFindReplaceDialog(form, replace))
             {
-                Assert.That(dialog.FocusOrderAccessibleNamesForTests, Is.EqualTo(new[]
+                var expected = new List<string> { UiLocalization.Text("AppServerFilePreviewForm.Accessible.Find", "Find") };
+                if (replace)
+                    expected.Add(UiLocalization.Text("AppServerFilePreviewForm.Accessible.Replace", "Replace with"));
+                expected.Add(UiLocalization.Text("AppServerFilePreviewForm.Accessible.FindPrevious", "Find previous"));
+                expected.Add(UiLocalization.Text("AppServerFilePreviewForm.Accessible.FindNext", "Find next"));
+                if (replace)
                 {
-                    UiLocalization.Text("AppServerFilePreviewForm.Accessible.Find", "Find"),
-                    UiLocalization.Text("AppServerFilePreviewForm.Accessible.Replace", "Replace with"),
-                    UiLocalization.Text("AppServerFilePreviewForm.Accessible.FindPrevious", "Find previous"),
-                    UiLocalization.Text("AppServerFilePreviewForm.Accessible.FindNext", "Find next"),
-                    UiLocalization.Text("AppServerFilePreviewForm.Accessible.ReplaceCurrent", "Replace current"),
-                    UiLocalization.Text("AppServerFilePreviewForm.Accessible.ReplaceAll", "Replace all"),
-                    UiLocalization.Text("AppServerFilePreviewForm.Accessible.Close", "Close")
-                }));
+                    expected.Add(UiLocalization.Text("AppServerFilePreviewForm.Accessible.ReplaceCurrent", "Replace current"));
+                    expected.Add(UiLocalization.Text("AppServerFilePreviewForm.Accessible.ReplaceAll", "Replace all"));
+                }
+
+                dialog.Show();
+                var first = dialog.ActiveControl;
+                foreach (var name in expected)
+                {
+                    Assert.That(dialog.ActiveControl.AccessibleName, Is.EqualTo(name));
+                    Assert.That(dialog.SelectNextControl(dialog.ActiveControl, true, true, true, true), Is.True);
+                }
+                Assert.That(dialog.ActiveControl, Is.SameAs(first));
+                FormTestDriver.PreprocessPlainKey(first, Keys.Escape);
+                Assert.That(dialog.IsDisposed, Is.True);
             }
         }
 
@@ -528,6 +540,10 @@ namespace MyCodex.Application.Tests
             {
                 Assert.That(dialog.LineNumberAccessibleNameForTests, Is.EqualTo(UiLocalization.Text("AppServerFilePreviewForm.Accessible.LineNumber", "Line number")));
                 Assert.That(dialog.InitialFocusAccessibleNameForTests, Is.EqualTo(UiLocalization.Text("AppServerFilePreviewForm.Accessible.LineNumber", "Line number")));
+                Assert.That(FormTestDriver.Single<Button>(dialog), Is.SameAs(dialog.AcceptButton));
+                dialog.Show();
+                FormTestDriver.PreprocessPlainKey(dialog.ActiveControl, Keys.Escape);
+                Assert.That(dialog.IsDisposed, Is.True);
             }
         }
 

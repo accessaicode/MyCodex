@@ -11,7 +11,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class GitStashManagementForm : Form, IRuntimeTransitionWindow
+    internal sealed class GitStashManagementForm : DismissibleDialog, IRuntimeTransitionWindow
     {
         bool IRuntimeTransitionWindow.IsBusyForRuntimeTransition => _isLoading;
 
@@ -29,7 +29,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _popButton;
         private readonly Button _dropButton;
         private readonly Button _refreshButton;
-        private readonly Button _closeButton;
         private readonly ContextMenu _stashContextMenu;
         private readonly MenuItem _loadDetailsMenuItem;
         private readonly MenuItem _branchMenuItem;
@@ -97,7 +96,6 @@ namespace MyCodex.WinForms.Forms
             _popButton = UiControlFactory.CreateActionButton(UiLocalization.Text("GitStashManagementForm.Button.Pop", "Pop(&P)"), UiLocalization.Text("GitStashManagementForm.Accessible.Pop", "Pop"), 5, 118);
             _dropButton = UiControlFactory.CreateActionButton(UiLocalization.Text("GitStashManagementForm.Button.Drop", "Drop(&D)"), UiLocalization.Text("GitStashManagementForm.Accessible.Drop", "Drop"), 6, 118);
             _refreshButton = UiControlFactory.CreateActionButton(UiLocalization.Text("GitStashManagementForm.Button.Refresh", "Refresh(&R)"), UiLocalization.Text("GitStashManagementForm.Accessible.Refresh", "Refresh"), 7, 118);
-            _closeButton = UiControlFactory.CreateActionButton(UiLocalization.Text("GitStashManagementForm.Button.Close", "Close(&E)"), UiLocalization.Text("GitStashManagementForm.Accessible.Close", "Close"), 8, 118);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             UiTheme.ApplyButton(_saveButton, UiGlyph.Ok);
             UiTheme.ApplyButton(_loadDetailsButton, UiGlyph.Info);
@@ -106,7 +104,6 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_popButton, UiGlyph.Refresh);
             UiTheme.ApplyButton(_dropButton, UiGlyph.Error);
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _saveButton.Click += async (sender, e) => await SaveStashAsync();
             _loadDetailsButton.Click += async (sender, e) => await LoadSelectedStashDetailsAsync();
@@ -115,7 +112,6 @@ namespace MyCodex.WinForms.Forms
             _popButton.Click += async (sender, e) => await PopSelectedStashAsync();
             _dropButton.Click += async (sender, e) => await DropSelectedStashAsync();
             _refreshButton.Click += async (sender, e) => await LoadStashesAsync();
-            _closeButton.Click += (sender, e) => Close();
             _loadDetailsMenuItem.Click += async (sender, e) => await LoadSelectedStashDetailsAsync();
             _branchMenuItem.Click += async (sender, e) => await CreateBranchFromSelectedStashAsync();
             _applyMenuItem.Click += async (sender, e) => await ApplySelectedStashAsync();
@@ -144,7 +140,6 @@ namespace MyCodex.WinForms.Forms
             };
 
             BuildLayout();
-            CancelButton = _closeButton;
             SetStatus(UiLocalization.Text("GitStashManagementForm.Status.Preparing", "Preparing stashes..."));
             RefreshActionButtons();
         }
@@ -646,7 +641,7 @@ namespace MyCodex.WinForms.Forms
                 }
 
                 Activate();
-                if (_stashListView.Items.Count > 0 && _stashListView.CanFocus)
+                if (_stashListView.CanFocus)
                 {
                     RestoreStashSelection();
                     _stashListView.Focus();
@@ -656,12 +651,6 @@ namespace MyCodex.WinForms.Forms
                 if (_saveButton.Enabled && _saveButton.CanFocus)
                 {
                     _saveButton.Focus();
-                    return;
-                }
-
-                if (_closeButton.CanFocus)
-                {
-                    _closeButton.Focus();
                 }
             });
         }
@@ -742,6 +731,7 @@ namespace MyCodex.WinForms.Forms
         private void SetStatus(string text)
         {
             _statusLabel.Text = text ?? string.Empty;
+            _stashListView.AccessibleDescription = _stashListView.Items.Count == 0 ? _statusLabel.Text : null;
         }
 
         private void SpeakStatus(string text)

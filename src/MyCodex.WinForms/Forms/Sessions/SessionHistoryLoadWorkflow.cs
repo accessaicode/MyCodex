@@ -168,6 +168,7 @@ namespace MyCodex.WinForms.Forms
                         SessionHistoryLoadStatusPriority.None));
             }
 
+            _stateStore.MarkPendingReload(session.ThreadId);
             var version = ++_loadVersion;
             TraceLoad("load-start", session.ThreadId, "LoadVersion={0}", version);
             return new SessionHistoryLoadRequest(

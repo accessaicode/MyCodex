@@ -43,6 +43,15 @@ namespace MyCodex.Infrastructure.Instances
             return TargetInstanceGate.TryAcquire(UpdateGateRoute());
         }
 
+        /// <summary>For work that must run: a program that only looks at the reservation holds it for a moment.</summary>
+        internal static IDisposable ReserveSharedUpdate() => AcquireStartupGate(UpdateGateRoute());
+
+        public static bool IsInstallationBusy()
+        {
+            // Give concurrent target registrations the same grace period as Acquire.
+            using (var update = AcquireStartupGate(UpdateGateRoute())) return update == null;
+        }
+
         private static IDisposable ReserveTargetStartup(string channelId)
         {
             var update = AcquireStartupGate(UpdateGateRoute());
@@ -68,11 +77,13 @@ namespace MyCodex.Infrastructure.Instances
             return null;
         }
 
-        private static string UpdateGateRoute()
+        private static string UpdateGateRoute() => UpdateGateRoute(AppDomain.CurrentDomain.BaseDirectory);
+
+        internal static string UpdateGateRoute(string installRoot)
         {
             using (var hash = SHA256.Create())
             {
-                var directory = Encoding.UTF8.GetBytes(Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).ToUpperInvariant());
+                var directory = Encoding.UTF8.GetBytes((Path.GetFullPath(installRoot).TrimEnd('\\') + "\\").ToUpperInvariant());
                 return TargetInstanceSecurity.Route("SharedUpdate", BitConverter.ToString(hash.ComputeHash(directory)).Replace("-", string.Empty));
             }
         }
@@ -81,6 +92,9 @@ namespace MyCodex.Infrastructure.Instances
         {
             return DiscoverInstallationUsers(true, 0, sharedRoots);
         }
+
+        /// <summary>Whether any target window of this data root is open or opening. Throws when that cannot be read.</summary>
+        public static bool HasRegisteredTargets(string sharedRoot) => HasOtherRegisteredUsers(sharedRoot, 0);
 
         internal static bool HasOtherRegisteredUsers(string sharedRoot, int excludedProcessId)
         {

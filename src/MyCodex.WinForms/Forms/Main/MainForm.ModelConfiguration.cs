@@ -91,7 +91,7 @@ namespace MyCodex.WinForms.Forms
             catch (OperationCanceledException)
             {
                 Trace.TraceInformation("[ModelConfiguration] Refresh cancelled. RuntimeTransition={0}; Recovering={1}",
-                    _isRuntimeWindowTransitionInProgress, _isRecoveringAppServerConnection);
+                    _isRuntimeWindowTransitionInProgress, _appServerRecovery != null);
                 return null;
             }
             catch (Exception error)
@@ -126,6 +126,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
             await RefreshModelConfigurationAsync(_currentWorkspace != null ? _currentWorkspace.RootPath : null, false, false);
+            if (_fastModePrompt == FastModePrompt.Deferred) await PromptForStartupFastModeIfNeededAsync();
         }
 
         private SessionDefaultsResolution ResolveSessionModelSettings(ChatSession session)

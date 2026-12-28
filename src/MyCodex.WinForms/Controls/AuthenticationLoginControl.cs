@@ -35,12 +35,12 @@ namespace MyCodex.WinForms.Controls
         private bool _disposed;
         private bool _restoreSucceeded;
 
-        public AuthenticationLoginControl(IAuthenticationCenterClient client, IScreenReaderService reader = null, string accountId = null)
-            : this(client, reader, accountId, Clipboard.SetText, ExternalUrlLauncher.Open)
+        public AuthenticationLoginControl(IAuthenticationCenterClient client, string accountId = null)
+            : this(client, accountId, Clipboard.SetText, ExternalUrlLauncher.Open)
         {
         }
 
-        internal AuthenticationLoginControl(IAuthenticationCenterClient client, IScreenReaderService reader, string accountId,
+        internal AuthenticationLoginControl(IAuthenticationCenterClient client, string accountId,
             Action<string> copyCode, Action<string> openUrl)
         {
             _client = client ?? throw new ArgumentNullException(nameof(client));

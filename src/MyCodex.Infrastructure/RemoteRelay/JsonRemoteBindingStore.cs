@@ -52,93 +52,32 @@ namespace MyCodex.Infrastructure.RemoteRelay
             }
         }
 
-        public void SavePending(RemoteDeviceBinding binding)
+        // Persist the keys shown to the user, scoped to the specific Cloud grant.
+        public void ApproveCloudGrant(string accountId, string targetId, OfficialCloudClient.Grant grant)
         {
-            if (binding == null)
-            {
-                throw new ArgumentNullException(nameof(binding));
-            }
-
+            if (grant.BindingVersion <= 0 || grant.Device.Role != "controller") throw new InvalidDataException("Invalid Cloud grant.");
             lock (_sync)
             {
                 var file = Load();
-                var existing = file.Bindings.FirstOrDefault(item =>
-                    string.Equals(item.ClaimId, binding.ClaimId, StringComparison.Ordinal));
+                var history = file.Bindings.Where(item => item.TenantId == accountId && item.HostId == targetId && item.DeviceId == grant.Device.Id).ToList();
+                if (history.Any(item => item.DeviceSigningPublicKey != grant.Device.SigningKey ||
+                    item.DeviceAgreementPublicKey != grant.Device.AgreementKey || item.BindingVersion > grant.BindingVersion))
+                    throw new InvalidDataException("Device identity or grant version changed.");
+                var existing = history.FirstOrDefault(item => item.ClaimId == grant.RequestId);
                 if (existing != null)
                 {
-                    if (existing.State != RemoteBindingState.Pending ||
-                        !HasSameImmutableBinding(existing, binding))
-                    {
-                        throw new InvalidOperationException("The existing pairing binding does not match.");
-                    }
-
-                    binding.BindingVersion = existing.BindingVersion;
-                    binding.State = existing.State;
-                    if (string.IsNullOrWhiteSpace(existing.ApprovalCiphertext) &&
-                        !string.IsNullOrWhiteSpace(binding.ApprovalCiphertext))
-                    {
-                        existing.ApprovalHeader = binding.ApprovalHeader;
-                        existing.ApprovalNonce = binding.ApprovalNonce;
-                        existing.ApprovalCiphertext = binding.ApprovalCiphertext;
-                        Save(file);
-                    }
-                    else if (!HasSameApproval(existing, binding))
-                    {
-                        throw new InvalidOperationException("The prepared pairing approval does not match.");
-                    }
-
+                    if (existing.State != RemoteBindingState.Active || existing.BindingVersion != grant.BindingVersion)
+                        throw new InvalidDataException("Cloud grant was revoked.");
                     return;
                 }
-
-                var history = file.Bindings
-                    .Where(item =>
-                        string.Equals(item.TenantId, binding.TenantId, StringComparison.Ordinal) &&
-                        string.Equals(item.HostId, binding.HostId, StringComparison.Ordinal) &&
-                        string.Equals(item.DeviceId, binding.DeviceId, StringComparison.Ordinal))
-                    .ToList();
-                if (history.Any(item =>
-                    !string.Equals(item.DeviceSigningPublicKey, binding.DeviceSigningPublicKey, StringComparison.Ordinal) ||
-                    !string.Equals(item.DeviceAgreementPublicKey, binding.DeviceAgreementPublicKey, StringComparison.Ordinal) ||
-                    item.DeviceKeyVersion != binding.DeviceKeyVersion))
+                foreach (var previous in history) previous.State = RemoteBindingState.Revoked;
+                file.Bindings.Add(new RemoteDeviceBinding
                 {
-                    throw new InvalidOperationException("The device identity does not match its binding history.");
-                }
-
-                var currentVersion = history.Select(item => item.BindingVersion).DefaultIfEmpty(0).Max();
-                var nextVersion = checked(currentVersion + 1);
-                binding.State = RemoteBindingState.Pending;
-                binding.BindingVersion = nextVersion;
-                file.Bindings.Add(binding);
-                Save(file);
-            }
-        }
-
-        public void Activate(string claimId, int bindingVersion)
-        {
-            lock (_sync)
-            {
-                var file = Load();
-                var binding = file.Bindings.FirstOrDefault(item =>
-                    item.State == RemoteBindingState.Pending &&
-                    string.Equals(item.ClaimId, claimId, StringComparison.Ordinal));
-                if (binding == null ||
-                    bindingVersion <= 0 ||
-                    binding.BindingVersion != bindingVersion)
-                {
-                    throw new InvalidOperationException("The pending binding was not found.");
-                }
-
-                foreach (var previous in file.Bindings.Where(item =>
-                    !ReferenceEquals(item, binding) &&
-                    item.State == RemoteBindingState.Active &&
-                    string.Equals(item.TenantId, binding.TenantId, StringComparison.Ordinal) &&
-                    string.Equals(item.HostId, binding.HostId, StringComparison.Ordinal) &&
-                    string.Equals(item.DeviceId, binding.DeviceId, StringComparison.Ordinal)))
-                {
-                    previous.State = RemoteBindingState.Revoked;
-                }
-
-                binding.State = RemoteBindingState.Active;
+                    ClaimId = grant.RequestId, TenantId = accountId, HostId = targetId, DeviceId = grant.Device.Id,
+                    DeviceName = grant.Device.Name, Platform = grant.Device.Platform, DeviceKeyVersion = 1,
+                    DeviceAgreementPublicKey = grant.Device.AgreementKey, DeviceSigningPublicKey = grant.Device.SigningKey,
+                    BindingVersion = grant.BindingVersion, State = RemoteBindingState.Active
+                });
                 Save(file);
             }
         }
@@ -209,32 +148,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
             {
                 throw new InvalidOperationException("The remote binding file could not be read safely.", ex);
             }
-        }
-
-        private static bool HasSameImmutableBinding(
-            RemoteDeviceBinding left,
-            RemoteDeviceBinding right)
-        {
-            return
-                string.Equals(left.ClaimId, right.ClaimId, StringComparison.Ordinal) &&
-                string.Equals(left.TenantId, right.TenantId, StringComparison.Ordinal) &&
-                string.Equals(left.HostId, right.HostId, StringComparison.Ordinal) &&
-                string.Equals(left.DeviceId, right.DeviceId, StringComparison.Ordinal) &&
-                string.Equals(left.DeviceName, right.DeviceName, StringComparison.Ordinal) &&
-                string.Equals(left.Platform, right.Platform, StringComparison.Ordinal) &&
-                string.Equals(left.DeviceSigningPublicKey, right.DeviceSigningPublicKey, StringComparison.Ordinal) &&
-                string.Equals(left.DeviceAgreementPublicKey, right.DeviceAgreementPublicKey, StringComparison.Ordinal) &&
-                left.DeviceKeyVersion == right.DeviceKeyVersion;
-        }
-
-        private static bool HasSameApproval(
-            RemoteDeviceBinding left,
-            RemoteDeviceBinding right)
-        {
-            return
-                string.Equals(left.ApprovalHeader ?? string.Empty, right.ApprovalHeader ?? string.Empty, StringComparison.Ordinal) &&
-                string.Equals(left.ApprovalNonce ?? string.Empty, right.ApprovalNonce ?? string.Empty, StringComparison.Ordinal) &&
-                string.Equals(left.ApprovalCiphertext ?? string.Empty, right.ApprovalCiphertext ?? string.Empty, StringComparison.Ordinal);
         }
 
         private void Save(BindingFile file)

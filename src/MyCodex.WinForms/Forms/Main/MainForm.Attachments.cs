@@ -839,6 +839,22 @@ namespace MyCodex.WinForms.Forms
             RefreshPendingAttachmentState();
         }
 
+        private bool HasDraftForImport(ChatSession session)
+        {
+            if (string.IsNullOrWhiteSpace(session.Id)) return true;
+            if (_sessionWorkbenches.TryGetValue(session.Id, out var window) && !window.IsDisposed && window.HasDraft) return true;
+            var scope = GetComposeDraftScopeKey(session);
+            return _composeDraftStore.HasDraft(scope + ":window", session.Id) ||
+                (ReferenceEquals(session, _currentSession)
+                    ? _inputBox.HasInput || _pendingAttachments.Count > 0
+                    : _composeDraftStore.HasDraft(scope, session.Id));
+        }
+
+        private bool HasUnboundComposeInput()
+        {
+            return _currentSession == null && (_inputBox.HasInput || _pendingAttachments.Count > 0);
+        }
+
         private void SaveCurrentComposeState()
         {
             if (_currentSession == null || string.IsNullOrWhiteSpace(_currentSession.Id))
@@ -855,18 +871,6 @@ namespace MyCodex.WinForms.Forms
             return ComposeAttachmentState.CaptureDraftState(_inputBox.ComposeText, _pendingAttachments);
         }
 
-        private void RestoreComposeDraftState(ComposeDraftState state)
-        {
-            if (state == null)
-            {
-                return;
-            }
-
-            ReplacePendingAttachments(state.Attachments, false);
-            SetInputBoxText(state.DraftText ?? string.Empty, (state.DraftText ?? string.Empty).Length, 0);
-            SynchronizePendingAttachmentsWithInputText(false);
-        }
-
         private void ApplyComposeState(ChatSession session)
         {
             var draftState = session == null
@@ -874,15 +878,8 @@ namespace MyCodex.WinForms.Forms
                 : _composeDraftStore.Get(GetComposeDraftScopeKey(session), session.Id);
             ReplacePendingAttachments(draftState != null ? draftState.Attachments : null, false);
 
-            if (session == null || string.IsNullOrWhiteSpace(session.Id) || draftState == null)
-            {
-                var draftText = draftState != null ? draftState.DraftText ?? string.Empty : string.Empty;
-                SetInputBoxText(draftText, draftText.Length, 0);
-            }
-            else
-            {
-                SetInputBoxText(draftState.DraftText ?? string.Empty, (draftState.DraftText ?? string.Empty).Length, 0);
-            }
+            var draftText = draftState?.DraftText ?? string.Empty;
+            SetInputBoxText(draftText, draftText.Length, 0);
 
             SynchronizePendingAttachmentsWithInputText(false);
         }
@@ -902,6 +899,7 @@ namespace MyCodex.WinForms.Forms
             }
 
             _composeDraftStore.Remove(GetComposeDraftScopeKey(session), session.Id, deleteTemporaryFiles, DeleteTemporaryAttachmentFile);
+            _composeDraftStore.Remove(GetComposeDraftScopeKey(session) + ":window", session.Id, deleteTemporaryFiles, DeleteTemporaryAttachmentFile);
         }
 
         private void ClearAllComposeStates(bool deleteTemporaryFiles)
@@ -974,7 +972,7 @@ namespace MyCodex.WinForms.Forms
 
         private void RefreshPendingAttachmentState()
         {
-            RefreshPendingAttachmentState(IsCurrentWorkspaceAvailable());
+            RefreshPendingAttachmentState(_currentSession != null && IsCurrentWorkspaceAvailableFromCache());
         }
 
         private void RefreshPendingAttachmentState(bool workspaceAvailable)

@@ -33,6 +33,11 @@ namespace MyCodex.WinForms.Forms
             _targetChannel = channelId;
             _fixedTarget = catalog.GetTarget(Path.GetFileName(_appConfigService.GetAppDataDirectory().TrimEnd(Path.DirectorySeparatorChar)));
             if (_isPersistenceRecoveryPending) ResetDefaultTargetAfterPersistenceFailure();
+            else
+            {
+                var settings = new JsonRemoteServiceConfigStore(_appConfigService);
+                PrepareOwnedRemoteDisplayName(settings, settings.Load() ?? new RemoteServiceConfigSnapshot());
+            }
             InitializeTargetWindowGroup();
             ConfigureAllTargetExitMenus();
             _targetLauncher = new TargetWindowLauncher(catalog, channelId, catalog.GetSharedRoot());
@@ -42,11 +47,17 @@ namespace MyCodex.WinForms.Forms
             ApplyTargetMenuText();
             _targetsMenuItem.MenuItems.Add(_appServerRuntimeSettingsMenuItem);
             RefreshTargetsMenu();
+            _computerDirectory = new ComputerDirectoryCoordinator(_remoteHostServiceController.Cloud, catalog, _targetLauncher,
+                this, SetHighPriorityStatus, paired: () => ComputerPairingForm.AskPhoneWakeOnce(this, _remoteHostServiceController.Cloud, PhoneWake), signedOut: () => PhoneWake?.Forget());
             _targetStatusTimer = new Timer { Interval = 1000 };
             _targetStatusTimer.Tick += async (s, e) =>
             {
                 PublishTargetStatus(TargetInstanceLifecycle.Running);
                 await RefreshSharedRemoteServiceAsync();
+                if (!_isExitRequested) await _computerDirectory.CheckInvitationsAsync(_targetShutdownCancellation.Token);
+                if (!_isExitRequested && !IsDisposed)
+                    await _vault.SyncIfDueAsync(_remoteHostServiceController.Cloud, _appConfigService.GetConfigDirectory(),
+                        CreateVault, _targetShutdownCancellation.Token);
             };
             FormClosed += (s, e) => _targetStatusTimer.Dispose();
             RefreshWindowTitle();
@@ -54,11 +65,13 @@ namespace MyCodex.WinForms.Forms
             RefreshMainWindowHotKeyRegistration();
         }
 
+        private PhoneWakeStartup PhoneWake => _targetChannel == null ? null : new PhoneWakeStartup(_targetChannel);
+
         private void ApplyTargetMenuText()
         {
             if (_targetsMenuItem == null) return;
             _targetsMenuItem.Text = UiLocalization.Text("Settings.Menu.Targets", "Targets(&T)");
-            _appServerRuntimeSettingsMenuItem.Text = UiLocalization.Text("Settings.Menu.TargetManager", "Target Manager(&G)...");
+            _appServerRuntimeSettingsMenuItem.Text = UiLocalization.Text("Settings.Menu.TargetManager", "Target Manager(&G)");
         }
 
         private void CompleteTargetStartup()
@@ -70,7 +83,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
             if (_targetInstance == null || _isExitRequested || IsDisposed) return;
-            try { _targetCatalog.RememberOpened(_fixedTarget.Id); }
+            try { if (Visible) _targetCatalog.RememberOpened(_fixedTarget.Id); } // Not the choice of a phone.
             catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Unable to remember opened target: {0}", ex.GetType().Name); }
             PublishTargetStatus(TargetInstanceLifecycle.Running);
             _targetStatusTimer.Start();
@@ -131,7 +144,8 @@ namespace MyCodex.WinForms.Forms
             try
             {
                 var result = await _targetLauncher.OpenAsync(id);
-                if (!result.Success && !IsTargetStopping) MessageBox.Show(this, UiLocalization.Text("Program.Target.ActivationFailed", "The target did not confirm activation. It may be starting or closing; retry later or review its settings in the target manager.") + Environment.NewLine + result.Error, AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (!result.Success && !IsTargetStopping && !IsTargetExitPreparing)
+                    SetHighPriorityStatus(TargetWindowLauncher.ActivationMessage(result));
             }
             catch (OperationCanceledException)
             {
@@ -177,6 +191,8 @@ namespace MyCodex.WinForms.Forms
                             if (!string.IsNullOrEmpty(selection.WorkspacePath))
                             {
                                 if (FindVisibleModalDialog(this) != null) throw new InvalidOperationException(UiLocalization.Text("TargetManagerForm.Error.Busy", "This target is busy with another settings or modal operation. Finish it and retry."));
+                                // Confirm activation now. The owner reports any later workspace error in its own window.
+                                completion.TrySetResult(new TargetInstanceReply { Success = true, Status = BuildTargetStatus(TargetInstanceLifecycle.Running) });
                                 await LoadCommandLineWorkspaceAsync(selection.WorkspacePath);
                             }
                             _targetCatalog.RememberOpened(_fixedTarget.Id);
@@ -235,7 +251,7 @@ namespace MyCodex.WinForms.Forms
 
         private async Task<TargetInstanceReply> ApplyOwnedTargetRuntimeSettingsAsync(TargetRuntimeSettings settings)
         {
-            if (!_targetStartupComplete || _isExitRequested || _isPersistenceRecoveryPending || _targetEditBusy || _isRuntimeWindowTransitionInProgress)
+            if (!_targetStartupComplete || _isExitRequested || _isPersistenceRecoveryPending || IsOptionsBusy || _targetEditBusy || _isRuntimeWindowTransitionInProgress)
                 return TargetInstanceReply.Failure(UiLocalization.Text("TargetManagerForm.Error.Busy", "This target is busy with another settings or modal operation. Finish it and retry."));
             _targetEditBusy = true;
             var settingsSaved = false;
@@ -262,8 +278,8 @@ namespace MyCodex.WinForms.Forms
                 SaveCurrentComposeState();
                 CaptureCurrentModeSelection();
                 if (!TryPersistState()) return TargetInstanceReply.Failure(UiLocalization.Text("MainForm.Status.SaveStateFailedPrefix", "Save state failed: "));
-                if (reconnect) _targetReconnectPending = true;
                 _fixedTarget = _targetCatalog.SaveRuntimeSettings(_fixedTarget.Id, settings);
+                if (reconnect) _targetReconnectPending = true;
                 settingsSaved = true;
                 LoadAppConfig();
                 if (!await EnsureBundledRuntimeUpdatedAsync())
@@ -273,7 +289,7 @@ namespace MyCodex.WinForms.Forms
                 UpdateTargetTrayText();
                 if (reconnect)
                 {
-                    await RestartCurrentRuntimeAfterSaveAsync(selectedMode, null, null);
+                    await RestartCurrentRuntimeAfterSaveAsync(selectedMode);
                     LoadAppConfig();
                     _targetReconnectPending = !IsConnectedStatus();
                     if (_targetReconnectPending) return new TargetInstanceReply { SettingsSaved = true, Error = UiLocalization.Text("TargetManagerForm.Error.Reconnect", "Settings were saved, but reconnection failed. Save again to retry.") };

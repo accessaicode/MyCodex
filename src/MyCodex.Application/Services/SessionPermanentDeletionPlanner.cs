@@ -42,12 +42,21 @@ namespace MyCodex.Application.Services
             }
         }
 
+        public static bool IsSafeToDelete(AppServerThreadSummary thread) =>
+            !thread.ParentThreadIdConflict && thread.ThreadStatus != null &&
+            !(thread.ThreadStatus.ActiveFlags?.Count > 0) &&
+            (thread.ThreadStatus.Type == "idle" || thread.ThreadStatus.Type == "notLoaded");
+
         public static SessionPermanentDeletionPlan Build(IEnumerable<ChatSession> selected, IEnumerable<AppServerThreadSummary> knownThreads)
         {
             var byId = new Dictionary<string, AppServerThreadSummary>(StringComparer.Ordinal);
             foreach (var thread in knownThreads ?? Enumerable.Empty<AppServerThreadSummary>())
             {
-                if (thread != null && !string.IsNullOrWhiteSpace(thread.ThreadId)) byId[thread.ThreadId] = thread;
+                if (thread == null || string.IsNullOrWhiteSpace(thread.ThreadId)) continue;
+                if (byId.TryGetValue(thread.ThreadId, out var previous) &&
+                    (previous.ParentThreadId != thread.ParentThreadId || !IsSafeToDelete(previous) || !IsSafeToDelete(thread)))
+                    throw new InvalidOperationException("Conflicting deletion scope.");
+                byId[thread.ThreadId] = thread;
             }
             var selectedIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var session in selected ?? Enumerable.Empty<ChatSession>())
@@ -76,9 +85,7 @@ namespace MyCodex.Application.Services
             {
                 foreach (var thread in Descendants(root, byId.Values))
                 {
-                    if (thread.ParentThreadIdConflict || thread.ThreadStatus == null ||
-                        (thread.ThreadStatus.ActiveFlags != null && thread.ThreadStatus.ActiveFlags.Count > 0) ||
-                        (thread.ThreadStatus.Type != "idle" && thread.ThreadStatus.Type != "notLoaded"))
+                    if (!IsSafeToDelete(thread))
                         throw new InvalidOperationException("Deletion scope contains an active or unknown thread.");
                     if (included.Add(thread.ThreadId)) plan.Threads.Add(thread);
                 }
@@ -116,8 +123,8 @@ namespace MyCodex.Application.Services
         public static bool SameScope(SessionPermanentDeletionPlan first, SessionPermanentDeletionPlan second)
         {
             return first.MissingThreadIds.SetEquals(second.MissingThreadIds) &&
-                new HashSet<string>(first.Threads.Select(thread => thread.ThreadId), StringComparer.Ordinal)
-                .SetEquals(second.Threads.Select(thread => thread.ThreadId)) &&
+                new HashSet<(string, string)>(first.Threads.Select(thread => (thread.ThreadId, thread.ParentThreadId)))
+                    .SetEquals(second.Threads.Select(thread => (thread.ThreadId, thread.ParentThreadId))) &&
                 new HashSet<string>(first.Roots.Select(thread => thread.ThreadId), StringComparer.Ordinal)
                     .SetEquals(second.Roots.Select(thread => thread.ThreadId));
         }

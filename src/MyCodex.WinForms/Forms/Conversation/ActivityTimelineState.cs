@@ -9,7 +9,6 @@ namespace MyCodex.WinForms.Forms
 {
     internal sealed class ActivityTimelineState
     {
-        private const int MaxItems = 200;
         internal const string KindThinking = "thinking";
         internal const string KindPlan = "plan";
         internal const string KindTool = "tool";
@@ -45,6 +44,41 @@ namespace MyCodex.WinForms.Forms
         public bool HasItems
         {
             get { return _items.Count > 0; }
+        }
+
+        /// <summary>Set once a history restore was considered, so a list the user cleared is not refilled by a later reload.</summary>
+        public bool HistoryRestoreAttempted { get; set; }
+
+        /// <summary>Puts an always-visible notice before every other item.</summary>
+        public bool PrependNotice(string key, string text)
+        {
+            if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(text) || !_seenKeys.Add(key))
+            {
+                return false;
+            }
+
+            _items.Insert(0, new ActivityTimelineItem(key, KindTurn, GetNoticeLabel(), text.Trim()));
+            return true;
+        }
+
+        /// <summary>Puts another timeline's items before this one's; on a repeated key this timeline's item wins.</summary>
+        public void PrependItems(ActivityTimelineState earlier)
+        {
+            if (earlier == null || earlier._items.Count == 0)
+            {
+                return;
+            }
+
+            var merged = new List<ActivityTimelineItem>();
+            foreach (var item in earlier._items)
+            {
+                if (item != null && _seenKeys.Add(item.Key))
+                {
+                    merged.Add(item);
+                }
+            }
+
+            _items.InsertRange(0, merged);
         }
 
         public bool ApplyEvent(AppServerEventArgs e)
@@ -94,6 +128,11 @@ namespace MyCodex.WinForms.Forms
                     return AppendSimpleItem(e, KindTool, GetToolLabel(), e.Content);
                 case "subagent_activity":
                     return AppendSimpleItem(e, KindNotice, GetNoticeLabel(), e.Content);
+                case "collab_agent_tool_call":
+                    // A call is reported when it starts and again when it ends; both update one entry.
+                    return string.IsNullOrWhiteSpace(e.ItemId)
+                        ? AppendSimpleItem(e, KindNotice, GetNoticeLabel(), e.Content)
+                        : UpsertItem("collab|" + e.ItemId, KindNotice, GetNoticeLabel(), CollapseTextToSingleLine(e.Content));
                 case "network_activity_started":
                 case "network_activity_completed":
                     return AppendSimpleItem(e, KindNetwork, GetNetworkLabel(), e.Content);
@@ -361,16 +400,6 @@ namespace MyCodex.WinForms.Forms
             }
 
             _items.Add(new ActivityTimelineItem(normalizedKey, kind, label, text.Trim()));
-            while (_items.Count > MaxItems)
-            {
-                var removed = _items[0];
-                _items.RemoveAt(0);
-                if (removed != null)
-                {
-                    _seenKeys.Remove(removed.Key);
-                }
-            }
-
             return true;
         }
 

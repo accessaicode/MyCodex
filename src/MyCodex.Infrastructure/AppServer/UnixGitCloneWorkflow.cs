@@ -24,7 +24,6 @@ namespace MyCodex.Infrastructure.AppServer
         }
 
         internal static GitCloneResult BuildResult(
-            GitCloneRequest request,
             string parentDirectory,
             string folderName,
             UnixCommandResult result,

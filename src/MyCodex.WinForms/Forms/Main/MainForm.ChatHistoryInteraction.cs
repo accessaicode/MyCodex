@@ -12,7 +12,7 @@ namespace MyCodex.WinForms.Forms
 {
     public partial class MainForm
     {
-        private async Task ActivateSessionAsync(ChatSession session, bool includeSystemHeader)
+        private async Task ActivateSessionAsync(ChatSession session, bool includeSystemHeader, bool fromSessionList = false)
         {
             var plan = SessionActivationWorkflowPlanner.BuildActivation(session, includeSystemHeader);
             if (!plan.ShouldActivate)
@@ -27,7 +27,15 @@ namespace MyCodex.WinForms.Forms
             plan.ApplyActivityTimestamp(DateTime.Now);
             ApplyComposeState(_currentSession);
             SortSessions();
-            PersistState();
+            if (fromSessionList)
+            {
+                ClearChatHistoryItems();
+                _backgroundStateSave.Request();
+            }
+            else
+            {
+                PersistState();
+            }
             RefreshHeader();
             RefreshSessionList();
             RefreshInputState();
@@ -110,6 +118,13 @@ namespace MyCodex.WinForms.Forms
                             result.Kind, historyItems != null ? historyItems.Length : 0, _chatHistoryListBox.Items.Count, watch.ElapsedMilliseconds);
                     }
                 }
+            }
+
+            if (result.Kind == SessionHistoryLoadResultKind.LoadedRemoteHistory &&
+                ActivityHistoryRestorer.TryRestore(_threadActivityTimelineStates, result.ThreadDetails, _appConfigSnapshot) &&
+                IsCurrentSessionThread(result.ThreadDetails.ThreadId))
+            {
+                RefreshTurnSummaryDisplay();
             }
 
             if (!result.HasStatus)
@@ -414,20 +429,9 @@ namespace MyCodex.WinForms.Forms
             ApplyChatHistoryFilters(selectionSnapshot);
         }
 
-        private void ApplyChatHistoryFilters(bool preserveSelection)
-        {
-            ApplyChatHistoryFilters(
-                preserveSelection
-                    ? ChatHistorySelectionSnapshot.Capture(
-                        GetPrimaryChatHistoryItem(),
-                        _chatHistoryListBox.FocusedIndex)
-                    : null);
-        }
-
         private void ApplyChatHistoryFilters(ChatHistorySelectionSnapshot selectionSnapshot)
         {
             var visibleItems = new System.Collections.Generic.List<ChatHistoryItem>();
-            var shouldPreserveViewport = selectionSnapshot != null;
             var topIndex = _chatHistoryListBox.Items.Count > 0 ? _chatHistoryListBox.TopIndex : -1;
 
             foreach (var item in _allChatHistoryItems)
@@ -437,44 +441,19 @@ namespace MyCodex.WinForms.Forms
             var replacementItems = visibleItems.ToArray();
             var selectedIndex = selectionSnapshot != null
                 ? selectionSnapshot.ResolveSelectedIndex(replacementItems) : -1;
-            var visibleCount = Math.Max(1, _chatHistoryListBox.ClientSize.Height / Math.Max(1, _chatHistoryListBox.ItemHeight));
-            if (!ChatHistoryVisibleItemsUpdater.HasChanges(_chatHistoryListBox.Items, replacementItems) &&
-                (replacementItems.Length == 0 ||
-                 selectedIndex >= 0 && selectedIndex == _chatHistoryListBox.FocusedIndex ||
-                 selectedIndex < 0 && replacementItems.Length <= topIndex + visibleCount)) return;
+            ChatHistoryVisibleItemsUpdater.Apply(_chatHistoryListBox.Items, replacementItems);
+            if (replacementItems.Length == 0) return;
 
-            _chatHistoryListBox.BeginUpdate();
-            try
+            if (selectedIndex >= 0)
             {
-                ChatHistoryVisibleItemsUpdater.Apply(_chatHistoryListBox.Items, replacementItems);
-
-                if (_chatHistoryListBox.Items.Count <= 0)
-                {
-                    return;
-                }
-
-                if (selectedIndex >= 0)
-                {
+                if (selectedIndex != _chatHistoryListBox.FocusedIndex)
                     _chatHistoryListBox.SelectSingleIndex(selectedIndex);
-
-                    if (shouldPreserveViewport)
-                    {
-                        RestoreChatHistoryTopIndex(topIndex);
-                    }
-                    else
-                    {
-                        EnsureChatHistoryItemVisible(selectedIndex);
-                    }
-
-                    return;
-                }
-
-                _chatHistoryListBox.TopIndex = _chatHistoryListBox.Items.Count - 1;
+                if (topIndex >= 0 && _chatHistoryListBox.TopIndex != topIndex)
+                    RestoreChatHistoryTopIndex(topIndex);
+                return;
             }
-            finally
-            {
-                _chatHistoryListBox.EndUpdate();
-            }
+
+            _chatHistoryListBox.ScrollToEndIfNeeded();
         }
 
         private bool ShouldDisplayChatHistoryItem(ChatHistoryItem item)

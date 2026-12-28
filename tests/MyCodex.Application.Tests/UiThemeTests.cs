@@ -114,6 +114,20 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void SharedChatCategoryGlyph_IsReusedPerThemeAndRebuiltWhenTheThemeChanges()
+        {
+            var item = new ChatHistoryItem { Category = ChatHistoryCategory.Error };
+            UiTheme.SetCurrentModeForTesting(UiThemeMode.Dark);
+            var dark = UiTheme.GetSharedChatCategoryGlyph(item, 16);
+
+            Assert.That(UiTheme.GetSharedChatCategoryGlyph(item, 16), Is.SameAs(dark));
+            Assert.That(UiTheme.GetPalette(UiThemeMode.Dark), Is.SameAs(UiTheme.GetPalette(UiThemeMode.Dark)));
+
+            UiTheme.SetCurrentModeForTesting(UiThemeMode.Light);
+            Assert.That(UiTheme.GetSharedChatCategoryGlyph(item, 16), Is.Not.SameAs(dark));
+        }
+
+        [Test]
         public void ApplyTextBox_HandleCreationKeepsReadableThemeColorsInBothModes()
         {
             using (var textBox = new AttachmentComposerTextBox())
@@ -154,6 +168,23 @@ namespace MyCodex.Application.Tests
                     Assert.That(comboBox.ForeColor, Is.EqualTo(SystemColors.ControlText));
                     Assert.That(comboBox.DrawMode, Is.EqualTo(DrawMode.Normal));
                 }
+            }
+        }
+
+        [Test]
+        public void ApplyComboBox_UsesInheritedFontWithoutCreatingAHiddenWindow()
+        {
+            UiTheme.SetCurrentModeForTesting(UiThemeMode.Dark);
+            using (var font = new Font(SystemFonts.DefaultFont.FontFamily, 18F))
+            using (var parent = new Panel { Font = font })
+            using (var combo = UiControlFactory.CreateDropDownList("Theme", 0, DockStyle.Top))
+            {
+                Assert.That(combo.IsHandleCreated, Is.False);
+                parent.Controls.Add(combo);
+                UiTheme.ApplyToControlTree(parent);
+                Assert.That(combo.IsHandleCreated, Is.False);
+                Assert.That(combo.DrawMode, Is.EqualTo(DrawMode.OwnerDrawFixed));
+                Assert.That(combo.ItemHeight, Is.GreaterThanOrEqualTo(TextRenderer.MeasureText("Ag", font).Height + UiTheme.Scale(6)));
             }
         }
 
@@ -354,10 +385,8 @@ namespace MyCodex.Application.Tests
             var label = item == null ? "Empty item" : item.Category + "/" + item.Sender;
             AssertContrast(UiTheme.TextColor, background, 4.5, label + " text");
             AssertContrast(UiTheme.GetChatCategoryColor(item), background, 3, label + " stripe");
-            using (var bitmap = UiTheme.CreateChatCategoryGlyph(item, 16))
-            {
-                AssertContrast(GetGlyphInk(bitmap, UiTheme.CardBackColor), background, 3, label + " icon");
-            }
+            var bitmap = UiTheme.GetSharedChatCategoryGlyph(item, 16);
+            AssertContrast(GetGlyphInk(bitmap, UiTheme.CardBackColor), background, 3, label + " icon");
         }
 
         private static Color GetGlyphInk(Bitmap bitmap, Color contrastColor)

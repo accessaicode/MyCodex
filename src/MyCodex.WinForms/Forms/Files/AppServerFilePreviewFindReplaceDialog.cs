@@ -6,7 +6,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class AppServerFilePreviewFindReplaceDialog : Form
+    internal sealed class AppServerFilePreviewFindReplaceDialog : DismissibleDialog
     {
         private readonly AppServerFilePreviewForm _ownerForm;
         private readonly TextBox _findTextBox;
@@ -15,15 +15,12 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _findNextButton;
         private readonly Button _replaceButton;
         private readonly Button _replaceAllButton;
-        private readonly Button _closeButton;
         private readonly Control _initialFocusControl;
-        private readonly bool _replaceMode;
 
         internal AppServerFilePreviewFindReplaceDialog(AppServerFilePreviewForm ownerForm, bool replaceMode)
         {
             _ownerForm = ownerForm ?? throw new ArgumentNullException(nameof(ownerForm));
             UiTheme.ApplyForm(this);
-            _replaceMode = replaceMode;
             Text = replaceMode
                 ? UiLocalization.Text("AppServerFilePreviewForm.FindReplaceDialog.Title.Replace", "Replace")
                 : UiLocalization.Text("AppServerFilePreviewForm.FindReplaceDialog.Title.Find", "Find");
@@ -73,47 +70,11 @@ namespace MyCodex.WinForms.Forms
                 UiTheme.ButtonWidth);
             UiTheme.ApplyDialogButton(_replaceAllButton, UiGlyph.FileChange);
             _replaceAllButton.Click += (sender, e) => _ownerForm.ReplaceAllFromDialog(_findTextBox.Text, _replaceTextBox.Text);
-            _closeButton = UiControlFactory.CreateActionButton(
-                UiLocalization.Text("AppServerFilePreviewForm.Button.Close", "Close(&C)"),
-                UiLocalization.Text("AppServerFilePreviewForm.Accessible.Close", "Close"),
-                replaceMode ? 6 : 4,
-                UiTheme.ButtonWidth);
-            UiTheme.ApplyDialogButton(_closeButton, UiGlyph.Cancel);
-            _closeButton.Click += (sender, e) => Close();
             AcceptButton = _findNextButton;
-            CancelButton = _closeButton;
             _initialFocusControl = _findTextBox;
 
             ConfigureLayout(replaceMode);
             Shown += (sender, e) => _initialFocusControl.Focus();
-        }
-
-        internal string[] FocusOrderAccessibleNamesForTests
-        {
-            get
-            {
-                if (_replaceMode)
-                {
-                    return new[]
-                    {
-                        _findTextBox.AccessibleName,
-                        _replaceTextBox.AccessibleName,
-                        _findPreviousButton.AccessibleName,
-                        _findNextButton.AccessibleName,
-                        _replaceButton.AccessibleName,
-                        _replaceAllButton.AccessibleName,
-                        _closeButton.AccessibleName
-                    };
-                }
-
-                return new[]
-                {
-                    _findTextBox.AccessibleName,
-                    _findPreviousButton.AccessibleName,
-                    _findNextButton.AccessibleName,
-                    _closeButton.AccessibleName
-                };
-            }
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -181,7 +142,6 @@ namespace MyCodex.WinForms.Forms
                 buttonRow.Controls.Add(_replaceAllButton);
             }
 
-            buttonRow.Controls.Add(_closeButton);
             panel.SetColumnSpan(buttonRow, 2);
             panel.Controls.Add(buttonRow, 0, replaceMode ? 2 : 1);
             Controls.Add(panel);

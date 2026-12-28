@@ -22,7 +22,8 @@ namespace MyCodex.Infrastructure.AppServer
         internal async Task<AppServerReviewStartResult> StartAsync(
             string threadId, string serverWorkspacePath, ApprovalMode? approvalMode,
             string modelId, string reasoningEffort, string reviewModelId,
-            AppServerReviewTarget target, bool detached, CancellationToken cancellationToken)
+            AppServerReviewTarget target, bool detached, CancellationToken cancellationToken,
+            string[] additionalDirectories = null, Func<string, string, string> mapPath = null)
         {
             if (string.IsNullOrWhiteSpace(threadId)) throw new ArgumentException(nameof(threadId));
             if (string.IsNullOrWhiteSpace(serverWorkspacePath)) throw new ArgumentException(nameof(serverWorkspacePath));
@@ -33,6 +34,9 @@ namespace MyCodex.Infrastructure.AppServer
                 throw SettingsUnavailable();
             }
 
+            var parameters = AppServerThreadStartParameterBuilder.Build(
+                serverWorkspacePath, approvalMode, modelId, null);
+            AppServerThreadStartParameterBuilder.ApplyRoots(parameters, additionalDirectories, mapPath);
             if (!detached)
             {
                 var identity = new Dictionary<string, object> { { "threadId", threadId } };
@@ -41,8 +45,6 @@ namespace MyCodex.Infrastructure.AppServer
                 await SendAsync("thread/unsubscribe", identity, cancellationToken).ConfigureAwait(false);
             }
 
-            var parameters = AppServerThreadStartParameterBuilder.Build(
-                serverWorkspacePath, approvalMode, modelId, null);
             parameters.Remove("experimentalRawEvents");
             parameters.Remove("persistExtendedHistory");
             if (!detached) parameters["threadId"] = threadId;

@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -196,7 +195,7 @@ namespace MyCodex.Infrastructure.AppServer
         private static string ExtractContentText(IDictionary<string, object> payload)
         {
             var parts = new List<string>();
-            foreach (var itemObject in GetArray(payload, "content"))
+            foreach (var itemObject in AppServerJsonValueReader.GetArray(payload, "content"))
             {
                 var item = itemObject as IDictionary<string, object>;
                 if (item == null)
@@ -222,26 +221,6 @@ namespace MyCodex.Infrastructure.AppServer
             return parts.Count == 0
                 ? null
                 : string.Join(Environment.NewLine, parts.ToArray());
-        }
-
-        private static IEnumerable<object> GetArray(IDictionary<string, object> source, string key)
-        {
-            object value;
-            if (source == null || !source.TryGetValue(key, out value) || value == null || value is string)
-            {
-                yield break;
-            }
-
-            var enumerable = value as IEnumerable;
-            if (enumerable == null)
-            {
-                yield break;
-            }
-
-            foreach (var item in enumerable)
-            {
-                yield return item;
-            }
         }
 
         private sealed class SessionFileMessage

@@ -46,7 +46,7 @@ namespace MyCodex.WinForms.Forms
             _defaultComboBox = new ThemedComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, TabIndex = 1,
-                AccessibleName = AuthenticationCenterUiText.Name(defaultCaption).TrimEnd(':', '：')
+                AccessibleName = UiLocalization.WithoutMnemonic(defaultCaption).TrimEnd(':', '：')
             };
             UiTheme.ApplyComboBox(_defaultComboBox);
             var membersCaption = UiLocalization.Text("Aggregation.Dialog.Members", "Other &providers to add:");
@@ -55,13 +55,13 @@ namespace MyCodex.WinForms.Forms
             _membersList = new CheckedListBox
             {
                 Dock = DockStyle.Fill, CheckOnClick = true, TabIndex = 3, IntegralHeight = false,
-                AccessibleName = AuthenticationCenterUiText.Name(membersCaption).TrimEnd(':', '：')
+                AccessibleName = UiLocalization.WithoutMnemonic(membersCaption).TrimEnd(':', '：')
             };
             UiTheme.ApplyListBox(_membersList);
-            _summaryLabel = new Label { AutoSize = true, Dock = DockStyle.Fill, TabStop = false };
+            _summaryLabel = new Label { AutoSize = true, Dock = DockStyle.Fill, TabStop = false, UseMnemonic = false };
             UiTheme.ApplyLabel(_summaryLabel, true);
             _okButton = AuthenticationCenterUiText.Button(UiLocalization.Text("Aggregation.Dialog.Start", "&Start aggregating"), 0);
-            var cancel = AuthenticationCenterUiText.Button(UiLocalization.Text("Common.Cancel", "Cancel(&A)"), 1);
+            var cancel = AuthenticationCenterUiText.Button(UiLocalization.Text("Common.Cancel", "&Cancel"), 1);
             _okButton.DialogResult = DialogResult.OK;
             cancel.DialogResult = DialogResult.Cancel;
             AcceptButton = _okButton;

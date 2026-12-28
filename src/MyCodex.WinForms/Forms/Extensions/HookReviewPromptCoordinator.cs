@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MyCodex.Application.DTOs;
 using MyCodex.Application.Services;
 using MyCodex.WinForms.Localization;
 
@@ -22,6 +23,21 @@ namespace MyCodex.WinForms.Forms
         private readonly Func<string> _getThreadId;
         private readonly Action<string> _announce;
         private readonly HookReviewPromptState _state = new HookReviewPromptState();
+        private readonly HookReviewPromptState _projectPrompts = new HookReviewPromptState();
+        private bool _openManagementRequested;
+        private bool _creatingSession;
+
+        public async Task DuringSessionCreationAsync(Func<Task> create)
+        {
+            if (_creatingSession) return;
+            _creatingSession = true;
+            try { await create(); }
+            finally
+            {
+                _creatingSession = false;
+                _ = CheckAsync(true);
+            }
+        }
         private DateTime _lastCheckUtc = DateTime.MinValue;
         private bool _isChecking;
         private bool _recheckRequested;
@@ -69,13 +85,14 @@ namespace MyCodex.WinForms.Forms
         /// </summary>
         public async Task<bool> CheckAsync(bool force)
         {
+            if (_creatingSession || _owner.IsDisposed) return false;
             if (_isChecking)
             {
                 _recheckRequested |= force;
                 return false;
             }
 
-            if (!force && !_state.HasDeferredPrompt && DateTime.UtcNow - _lastCheckUtc < ActivationCheckInterval)
+            if (!force && !_state.HasDeferredPrompt && !_projectPrompts.HasDeferredPrompt && DateTime.UtcNow - _lastCheckUtc < ActivationCheckInterval)
             {
                 return false;
             }
@@ -87,14 +104,39 @@ namespace MyCodex.WinForms.Forms
                 var workspacePath = _getWorkspacePath();
                 var threadId = _getThreadId();
                 var service = _createService();
-                var pending = HookReviewPromptState.GetPending(await service.ListAsync(workspacePath, threadId));
-                if (!string.Equals(workspacePath, _getWorkspacePath(), StringComparison.Ordinal) ||
-                    !string.Equals(threadId, _getThreadId(), StringComparison.Ordinal))
+                var manual = _openManagementRequested;
+                _openManagementRequested = false;
+                var reviewThread = threadId;
+                var projectConfig = await ReadProjectAsync(service, workspacePath);
+                var project = manual ? projectConfig?.ProjectToTrust : projectConfig?.UntrustedProjectPath;
+                if (!manual && projectConfig?.ProjectExplicitlyUntrusted == true) project = null;
+                if (!IsCurrentContext(workspacePath, threadId)) return false;
+                var canShow = CanShowDialog();
+                var projectDecision = _projectPrompts.Decide(project, canShow);
+                var showProject = projectDecision == HookReviewPromptDecision.Show || (manual && canShow && project != null);
+                if (showProject || projectDecision == HookReviewPromptDecision.Announce)
+                    _announce(ProjectTrustForm.Question(project));
+                if (showProject)
                 {
-                    // The user moved on while the list was read; check the new context instead of showing the old one.
-                    _recheckRequested = true;
-                    return false;
+                    using (var form = new ProjectTrustForm(project))
+                    {
+                        if (form.ShowDialog(_owner) == DialogResult.OK && IsCurrentContext(workspacePath, threadId) &&
+                            await SaveProjectTrustAsync(service, workspacePath, project))
+                        {
+                            // A loaded thread can retain its previous configuration. Review the reloaded workspace.
+                            reviewThread = null;
+                        }
+                    }
                 }
+
+                if (!IsCurrentContext(workspacePath, threadId)) return false;
+                if (manual)
+                {
+                    OpenManagement(service, workspacePath, reviewThread);
+                    return true;
+                }
+                var pending = HookReviewPromptState.GetPending(await service.ListAsync(workspacePath, reviewThread));
+                if (!IsCurrentContext(workspacePath, threadId)) return false;
 
                 var decision = _state.Decide(HookReviewPromptState.GetSignature(pending), CanShowDialog());
                 if (decision != HookReviewPromptDecision.None)
@@ -109,7 +151,7 @@ namespace MyCodex.WinForms.Forms
                 if (decision == HookReviewPromptDecision.Show)
                 {
                     bool openManagement;
-                    using (var form = new HookReviewForm(service, workspacePath, threadId, pending))
+                    using (var form = new HookReviewForm(service, workspacePath, reviewThread, pending))
                     {
                         form.ShowDialog(_owner);
                         openManagement = form.OpenManagementRequested;
@@ -117,7 +159,7 @@ namespace MyCodex.WinForms.Forms
 
                     if (openManagement)
                     {
-                        OpenManagement(service, workspacePath, threadId);
+                        OpenManagement(service, workspacePath, reviewThread);
                     }
                 }
 
@@ -139,9 +181,72 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
-        public void OpenManagement()
+        private bool IsCurrentContext(string workspacePath, string threadId)
         {
-            OpenManagement(_createService(), _getWorkspacePath(), _getThreadId());
+            return !_creatingSession && !_owner.IsDisposed &&
+                string.Equals(workspacePath, _getWorkspacePath(), StringComparison.Ordinal) &&
+                string.Equals(threadId, _getThreadId(), StringComparison.Ordinal);
+        }
+
+        private static async Task<AppServerConfigSnapshot> ReadProjectAsync(HookManagementService service, string workspacePath)
+        {
+            try { return await service.GetProjectConfigAsync(workspacePath); }
+            catch (Exception) { return null; } // Hook review still works with runtimes lacking config layers.
+        }
+
+        public async Task<string> GetNewSessionProjectAsync(string workspacePath)
+        {
+            var config = await ReadProjectAsync(_createService(), workspacePath);
+            var path = config?.ProjectToTrust;
+            return path != null && !config.ProjectExplicitlyUntrusted && !_projectPrompts.WasHandled(path) ? path : null;
+        }
+
+        public async Task CompleteNewSessionChoiceAsync(string workspacePath, string project, bool trust)
+        {
+            if (project == null) return;
+            if (!trust || await SaveProjectTrustAsync(_createService(), workspacePath, project))
+                _projectPrompts.Decide(project, true);
+        }
+
+        public async Task TrustSelectedFolderAsync(string workspacePath)
+        {
+            var service = _createService();
+            var config = await ReadProjectAsync(service, workspacePath);
+            var project = config?.ProjectToTrust;
+            if (project == null || config.ProjectExplicitlyUntrusted ||
+                !string.Equals(workspacePath, _getWorkspacePath(), StringComparison.Ordinal)) return;
+            if (!config.TrustMatchesRequestedWorkspace)
+            {
+                // A selected subfolder does not authorize trusting the entire repository.
+                var decision = _projectPrompts.Decide(project, CanShowDialog());
+                if (decision != HookReviewPromptDecision.None) _announce(ProjectTrustForm.Question(project));
+                if (decision != HookReviewPromptDecision.Show) return;
+                using (var form = new ProjectTrustForm(project))
+                    if (form.ShowDialog(_owner) != DialogResult.OK) return;
+            }
+            await SaveProjectTrustAsync(service, workspacePath, project, config.TrustMatchesRequestedWorkspace);
+        }
+
+        private async Task<bool> SaveProjectTrustAsync(HookManagementService service, string workspacePath, string project,
+            bool selectedFolderOnly = false)
+        {
+            string details = null;
+            try
+            {
+                if (await service.TrustProjectAsync(workspacePath, project, selectedFolderOnly)) return true;
+            }
+            catch (Exception ex) { details = ex.Message; }
+            var message = UiLocalization.Text("ProjectTrust.SaveFailed", "Project trust could not be confirmed. You can retry in Hooks Management.");
+            if (!_owner.IsDisposed)
+                MessageBox.Show(_owner, details == null ? message : message + Environment.NewLine + details,
+                    ProjectTrustForm.TitleText, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
+        }
+
+        public Task OpenManagementAsync()
+        {
+            _openManagementRequested = true;
+            return CheckAsync(true);
         }
 
         private void OpenManagement(HookManagementService service, string workspacePath, string threadId)

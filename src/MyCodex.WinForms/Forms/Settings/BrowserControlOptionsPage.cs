@@ -21,6 +21,7 @@ namespace MyCodex.WinForms.Forms
         private readonly Label[] _browserStatus = new Label[2];
         private readonly Button[] _actions = new Button[2];
         private readonly BrowserExtensionSetupPage[] _pages = new BrowserExtensionSetupPage[2];
+        private bool _edited;
         private bool _checking;
         private bool _disposed;
         private bool _configured;
@@ -68,7 +69,7 @@ namespace MyCodex.WinForms.Forms
                 root.Controls.Add(_actions[i], 0, i * 2 + 3);
             }
             Controls.Add(root);
-            _enabled.CheckedChanged += (sender, args) => RefreshSummary();
+            _enabled.CheckedChanged += (sender, args) => { _edited = true; RefreshSummary(); };
             RefreshSummary();
             VisibleChanged += async (sender, args) =>
             {
@@ -82,7 +83,8 @@ namespace MyCodex.WinForms.Forms
             _timer.Tick += async (sender, args) => await RefreshAsync();
         }
 
-        internal bool? Selection => _service == null ? (bool?)null : _enabled.Checked;
+        // OK on this page also retries setup. Confirming unrelated options must not adopt a detected value.
+        internal bool? Selection => _service != null && (_edited || Visible) ? _enabled.Checked : (bool?)null;
 
         private async Task RefreshAsync()
         {
@@ -96,7 +98,8 @@ namespace MyCodex.WinForms.Forms
                     var report = await _service.CheckAsync((BrowserExtensionBrowser)i, _closing.Token);
                     if (_disposed) return;
                     configured &= (report.Tools == BrowserAutomationToolState.Configured || report.Tools == BrowserAutomationToolState.Ready) &&
-                        (report.BrowserInstalled == false || report.Bridge == BrowserExtensionBridgeState.Registered);
+                        (report.BrowserInstalled == false || report.Bridge == BrowserExtensionBridgeState.Registered ||
+                            report.Bridge == BrowserExtensionBridgeState.NewerVersion);
                     var name = i == 0 ? "Microsoft Edge" : "Google Chrome";
                     var installed = report.Profiles.Any(profile => profile.State == BrowserExtensionInstallState.Enabled);
                     var missing = report.Profiles.Count == 0 || report.Profiles.All(profile => profile.State == BrowserExtensionInstallState.NotInstalled);
@@ -114,7 +117,7 @@ namespace MyCodex.WinForms.Forms
                             (profile.State == BrowserExtensionInstallState.Enabled
                                 ? UiLocalization.Text("BrowserControl.ProfileEnabled", "enabled")
                                 : UiLocalization.Text("BrowserControl.ProfileCheck", "check extensions")))) : string.Empty;
-                    _browserStatus[i].Text = name + ": " + state + profiles;
+                    _browserStatus[i].Text = name + ": " + state + profiles + "\r\n" + BridgeStatus(report);
                     var uncertain = !missing && !report.Profiles.Any(profile =>
                         profile.State == BrowserExtensionInstallState.Enabled || profile.State == BrowserExtensionInstallState.Disabled);
                     _pages[i] = missing || uncertain ? BrowserExtensionSetupPage.Store : BrowserExtensionSetupPage.Extensions;
@@ -143,6 +146,26 @@ namespace MyCodex.WinForms.Forms
             _status.Text = state + "\r\n" + UiLocalization.Text("BrowserControl.Help", "Select OK to save and automatically prepare browser control. Cancel leaves the setting unchanged. Install the extension in each browser you want to use.");
         }
 
+        private static string BridgeStatus(BrowserExtensionSetupReport report)
+        {
+            string status;
+            if (report.Bridge == BrowserExtensionBridgeState.UpdateAvailable)
+                status = UiLocalization.Text("BrowserControl.BridgeUpdate", "MyCodex bridge update available; select OK to update.");
+            else if (report.Bridge == BrowserExtensionBridgeState.NewerVersion)
+                status = UiLocalization.Text("BrowserControl.BridgeNewer", "Bridge managed by a newer MyCodex version; kept without downgrading.");
+            else if (report.Bridge == BrowserExtensionBridgeState.Registered)
+                status = report.BridgeSource == BrowserExtensionBridgeSource.MyCodex
+                    ? UiLocalization.Text("BrowserControl.BridgeOwn", "MyCodex bridge registered and matches this installation.")
+                    : UiLocalization.Text("BrowserControl.BridgeExternal", "Using another application's registered bridge; MyCodex leaves it unchanged.");
+            else if (report.Bridge == BrowserExtensionBridgeState.Unknown)
+                status = UiLocalization.Text("BrowserControl.BridgeUnknown", "Unable to verify the bridge; existing registration is preserved.");
+            else
+                status = UiLocalization.Text("BrowserControl.BridgeMissing", "Bridge missing or invalid; select OK to configure it.");
+            if (report.BridgeRestartRequired == true)
+                status += "\r\n" + UiLocalization.Text("BrowserControl.BridgeRestart", "The browser is still using a previous bridge. Save your pages, fully exit this browser and reopen it.");
+            return status;
+        }
+
         private void SetAction(int index, bool install, bool uncertain = false)
         {
             var text = index == 0
@@ -152,7 +175,7 @@ namespace MyCodex.WinForms.Forms
                 ? UiLocalization.Text("BrowserControl.CheckEdge", "Check / install &Edge extension")
                 : UiLocalization.Text("BrowserControl.CheckChrome", "Check / install C&hrome extension");
             _actions[index].Text = text;
-            _actions[index].AccessibleName = text.Replace("&", string.Empty);
+            _actions[index].AccessibleName = UiLocalization.WithoutMnemonic(text);
         }
 
         private void OpenPage(int index)

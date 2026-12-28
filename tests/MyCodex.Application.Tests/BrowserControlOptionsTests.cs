@@ -9,6 +9,7 @@ using MyCodex.Application.Interfaces;
 using MyCodex.Application.Tests.TestSupport;
 using MyCodex.Domain.Entities;
 using MyCodex.WinForms.Forms;
+using MyCodex.WinForms.Localization;
 using NUnit.Framework;
 
 namespace MyCodex.Application.Tests
@@ -17,7 +18,7 @@ namespace MyCodex.Application.Tests
     [Apartment(ApartmentState.STA)]
     public sealed class BrowserControlOptionsTests
     {
-        [Test]
+        [Test, SetUICulture("zh-CN")]
         public void OptionsPageKeepsSwitchPendingAndBrowserActionsExplicit()
         {
             var service = new Service();
@@ -33,7 +34,7 @@ namespace MyCodex.Application.Tests
                 Assert.That(service.Opens, Is.Empty);
                 FormTestDriver.InvokeAndWait(page, "RefreshAsync");
                 Assert.That(service.Checks, Is.EqualTo(new[] { BrowserExtensionBrowser.Edge, BrowserExtensionBrowser.Chrome }));
-                Assert.That(form.BrowserControlEnabled, Is.True);
+                Assert.That(page.Selection, Is.True);
                 FormTestDriver.Invoke(page, "OpenPage", 0);
                 FormTestDriver.Invoke(page, "OpenPage", 1);
                 Assert.That(service.Opens, Is.EqualTo(new[] { "Edge:Store", "Chrome:Extensions" }));
@@ -41,10 +42,44 @@ namespace MyCodex.Application.Tests
                 Assert.That(actions[0].TabIndex, Is.EqualTo(1));
                 Assert.That(actions[1].TabIndex, Is.EqualTo(2));
                 Assert.That(enabled.TabIndex, Is.Zero);
-                Assert.That(actions.All(button => !string.IsNullOrWhiteSpace(button.AccessibleName)), Is.True);
+                Assert.That(actions[0].AccessibleName, Is.EqualTo("安装 Edge 扩展"));
+                Assert.That(actions[1].AccessibleName, Is.EqualTo("管理 Chrome 扩展"));
                 Assert.That(FormTestDriver.Descendants<Panel>(page).All(panel => !panel.TabStop), Is.True);
                 form.DialogResult = DialogResult.Cancel;
                 Assert.That(service.Preparations, Is.Zero, "Cancel must not prepare or register anything.");
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void UntouchedBrowserDetectionDoesNotCommitASetting(bool detected)
+        {
+            using (var form = new OptionsForm(new AppConfigSnapshot(), null))
+            {
+                form.AddBrowserControlPage(new BrowserControlOptionsPage(new Service(), true, detected));
+                FormTestDriver.ClickOk(form);
+                Assert.That(form.BrowserControlEnabled, Is.Null);
+            }
+        }
+
+        [Test]
+        public void SelectedBrowserTabStartsChecksWhenDetectionFinishes()
+        {
+            var service = new Service();
+            using (var host = new Panel())
+            using (var form = new OptionsForm(new AppConfigSnapshot(), null) { TopLevel = false })
+            {
+                host.Controls.Add(form);
+                form.LoadTargetSettingsWhenShown(ct => Task.CompletedTask);
+                form.Show();
+                var tabs = FormTestDriver.Field<TabControl>(form, "_tabControl");
+                tabs.SelectedTab = tabs.TabPages["browserControl"];
+                var selected = tabs.SelectedTab;
+                form.AddBrowserControlPage(new BrowserControlOptionsPage(service, true, true));
+                Assert.That(tabs.SelectedTab, Is.SameAs(selected));
+                Assert.That(service.Checks, Has.Count.EqualTo(2));
+                FormTestDriver.ClickOk(form);
+                Assert.That(form.BrowserControlEnabled, Is.True, "Confirming on the browser tab must still retry setup.");
             }
         }
 
@@ -87,6 +122,31 @@ namespace MyCodex.Application.Tests
                 Assert.That(FormTestDriver.Field<CheckBox>(page, "_enabled").Enabled, Is.False);
                 FormTestDriver.InvokeAndWait(page, "RefreshAsync");
                 Assert.That(service.Checks, Is.Empty);
+                Assert.That(service.Preparations, Is.Zero);
+            }
+        }
+
+        [TestCase(BrowserExtensionBridgeState.Registered, BrowserExtensionBridgeSource.MyCodex, "BrowserControl.BridgeOwn", "MyCodex bridge registered and matches this installation.")]
+        [TestCase(BrowserExtensionBridgeState.Registered, BrowserExtensionBridgeSource.OtherApplication, "BrowserControl.BridgeExternal", "Using another application's registered bridge; MyCodex leaves it unchanged.")]
+        [TestCase(BrowserExtensionBridgeState.UpdateAvailable, BrowserExtensionBridgeSource.MyCodex, "BrowserControl.BridgeUpdate", "MyCodex bridge update available; select OK to update.")]
+        [TestCase(BrowserExtensionBridgeState.NewerVersion, BrowserExtensionBridgeSource.MyCodex, "BrowserControl.BridgeNewer", "Bridge managed by a newer MyCodex version; kept without downgrading.")]
+        public void BridgeStatusSeparatesOwnershipVersionAndPendingBrowserRestart(BrowserExtensionBridgeState state,
+            BrowserExtensionBridgeSource source, string key, string fallback)
+        {
+            var service = new Service();
+            service.Edge.Bridge = state;
+            service.Edge.BridgeSource = source;
+            using (var page = new BrowserControlOptionsPage(service, true, true))
+            {
+                FormTestDriver.InvokeAndWait(page, "RefreshAsync");
+                var status = FormTestDriver.Field<Label[]>(page, "_browserStatus")[0];
+                var before = status.Text;
+                Assert.That(before, Does.Contain(UiLocalization.Text(key, fallback)));
+                service.Edge.BridgeRestartRequired = true;
+                FormTestDriver.InvokeAndWait(page, "RefreshAsync");
+                Assert.That(status.Text, Does.StartWith(before).And.Contain(UiLocalization.Text("BrowserControl.BridgeRestart",
+                    "The browser is still using a previous bridge. Save your pages, fully exit this browser and reopen it.")));
+                Assert.That(status.TabStop, Is.False);
                 Assert.That(service.Preparations, Is.Zero);
             }
         }

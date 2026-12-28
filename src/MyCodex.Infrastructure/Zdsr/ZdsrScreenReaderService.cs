@@ -86,7 +86,7 @@ namespace MyCodex.Infrastructure.Zdsr
 
             lock (_syncRoot)
             {
-                _independentChannelName = NormalizeChannelName(channelName) ?? DefaultIndependentChannelName;
+                _independentChannelName = ScreenReaderChannelName.Normalize(channelName) ?? DefaultIndependentChannelName;
                 _lastError = null;
             }
         }
@@ -287,20 +287,6 @@ namespace MyCodex.Infrastructure.Zdsr
             return string.IsNullOrWhiteSpace(_independentChannelName)
                 ? DefaultIndependentChannelName
                 : _independentChannelName;
-        }
-
-        private static string NormalizeChannelName(string channelName)
-        {
-            if (string.IsNullOrWhiteSpace(channelName))
-            {
-                return null;
-            }
-
-            return channelName
-                .Replace("\r\n", " ")
-                .Replace('\r', ' ')
-                .Replace('\n', ' ')
-                .Trim();
         }
 
         private static string BuildInitErrorMessage(int result)

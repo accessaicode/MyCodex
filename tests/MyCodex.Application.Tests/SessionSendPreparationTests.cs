@@ -22,13 +22,15 @@ namespace MyCodex.Application.Tests
             var client = new Client();
             var service = new SessionThreadService(client, new WorkspaceService(), _ => null);
             service.ModelSettingsResolver = (_, __) => throw new AssertionException("Settings were already validated for this send.");
-            var workspace = new WorkspaceInfo { RootPath = path };
+            var workspace = new WorkspaceInfo { RootPath = path, AdditionalDirectories = new List<string> { path + "-shared" } };
             var session = new ChatSession { Title = "title" };
             var settings = new SessionDefaultsResolution { ModelId = "model", ReasoningEffort = "high" };
-            await service.RecreateThreadAsync(session, workspace, ApprovalMode.Auto, null, null, null, true, settings);
+            await service.RecreateThreadAsync(session, workspace, ApprovalMode.Auto, null, null, true, settings);
             await service.SendUserMessageAsync(session, workspace,
-                new[] { new AppServerUserInputItem { Type = "text", Text = "test" } }, ApprovalMode.Auto, null, null, null, null, settings);
+                new[] { new AppServerUserInputItem { Type = "text", Text = "test" } }, ApprovalMode.Auto, null, null, null, settings);
             Assert.That(client.Sent, Is.True);
+            Assert.That(client.CreatedRoots, Is.EqualTo(workspace.AdditionalDirectories));
+            Assert.That(client.SentRoots, Is.EqualTo(workspace.AdditionalDirectories));
             Assert.That(client.Names, Is.Empty);
             var synchronization = service.SynchronizeMetadataAsync(session, workspace, "connection", () => true);
             await client.NameEntered.Task;
@@ -84,14 +86,16 @@ namespace MyCodex.Application.Tests
         private sealed class Client : UnsupportedAppServerThreadClient
         {
             public bool Sent;
+            public string[] CreatedRoots;
+            public string[] SentRoots;
             public int MetadataCalls;
             public readonly List<string> Names = new List<string>();
             public readonly TaskCompletionSource<bool> NameEntered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             public readonly TaskCompletionSource<bool> NameGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            public override Task<string> CreateThreadAsync(string path, ApprovalMode? approval, string model, string effort, AppServerThreadToolContext context = null)
-            { Assert.That(model, Is.EqualTo("model")); return Task.FromResult("thread"); }
-            public override Task SendUserMessageAsync(string thread, string path, IReadOnlyCollection<AppServerUserInputItem> items, ApprovalMode? approval, string model, string effort, AppServerCollaborationMode mode = null)
-            { Assert.That(model, Is.EqualTo("model")); Sent = true; return Task.CompletedTask; }
+            public override Task<string> CreateThreadAsync(string path, ApprovalMode? approval, string model, string effort, string[] additionalDirectories = null)
+            { Assert.That(model, Is.EqualTo("model")); CreatedRoots = additionalDirectories; return Task.FromResult("thread"); }
+            public override Task SendUserMessageAsync(string thread, string path, IReadOnlyCollection<AppServerUserInputItem> items, ApprovalMode? approval, string model, string effort, AppServerCollaborationMode mode = null, string[] additionalDirectories = null)
+            { Assert.That(model, Is.EqualTo("model")); Sent = true; SentRoots = additionalDirectories; return Task.CompletedTask; }
             public override Task SetThreadNameAsync(string thread, string name)
             { Names.Add(name); NameEntered.TrySetResult(true); return NameGate.Task; }
             public override Task UpdateThreadGitMetadataAsync(string thread, AppServerThreadGitInfoUpdate info)

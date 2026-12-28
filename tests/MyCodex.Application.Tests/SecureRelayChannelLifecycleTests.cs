@@ -17,7 +17,7 @@ namespace MyCodex.Application.Tests
             using (var channel = new SecureRelayChannel(
                 socket,
                 new UnusedIdentityStore(),
-                new UnusedBindingStore(),
+                new TestBindingStore(),
                 null,
                 new RemoteDeviceBinding
                 {
@@ -37,12 +37,11 @@ namespace MyCodex.Application.Tests
             public byte[] DeriveAgreement(byte[] peerPublicKey) { throw new NotSupportedException(); }
         }
 
-        private sealed class UnusedBindingStore : IRemoteBindingStore
+        internal sealed class TestBindingStore : IRemoteBindingStore
         {
+            public RemoteDeviceBinding Active;
             public IReadOnlyList<RemoteDeviceBinding> ListActive(string tenantId, string hostId) { throw new NotSupportedException(); }
-            public RemoteDeviceBinding FindActive(string tenantId, string hostId, string deviceId) { throw new NotSupportedException(); }
-            public void SavePending(RemoteDeviceBinding binding) { throw new NotSupportedException(); }
-            public void Activate(string claimId, int bindingVersion) { throw new NotSupportedException(); }
+            public RemoteDeviceBinding FindActive(string tenantId, string hostId, string deviceId) { return Active; }
             public void Revoke(string tenantId, string hostId, string deviceId) { throw new NotSupportedException(); }
         }
     }

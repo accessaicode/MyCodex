@@ -10,6 +10,7 @@ namespace MyCodex.WinForms.Forms
     internal sealed partial class SubAgentWorkbenchForm
     {
         private Timer _observationTimer;
+        private Timer _liveReloadTimer;
         private bool _refreshingObservation;
 
         private void ConfigureObservation()
@@ -31,8 +32,9 @@ namespace MyCodex.WinForms.Forms
             _subAgentContextMenu.Popup += (sender, args) => work.Enabled = GetSelectedListSession() != null && _operations.WorkbenchCallbacks?.OpenMessageDetail != null;
             _subAgentContextMenu.MenuItems.Add(work);
             if (_operations.RefreshAsync == null) return;
-            // Read-only polling deliberately avoids resume configuration and shared subscription side effects.
-            _observationTimer = new Timer { Interval = 5000 };
+            // The server pushes agent threads' events to this connection, so they drive updates; this read-only
+            // poll only catches what an event missed, and never resumes a thread or changes its subscription.
+            _observationTimer = new Timer { Interval = 30000 };
             _observationTimer.Tick += async (sender, args) => await RefreshObservedSubAgentsAsync();
             Shown += async (sender, args) =>
             {
@@ -40,6 +42,21 @@ namespace MyCodex.WinForms.Forms
                 await RefreshObservedSubAgentsAsync();
             };
             FormClosed += (sender, args) => _observationTimer.Stop();
+        }
+
+        /// <summary>Rereads the shown agent soon after it records a change; a burst of changes costs one read.</summary>
+        private void ScheduleLiveReload()
+        {
+            if (_liveReloadTimer == null)
+            {
+                _liveReloadTimer = new Timer { Interval = 750 };
+                _liveReloadTimer.Tick += (sender, args) =>
+                {
+                    _liveReloadTimer.Stop();
+                    if (!IsDisposed) _ = LoadActiveSessionHistoryAsync();
+                };
+            }
+            if (!_liveReloadTimer.Enabled) _liveReloadTimer.Start();
         }
 
         internal async Task RefreshObservedSubAgentsAsync()
@@ -50,10 +67,10 @@ namespace MyCodex.WinForms.Forms
             {
                 if (_operations.RefreshAsync != null) await _operations.RefreshAsync();
                 if (IsDisposed) return;
-                if (ActiveSession != null) await LoadActiveSessionHistoryAsync(true);
+                if (ActiveSession != null) await LoadActiveSessionHistoryAsync();
                 if (!IsDisposed && ActiveSession == null)
                 {
-                    SetStatus(UiLocalization.Text("SubAgentWorkbenchForm.Observation", "Read-only refresh every 5 seconds; Enter opens history, F5 refreshes."));
+                    SetStatus(UiLocalization.Text("SubAgentWorkbenchForm.Observation", "Updates as the agents work; Enter opens history, F5 refreshes."));
                 }
             }
             catch (Exception)
@@ -84,14 +101,18 @@ namespace MyCodex.WinForms.Forms
             }
             foreach (var activity in details.Activities) ApplySubAgentActivityEvent(activity);
             SetStatus(SubAgentDisplayPlanner.BuildStatus(details.ThreadStatus, _operations.GetAgentStatus?.Invoke(details.ThreadId)) +
-                "; " + UiLocalization.Text("SubAgentWorkbenchForm.Observation", "Read-only refresh every 5 seconds; Enter opens history, F5 refreshes."));
+                "; " + UiLocalization.Text("SubAgentWorkbenchForm.Observation", "Updates as the agents work; Enter opens history, F5 refreshes."));
             RefreshActivityDisplay();
             RefreshActionState();
         }
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) _observationTimer?.Dispose();
+            if (disposing)
+            {
+                _observationTimer?.Dispose();
+                _liveReloadTimer?.Dispose();
+            }
             base.Dispose(disposing);
         }
     }

@@ -32,16 +32,8 @@ namespace MyCodex.Application.Tests
             Assert.That(dispatcherSource, Does.Not.Contain("\"official\""));
         }
 
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void McpConfigMutation_ReadsFreshObservationAndSendsExpectedVersion()
-        {
-            var source = RepositorySource.ReadSourceFile("McpManagementForm.cs");
-
-            Assert.That(source, Does.Contain("_configClient.ReadConfigAsync(null, true)"));
-            Assert.That(source, Does.Contain("AppServerConfigWriteGuard.Evaluate(snapshot, edits)"));
-            Assert.That(source, Does.Contain("expectedVersion: guard.ExpectedVersion"));
-        }
+        // MCP config writes are covered by behavior tests in McpManagementFormTests: a fresh guarded read and the
+        // user layer's expected version (McpManagementForm_DisableUsesFreshGuardedBatchWriteThenOfficialReload).
 
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]

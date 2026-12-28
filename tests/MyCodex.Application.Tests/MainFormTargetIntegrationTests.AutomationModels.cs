@@ -57,7 +57,7 @@ namespace MyCodex.Application.Tests
                 FormTestDriver.Invoke(fixture.Form, "ImportThreads", new List<AppServerThreadSummary>
                 {
                     new AppServerThreadSummary { ThreadId = "automation-thread", WorkingDirectory = fixture.Root }
-                }, true);
+                }, true, false);
                 var session = FormTestDriver.Field<List<ChatSession>>(fixture.Form, "_sessions").Single();
                 var initialModel = followDefault ? "gpt-6.1-sol" : "gpt-5.6-luna";
 
@@ -78,7 +78,7 @@ namespace MyCodex.Application.Tests
                 FormTestDriver.Invoke(fixture.Form, "ImportThreads", new List<AppServerThreadSummary>
                 {
                     new AppServerThreadSummary { ThreadId = "automation-thread", WorkingDirectory = fixture.Root }
-                }, true);
+                }, true, false);
                 var nextModel = followDefault ? "global-changed" : "gpt-5.6-luna";
                 var nextEffort = followDefault ? "low" : "high";
                 Assert.That(FormTestDriver.Invoke<string>(fixture.Form, "GetEffectiveModelId", session), Is.EqualTo(nextModel));
@@ -120,7 +120,7 @@ namespace MyCodex.Application.Tests
             public string Effort;
             public override Task SendUserMessageAsync(string threadId, string workspacePath,
                 IReadOnlyCollection<AppServerUserInputItem> inputItems, ApprovalMode? approvalMode,
-                string modelId, string reasoningEffort, AppServerCollaborationMode collaborationMode = null)
+                string modelId, string reasoningEffort, AppServerCollaborationMode collaborationMode = null, string[] additionalDirectories = null)
             {
                 ModelId = modelId;
                 Effort = reasoningEffort;

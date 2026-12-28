@@ -37,12 +37,6 @@ namespace MyCodex.WinForms.Forms
 
         public static string RenderDocument(string markdown)
         {
-            return RenderDocument(markdown, "Message content");
-        }
-
-        public static string RenderDocument(string markdown, string accessibleName)
-        {
-            var safeAccessibleName = HtmlEncode(string.IsNullOrWhiteSpace(accessibleName) ? "Message content" : accessibleName);
             var scriptNonce = Guid.NewGuid().ToString("N");
             var builder = new StringBuilder();
             builder.AppendLine("<!doctype html>");

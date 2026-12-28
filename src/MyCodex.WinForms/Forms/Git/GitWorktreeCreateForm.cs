@@ -41,13 +41,13 @@ namespace MyCodex.WinForms.Forms
                 104,
                 DialogResult.None);
             _createButton = UiControlFactory.CreateActionButton(
-                UiLocalization.Text("GitWorktreeCreateForm.Button.Create", "Create(&C)"),
+                UiLocalization.Text("GitWorktreeCreateForm.Button.Create", "Create(&O)"),
                 UiLocalization.Text("GitWorktreeCreateForm.Accessible.Create", "Create"),
                 4,
                 104,
                 DialogResult.OK);
             _cancelButton = UiControlFactory.CreateActionButton(
-                UiLocalization.Text("GitWorktreeCreateForm.Button.Cancel", "Cancel(&A)"),
+                UiLocalization.Text("GitWorktreeCreateForm.Button.Cancel", "&Cancel"),
                 UiLocalization.Text("GitWorktreeCreateForm.Accessible.Cancel", "Cancel"),
                 5,
                 104,

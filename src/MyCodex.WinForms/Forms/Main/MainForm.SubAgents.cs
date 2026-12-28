@@ -15,27 +15,22 @@ namespace MyCodex.WinForms.Forms
     public partial class MainForm
     {
         private int _subAgentRuntimeVersion;
-        private readonly Dictionary<string, int> _subAgentEventVersions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, AppServerThreadSummary> _subAgentSummaries =
-            new Dictionary<string, AppServerThreadSummary>(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, string> _subAgentRecentWork = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<string> _subAgentPrimedParents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, string> _subAgentStatuses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly SubAgentRuntimeState _subAgentState = new SubAgentRuntimeState();
+
+        private string GetSubAgentRequesterName(string threadId) =>
+            SubAgentDisplayPlanner.BuildRequesterName(FindSessionByThreadId(threadId), _subAgentState.Summaries, threadId);
 
         private async Task<AppServerThreadDetails> ReadSubAgentThreadAsync(string threadId)
         {
             var version = _subAgentRuntimeVersion;
-            _subAgentEventVersions.TryGetValue(threadId, out var eventVersion);
+            var eventVersion = _subAgentState.GetEventVersion(threadId);
             var details = await _appServerClient.ReadThreadAsync(threadId);
             if (IsDisposed || version != _subAgentRuntimeVersion) throw new OperationCanceledException();
             if (details != null && !string.Equals(details.ThreadId, threadId, StringComparison.Ordinal)) throw new InvalidOperationException("Thread identity mismatch.");
-            _subAgentEventVersions.TryGetValue(threadId, out var currentEventVersion);
-            if (details != null && eventVersion == currentEventVersion)
+            if (details != null && !_subAgentState.DeletedThreads.Contains(threadId) && eventVersion == _subAgentState.GetEventVersion(threadId))
             {
-                _subAgentSummaries[threadId] = details;
+                _subAgentState.RecordThread(threadId, details);
                 UpdateSubAgentBusyState(threadId, details.ThreadStatus);
-                var latestInput = details.Messages.LastOrDefault(message => string.Equals(message.Sender, "user", StringComparison.OrdinalIgnoreCase));
-                if (latestInput != null) _subAgentRecentWork[threadId] = latestInput.Content;
             }
             return details;
         }
@@ -49,7 +44,7 @@ namespace MyCodex.WinForms.Forms
             if (IsDisposed || version != _subAgentRuntimeVersion || !_sessions.Contains(parent)) throw new OperationCanceledException();
             var changed = MergeSubAgentSessions(parent, LocalSubAgentThreadSyncPlanner.FilterCurrentParentSubAgents(
                 threads, parent.ThreadId, _projectInstructionsHelperThreadIds));
-            if (!_subAgentPrimedParents.Contains(parent.ThreadId))
+            if (!_subAgentState.PrimedParents.Contains(parent.ThreadId))
             {
                 var history = await _appServerClient.ReadThreadAsync(parent.ThreadId);
                 if (IsDisposed || version != _subAgentRuntimeVersion) throw new OperationCanceledException();
@@ -57,7 +52,7 @@ namespace MyCodex.WinForms.Forms
                 {
                     foreach (var activity in history.Activities.AsEnumerable().Reverse()) TrackSubAgentWork(activity, true);
                 }
-                _subAgentPrimedParents.Add(parent.ThreadId);
+                _subAgentState.PrimedParents.Add(parent.ThreadId);
             }
             if (changed) RefreshSessionList();
             else RefreshOpenSubAgentWorkbenchLists();
@@ -70,23 +65,13 @@ namespace MyCodex.WinForms.Forms
             var route = AppServerEventRouting.Resolve(e);
             if (!historical && (e.SubAgentActivity != null || e.ThreadStatus != null || e.Collaboration != null ||
                 route == AppServerEventRoute.TurnStarted || AppServerEventRouting.IsTurnTerminal(route)))
-            {
-                var affectedThreads = new[] { e.ThreadId, e.SubAgentActivity?.AgentThreadId }
-                    .Concat(e.Collaboration?.ReceiverThreadIds ?? Array.Empty<string>())
-                    .Concat(e.Collaboration?.AgentsStates?.Keys ?? Enumerable.Empty<string>());
-                foreach (var threadId in affectedThreads.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase))
-                {
-                    _subAgentEventVersions.TryGetValue(threadId, out var eventVersion);
-                    _subAgentEventVersions[threadId] = eventVersion + 1;
-                }
-            }
+                _subAgentState.CountEvent(e);
             var agentActivity = e.SubAgentActivity;
-            if (agentActivity != null && !string.IsNullOrWhiteSpace(agentActivity.AgentThreadId) &&
-                (!historical || !_subAgentStatuses.ContainsKey(agentActivity.AgentThreadId)))
+            if (agentActivity != null && _subAgentState.DeletedThreads.Contains(agentActivity.AgentThreadId))
+                agentActivity = null;
+            if (agentActivity != null && !string.IsNullOrWhiteSpace(agentActivity.AgentThreadId))
             {
-                // Interaction may only deliver a message; the refreshed thread decides whether work started.
-                if (agentActivity.Kind != "interacted")
-                    _subAgentStatuses[agentActivity.AgentThreadId] = agentActivity.Kind == "started" ? "running" : agentActivity.Kind;
+                _subAgentState.RecordActivity(agentActivity, historical);
                 if (!historical)
                 {
                     if (agentActivity.Kind == "started") MarkThreadBusy(agentActivity.AgentThreadId);
@@ -94,10 +79,9 @@ namespace MyCodex.WinForms.Forms
                     _ = RefreshAgentWorkAsync(agentActivity.AgentThreadId);
                 }
             }
-            if (e.ThreadStatus != null && !string.IsNullOrWhiteSpace(e.ThreadId) &&
-                _subAgentSummaries.TryGetValue(e.ThreadId, out var summary)) summary.ThreadStatus = e.ThreadStatus;
+            if (e.ThreadStatus != null && !string.IsNullOrWhiteSpace(e.ThreadId)) _subAgentState.RecordThreadStatus(e.ThreadId, e.ThreadStatus);
             if (!historical && e.ThreadStatus != null && !string.IsNullOrWhiteSpace(e.ThreadId) &&
-                (_subAgentStatuses.ContainsKey(e.ThreadId) || FindSessionByThreadId(e.ThreadId)?.IsSubAgent == true))
+                (_subAgentState.Statuses.ContainsKey(e.ThreadId) || FindSessionByThreadId(e.ThreadId)?.IsSubAgent == true))
                 UpdateSubAgentBusyState(e.ThreadId, e.ThreadStatus);
             if (LocalSubAgentThreadSyncPlanner.IsUserSubAgent(e.ThreadSummary) && !string.IsNullOrWhiteSpace(e.ThreadSummary.ParentThreadId) &&
                 !_projectInstructionsHelperThreadIds.Contains(e.ThreadSummary.ThreadId))
@@ -105,19 +89,11 @@ namespace MyCodex.WinForms.Forms
                 var parent = FindSessionByThreadId(e.ThreadSummary.ParentThreadId);
                 if (parent != null) MergeSubAgentSessions(parent, new[] { e.ThreadSummary });
             }
-            if (e.Collaboration == null) return;
-            if (e.Collaboration.AgentsStates != null)
-            {
-                foreach (var pair in e.Collaboration.AgentsStates)
-                    if (pair.Value != null && (!historical || !_subAgentStatuses.ContainsKey(pair.Key)))
-                        _subAgentStatuses[pair.Key] = pair.Value.Status;
-            }
-            if (string.IsNullOrWhiteSpace(e.Collaboration.Prompt)) return;
-            foreach (var receiver in e.Collaboration.ReceiverThreadIds)
-            {
-                if (!string.IsNullOrWhiteSpace(receiver) && (!historical || !_subAgentRecentWork.ContainsKey(receiver)))
-                    _subAgentRecentWork[receiver] = e.Collaboration.Prompt;
-            }
+            _subAgentState.RecordCollaboration(e.Collaboration, historical);
+            // A spawned agent is listed as soon as its thread exists rather than on the next timer tick.
+            if (!historical && IsCurrentSessionThread(e.ThreadId) && (e.Collaboration?.Tool == "spawnAgent" && e.Collaboration.Status != "inProgress" ||
+                agentActivity?.Kind == "started" && FindSessionByThreadId(agentActivity.AgentThreadId) == null))
+                _ = RunLocalCurrentSubAgentThreadSyncAsync();
         }
 
         private async Task RefreshAgentWorkAsync(string threadId)
@@ -185,8 +161,9 @@ namespace MyCodex.WinForms.Forms
             var changed = false;
             foreach (var thread in threads)
             {
+                if (thread == null || _subAgentState.DeletedThreads.Contains(thread.ThreadId)) continue;
                 (_appServerClient as IAppServerSubAgentClient)?.RememberSubAgentParent(thread.ThreadId, thread.ParentThreadId);
-                _subAgentSummaries[thread.ThreadId] = thread;
+                _subAgentState.Summaries[thread.ThreadId] = thread;
                 var session = _sessions.FirstOrDefault(candidate =>
                     string.Equals(candidate.ThreadId, thread.ThreadId, StringComparison.OrdinalIgnoreCase));
                 if (session == null)
@@ -197,19 +174,22 @@ namespace MyCodex.WinForms.Forms
                     _sessions.Add(session);
                     changed = true;
                 }
+                var nickname = string.IsNullOrWhiteSpace(thread.AgentNickname) ? session.SubAgentNickname : thread.AgentNickname;
+                var role = string.IsNullOrWhiteSpace(thread.AgentRole) ? session.SubAgentRole : thread.AgentRole;
+                var depth = thread.SubagentDepth ?? session.SubAgentDepth;
                 changed |= (thread.UpdatedAt != default(DateTime) && session.LastActiveAt != thread.UpdatedAt) || session.Preview != thread.Preview ||
-                    session.ParentThreadId != thread.ParentThreadId || session.SubAgentNickname != thread.AgentNickname ||
-                    session.SubAgentRole != thread.AgentRole;
+                    session.ParentThreadId != thread.ParentThreadId || session.SubAgentNickname != nickname ||
+                    session.SubAgentRole != role || session.SubAgentDepth != depth || !session.IsSubAgent;
                 session.IsSubAgent = true;
                 session.ParentThreadId = thread.ParentThreadId;
-                session.SubAgentDepth = thread.SubagentDepth;
-                session.SubAgentNickname = thread.AgentNickname;
-                session.SubAgentRole = thread.AgentRole;
+                session.SubAgentDepth = depth;
+                session.SubAgentNickname = nickname;
+                session.SubAgentRole = role;
                 session.Preview = thread.Preview;
                 if (thread.UpdatedAt != default(DateTime)) session.LastActiveAt = thread.UpdatedAt;
                 if (!string.IsNullOrWhiteSpace(thread.SessionPath)) session.SessionPath = thread.SessionPath;
             }
-            if (changed) PersistState();
+            if (changed) _backgroundStateSave.Request();
             return changed;
         }
     }

@@ -11,7 +11,7 @@ namespace MyCodex.Infrastructure.AppServer
         internal static ExternalAgentConfigDetectResult BuildDetectResult(IDictionary<string, object> result)
         {
             var detectResult = new ExternalAgentConfigDetectResult();
-            foreach (var itemObject in GetArray(result, "items"))
+            foreach (var itemObject in AppServerJsonValueReader.GetArray(result, "items"))
             {
                 var item = itemObject as IDictionary<string, object>;
                 if (item == null)
@@ -98,27 +98,27 @@ namespace MyCodex.Infrastructure.AppServer
                 return result;
             }
 
-            result.Plugins = GetArray(details, "plugins")
+            result.Plugins = AppServerJsonValueReader.GetArray(details, "plugins")
                 .Select(item => BuildPlugin(item as IDictionary<string, object>))
                 .Where(item => item != null)
                 .ToList();
-            result.Sessions = GetArray(details, "sessions")
+            result.Sessions = AppServerJsonValueReader.GetArray(details, "sessions")
                 .Select(item => BuildSession(item as IDictionary<string, object>))
                 .Where(item => item != null)
                 .ToList();
-            result.McpServers = GetArray(details, "mcpServers")
+            result.McpServers = AppServerJsonValueReader.GetArray(details, "mcpServers")
                 .Select(item => BuildNamed(item as IDictionary<string, object>))
                 .Where(item => item != null)
                 .ToList();
-            result.Hooks = GetArray(details, "hooks")
+            result.Hooks = AppServerJsonValueReader.GetArray(details, "hooks")
                 .Select(item => BuildNamed(item as IDictionary<string, object>))
                 .Where(item => item != null)
                 .ToList();
-            result.Subagents = GetArray(details, "subagents")
+            result.Subagents = AppServerJsonValueReader.GetArray(details, "subagents")
                 .Select(item => BuildNamed(item as IDictionary<string, object>))
                 .Where(item => item != null)
                 .ToList();
-            result.Commands = GetArray(details, "commands")
+            result.Commands = AppServerJsonValueReader.GetArray(details, "commands")
                 .Select(item => BuildNamed(item as IDictionary<string, object>))
                 .Where(item => item != null)
                 .ToList();
@@ -231,22 +231,10 @@ namespace MyCodex.Infrastructure.AppServer
                     : null;
         }
 
-        private static IEnumerable<object> GetArray(IDictionary<string, object> source, string key)
-        {
-            object value;
-            if (source == null || !source.TryGetValue(key, out value) || value == null || value is string)
-            {
-                return Enumerable.Empty<object>();
-            }
-
-            var array = value as IEnumerable<object>;
-            return array ?? Enumerable.Empty<object>();
-        }
-
         private static List<string> GetStringList(IDictionary<string, object> source, string key)
         {
             var result = new List<string>();
-            foreach (var item in GetArray(source, key))
+            foreach (var item in AppServerJsonValueReader.GetArray(source, key))
             {
                 var text = item == null ? null : Convert.ToString(item);
                 if (!string.IsNullOrWhiteSpace(text))

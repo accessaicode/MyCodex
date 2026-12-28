@@ -83,6 +83,10 @@ namespace MyCodex.WinForms.Forms
 
         public bool ModeEnabled { get; private set; }
 
+        // Stopping still has to tell the server, after ModeEnabled is already off.
+        internal bool IsBusy => ModeEnabled || _changing ||
+            _session != null && _session.State != VoiceChatState.Idle && _session.State != VoiceChatState.Failed;
+
         public event EventHandler<RealtimeVoiceEvent> TranscriptReceived;
 
         internal bool IsSpeakingForThread(string threadId)

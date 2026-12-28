@@ -12,7 +12,7 @@ namespace MyCodex.WinForms.Forms
         private int _historyLoadVersion;
         private int _historyRevision;
 
-        private Task LoadActiveSessionHistoryAsync(bool includeSystemHeader)
+        private Task LoadActiveSessionHistoryAsync()
         {
             if (ActiveSession == null || _operations.HistoryLoadWorkflow == null)
             {
@@ -27,11 +27,11 @@ namespace MyCodex.WinForms.Forms
             }
 
             _historyLoadThreadId = ActiveSession.ThreadId;
-            _historyLoadTask = LoadHistoryCoreAsync(ActiveSession, includeSystemHeader, ++_historyLoadVersion);
+            _historyLoadTask = LoadHistoryCoreAsync(ActiveSession, ++_historyLoadVersion);
             return _historyLoadTask;
         }
 
-        private async Task LoadHistoryCoreAsync(ChatSession session, bool includeSystemHeader, int version)
+        private async Task LoadHistoryCoreAsync(ChatSession session, int version)
         {
             var threadId = session.ThreadId;
             _isLoadingHistory = !string.Equals(_displayedHistoryThreadId, threadId, StringComparison.OrdinalIgnoreCase);
@@ -42,7 +42,7 @@ namespace MyCodex.WinForms.Forms
                 {
                     var revision = _historyRevision;
                     _operations.HistoryLoadWorkflow.Invalidate(threadId);
-                    var request = _operations.HistoryLoadWorkflow.BuildRequest(session, includeSystemHeader);
+                    var request = _operations.HistoryLoadWorkflow.BuildRequest(session, includeSystemHeader: true);
                     var hasDisplayedHistory = string.Equals(_displayedHistoryThreadId, threadId, StringComparison.OrdinalIgnoreCase);
                     if (!hasDisplayedHistory)
                     {

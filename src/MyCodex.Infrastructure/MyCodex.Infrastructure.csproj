@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\tools\installer\InstallerImageGuard.cs" Link="Updates\InstallerImageGuard.cs" />
+    <EmbeddedResource Include="$(MyCodexAuthUnixPackageRoot)\*.json" Condition="'$(MyCodexAuthUnixPackageRoot)' != ''">
+      <LogicalName>MyCodex.UnixAuth.%(Filename)</LogicalName>
+    </EmbeddedResource>
     <ProjectReference Include="..\MyCodex.Application\MyCodex.Application.csproj" />
     <ProjectReference Include="..\MyCodex.Domain\MyCodex.Domain.csproj" />
     <ProjectReference Include="..\MyCodex.Shared\MyCodex.Shared.csproj" />
@@ -19,9 +23,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="..\..\tools\runtime\computer-use-bundle.json">
-      <LogicalName>MyCodex.ComputerUse.BundlePin</LogicalName>
-    </EmbeddedResource>
     <EmbeddedResource Include="..\..\tools\runtime\browser-use-bundle.json">
       <LogicalName>MyCodex.BrowserUse.BundlePin</LogicalName>
     </EmbeddedResource>

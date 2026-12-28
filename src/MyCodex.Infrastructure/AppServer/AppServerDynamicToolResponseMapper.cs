@@ -1,58 +1,35 @@
 using System;
 using System.Collections.Generic;
-using MyCodex.Application.InternalTools;
 
 namespace MyCodex.Infrastructure.AppServer
 {
     public static class AppServerDynamicToolResponseMapper
     {
-        public static IDictionary<string, object> ToWire(InternalToolResult result)
+        /// <summary>Builds the item/tool/call reply for a tool MyCodex does not provide.</summary>
+        public static IDictionary<string, object> BuildUnsupported(IDictionary<string, object> parameters)
         {
-            if (result == null)
+            var name = AppServerJsonValueReader.GetString(parameters, "tool") ?? string.Empty;
+            var toolNamespace = AppServerJsonValueReader.GetString(parameters, "namespace");
+            if (!string.IsNullOrWhiteSpace(toolNamespace))
             {
-                throw new ArgumentNullException(nameof(result));
+                name = toolNamespace + "/" + name;
             }
 
             return new Dictionary<string, object>(StringComparer.Ordinal)
             {
-                { "success", result.Success },
-                { "contentItems", MapContentItems(result.ContentItems) }
-            };
-        }
-
-        private static object[] MapContentItems(IEnumerable<InternalToolContentItem> contentItems)
-        {
-            var items = new List<object>();
-            if (contentItems == null)
-            {
-                return items.ToArray();
-            }
-
-            foreach (var contentItem in contentItems)
-            {
-                if (contentItem == null)
+                { "success", false },
                 {
-                    continue;
-                }
-
-                if (string.Equals(contentItem.Type, "inputImage", StringComparison.Ordinal))
-                {
-                    items.Add(new Dictionary<string, object>(StringComparer.Ordinal)
+                    "contentItems",
+                    new object[]
                     {
-                        { "type", "inputImage" },
-                        { "imageUrl", contentItem.ImageUrl ?? string.Empty }
-                    });
-                    continue;
+                        new Dictionary<string, object>(StringComparer.Ordinal)
+                        {
+                            { "type", "inputText" },
+                            { "text", "MyCodex does not provide this dynamic tool: " + name }
+                        }
+                    }
                 }
-
-                items.Add(new Dictionary<string, object>(StringComparer.Ordinal)
-                {
-                    { "type", "inputText" },
-                    { "text", contentItem.Text ?? string.Empty }
-                });
-            }
-
-            return items.ToArray();
+            };
         }
     }
 }

@@ -6,6 +6,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>MyCodex.WinForms</RootNamespace>
     <AssemblyName>MyCodex</AssemblyName>
+    <MyCodexCloudApiOrigin Condition="'$(MyCodexCloudApiOrigin)' == '' and '$(MyCodexChannel)' != 'Dev'">https://api.mycodex.zdyi.net</MyCodexCloudApiOrigin>
+    <MyCodexAuthPackageRoot Condition="'$(MyCodexAuthPackageRoot)' == ''">$(MSBuildThisFileDirectory)..\..\runtime\auth-core</MyCodexAuthPackageRoot>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -17,11 +19,20 @@
     <DefineConstants>$(DefineConstants);MYCODEX_DEV</DefineConstants>
   </PropertyGroup>
 
-  <ItemGroup>
-    <None Include="..\..\tools\installer\Test-MyCodexResourceUsers.ps1">
-      <Link>tools\installer\Test-MyCodexResourceUsers.ps1</Link>
+  <ItemGroup Condition="'$(MyCodexCloudApiOrigin)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>MyCodexCloudApiOrigin</_Parameter1>
+      <_Parameter2>$(MyCodexCloudApiOrigin)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup Condition="'$(MyCodexAuthUnixPackageRoot)' != ''">
+    <None Include="$(MyCodexAuthUnixPackageRoot)\*.tar.gz">
+      <Link>runtime\auth-core-unix\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\MyCodex.Application\MyCodex.Application.csproj" />
     <ProjectReference Include="..\MyCodex.Infrastructure\MyCodex.Infrastructure.csproj" />
     <ProjectReference Include="..\MyCodex.Domain\MyCodex.Domain.csproj" />
@@ -43,12 +54,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\MyCodex.Infrastructure\ComputerUse\Host\*.mjs;..\MyCodex.Infrastructure\ComputerUse\Host\*.ps1">
-      <Link>computer-use\%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-    <None Include="..\..\tts\byctrl\byctrl-x64.dll">
-      <Link>tts\byctrl\byctrl-x64.dll</Link>
+    <!-- The plugin's browser-use directory has an exact inventory; host scripts stay outside it. -->
+    <None Include="..\MyCodex.Infrastructure\BrowserUse\Host\*.mjs">
+      <Link>browser-use-host\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="..\..\tts\ZDSRAPI\ZDSRAPI_x64.dll">
@@ -99,11 +107,7 @@
 
   <!-- Prepared runtime payloads (over 1 GB) belong to app builds only; tests never read them from the build output. -->
   <ItemGroup Condition="'$(MyCodexTestBuildOutputRoot)' == ''">
-    <None Include="..\..\runtime\cua\**\*">
-      <Link>runtime\cua\%(RecursiveDir)%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-    <None Include="..\..\runtime\browser\**\*">
+    <None Include="..\..\runtime\browser\**\*" Exclude="..\..\runtime\browser\**\bin\node_modules\@oai\sky\bin\**\*;..\..\runtime\browser\**\bin\node_modules\@oai\cua\bin\**\*">
       <Link>runtime\browser\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
@@ -115,11 +119,11 @@
       <Link>runtime\git\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Include="..\..\runtime\codex\**\*">
+    <None Include="..\..\runtime\codex\**\*" Condition="'$(MyCodexRuntimeStaged)' != 'true'">
       <Link>runtime\codex\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Include="..\..\runtime\auth-core\mycodex-auth-host.exe;..\..\runtime\auth-core\mycodex-auth-host.manifest.json;..\..\runtime\auth-core\LICENSE" Condition="Exists('..\..\runtime\auth-core\mycodex-auth-host.manifest.json')">
+    <None Include="$(MyCodexAuthPackageRoot)\mycodex-auth-host.exe;$(MyCodexAuthPackageRoot)\mycodex-auth-host.manifest.json;$(MyCodexAuthPackageRoot)\LICENSE" Condition="Exists('$(MyCodexAuthPackageRoot)\mycodex-auth-host.manifest.json')">
       <Link>runtime\auth-core\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
@@ -127,9 +131,9 @@
 
   <ItemGroup>
     <!-- NuGet native assets are copied to the output root; unsupported runtime layouts are removed after build. -->
-    <PackageReference Include="Markdig" Version="1.3.2" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4022.49" />
-    <PackageReference Include="Scintilla5.NET" Version="6.1.2" />
+    <PackageReference Include="Markdig" Version="1.6.0" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <PackageReference Include="Scintilla5.NET" Version="7.1.1" />
   </ItemGroup>
 
   <Target Name="CopyWinFormsPackageRuntimeDependencies" AfterTargets="ResolveReferences" Condition="'$(UseCommonOutputDirectory)' == 'true'">

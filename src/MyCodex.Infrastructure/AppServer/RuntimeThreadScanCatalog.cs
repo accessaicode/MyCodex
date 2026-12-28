@@ -80,7 +80,7 @@ namespace MyCodex.Infrastructure.AppServer
             var config = _appConfigStore.Load() ?? new AppConfigSnapshot();
             var arguments = new[]
             {
-                ResolveTargetCodexHome(hostPlatform, config),
+                ResolveTargetCodexHome(hostPlatform),
                 maxSummaries > 0 ? maxSummaries.ToString(CultureInfo.InvariantCulture) : "512"
             };
 
@@ -111,7 +111,7 @@ namespace MyCodex.Infrastructure.AppServer
             return new List<AppServerThreadSummary>();
         }
 
-        private static string ResolveTargetCodexHome(AppServerHostPlatform hostPlatform, AppConfigSnapshot config)
+        private static string ResolveTargetCodexHome(AppServerHostPlatform hostPlatform)
         {
             if (hostPlatform != AppServerHostPlatform.Wsl)
             {
@@ -147,8 +147,8 @@ namespace MyCodex.Infrastructure.AppServer
                     continue;
                 }
 
-                var sessionPath = DecodeBase64(parts[0]);
-                var firstLine = DecodeBase64(parts[2]);
+                var sessionPath = UnixFileSystemBridgeParsers.DecodeBase64Field(parts[0].Trim());
+                var firstLine = UnixFileSystemBridgeParsers.DecodeBase64Field(parts[2].Trim());
                 var updatedAt = FromUnixSeconds(parts[1]);
                 var summary = LocalSessionCatalog.TryBuildThreadSummaryFromSessionMetaLine(firstLine, sessionPath, updatedAt);
                 if (summary != null)
@@ -158,23 +158,6 @@ namespace MyCodex.Infrastructure.AppServer
             }
 
             return summaries;
-        }
-
-        private static string DecodeBase64(string value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return string.Empty;
-            }
-
-            try
-            {
-                return Encoding.UTF8.GetString(Convert.FromBase64String(value.Trim()));
-            }
-            catch
-            {
-                return string.Empty;
-            }
         }
 
         private static DateTime FromUnixSeconds(string value)

@@ -41,7 +41,7 @@ namespace MyCodex.WinForms.Forms
             var caption = UiLocalization.Text("Aggregation.ClassicSubagents", "Classic sub-agent tools while aggregating (&K)");
             var checkBox = new ThemedCheckBox
             {
-                Text = caption, AccessibleName = AuthenticationCenterUiText.Name(caption),
+                Text = caption, AccessibleName = UiLocalization.WithoutMnemonic(caption),
                 AccessibleDescription = UiLocalization.Text("Aggregation.ClassicSubagents.Description", "Turn this on when a sub-agent on another provider cannot read its task. Tasks then pass as plain text, without follow-up and interrupt tools. Codex restarts to apply it."),
                 AutoCheck = false, AutoSize = true, TabIndex = 3, UseMnemonic = true
             };
@@ -146,10 +146,10 @@ namespace MyCodex.WinForms.Forms
             _aggregationRow.Visible = AggregationOffered;
             _aggregationLabel.Text = AggregationStatusText();
             _aggregationButton.Text = AggregationButtonText(_stack != null && _stack.Active);
-            _aggregationButton.AccessibleName = AuthenticationCenterUiText.Name(_aggregationButton.Text);
+            _aggregationButton.AccessibleName = UiLocalization.WithoutMnemonic(_aggregationButton.Text);
             _aggregationButton.Enabled = available;
             _aggregationMemberButton.Text = MemberButtonText(member);
-            _aggregationMemberButton.AccessibleName = AuthenticationCenterUiText.Name(_aggregationMemberButton.Text);
+            _aggregationMemberButton.AccessibleName = UiLocalization.WithoutMnemonic(_aggregationMemberButton.Text);
             _aggregationMemberButton.Enabled = available && provider != null &&
                 (member ? AuthenticationStackPlanner.CanLeave(_stack, provider.Id) : AuthenticationStackPlanner.CanJoin(_stack, provider.Id));
             _aggregationMemberMenuItem.Visible = AggregationOffered;

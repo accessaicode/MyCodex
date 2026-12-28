@@ -54,6 +54,17 @@ jobs:
       - name: Test runtime workflow
         run: python tests\tools\test_runtime_registry_workflow.py
 
+      - name: Test offline Windows release checks
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\tools\PublishGitCodeRelease.Tests.ps1
+
+      - name: Test browser component restore and updates offline
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\tools\BrowserUsePayload.Tests.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B tests\tools\test_browser_components.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tools\diagnostics\Test-BrowserAccessHost.mjs
+
       # actions/upload-artifact v7.0.2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: failure()

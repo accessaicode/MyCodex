@@ -34,7 +34,7 @@ namespace MyCodex.Application.Tests
             Assert.That(message["jsonrpc"], Is.EqualTo("2.0"));
             Assert.That(message["method"], Is.EqualTo("codex/test"));
             Assert.That(requestId, Is.Not.Empty);
-            Assert.That(AppServerJsonValue.GetDictionary(message, "params")["value"], Is.EqualTo("input"));
+            Assert.That(AppServerJsonValueReader.GetDictionary(message, "params")["value"], Is.EqualTo("input"));
 
             string errorMessage;
             var handled = transport.TryHandleResponse(
@@ -229,7 +229,7 @@ namespace MyCodex.Application.Tests
             var message = ReadSingleWrittenMessage(writer);
             Assert.That(message["jsonrpc"], Is.EqualTo("2.0"));
             Assert.That(message["method"], Is.EqualTo("codex/notice"));
-            Assert.That(AppServerJsonValue.GetDictionary(message, "params")["value"], Is.EqualTo("input"));
+            Assert.That(AppServerJsonValueReader.GetDictionary(message, "params")["value"], Is.EqualTo("input"));
             Assert.That(message.ContainsKey("id"), Is.False);
         }
 
@@ -247,7 +247,7 @@ namespace MyCodex.Application.Tests
             var message = ReadSingleWrittenMessage(writer);
             Assert.That(message["jsonrpc"], Is.EqualTo("2.0"));
             Assert.That(message["id"], Is.EqualTo("server-request-1"));
-            Assert.That(AppServerJsonValue.GetDictionary(message, "result")["allowed"], Is.EqualTo(true));
+            Assert.That(AppServerJsonValueReader.GetDictionary(message, "result")["allowed"], Is.EqualTo(true));
             Assert.That(message.ContainsKey("method"), Is.False);
         }
 
@@ -264,7 +264,7 @@ namespace MyCodex.Application.Tests
                 CancellationToken.None).ConfigureAwait(false);
 
             var message = ReadSingleWrittenMessage(writer);
-            var error = AppServerJsonValue.GetDictionary(message, "error");
+            var error = AppServerJsonValueReader.GetDictionary(message, "error");
             Assert.That(message["jsonrpc"], Is.EqualTo("2.0"));
             Assert.That(message["id"], Is.EqualTo("server-request-1"));
             Assert.That(error["code"], Is.EqualTo(-32601));

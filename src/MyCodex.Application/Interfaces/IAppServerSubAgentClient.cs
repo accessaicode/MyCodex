@@ -9,6 +9,8 @@ namespace MyCodex.Application.Interfaces
     {
         Task<List<AppServerThreadSummary>> ListSubAgentThreadsAsync(string parentThreadId, CancellationToken cancellationToken, bool includeArchived = false);
 
+        Task<AppServerThreadDetails> ReadSubAgentForDeletionAsync(string threadId);
+
         Task SendSubAgentMessageAsync(string threadId, IReadOnlyCollection<AppServerUserInputItem> inputItems, CancellationToken cancellationToken);
 
         Task InterruptSubAgentTurnAsync(string threadId, CancellationToken cancellationToken);

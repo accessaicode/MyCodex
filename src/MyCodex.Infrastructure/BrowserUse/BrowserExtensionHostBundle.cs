@@ -22,7 +22,7 @@ namespace MyCodex.Infrastructure.BrowserUse
             return bytes;
         }
 
-        private static Pin ReadPin()
+        internal static Pin ReadPin()
         {
             using (var resource = typeof(BrowserExtensionHostBundle).Assembly.GetManifestResourceStream("MyCodex.BrowserUse.ExtensionHostPin"))
             using (var reader = new StreamReader(resource ?? throw new InvalidDataException("BROWSER_HOST_PIN_MISSING")))

@@ -2,6 +2,8 @@ namespace MyCodex.Application.RemoteRelay
 {
     public static class RelayEnvelopeDirections
     {
+        public const string HostToController = "host_to_controller";
+        public const string ControllerToHost = "controller_to_host";
         public const string WindowsToMobile = "windows_to_mobile";
         public const string MobileToWindows = "mobile_to_windows";
     }
@@ -13,6 +15,7 @@ namespace MyCodex.Application.RemoteRelay
 
     public static class SecureRelayFrameTypes
     {
+        public const int Version = 2;
         public const string ClientHello = "session.client_hello";
         public const string ServerHello = "session.server_hello";
         public const string Confirmation = "session.confirmation";
@@ -28,6 +31,8 @@ namespace MyCodex.Application.RemoteRelay
 
     public static class SecureRelayRoles
     {
+        public const string Controller = "controller";
+        public const string Host = "host";
         public const string Android = "android";
         public const string Windows = "windows";
     }

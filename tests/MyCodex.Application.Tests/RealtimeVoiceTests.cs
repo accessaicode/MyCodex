@@ -336,10 +336,12 @@ namespace MyCodex.Application.Tests
             {
                 var handle = form.Handle;
                 var client = new VoiceClient();
-                var coordinator = Coordinator(form, button, client, new Audio(), new VoiceChatSettings(), status => { });
+                var audio = new Audio();
+                var coordinator = Coordinator(form, button, client, audio, new VoiceChatSettings(), status => { });
                 try
                 {
                     coordinator.Refresh("a", false);
+                    Assert.That(coordinator.IsBusy, Is.False);
                     Assert.That(button.Enabled, Is.False);
                     Pump(coordinator.StartAsync());
                     Assert.That(client.Starts, Is.Zero, "Unsupported targets must not start voice.");
@@ -351,11 +353,16 @@ namespace MyCodex.Application.Tests
                     Assert.That(coordinator.IsSpeakingForThread("thread"), Is.True);
                     Assert.That(button.AccessibleName, Is.Not.Empty);
 
+                    var released = new TaskCompletionSource<bool>();
+                    audio.PendingStop = released.Task;
                     coordinator.Refresh("b", true);
                     Assert.That(coordinator.ModeEnabled, Is.False);
                     Assert.That(coordinator.IsSpeakingForThread("thread"), Is.False);
+                    Assert.That(coordinator.IsBusy, Is.True, "The server has not been told to stop yet.");
+                    released.SetResult(true);
                     Pump(coordinator.StopAsync());
                     Assert.That(client.Stops, Is.EqualTo(1));
+                    Assert.That(coordinator.IsBusy, Is.False);
                 }
                 finally
                 {
@@ -618,14 +625,65 @@ namespace MyCodex.Application.Tests
 
         [Test]
         [Apartment(ApartmentState.STA)]
+        public void LateVoiceListKeepsExplicitDefaultAndDoesNotReselectTheOldVoice()
+        {
+            var reply = new TaskCompletionSource<RealtimeVoiceCatalog>();
+            using (var page = new VoiceChatOptionsPage(new VoiceChatSettings { Voice = "marin" }, ct => reply.Task, null))
+            {
+                var voice = FormTestDriver.Field<ComboBox>(page, "_voice");
+                var load = FormTestDriver.Invoke<Task>(page, "LoadVoicesAsync");
+                voice.SelectedIndex = 0;
+                var changes = 0;
+                voice.SelectedIndexChanged += (s, e) => changes++;
+                reply.SetResult(new RealtimeVoiceCatalog { Voices = new[] { "cove", "marin" } });
+                System.Windows.Forms.Application.DoEvents();
+                Assert.That(load.IsCompleted, Is.True);
+                load.GetAwaiter().GetResult();
+                Assert.That(page.ReadSettings().Voice, Is.Null);
+                Assert.That(voice.Items.Count, Is.EqualTo(3));
+                Assert.That(changes, Is.Zero);
+            }
+        }
+
+        [Test]
+        [Apartment(ApartmentState.STA)]
+        public void OptionsVoiceChatTab_SelectedDuringReconnectLoadsTheCatalogWhenReady()
+        {
+            using (var form = new OptionsForm(new AppConfigSnapshot(), null, includeVoiceChat: true))
+            {
+                form.ShowInTaskbar = false;
+                form.StartPosition = FormStartPosition.Manual;
+                form.Location = new System.Drawing.Point(-2000, -2000);
+                form.Show();
+                var tabs = FormTestDriver.Field<TabControl>(form, "_tabControl");
+                tabs.SelectedTab = tabs.TabPages["voiceChat"];
+                tabs.Focus();
+                var calls = 0;
+                form.EnableVoiceChat(() => new VoiceChatOptionsPage(new VoiceChatSettings(), token =>
+                {
+                    calls++;
+                    return Task.FromResult(new RealtimeVoiceCatalog { Voices = new[] { "marin" } });
+                }, (settings, token) => Task.CompletedTask));
+                Assert.That(calls, Is.EqualTo(1));
+                Assert.That(tabs.Focused, Is.True);
+                Assert.That(FormTestDriver.Descendants<Button>(form).Single(b => b.Name == "VoicePreviewButton").Enabled, Is.True);
+                Assert.That(FormTestDriver.Descendants<ComboBox>(form).Single(c => c.Name == "VoiceName").Items.Count, Is.EqualTo(2));
+            }
+        }
+
+        [Test]
+        [Apartment(ApartmentState.STA)]
         public void OptionsVoiceChatTab_ShowsSavedChoicesAndReturnsTheSelectionOnOk()
         {
             var saved = new VoiceChatSettings { TalkVirtualKey = 0x78, TalkMode = VoiceTalkMode.Toggle, Voice = "marin", FasterSpeech = true, OutputVolumePercent = 200 };
-            using (var form = new OptionsForm(new AppConfigSnapshot(), null))
+            using (var form = new OptionsForm(new AppConfigSnapshot(), null, includeVoiceChat: true))
             {
-                Assert.That(form.VoiceChat, Is.Null, "Without the tab, Options leaves voice settings alone.");
-                form.AddVoiceChatPage(new VoiceChatOptionsPage(saved, null, null));
+                form.EnableVoiceChat(() => new VoiceChatOptionsPage(saved, null, null));
+                Assert.That(form.VoiceChat, Is.Null);
+                Assert.That(FormTestDriver.Descendants<VoiceChatOptionsPage>(form), Is.Empty);
                 var tabs = FormTestDriver.Field<TabControl>(form, "_tabControl");
+                var handle = tabs.Handle;
+                tabs.SelectedTab = tabs.TabPages["voiceChat"];
                 Assert.That(tabs.TabPages.IndexOfKey("voiceChat"), Is.EqualTo(tabs.TabPages.IndexOfKey("screenReader") + 1));
                 Assert.That(tabs.TabPages["voiceChat"].Text, Is.EqualTo(UiLocalization.Text("OptionsForm.Category.VoiceChat", "Voice Chat")));
 
@@ -661,9 +719,9 @@ namespace MyCodex.Application.Tests
         [Apartment(ApartmentState.STA)]
         public void OptionsVoiceChatTab_TabMovesFromTheTabStripIntoTheLists()
         {
-            using (var form = new OptionsForm(new AppConfigSnapshot(), null))
+            using (var form = new OptionsForm(new AppConfigSnapshot(), null, includeVoiceChat: true))
             {
-                form.AddVoiceChatPage(new VoiceChatOptionsPage(new VoiceChatSettings(), null, null));
+                form.EnableVoiceChat(() => new VoiceChatOptionsPage(new VoiceChatSettings(), null, null));
                 form.ShowInTaskbar = false;
                 form.Show();
                 System.Windows.Forms.Application.DoEvents();
@@ -1027,10 +1085,12 @@ namespace MyCodex.Application.Tests
                 return Task.CompletedTask;
             }
 
+            public Task PendingStop = Task.CompletedTask;
+
             public Task StopAsync(string sessionId)
             {
                 Stops++;
-                return Task.CompletedTask;
+                return PendingStop;
             }
 
             public void Dispose()

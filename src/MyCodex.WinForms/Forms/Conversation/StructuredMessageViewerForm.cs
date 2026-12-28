@@ -758,11 +758,11 @@ namespace MyCodex.WinForms.Forms
             return (text ?? string.Empty).Replace("\r\n", "\n").Replace("\r", "\n");
         }
 
-        private static void CopyTextToClipboard(string text)
+        private void CopyTextToClipboard(string text)
         {
             if (!string.IsNullOrEmpty(text))
             {
-                Clipboard.SetText(text);
+                MessageClipboard.Copy(this, text);
             }
         }
 

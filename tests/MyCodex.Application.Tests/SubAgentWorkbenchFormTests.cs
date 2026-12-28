@@ -158,6 +158,74 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public async Task InteractedActivityDoesNotMarkTheAgentRunningButStartedDoes()
+        {
+            using (var form = new SubAgentWorkbenchForm(
+                new ChatSession { Id = "parent", ThreadId = "parent-thread" },
+                new[] { CreateSubAgent("child", "child-thread", "Agent") }, CreateOperations(new List<string>())))
+            {
+                await ShowAndActivateSelectedSubAgentAsync(form);
+                form.HandleAppServerEvent(new AppServerEventArgs("subagent_activity", "interacted", threadId: "parent-thread",
+                    subAgentActivity: new AppServerSubAgentActivity { AgentThreadId = "child-thread", Kind = "interacted" }));
+                Assert.That(form.IsBusy, Is.False, "Input delivered to an agent does not prove a turn started.");
+
+                form.HandleAppServerEvent(new AppServerEventArgs("subagent_activity", "started", threadId: "parent-thread",
+                    subAgentActivity: new AppServerSubAgentActivity { AgentThreadId = "child-thread", Kind = "started" }));
+                Assert.That(form.IsBusy, Is.True);
+            }
+        }
+
+        [Test]
+        public async Task NestedAgentsFollowTheirParentAndNameIt()
+        {
+            var first = CreateSubAgent("first", "first-thread", "Ampere");
+            var second = CreateSubAgent("second", "second-thread", "Babbage");
+            var nested = CreateSubAgent("nested", "nested-thread", "Curie");
+            nested.ParentThreadId = "first-thread";
+            using (var form = new SubAgentWorkbenchForm(new ChatSession { Id = "parent", ThreadId = "parent-thread" },
+                new[] { first, second, nested }, CreateOperations(new List<string>())))
+            {
+                await ShowAndActivateSelectedSubAgentAsync(form);
+                var list = FormTestDriver.Single<ListView>(form);
+                Assert.That(list.Items.Cast<ListViewItem>().Select(item => item.Text), Is.EqualTo(new[] { "Ampere", "Curie", "Babbage" }));
+                Assert.That(list.Items[0].SubItems[6].Text, Is.EqualTo(MyCodex.WinForms.Localization.UiLocalization.Text("SubAgentWorkbenchForm.Value.MainAgent", "Main agent")));
+                Assert.That(list.Items[1].SubItems[6].Text, Is.EqualTo(SubAgentDisplayPlanner.BuildRequesterName(first, null)));
+            }
+        }
+
+        [Test]
+        public async Task AgentEventsUpdateTheListAndShownHistoryWithoutPolling()
+        {
+            var reads = new List<string>();
+            var status = "running";
+            var operations = CreateOperations(reads);
+            operations.GetAgentStatus = threadId => status;
+            using (var form = new SubAgentWorkbenchForm(new ChatSession { Id = "parent", ThreadId = "parent-thread" },
+                new[] { CreateSubAgent("child", "child-thread", "Agent") }, operations))
+            {
+                await ShowAndActivateSelectedSubAgentAsync(form);
+                var list = FormTestDriver.Single<ListView>(form);
+                var item = list.Items[0];
+                status = "completed";
+                form.HandleAppServerEvent(new AppServerEventArgs("collab_agent_tool_call", "wait", threadId: "parent-thread",
+                    collaboration: new AppServerCollaborationActivity { Tool = "wait", Status = "completed" }));
+                Assert.That(list.Items[0], Is.SameAs(item), "The row is updated in place so a screen reader keeps its position.");
+                Assert.That(item.SubItems[3].Text, Is.EqualTo(SubAgentDisplayPlanner.BuildStatus(null, "completed")));
+
+                var readsBefore = reads.Count;
+                form.HandleAppServerEvent(new AppServerEventArgs("command_completed", "dotnet test", threadId: "child-thread", turnId: "turn-1", itemId: "cmd"));
+                form.HandleAppServerEvent(new AppServerEventArgs("command_completed", "dotnet build", threadId: "child-thread", turnId: "turn-1", itemId: "cmd-2"));
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                while (reads.Count == readsBefore && timer.Elapsed < TimeSpan.FromSeconds(5))
+                {
+                    System.Windows.Forms.Application.DoEvents();
+                    Thread.Sleep(10);
+                }
+                Assert.That(reads.Count, Is.EqualTo(readsBefore + 1), "A finished item in the shown agent is read once, soon after it happens.");
+            }
+        }
+
+        [Test]
         public async Task CompletedHistoryWithStopCapabilityDoesNotKeepTargetBusy()
         {
             var working = false;
@@ -810,6 +878,48 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void PendingDeleteBlocksOnlyItsTargetAndKeepsTheLatestListSelection()
+        {
+            var reads = new List<string>();
+            var operations = CreateOperations(reads);
+            var first = CreateSubAgent("first", "1", "A");
+            var second = CreateSubAgent("second", "2", "B");
+            var third = CreateSubAgent("third", "3", "C");
+            var pending = new TaskCompletionSource<int>();
+            operations.ConfirmDelete = (sessions, all) => true;
+            operations.DeleteAsync = (owner, targets) => pending.Task;
+            operations.IsDeletionPending = id => id == "1" && !pending.Task.IsCompleted;
+            using (var form = new SubAgentWorkbenchForm(new ChatSession { Id = "parent" }, new[] { first, second, third }, operations))
+            {
+                form.Show();
+                var list = FormTestDriver.Single<ListView>(form);
+                list.Focus();
+                form.ActivateSelectedSubAgentAsync().GetAwaiter().GetResult();
+                Assert.That(reads, Is.Empty);
+                operations.IsDeletionPending = null;
+                var deletion = form.DeleteSelectedSubAgentAsync();
+                Assert.That(deletion.IsCompleted, Is.False);
+                operations.IsDeletionPending = id => id == "1";
+                InvokeSubAgentListKeyDown(form, list, new KeyEventArgs(Keys.Enter));
+                Assert.That(list.Focused, Is.True);
+                Assert.That(reads, Is.Empty);
+                list.Items[1].Selected = true;
+                list.Items[1].Focused = true;
+                InvokeSubAgentListKeyDown(form, list, new KeyEventArgs(Keys.Enter));
+                WaitForCondition(() => form.ActiveSession == second);
+                list.Focus();
+                list.Items[2].Selected = true;
+                list.Items[2].Focused = true;
+                pending.SetResult(1);
+                WaitForCondition(() => deletion.IsCompleted);
+                deletion.GetAwaiter().GetResult();
+                Assert.That(list.Focused, Is.True);
+                Assert.That(list.SelectedItems[0].Tag, Is.SameAs(third));
+                Assert.That(form.ActiveSession, Is.SameAs(second));
+            }
+        }
+
+        [Test]
         public void DeleteKeyPermanentlyDeletesSelectedSubAgent()
         {
             using (UseCulture("en-US"))
@@ -818,10 +928,10 @@ namespace MyCodex.Application.Tests
                 var readThreadIds = new List<string>();
                 var operations = CreateOperations(readThreadIds);
                 operations.ConfirmDelete = (sessions, isDeleteAll) => true;
-                operations.DeleteAsync = sessions =>
+                operations.DeleteAsync = (owner, sessions) =>
                 {
                     deletedSessions.AddRange(sessions);
-                    return Task.CompletedTask;
+                    return Task.FromResult(sessions.Count);
                 };
                 var firstSubAgent = CreateSubAgent("child-1", "child-thread-1", "Ampere");
                 var secondSubAgent = CreateSubAgent("child-2", "child-thread-2", "Babbage");
@@ -860,10 +970,10 @@ namespace MyCodex.Application.Tests
                 var readThreadIds = new List<string>();
                 var operations = CreateOperations(readThreadIds);
                 operations.ConfirmDelete = (sessions, isDeleteAll) => true;
-                operations.DeleteAsync = sessions =>
+                operations.DeleteAsync = (owner, sessions) =>
                 {
                     deletedSessions.AddRange(sessions);
-                    return Task.CompletedTask;
+                    return Task.FromResult(sessions.Count);
                 };
                 var firstSubAgent = CreateSubAgent("child-1", "child-thread-1", "Ampere");
                 var secondSubAgent = CreateSubAgent("child-2", "child-thread-2", "Babbage");

@@ -58,7 +58,7 @@ namespace MyCodex.WinForms.Forms
                 approvalMode,
                 modelId,
                 target ?? AppServerReviewTarget.CreateUncommittedChanges(),
-                false, reasoningEffort, reviewModelId);
+                false, reasoningEffort, reviewModelId, WorkspaceService.GetAdditionalDirectories(workspace));
         }
 
         internal async Task<AppServerReviewStartResult> StartDetachedReviewAsync(
@@ -81,17 +81,14 @@ namespace MyCodex.WinForms.Forms
                 approvalMode,
                 modelId,
                 target ?? AppServerReviewTarget.CreateUncommittedChanges(),
-                true, reasoningEffort, reviewModelId);
+                true, reasoningEffort, reviewModelId, WorkspaceService.GetAdditionalDirectories(workspace));
         }
 
         internal async Task<ReviewSessionResolution> ResolveReviewSessionAsync(
             ChatSession sourceSession,
             WorkspaceInfo workspace,
             AppServerReviewStartResult reviewStartResult,
-            Func<string, ChatSession> findSessionByThreadId,
-            ApprovalMode? sessionApprovalMode,
-            string sessionModelId,
-            string sessionReasoningEffort)
+            Func<string, ChatSession> findSessionByThreadId)
         {
             if (sourceSession == null ||
                 workspace == null ||
@@ -165,10 +162,9 @@ namespace MyCodex.WinForms.Forms
         internal async Task SubmitCompactionAsync(
             ChatSession session,
             WorkspaceInfo workspace,
-            ApprovalMode? approvalMode,
-            string modelId)
+            ApprovalMode? approvalMode)
         {
-            await _appServerClient.CompactThreadAsync(session.ThreadId, workspace.RootPath, approvalMode, modelId);
+            await _appServerClient.CompactThreadAsync(session.ThreadId, workspace.RootPath, approvalMode);
         }
 
         internal async Task<ChatSession> CreateForkSessionAsync(

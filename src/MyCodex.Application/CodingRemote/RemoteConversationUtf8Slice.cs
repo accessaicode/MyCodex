@@ -6,7 +6,7 @@ namespace MyCodex.Application.CodingRemote
     public static class RemoteConversationUtf8Slice
     {
         public const int PreviewByteLimit = 64 * 1024;
-        public const int ContentChunkByteLimit = 256 * 1024;
+        public const int ContentChunkByteLimit = 128 * 1024;
 
         public static string Take(string text, int byteLimit, out bool truncated, out long totalBytes)
         {

@@ -36,61 +36,7 @@ namespace MyCodexInstaller {
 '@
     }
     if (-not ('MyCodexInstaller.ImageLock' -as [type])) {
-        Add-Type -TypeDefinition @'
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Threading;
-namespace MyCodexInstaller {
-    public static class ImageLock {
-        // Windows refuses write access to an executable or library while any process has it mapped.
-        // This answers whether the installation is in use without inspecting process identities.
-        public static bool IsLocked(string path) {
-            for (var attempt = 0; attempt < 3; attempt++) {
-                try {
-                    using (new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) { return false; }
-                }
-                catch (FileNotFoundException) { return false; }
-                catch (DirectoryNotFoundException) { return false; }
-                catch (UnauthorizedAccessException) { return false; }
-                catch (IOException ex) {
-                    var code = ex.HResult & 0xFFFF;
-                    if (code != 32 && code != 33) throw;
-                    // Retry briefly so a scanner's short-lived handle is not mistaken for a running target.
-                    if (attempt < 2) Thread.Sleep(200);
-                }
-            }
-            return true;
-        }
-
-        public static string[] FindLocked(string root) {
-            var result = new List<string>();
-            if (!Directory.Exists(root)) return result.ToArray();
-            var pending = new Stack<string>();
-            pending.Push(root);
-            while (pending.Count > 0) {
-                var directory = pending.Pop();
-                string[] files, directories;
-                try { files = Directory.GetFiles(directory); directories = Directory.GetDirectories(directory); }
-                catch (DirectoryNotFoundException) { continue; }
-                foreach (var child in directories) {
-                    // Linked folders can point outside this installation.
-                    if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0) pending.Push(child);
-                }
-                foreach (var file in files) {
-                    var extension = Path.GetExtension(file);
-                    if (!extension.Equals(".exe", StringComparison.OrdinalIgnoreCase) &&
-                        !extension.Equals(".dll", StringComparison.OrdinalIgnoreCase) &&
-                        !extension.Equals(".node", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (IsLocked(file)) result.Add(file.Substring(root.Length).TrimStart('\\'));
-                }
-            }
-            result.Sort(StringComparer.OrdinalIgnoreCase);
-            return result.ToArray();
-        }
-    }
-}
-'@
+        Add-Type -Path (Join-Path $PSScriptRoot 'InstallerImageGuard.cs')
     }
 }
 
@@ -123,17 +69,8 @@ function Test-MyCodexLegacyNodePath {
 function Test-MyCodexGuardedImage {
     # Decides whether a locked image (relative to the installation) blocks the current stage.
     param([string]$RelativePath, [switch]$IncludeManagedProcesses, [switch]$AllowLegacyNodeCleanup)
-    $relative = $RelativePath.Replace('/', '\').TrimStart('\')
-    if ($IncludeManagedProcesses) { return $true }
-    $name = [IO.Path]::GetFileName($relative)
-    $inRuntime = $relative.StartsWith('runtime\', [StringComparison]::OrdinalIgnoreCase)
-    # Authentication has its own graceful maintenance protocol; Relay is stopped only after clients are absent.
-    if ($inRuntime -and $name -in @('mycodex-auth-host.exe', 'mycodex-relay.exe')) { return $false }
-    if ($relative -ieq 'relay\mycodex-relay.exe') { return $false }
-    # This exception is only for the post-save cleanup stage. The final
-    # IncludeManagedProcesses guard must still see every remaining runtime.
-    if ($AllowLegacyNodeCleanup -and $name -ieq 'node.exe' -and $relative.StartsWith('runtime\node\', [StringComparison]::OrdinalIgnoreCase)) { return $false }
-    return $true
+    Initialize-MyCodexInstallerNative
+    return [MyCodexInstaller.ImageLock]::Blocks($RelativePath, $IncludeManagedProcesses.IsPresent, $AllowLegacyNodeCleanup.IsPresent)
 }
 
 function Assert-NoMyCodexResourceUsers {

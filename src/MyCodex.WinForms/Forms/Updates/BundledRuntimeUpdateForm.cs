@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using MyCodex.Infrastructure.Codex;
+using MyCodex.Infrastructure.Persistence;
 using MyCodex.Infrastructure.Updates;
 using MyCodex.WinForms.Localization;
 using MyCodex.WinForms.Theming;
@@ -135,7 +136,7 @@ namespace MyCodex.WinForms.Forms
                     var result = await _install(status, download, attempt.Token);
                     attempt.Token.ThrowIfCancellationRequested();
                     if (result == null || result.TargetTriple != _info.TargetTriple ||
-                        UpdateVersionComparer.Compare(result.Version, _info.LatestVersion) < 0)
+                        AppConfigService.CompareCodexRuntimeVersions(result.Version, _info.LatestVersion) < 0)
                         throw new InvalidOperationException(UiLocalization.Text("BundledRuntimeUpdateForm.Incomplete",
                             "The runtime update did not finish."));
                     UpdateResult = result;

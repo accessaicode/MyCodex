@@ -136,19 +136,52 @@ namespace MyCodex.Application.Tests
             }
         }
 
+        [TestCase("{}")]
+        [TestCase("not json")]
+        [TestCase("{\"ProcessId\":\"bad\"}")]
+        [TestCase("{\"ProcessId\":2147483648}")]
+        public void UnverifiableRecordIsClearedOnceTheGateIsHeld(string content)
+        {
+            var path = WriteOwnerRecord(content);
+            using (var reservation = TargetInstanceCoordinator.TryReserveOfflineEdit(_channel, "windows", _root))
+                Assert.That(reservation, Is.Not.Null);
+            Assert.That(File.Exists(path), Is.False);
+            File.WriteAllText(path, content);
+            using (var owner = TargetInstanceCoordinator.Acquire(_channel, "windows", _root))
+                Assert.That(owner.IsPrimaryInstance, Is.True);
+        }
+
         [Test]
-        public void UnknownIdentityBlocksOfflineSaveAndStalePidRecordCanRecover()
+        public void CrashedOwnerRecordRecoversWhenItsPidIsReused()
+        {
+            var stale = TargetInstanceSecurity.Capture(_channel, "windows");
+            stale.StartTimeUtcTicks--;
+            WriteOwnerRecord(new JavaScriptSerializer().Serialize(stale));
+            using (var owner = TargetInstanceCoordinator.Acquire(_channel, "windows", _root))
+                Assert.That(owner.IsPrimaryInstance, Is.True);
+            // Regression: a reused PID owned by SYSTEM denies inspection and used to block startup until reboot.
+            stale.ProcessId = 4;
+            WriteOwnerRecord(new JavaScriptSerializer().Serialize(stale));
+            using (var owner = TargetInstanceCoordinator.Acquire(_channel, "windows", _root))
+                Assert.That(owner.IsPrimaryInstance, Is.True);
+        }
+
+        [Test]
+        public void ConfirmedLiveOwnerThatReleasedTheGateStillBlocks()
+        {
+            var path = WriteOwnerRecord(new JavaScriptSerializer().Serialize(TargetInstanceSecurity.Capture(_channel, "windows")));
+            Assert.Throws<InvalidOperationException>(() => TargetInstanceCoordinator.TryReserveOfflineEdit(_channel, "windows", _root));
+            Assert.Throws<InvalidOperationException>(() => TargetInstanceCoordinator.Acquire(_channel, "windows", _root));
+            Assert.That(File.Exists(path), Is.True);
+        }
+
+        private string WriteOwnerRecord(string content)
         {
             var directory = Path.Combine(_root, "targets", ".instances");
             Directory.CreateDirectory(directory);
             var path = Path.Combine(directory, TargetInstanceSecurity.Route(_channel, "windows") + ".json");
-            File.WriteAllText(path, "{}");
-            Assert.Throws<InvalidOperationException>(() => TargetInstanceCoordinator.TryReserveOfflineEdit(_channel, "windows", _root));
-            var stale = TargetInstanceSecurity.Capture(_channel, "windows");
-            stale.StartTimeUtcTicks--;
-            File.WriteAllText(path, new JavaScriptSerializer().Serialize(stale));
-            using (var owner = TargetInstanceCoordinator.Acquire(_channel, "windows", _root))
-                Assert.That(owner.IsPrimaryInstance, Is.True);
+            File.WriteAllText(path, content);
+            return path;
         }
 
         [Test]

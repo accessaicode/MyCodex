@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using MyCodex.Application.DTOs;
@@ -16,7 +15,7 @@ namespace MyCodex.Infrastructure.AppServer
                 IsError = JsonValueReader.GetBool(result, "isError")
             };
 
-            foreach (var item in GetArray(result, "content"))
+            foreach (var item in AppServerJsonValueReader.GetArray(result, "content"))
             {
                 var text = BuildContentDisplayText(item);
                 if (!string.IsNullOrWhiteSpace(text))
@@ -46,7 +45,7 @@ namespace MyCodex.Infrastructure.AppServer
             var dictionary = item as IDictionary<string, object>;
             if (dictionary != null)
             {
-                var text = AppServerJsonValue.GetString(dictionary, "text");
+                var text = AppServerJsonValueReader.GetString(dictionary, "text");
                 if (!string.IsNullOrWhiteSpace(text))
                 {
                     return text;
@@ -103,26 +102,6 @@ namespace MyCodex.Infrastructure.AppServer
         private static string Serialize(object value)
         {
             return AppServerJsonValue.CreateSerializer().Serialize(value);
-        }
-
-        private static IEnumerable<object> GetArray(IDictionary<string, object> source, string key)
-        {
-            object value;
-            if (source == null || !source.TryGetValue(key, out value) || value == null || value is string)
-            {
-                yield break;
-            }
-
-            var enumerable = value as IEnumerable;
-            if (enumerable == null)
-            {
-                yield break;
-            }
-
-            foreach (var item in enumerable)
-            {
-                yield return item;
-            }
         }
     }
 }

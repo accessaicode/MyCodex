@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using MyCodex.Application.DTOs;
+using MyCodex.Application.Services;
 using MyCodex.Shared.Constants;
 using MyCodex.WinForms.Forms;
 using MyCodex.WinForms.Localization;
@@ -62,17 +63,17 @@ namespace MyCodex.WinForms.Controls
                 4,
                 UiGlyph.Send);
             _stopButton = CreateButton(
-                UiLocalization.Text("MainForm.Button.Stop", "&Stop"),
+                UiLocalization.Text("MainForm.Button.Stop", "Stop(&Q)"),
                 UiLocalization.Text("ChatWorkbenchControl.Accessible.Stop", "Stop"),
                 5,
                 UiGlyph.Stop);
             _pendingAttachmentContextMenu = new ContextMenu();
             _attachmentMenu = new ContextMenu();
-            _selectImageAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.Image", "Image(&I)..."));
-            _selectFileAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.File", "File(&F)..."));
-            _selectFolderAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.Folder", "Folder(&D)..."));
-            _selectSkillAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.Skill", "Skill(&K)..."));
-            _selectPluginAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.Plugin", "Plugin(&P)..."));
+            _selectImageAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.Image", "Image(&I)"));
+            _selectFileAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.File", "File(&F)"));
+            _selectFolderAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.Folder", "Folder(&D)"));
+            _selectSkillAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.Skill", "Skill(&K)"));
+            _selectPluginAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.Plugin", "Plugin(&P)"));
             _removeSelectedAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.RemoveSelected", "Remove Selected(&R)"));
             _clearAttachmentsMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.ClearItems", "Clear Items(&C)"));
 
@@ -110,6 +111,8 @@ namespace MyCodex.WinForms.Controls
             RefreshPendingAttachmentState();
             RefreshActionState();
         }
+
+        internal bool HasComposeInput => _inputTextBox.HasInput || _pendingAttachments.Count > 0;
 
         internal string InputText
         {
@@ -149,29 +152,23 @@ namespace MyCodex.WinForms.Controls
             var replacementItems = (items ?? Array.Empty<ChatHistoryItem>())
                 .Where(item => item != null)
                 .ToArray();
-            if (!ChatHistoryVisibleItemsUpdater.HasChanges(_historyListBox.Items, replacementItems)) return;
 
             var selectionSnapshot = ChatHistorySelectionSnapshot.Capture(
                 _historyListBox.PrimaryChatHistoryItem,
                 _historyListBox.FocusedIndex);
-            _historyListBox.BeginUpdate();
-            try
-            {
-                if (!ChatHistoryVisibleItemsUpdater.Apply(_historyListBox.Items, replacementItems)) return;
+            if (!ChatHistoryVisibleItemsUpdater.Apply(_historyListBox.Items, replacementItems)) return;
 
-                var selectedIndex = selectionSnapshot != null
-                    ? selectionSnapshot.ResolveSelectedIndex(replacementItems)
-                    : -1;
-                if (selectedIndex >= 0 && _historyListBox.FocusedIndex != selectedIndex)
-                {
-                    _historyListBox.SelectSingleIndex(selectedIndex);
-                }
-                if (topIndex >= 0 && _historyListBox.Items.Count > 0)
-                    _historyListBox.TopIndex = Math.Min(topIndex, _historyListBox.Items.Count - 1);
-            }
-            finally
+            var selectedIndex = selectionSnapshot != null
+                ? selectionSnapshot.ResolveSelectedIndex(replacementItems)
+                : -1;
+            if (selectedIndex >= 0 && _historyListBox.FocusedIndex != selectedIndex)
             {
-                _historyListBox.EndUpdate();
+                _historyListBox.SelectSingleIndex(selectedIndex);
+            }
+            if (topIndex >= 0 && _historyListBox.Items.Count > 0)
+            {
+                var restoredTop = Math.Min(topIndex, _historyListBox.Items.Count - 1);
+                if (_historyListBox.TopIndex != restoredTop) _historyListBox.TopIndex = restoredTop;
             }
         }
 
@@ -226,11 +223,10 @@ namespace MyCodex.WinForms.Controls
             }
 
             _historyListBox.Items.Add(item);
-            if (_historyListBox.Items.Count > 0)
-            {
-                _historyListBox.TopIndex = _historyListBox.Items.Count - 1;
-            }
+            _historyListBox.ScrollToEndIfNeeded();
         }
+
+        internal string StatusText => _statusTextBox.Text;
 
         internal void SetStatus(string text)
         {
@@ -353,6 +349,17 @@ namespace MyCodex.WinForms.Controls
                 return;
             }
 
+            // Checking attachments can outlast a provider switch, and the message would then reach the new provider.
+            if (RuntimeOperationGate.Shared.HasTransition)
+            {
+                SetStatus(UiLocalization.Text("MainForm.Status.SendAfterTransition",
+                    "The target is updating. Your message was not sent. Try again when the update finishes."));
+                return;
+            }
+
+            // Disabling a focused Send button lets WinForms move focus to the message list.
+            if (_sendButton.Focused) FocusInput();
+            using var sending = _callbacks.BeginSend?.Invoke();
             _isSubmitting = true;
             RefreshActionState();
             try
@@ -510,6 +517,11 @@ namespace MyCodex.WinForms.Controls
 
         private void SynchronizePendingAttachmentsWithInputText(bool deleteTemporaryFiles)
         {
+            if (_pendingAttachments.Count == 0)
+            {
+                return;
+            }
+
             var syncResult = ComposeAttachmentState.SynchronizeWithInputText(_pendingAttachments, InputText);
             if (!syncResult.Changed)
             {
@@ -612,7 +624,7 @@ namespace MyCodex.WinForms.Controls
 
         internal void RefreshActionState()
         {
-            var hasDraft = !string.IsNullOrWhiteSpace(InputText) || _pendingAttachments.Count > 0;
+            var hasDraft = _pendingAttachments.Count > 0 || !string.IsNullOrWhiteSpace(InputText);
             var canSend = _callbacks.CanSend == null || _callbacks.CanSend();
             _sendButton.Enabled = canSend && hasDraft && !_isSending && !_isSubmitting;
             _stopButton.Enabled = _isSending || (_callbacks.CanStop != null && _callbacks.CanStop());

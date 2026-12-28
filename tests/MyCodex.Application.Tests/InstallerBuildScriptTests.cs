@@ -65,24 +65,23 @@ namespace MyCodex.Application.Tests
 
         [Category(SourceGuardCategory.Assets)]
         [Test]
-        public void BuildInstaller_BundlesRemoteServiceButNotProviderRuntime()
+        public void BuildInstaller_OmitsEmbeddedRelayAndProviderRuntime()
         {
             var source = RepositorySource.ReadFile("tools", "installer", "build-installer.ps1");
 
             Assert.That(source, Does.Not.Contain("mimo2codex"));
-            Assert.That(source, Does.Contain("function Copy-BundledRelay"));
-            Assert.That(source, Does.Contain(@"tools\runtime\prepare-relay-runtime.ps1"));
-            Assert.That(source, Does.Contain(@"runtime\relay\mycodex-relay.exe"));
+            Assert.That(source, Does.Not.Contain("function Copy-BundledRelay"));
+            Assert.That(source, Does.Not.Contain(@"tools\runtime\prepare-relay-runtime.ps1"));
+            Assert.That(source, Does.Not.Contain(@"runtime\relay\mycodex-relay.exe"));
         }
 
         [Category(SourceGuardCategory.Assets)]
         [Test]
-        public void Installer_DeletesPreviouslyInstalledRuntimeDirectoryBeforeCopyingPackageFiles()
+        public void Installer_MustNotWipeTheInstalledRuntimeBeforeCopyingPackageFiles()
         {
             var source = RepositorySource.ReadFile("tools", "installer", "MyCodex.iss");
 
-            Assert.That(source, Does.Contain("[InstallDelete]"));
-            Assert.That(source, Does.Contain(@"Type: filesandordirs; Name: ""{app}\runtime\*"""));
+            Assert.That(source, Does.Not.Contain(@"Type: filesandordirs; Name: ""{app}\runtime\*"""));
             Assert.That(source, Does.Not.Contain(@"Type: filesandordirs; Name: ""{app}\runtime\codex\*"""));
             Assert.That(source, Does.Contain("Stop-MyCodexManagedProcesses.ps1"));
         }
@@ -114,8 +113,9 @@ namespace MyCodex.Application.Tests
             var source = RepositorySource.ReadSourceFile("MainForm.UpdatesTray.cs") +
                 RepositorySource.ReadSourceFile("MainForm.SharedUpdates.cs");
 
-            Assert.That(source, Does.Contain("await InstallDownloadedUpdateAsync(download.InstallerPath)"));
-            Assert.That(source, Does.Contain("Process.Start(AppUpdateService.CreateInstallerStartInfo("));
+            Assert.That(source, Does.Contain("await InstallDownloadedUpdateAsync(download)"));
+            Assert.That(source, Does.Contain("AppUpdateService.StartInstaller(download,"));
+            Assert.That(source, Does.Not.Contain("Process.Start(AppUpdateService.CreateInstallerStartInfo("));
             Assert.That(source, Does.Not.Contain("RunAllTargetExitAsync"));
             Assert.That(source, Does.Not.Contain("TryReserveSharedUpdate"));
             Assert.That(source, Does.Not.Contain("DiscoverInstallationUsers"));
@@ -124,24 +124,31 @@ namespace MyCodex.Application.Tests
             Assert.That(source, Does.Not.Contain("Application.Exit"));
         }
 
-        [Test]
-        public void OnlineUpdate_HandsExactInstallationToInteractiveSetupWithoutForcedExit()
+        [TestCase("zh-CN", "chinesesimp")]
+        [TestCase("en-US", "english")]
+        public void OnlineUpdate_HandsExactInstallationToInteractiveSetupWithoutForcedExit(string culture, string language)
         {
+            var originalCulture = System.Globalization.CultureInfo.CurrentUICulture;
             var directory = Path.Combine(TestContext.CurrentContext.WorkDirectory, "installer launch " + System.Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try
             {
                 var installer = Path.Combine(directory, "download.exe");
+                System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo(culture);
                 File.WriteAllText(installer, "fixture; never executed");
                 var start = AppUpdateService.CreateInstallerStartInfo(installer, directory + Path.DirectorySeparatorChar);
                 Assert.That(start.FileName, Is.EqualTo(installer));
-                Assert.That(start.Arguments, Is.EqualTo("/SP- /DIR=\"" + directory + "\""));
+                Assert.That(start.Arguments, Is.EqualTo("/SP- /MYCODEXUPDATE=1 /LANG=" + language + " /DIR=\"" + directory + "\""));
                 Assert.That(start.UseShellExecute, Is.True);
                 Assert.That(start.CreateNoWindow, Is.False);
                 File.Delete(installer);
                 Assert.Throws<System.InvalidOperationException>(() => AppUpdateService.CreateInstallerStartInfo(installer, directory));
             }
-            finally { Directory.Delete(directory, true); }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentUICulture = originalCulture;
+                Directory.Delete(directory, true);
+            }
         }
     }
 }

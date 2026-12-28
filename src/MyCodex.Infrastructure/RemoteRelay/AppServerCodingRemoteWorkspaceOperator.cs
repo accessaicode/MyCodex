@@ -34,7 +34,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
             }
 
             var snapshot = _appStateStore.Load() ?? new AppStateSnapshot();
-            EnsureLists(snapshot);
+            CodingRemoteStateLists.Ensure(snapshot);
 
             var workspace = FindCodingWorkspace(snapshot, request.WorkspaceId);
             if (workspace == null)
@@ -268,19 +268,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 removedSessionIds.Contains(snapshot.CurrentCodingSessionId))
             {
                 snapshot.CurrentCodingSessionId = null;
-            }
-        }
-
-        private static void EnsureLists(AppStateSnapshot snapshot)
-        {
-            if (snapshot.RecentWorkspaces == null)
-            {
-                snapshot.RecentWorkspaces = new List<WorkspaceInfo>();
-            }
-
-            if (snapshot.Sessions == null)
-            {
-                snapshot.Sessions = new List<ChatSession>();
             }
         }
 

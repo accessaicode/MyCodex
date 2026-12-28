@@ -1,12 +1,38 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using MyCodex.Application.Interfaces;
+using MyCodex.Shared.Constants;
 using MyCodex.WinForms.Localization;
 
 namespace MyCodex.WinForms.Forms
 {
     internal static class FormInteractionConventions
     {
+        internal static bool ConfirmPermanentDeletion(Form owner, string message)
+        {
+            return !owner.IsDisposed && !owner.Disposing &&
+                MessageBox.Show(owner, message, AppConstants.AppName, MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        }
+
+        internal static void RestoreDialogFocus(Form form, Control target)
+        {
+            if (form.IsDisposed || form.Disposing || !form.IsHandleCreated ||
+                form.DialogResult != DialogResult.None || !target.CanSelect)
+                return;
+
+            // Disabling all actions can leave ActiveControl set without keyboard focus.
+            // Restore focus only within this thread's active window. The desktop may belong to another app.
+            if (GetActiveWindow() == form.Handle)
+                target.Focus();
+            else
+                form.ActiveControl = target;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetActiveWindow();
+
         internal static void ConfigureRefreshButton(Button button, bool keepTabStop = false)
         {
             if (button == null)
@@ -29,31 +55,6 @@ namespace MyCodex.WinForms.Forms
                 true,
                 false,
                 true);
-        }
-
-        internal static string ApplyMnemonic(string text, char mnemonic)
-        {
-            var normalizedText = text ?? string.Empty;
-            var normalizedMnemonic = char.ToUpperInvariant(mnemonic);
-            var marker = "(&" + normalizedMnemonic + ")";
-
-            var existingMarkerIndex = normalizedText.LastIndexOf("(&", StringComparison.Ordinal);
-            if (existingMarkerIndex >= 0)
-            {
-                var suffix = normalizedText.Substring(existingMarkerIndex);
-                if (string.Equals(suffix, marker + ")", StringComparison.OrdinalIgnoreCase))
-                {
-                    return normalizedText;
-                }
-
-                var closingIndex = normalizedText.IndexOf(')', existingMarkerIndex);
-                if (closingIndex > existingMarkerIndex)
-                {
-                    normalizedText = normalizedText.Substring(0, existingMarkerIndex);
-                }
-            }
-
-            return normalizedText.TrimEnd() + marker;
         }
     }
 }

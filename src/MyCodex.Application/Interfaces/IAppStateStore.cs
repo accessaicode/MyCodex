@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using MyCodex.Domain.Entities;
 
 namespace MyCodex.Application.Interfaces
@@ -14,5 +15,10 @@ namespace MyCodex.Application.Interfaces
         AppStateSnapshot Load(AppConfigSnapshot appConfig);
 
         void Save(AppStateSnapshot snapshot, AppConfigSnapshot appConfig);
+
+        void SaveMessageActivity(ChatSession session);
+
+        // Returns the newer stored state on a revision conflict, null after a successful write.
+        Task<AppStateSnapshot> SaveAsync(AppStateSnapshot snapshot, AppConfigSnapshot runtime);
     }
 }

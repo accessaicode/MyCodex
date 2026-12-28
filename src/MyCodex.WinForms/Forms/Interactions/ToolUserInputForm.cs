@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using MyCodex.Application.DTOs;
+using MyCodex.Shared.Helpers;
 using MyCodex.WinForms.Controls;
 using MyCodex.WinForms.Localization;
 using MyCodex.WinForms.Theming;
@@ -14,7 +15,7 @@ namespace MyCodex.WinForms.Forms
         private readonly List<QuestionEditor> _editors;
         private readonly Button _okButton;
         private readonly Button _cancelButton;
-        private readonly AccessibleStaticTextControl _confirmationControl;
+        private readonly AccessibleStaticTextControl _promptControl;
 
         public ToolUserInputForm(IReadOnlyList<AppServerToolUserInputQuestion> questions)
             : this(questions, null, null)
@@ -22,11 +23,13 @@ namespace MyCodex.WinForms.Forms
         }
 
         public ToolUserInputForm(IReadOnlyList<AppServerToolUserInputQuestion> questions, string title, string headerText)
-            : this(questions, title, headerText, false)
+            : this(questions, title, headerText, null)
         {
         }
 
-        internal ToolUserInputForm(IReadOnlyList<AppServerToolUserInputQuestion> questions, string title, string headerText, bool confirmation)
+        /// <param name="requesterName">The subagent that asked; it is named in the title and the prompt.</param>
+        internal ToolUserInputForm(IReadOnlyList<AppServerToolUserInputQuestion> questions, string title, string headerText,
+            string requesterName)
         {
             if (questions == null)
             {
@@ -38,6 +41,7 @@ namespace MyCodex.WinForms.Forms
             Text = string.IsNullOrWhiteSpace(title)
                 ? UiLocalization.Text("ToolUserInputForm.Title", "Plan Mode")
                 : title;
+            if (!string.IsNullOrWhiteSpace(requesterName)) Text += " - " + SubAgentDisplayPlanner.BuildRequesterLabel(requesterName);
             StartPosition = FormStartPosition.CenterParent;
             MinimumSize = new Size(620, 420);
             Size = new Size(760, 560);
@@ -59,17 +63,43 @@ namespace MyCodex.WinForms.Forms
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            var titleLabel = new Label
+            var hasPrompt = !string.IsNullOrWhiteSpace(headerText);
+            var prompt = SubAgentDisplayPlanner.WithRequester(requesterName, hasPrompt
+                ? headerText
+                : UiLocalization.Text("ToolUserInputForm.Header", "The tool needs additional input before it can continue."));
+            if (hasPrompt)
             {
-                Text = string.IsNullOrWhiteSpace(headerText)
-                    ? UiLocalization.Text("ToolUserInputForm.Header", "The tool needs additional input before it can continue.")
-                    : headerText,
-                AccessibleName = UiLocalization.Text("ToolUserInputForm.Accessible.Header", "Prompt"),
-                AutoSize = true,
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 0, 0, 8),
-                TabStop = false
-            };
+                UiTheme.ApplyForm(this);
+                _promptControl = CreatePrompt(prompt, 0);
+                _promptControl.Dock = DockStyle.Top;
+                var viewport = new Panel
+                {
+                    Dock = DockStyle.Top,
+                    AutoScroll = true,
+                    TabStop = false,
+                    Margin = _promptControl.Margin
+                };
+                viewport.Controls.Add(_promptControl);
+                root.SizeChanged += delegate
+                {
+                    var width = Math.Max(1, root.DisplayRectangle.Width);
+                    var height = _promptControl.GetPreferredSize(new Size(width, 0)).Height;
+                    viewport.Height = Math.Min(height, root.ClientSize.Height / 2);
+                };
+                root.Controls.Add(viewport, 0, 0);
+            }
+            else
+            {
+                root.Controls.Add(new Label
+                {
+                    Text = prompt,
+                    AccessibleName = UiLocalization.Text("ToolUserInputForm.Accessible.Header", "Prompt"),
+                    AutoSize = true,
+                    Dock = DockStyle.Fill,
+                    Margin = new Padding(0, 0, 0, 8),
+                    TabStop = false
+                }, 0, 0);
+            }
 
             var scrollPanel = new Panel
             {
@@ -79,25 +109,13 @@ namespace MyCodex.WinForms.Forms
                 TabStop = false
             };
 
-            var questionsPanel = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                ColumnCount = 1,
-                RowCount = Math.Max(1, questions.Count),
-                TabStop = false
-            };
-            questionsPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-
             for (var i = 0; i < questions.Count; i++)
             {
-                questionsPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                 var editor = new QuestionEditor(questions[i], 10 + (i * 100));
                 _editors.Add(editor);
-                questionsPanel.Controls.Add(editor.Container, 0, i);
+                scrollPanel.Controls.Add(editor.Container);
+                editor.Container.BringToFront();
             }
-
-            scrollPanel.Controls.Add(questionsPanel);
 
             var buttonPanel = UiControlFactory.CreateDialogButtonBar();
 
@@ -124,26 +142,6 @@ namespace MyCodex.WinForms.Forms
             buttonPanel.Controls.Add(_cancelButton);
             buttonPanel.Controls.Add(_okButton);
 
-            if (confirmation)
-            {
-                UiTheme.ApplyForm(this);
-                _confirmationControl = new AccessibleStaticTextControl
-                {
-                    Dock = DockStyle.Fill,
-                    AutoSize = true,
-                    Text = titleLabel.Text,
-                    AccessibleName = titleLabel.Text,
-                    AccessibleRole = AccessibleRole.StaticText,
-                    BackColor = UiTheme.WindowBackColor,
-                    ForeColor = UiTheme.TextColor,
-                    TabIndex = 0,
-                    Margin = new Padding(0, 0, 0, 8)
-                };
-                _confirmationControl.LimitHeightToShareOf(root, 0.5F);
-                root.Controls.Add(_confirmationControl, 0, 0);
-                titleLabel.Dispose();
-            }
-            else root.Controls.Add(titleLabel, 0, 0);
             root.Controls.Add(scrollPanel, 0, 1);
             root.Controls.Add(buttonPanel, 0, 2);
 
@@ -167,15 +165,47 @@ namespace MyCodex.WinForms.Forms
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            if (_confirmationControl != null)
+            if (_promptControl != null)
             {
-                _confirmationControl.Focus();
+                _promptControl.Focus();
                 return;
             }
             if (_editors.Count > 0)
             {
                 _editors[0].Focus();
             }
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            var text = ActiveControl as AccessibleStaticTextControl;
+            var viewport = text?.Parent as Panel;
+            while (viewport != null && !viewport.AutoScroll)
+            {
+                viewport = viewport.Parent as Panel;
+            }
+
+            if (viewport == null || !viewport.VerticalScroll.Visible || text.Height <= viewport.ClientSize.Height)
+            {
+                return base.ProcessCmdKey(ref msg, keyData);
+            }
+
+            var top = -viewport.AutoScrollPosition.Y;
+            var first = top + viewport.PointToClient(text.PointToScreen(Point.Empty)).Y;
+            var last = first + text.Height - viewport.ClientSize.Height;
+            switch (keyData)
+            {
+                case Keys.Up: top -= text.Font.Height; break;
+                case Keys.Down: top += text.Font.Height; break;
+                case Keys.PageUp: top -= viewport.ClientSize.Height; break;
+                case Keys.PageDown: top += viewport.ClientSize.Height; break;
+                case Keys.Home: top = first; break;
+                case Keys.End: top = last; break;
+                default: return base.ProcessCmdKey(ref msg, keyData);
+            }
+
+            viewport.AutoScrollPosition = new Point(0, Math.Max(first, Math.Min(last, top)));
+            return true;
         }
 
         private void OkButton_Click(object sender, EventArgs e)
@@ -203,17 +233,29 @@ namespace MyCodex.WinForms.Forms
             Close();
         }
 
+        private static AccessibleStaticTextControl CreatePrompt(string text, int tabIndex)
+        {
+            return new AccessibleStaticTextControl
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                Text = text,
+                AccessibleName = text,
+                BackColor = UiTheme.WindowBackColor,
+                ForeColor = UiTheme.TextColor,
+                TabIndex = tabIndex,
+                Margin = new Padding(0, 0, 0, 8)
+            };
+        }
+
         private sealed class QuestionEditor
         {
-            private const int LongDescriptionThreshold = 160;
-
             private readonly AppServerToolUserInputQuestion _question;
-            private readonly TextBox _optionDescriptionTextBox;
+            private readonly AccessibleStaticTextControl _descriptionControl;
             private readonly ComboBox _optionComboBox;
             private readonly TextBox _textBox;
-            private readonly TextBox _questionDescriptionTextBox;
 
-            public QuestionEditor(AppServerToolUserInputQuestion question, int baseTabIndex)
+            public QuestionEditor(AppServerToolUserInputQuestion question, int tabIndex)
             {
                 _question = question ?? throw new ArgumentNullException(nameof(question));
 
@@ -222,18 +264,16 @@ namespace MyCodex.WinForms.Forms
                     Dock = DockStyle.Top,
                     AutoSize = true,
                     ColumnCount = 1,
-                    RowCount = 6,
-                    Margin = new Padding(0, 0, 0, 10),
-                    Padding = new Padding(0),
+                    RowCount = 5,
+                    Padding = new Padding(0, 0, 0, 10),
+                    TabIndex = tabIndex,
                     TabStop = false
                 };
                 Container.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-                Container.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                Container.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                Container.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                Container.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                Container.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                Container.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                for (var row = 0; row < Container.RowCount; row++)
+                {
+                    Container.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                }
 
                 var title = string.IsNullOrWhiteSpace(question.Header)
                     ? UiLocalization.Text("ToolUserInputForm.Question.DefaultHeader", "Input")
@@ -251,37 +291,19 @@ namespace MyCodex.WinForms.Forms
                 var questionLabel = CreateTextLabel(questionText, new Padding(0, 0, 0, 6));
                 Container.Controls.Add(questionLabel, 0, 1);
 
-                var questionDescription = question.Description == null ? string.Empty : question.Description.Trim();
-                var hasQuestionDescription = !string.IsNullOrWhiteSpace(questionDescription);
-                if (hasQuestionDescription)
+                var description = TextValueHelper.TrimToNull(question.Description);
+                if (description != null)
                 {
-                    _questionDescriptionTextBox = new TextBox
-                    {
-                        Text = questionDescription,
-                        Multiline = true,
-                        ReadOnly = true,
-                        ScrollBars = ScrollBars.Vertical,
-                        Dock = DockStyle.Top,
-                        Height = GetDescriptionHeight(questionDescription),
-                        AccessibleName = UiLocalization.Text("ToolUserInputForm.Accessible.Details", "Details"),
-                        TabStop = true,
-                        TabIndex = baseTabIndex
-                    };
-                    UiTheme.ApplyTextBox(_questionDescriptionTextBox, false, true);
-                    Container.Controls.Add(_questionDescriptionTextBox, 0, 2);
+                    _descriptionControl = CreatePrompt(description, tabIndex++);
+                    Container.Controls.Add(_descriptionControl, 0, 2);
                 }
 
                 var optionItems = BuildOptionItems(question);
                 var hasOptionPicker = optionItems.Count > 0;
                 if (hasOptionPicker)
                 {
-                    _optionComboBox = new ThemedComboBox
-                    {
-                        Dock = DockStyle.Top,
-                        DropDownStyle = ComboBoxStyle.DropDownList,
-                        AccessibleName = questionText,
-                        TabIndex = hasQuestionDescription ? baseTabIndex + 1 : baseTabIndex
-                    };
+                    _optionComboBox = UiControlFactory.CreateDropDownList(questionText, tabIndex++, DockStyle.Top);
+                    _optionComboBox.AutoSize = true;
                     _optionComboBox.SelectedIndexChanged += OptionComboBox_SelectedIndexChanged;
 
                     foreach (var option in optionItems)
@@ -292,9 +314,6 @@ namespace MyCodex.WinForms.Forms
                     Container.Controls.Add(_optionComboBox, 0, 3);
                 }
 
-                var inputTabIndex = hasOptionPicker
-                    ? _optionComboBox.TabIndex + 1
-                    : hasQuestionDescription ? baseTabIndex + 1 : baseTabIndex;
                 _textBox = new TextBox
                 {
                     Dock = DockStyle.Top,
@@ -302,26 +321,9 @@ namespace MyCodex.WinForms.Forms
                     UseSystemPasswordChar = question.IsSecret,
                     Visible = !hasOptionPicker,
                     Enabled = !hasOptionPicker,
-                    TabIndex = inputTabIndex
+                    TabIndex = tabIndex
                 };
                 Container.Controls.Add(_textBox, 0, 4);
-
-                _optionDescriptionTextBox = new TextBox
-                {
-                    Multiline = true,
-                    ReadOnly = true,
-                    ScrollBars = ScrollBars.Vertical,
-                    Dock = DockStyle.Top,
-                    Height = 48,
-                    AccessibleName = UiLocalization.Text("ToolUserInputForm.Accessible.OptionDetails", "Option details"),
-                    Margin = new Padding(0, 4, 0, 0),
-                    TabStop = false,
-                    Visible = false,
-                    Enabled = false,
-                    TabIndex = inputTabIndex + 1
-                };
-                UiTheme.ApplyTextBox(_optionDescriptionTextBox, false, true);
-                Container.Controls.Add(_optionDescriptionTextBox, 0, 5);
 
                 if (_optionComboBox != null && _optionComboBox.Items.Count > 0)
                 {
@@ -338,9 +340,9 @@ namespace MyCodex.WinForms.Forms
 
             public void Focus()
             {
-                if (_questionDescriptionTextBox != null)
+                if (_descriptionControl != null)
                 {
-                    _questionDescriptionTextBox.Focus();
+                    _descriptionControl.Focus();
                     return;
                 }
 
@@ -460,20 +462,11 @@ namespace MyCodex.WinForms.Forms
             {
                 if (selected == null)
                 {
-                    _optionDescriptionTextBox.Text = string.Empty;
-                    _optionDescriptionTextBox.Visible = false;
-                    _optionDescriptionTextBox.Enabled = false;
-                    _optionDescriptionTextBox.TabStop = false;
                     _textBox.Visible = false;
                     _textBox.Enabled = false;
                     return;
                 }
 
-                var optionDescription = selected.Description ?? string.Empty;
-                _optionDescriptionTextBox.Text = string.Empty;
-                _optionDescriptionTextBox.Visible = false;
-                _optionDescriptionTextBox.Enabled = false;
-                _optionDescriptionTextBox.TabStop = false;
                 var requiresOther = selected.IsOther;
                 _textBox.Visible = requiresOther;
                 _textBox.Enabled = requiresOther;
@@ -498,23 +491,6 @@ namespace MyCodex.WinForms.Forms
                     TabStop = false,
                     UseMnemonic = false
                 };
-            }
-
-            private static bool IsLongDescription(string text)
-            {
-                if (string.IsNullOrWhiteSpace(text))
-                {
-                    return false;
-                }
-
-                return text.Length >= LongDescriptionThreshold ||
-                    text.IndexOf('\n') >= 0 ||
-                    text.IndexOf('\r') >= 0;
-            }
-
-            private static int GetDescriptionHeight(string text)
-            {
-                return IsLongDescription(text) ? 92 : 48;
             }
 
             private sealed class OptionItem

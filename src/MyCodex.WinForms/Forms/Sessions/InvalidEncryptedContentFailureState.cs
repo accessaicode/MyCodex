@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Services;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.WinForms.Forms
 {
@@ -70,13 +71,8 @@ namespace MyCodex.WinForms.Forms
                 {
                     e.ThreadId ?? string.Empty,
                     e.TurnId ?? string.Empty,
-                    NormalizeErrorContent(e.Content)
+                    TextValueHelper.TrimToEmpty(e.Content)
                 });
-        }
-
-        private static string NormalizeErrorContent(string content)
-        {
-            return string.IsNullOrWhiteSpace(content) ? string.Empty : content.Trim();
         }
 
         private static bool LooksLikeInvalidEncryptedContentError(string message)

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using MyCodex.Application.DTOs;
+using MyCodex.Application.Services;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.WinForms.Forms
 {
@@ -40,31 +42,31 @@ namespace MyCodex.WinForms.Forms
             AppServerPluginSummary target,
             AppServerPluginSummary candidate)
         {
-            var targetRemoteId = Normalize(target.RemotePluginId);
-            var candidateRemoteId = Normalize(candidate.RemotePluginId);
+            var targetRemoteId = TextValueHelper.TrimToNull(target.RemotePluginId);
+            var candidateRemoteId = TextValueHelper.TrimToNull(candidate.RemotePluginId);
             if (!string.IsNullOrWhiteSpace(targetRemoteId) &&
                 !string.IsNullOrWhiteSpace(candidateRemoteId))
             {
                 return string.Equals(targetRemoteId, candidateRemoteId, StringComparison.OrdinalIgnoreCase);
             }
 
-            var targetId = Normalize(target.PluginId);
-            var candidateId = Normalize(candidate.PluginId);
+            var targetId = TextValueHelper.TrimToNull(target.PluginId);
+            var candidateId = TextValueHelper.TrimToNull(candidate.PluginId);
             if (!string.IsNullOrWhiteSpace(targetId) &&
                 string.Equals(targetId, candidateId, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
 
-            if (HasMarketplaceQualifier(targetId) && HasMarketplaceQualifier(candidateId))
+            if (AppServerPluginIdentity.HasMarketplaceQualifier(targetId) && AppServerPluginIdentity.HasMarketplaceQualifier(candidateId))
             {
                 return false;
             }
 
             var targetMarketplace = PluginAppServerInstallSourceResolver.ResolveRemoteMarketplaceName(target);
             var candidateMarketplace = PluginAppServerInstallSourceResolver.ResolveRemoteMarketplaceName(candidate);
-            var targetName = Normalize(target.Name);
-            var candidateName = Normalize(candidate.Name);
+            var targetName = TextValueHelper.TrimToNull(target.Name);
+            var candidateName = TextValueHelper.TrimToNull(candidate.Name);
             if (!string.IsNullOrWhiteSpace(targetMarketplace) &&
                 !string.IsNullOrWhiteSpace(candidateMarketplace) &&
                 !string.IsNullOrWhiteSpace(targetName) &&
@@ -79,22 +81,6 @@ namespace MyCodex.WinForms.Forms
                 StringComparer.OrdinalIgnoreCase);
             return PluginAppServerInstallSourceResolver.BuildCacheKeys(candidate)
                 .Any(targetKeys.Contains);
-        }
-
-        private static bool HasMarketplaceQualifier(string pluginId)
-        {
-            if (string.IsNullOrWhiteSpace(pluginId))
-            {
-                return false;
-            }
-
-            var separatorIndex = pluginId.IndexOf('@');
-            return separatorIndex > 0 && separatorIndex < pluginId.Length - 1;
-        }
-
-        private static string Normalize(string value)
-        {
-            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
     }
 }

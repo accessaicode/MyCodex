@@ -305,6 +305,40 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public async Task LongMultibyteHistoryUsesCursorsFromTheReducedPage()
+        {
+            const int count = 40;
+            var text = new string('界', 24000);
+            var service = new FakeCodingRemoteService();
+            service.ReadMessagePage = request =>
+            {
+                int offset = int.TryParse(request.BeforeCursor, out var value) ? value : 0;
+                int end = Math.Min(count, offset + request.Limit);
+                var page = new CodingRemoteMessagePage { SessionId = "long", HasOlder = end < count,
+                    OlderCursor = end < count ? end.ToString() : null };
+                for (int n = offset; n < end; n++)
+                    page.Messages.Add(new CodingRemoteMessageItem { MessageId = n.ToString(), SessionId = "long", Text = text });
+                return page;
+            };
+            var dispatcher = new RemoteCommandDispatcher(service, new RemoteWriteCoordinator());
+            var ids = new List<string>();
+            string cursor = null;
+            do
+            {
+                var command = new RemoteRelayCommand { CommandType = RemoteCommandTypes.CodingMessagesList,
+                    RequestId = "page", Payload = new Dictionary<string, object> {
+                        { "sessionId", "long" }, { "pagingVersion", 1 }, { "limit", 40 }, { "beforeCursor", cursor } } };
+                var result = await dispatcher.DispatchAsync(command, CancellationToken.None);
+                var rows = (IReadOnlyList<Dictionary<string, object>>)result.Payload["messages"];
+                Assert.That(rows.Count, Is.InRange(1, count - 1));
+                foreach (var row in rows) ids.Add((string)row["id"]);
+                cursor = (string)result.Payload["olderCursor"];
+                Assert.That(ids.Count, Is.LessThanOrEqualTo(count));
+            } while (cursor != null);
+            Assert.That(ids, Is.EqualTo(System.Linq.Enumerable.Range(0, count).Select(n => n.ToString())));
+        }
+
+        [Test]
         public async Task DispatchAsync_MessageList_BuildsRequestWithLimitAndCursor()
         {
             var service = new FakeCodingRemoteService();
@@ -2059,6 +2093,7 @@ namespace MyCodex.Application.Tests
             public CodingRemoteWorkspaceSummary CreatedWorkspace { get; set; }
 
             public CodingRemoteMessagePage MessagePage { get; set; }
+            public Func<CodingRemoteMessagesListRequest, CodingRemoteMessagePage> ReadMessagePage { get; set; }
 
             public int WorkspaceListCalls { get; private set; }
 
@@ -2147,7 +2182,7 @@ namespace MyCodex.Application.Tests
             public Task<CodingRemoteMessagePage> ListMessagesAsync(CodingRemoteMessagesListRequest request, CancellationToken cancellationToken)
             {
                 LastMessageRequest = request;
-                return Task.FromResult(MessagePage);
+                return Task.FromResult(ReadMessagePage == null ? MessagePage : ReadMessagePage(request));
             }
 
             public Task<CodingRemoteMessageContentPage> ReadMessageContentAsync(CodingRemoteMessageContentRequest request, CancellationToken cancellationToken)

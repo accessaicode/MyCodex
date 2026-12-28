@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.WinForms.Forms
 {
@@ -40,6 +42,8 @@ namespace MyCodex.WinForms.Forms
                 return updatedSessions;
             }
 
+            var byThread = sessions.Where(session => !string.IsNullOrWhiteSpace(session?.ThreadId))
+                .ToLookup(session => session.ThreadId, StringComparer.OrdinalIgnoreCase);
             foreach (var thread in threads)
             {
                 if (thread == null ||
@@ -50,12 +54,9 @@ namespace MyCodex.WinForms.Forms
                 }
 
                 var title = thread.Title.Trim();
-                for (var i = 0; i < sessions.Count; i++)
+                foreach (var session in byThread[thread.ThreadId])
                 {
-                    var session = sessions[i];
-                    if (session == null ||
-                        !string.Equals(session.ThreadId, thread.ThreadId, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(session.Title, title, StringComparison.Ordinal))
+                    if (string.Equals(session.Title, title, StringComparison.Ordinal))
                     {
                         continue;
                     }
@@ -127,7 +128,8 @@ namespace MyCodex.WinForms.Forms
             Func<string, bool, WorkspaceInfo> createWorkspace,
             AppInteractionMode interactionMode,
             string officeRootPath,
-            Func<AppServerThreadSummary, string> titleFallbackResolver = null)
+            Func<AppServerThreadSummary, string> titleFallbackResolver = null,
+            Func<ChatSession, bool> hasDraft = null)
         {
             if (threads == null || sessions == null || workspaceService == null || sessionService == null)
             {
@@ -165,7 +167,8 @@ namespace MyCodex.WinForms.Forms
                         sessionService,
                         workspace,
                         ApplyTitleFallback(thread, titleFallbackResolver),
-                        interactionMode);
+                        interactionMode,
+                        hasDraft);
                     importedThreadCount++;
                     if (preferredWorkspace == null)
                     {
@@ -237,7 +240,8 @@ namespace MyCodex.WinForms.Forms
             SessionService sessionService,
             WorkspaceInfo workspace,
             AppServerThreadSummary thread,
-            AppInteractionMode interactionMode)
+            AppInteractionMode interactionMode,
+            Func<ChatSession, bool> hasDraft)
         {
             var importedSession = sessionService.CreateImportedSession(workspace, thread);
             importedSession.Mode = interactionMode;
@@ -256,7 +260,8 @@ namespace MyCodex.WinForms.Forms
                     return existing;
                 }
 
-                if (placeholderIndex < 0 && IsMatchingEmptyPlaceholder(existing, workspace, importedSession))
+                if (placeholderIndex < 0 && IsMatchingEmptyPlaceholder(existing, workspace, importedSession) &&
+                    hasDraft?.Invoke(existing) != true)
                 {
                     placeholderIndex = i;
                 }
@@ -299,14 +304,9 @@ namespace MyCodex.WinForms.Forms
                    string.IsNullOrWhiteSpace(existing.ThreadId) &&
                    string.Equals(existing.WorkspaceId, workspace.Id, StringComparison.OrdinalIgnoreCase) &&
                    string.Equals(
-                       NormalizeTitle(existing.Title),
-                       NormalizeTitle(importedSession.Title),
+                       TextValueHelper.TrimToEmpty(existing.Title),
+                       TextValueHelper.TrimToEmpty(importedSession.Title),
                        StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static string NormalizeTitle(string title)
-        {
-            return string.IsNullOrWhiteSpace(title) ? string.Empty : title.Trim();
         }
     }
 }

@@ -93,7 +93,7 @@ namespace MyCodex.Infrastructure.AppServer
                 _profile.ListDirectoryScript,
                 _profile.ListDirectoryOperation,
                 _profile.ListDirectoryTimeoutMilliseconds,
-                path.Trim()).ConfigureAwait(false);
+                path.TrimStart()).ConfigureAwait(false);
             if (result.ExitCode == 0)
             {
                 return UnixFileSystemBridgeParsers.ParseDirectoryListing(result.StandardOutput);
@@ -139,10 +139,9 @@ namespace MyCodex.Infrastructure.AppServer
 
         public async Task<WorkspaceGitInfoSnapshot> ReadGitInfoAsync(UnixCommandInvoker execute, string workspacePath)
         {
-            var snapshot = new WorkspaceGitInfoSnapshot();
             if (string.IsNullOrWhiteSpace(workspacePath))
             {
-                return snapshot;
+                return new WorkspaceGitInfoSnapshot();
             }
 
             var result = await execute(
@@ -150,17 +149,19 @@ namespace MyCodex.Infrastructure.AppServer
                 _profile.ReadGitInfoOperation,
                 _profile.GitInfoTimeoutMilliseconds,
                 workspacePath.Trim()).ConfigureAwait(false);
-            if (result.ExitCode != 0)
-            {
-                return snapshot;
-            }
+            return result.ExitCode == 0
+                ? UnixFileSystemBridgeParsers.ParseGitInfo(result.StandardOutput)
+                : new WorkspaceGitInfoSnapshot();
+        }
 
-            var values = UnixFileSystemBridgeParsers.ParseKeyValueOutput(result.StandardOutput);
-            snapshot.IsGitRepository = true;
-            snapshot.Branch = UnixFileSystemBridgeParsers.GetValue(values, "branch");
-            snapshot.Sha = UnixFileSystemBridgeParsers.GetValue(values, "sha");
-            snapshot.OriginUrl = UnixFileSystemBridgeParsers.GetValue(values, "origin");
-            return snapshot;
+        public async Task<IReadOnlyList<WorkspaceGitInfoSnapshot>> ReadWorkspaceGitInfoBatchAsync(
+            UnixCommandInvoker execute, string[] workspacePaths)
+        {
+            if (workspacePaths == null || workspacePaths.Length == 0) return Array.Empty<WorkspaceGitInfoSnapshot>();
+            var result = await execute(UnixFileSystemBridgeScripts.WorkspaceGitInfoBatchScript,
+                _profile.ReadGitInfoOperation, _profile.GitInfoTimeoutMilliseconds, workspacePaths).ConfigureAwait(false);
+            if (result.ExitCode != 0) throw BuildCommandException(result);
+            return UnixFileSystemBridgeParsers.ParseWorkspaceGitInfoBatch(result.StandardOutput, workspacePaths.Length);
         }
 
         public InvalidOperationException BuildCommandException(UnixCommandResult result)

@@ -79,7 +79,7 @@ namespace MyCodex.Application.Tests
                 Event(form, client, "turn_completed", "parent");
                 Assert.That(FormTestDriver.Invoke(form, "IsSessionWorking", FormTestDriver.Field<object>(form, "_currentSession")), Is.False,
                     "Sending a message to a completed agent must not leave its parent working.");
-                Assert.That(((Dictionary<string, string>)FormTestDriver.Field<object>(form, "_subAgentStatuses"))["child"], Is.EqualTo("completed"));
+                Assert.That(FormTestDriver.Field<SubAgentRuntimeState>(form, "_subAgentState").GetStatus("child"), Is.EqualTo("completed"));
                 Assert.That(form.Text, Does.Not.Contain(UiLocalization.Text("MainForm.WindowStatus.Working", "Working")));
             });
         }
@@ -135,6 +135,60 @@ namespace MyCodex.Application.Tests
             });
         }
 
+        [Test]
+        public void SubagentPollingRunsWhileBusyAndOnceForAnIdleConversation()
+        {
+            WithForm((form, client) =>
+            {
+                FormTestDriver.Field<AppConfigSnapshot>(form, "_appConfigSnapshot").TurnCompletedNotificationMode = NotificationPromptMode.Off;
+                Tick(form);
+                Tick(form);
+                Assert.That(client.ListCalls, Is.EqualTo(1), "An idle conversation is listed once.");
+                Event(form, client, "turn_started", "parent");
+                var busyStart = client.ListCalls;
+                Tick(form);
+                Tick(form);
+                Assert.That(client.ListCalls, Is.EqualTo(busyStart + 2), "A running turn may spawn agents, so it is polled.");
+                Event(form, client, "turn_completed", "parent");
+                var idleStart = client.ListCalls;
+                Tick(form);
+                Tick(form);
+                Assert.That(client.ListCalls, Is.EqualTo(idleStart + 1), "The finished conversation is listed once more.");
+            });
+        }
+
+        [Test]
+        public void FinishedSpawnInTheCurrentConversationListsItsAgentsAtOnce()
+        {
+            WithForm((form, client) =>
+            {
+                Collaboration(form, client, "spawnAgent", "inProgress", "parent");
+                Assert.That(client.ListCalls, Is.Zero, "The agent's thread may not exist before the spawn finishes.");
+                Collaboration(form, client, "spawnAgent", "completed", "other-conversation");
+                Assert.That(client.ListCalls, Is.Zero);
+                Collaboration(form, client, "wait", "completed", "parent");
+                Assert.That(client.ListCalls, Is.Zero);
+                Collaboration(form, client, "spawnAgent", "completed", "parent");
+                Assert.That(client.ListCalls, Is.EqualTo(1));
+                Activity(form, client, "started");
+                Assert.That(client.ListCalls, Is.EqualTo(1), "A listed agent starting another turn needs no new listing.");
+                FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", client, new AppServerEventArgs("subagent_activity", "started", threadId: "parent",
+                    subAgentActivity: new AppServerSubAgentActivity { AgentThreadId = "unlisted", Kind = "started" }));
+                Assert.That(client.ListCalls, Is.EqualTo(2));
+            });
+        }
+
+        private static void Tick(MainForm form)
+        {
+            FormTestDriver.Invoke(form, "LocalSubAgentThreadSyncTimer_Tick", null, EventArgs.Empty);
+        }
+
+        private static void Collaboration(MainForm form, Client client, string tool, string status, string threadId)
+        {
+            FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", client, new AppServerEventArgs("collab_agent_tool_call", tool, threadId: threadId,
+                itemId: tool + status, collaboration: new AppServerCollaborationActivity { Tool = tool, Status = status, ReceiverThreadIds = new[] { "child" } }));
+        }
+
         private static void Event(MainForm form, Client client, string eventType, string threadId)
         {
             FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", client, new AppServerEventArgs(eventType, eventType, threadId: threadId, turnId: "turn"));
@@ -179,9 +233,15 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        private sealed class Client : AppServerClient, IAppServerClient
+        private sealed class Client : AppServerClient, IAppServerClient, IAppServerSubAgentClient
         {
             public string Status { get; set; }
+            public int ListCalls { get; private set; }
+            public new Task<List<AppServerThreadSummary>> ListSubAgentThreadsAsync(string parentThreadId, CancellationToken cancellationToken, bool includeArchived = false)
+            {
+                ListCalls++;
+                return Task.FromResult(new List<AppServerThreadSummary>());
+            }
             public TaskCompletionSource<AppServerThreadDetails> PendingRead { get; set; }
             public Client(CodexRuntimeManager runtime, IAppConfigStore config) : base(runtime, config) { }
             public new Task<AppServerThreadDetails> ReadThreadAsync(string threadId)

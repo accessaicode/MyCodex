@@ -39,6 +39,7 @@ namespace MyCodex.WinForms.Forms
                         "GitResetCommitForm.Summary.Template",
                         "Roll back the current branch to:\r\n{0}\r\nCommits after this point are removed from the current branch history. This operation uses git reset."),
                     _commitText),
+                UseMnemonic = false,
                 TabStop = false
             };
             UiTheme.ApplyLabel(summaryLabel, true);

@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Interfaces;
 using MyCodex.Application.Services;
-using MyCodex.Application.Tests.SourceGuards;
 using MyCodex.Shared.Constants;
 using NUnit.Framework;
 
@@ -62,7 +61,7 @@ namespace MyCodex.Application.Tests
                 },
                 CancellationToken.None);
 
-            Assert.That(client.Calls, Is.EqualTo(new[] { "list", "installed", "add", "list", "installed" }));
+            Assert.That(client.Calls, Is.EqualTo(new[] { "list", "installed", "add", "installed" }));
             Assert.That(client.AddedSource, Is.EqualTo("https://market.jtl.world/git/mycodex-official.git"));
             Assert.That(result, Is.Not.Null);
             Assert.That(result.RediscoveredInstalledCount, Is.EqualTo(1));
@@ -109,14 +108,11 @@ namespace MyCodex.Application.Tests
                 })
             };
 
-            var result = await MyCodexOfficialMarketplaceBootstrap.EnsureRegisteredAsync(
-                client,
-                CreateCapabilities(CodexRuntimeSources.System, true),
-                CancellationToken.None);
+            var result = await MyCodexOfficialMarketplaceBootstrap.RegisterPinnedMarketplaceAsync(client, CancellationToken.None);
 
             Assert.That(
                 client.Calls,
-                Is.EqualTo(new[] { "list", "installed", "add", "remove:mycodex-official", "installed", "add", "list", "installed" }));
+                Is.EqualTo(new[] { "installed", "add", "remove:mycodex-official", "installed", "add", "list", "installed" }));
             Assert.That(result, Is.Not.Null);
             Assert.That(result.RediscoveredInstalledCount, Is.EqualTo(1));
             Assert.That(result.InstalledPlugins, Has.Count.EqualTo(1));
@@ -271,27 +267,17 @@ namespace MyCodex.Application.Tests
             Assert.That(client.AddedSource, Is.EqualTo("https://market.jtl.world/git/mycodex-official.git"));
         }
 
-        [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void MainForm_RunsBuiltInMarketplaceBootstrapAtStartupAndTargetReloadButNotReconnect()
+        public void BackgroundRegistrationNeverDeletesAConflictingMarketplace()
         {
-            var runtimeConnection = RepositorySource.ReadSourceFile("MainForm.RuntimeConnection.cs");
-            var runtimeSettings = RepositorySource.ReadSourceFile("MainForm.RuntimeSettings.cs");
-            var bootstrap = RepositorySource.ReadSourceFile("MainForm.PluginMarketplaceBootstrap.cs");
-            var initialize = RepositorySource.ExtractMethod(runtimeConnection, "private async Task InitializeAppAsync()");
-            var reconnect = RepositorySource.ExtractMethod(runtimeConnection, "private async Task<bool> TryRecoverAppServerConnectionAsync(");
-            var ensureAction = RepositorySource.ExtractMethod(runtimeConnection, "private async Task<bool> EnsureAppServerAvailableForActionAsync(");
-            var restart = RepositorySource.ExtractMethod(runtimeSettings, "private async Task RestartAppServerForRuntimeSettingsAsync(");
-
-            Assert.That(initialize, Does.Contain("await EnsureMyCodexOfficialMarketplaceRegisteredAsync();"));
-            Assert.That(restart, Does.Contain("await EnsureMyCodexOfficialMarketplaceRegisteredAsync();"));
-            Assert.That(reconnect, Does.Not.Contain("EnsureMyCodexOfficialMarketplaceRegisteredAsync"));
-            Assert.That(ensureAction, Does.Not.Contain("EnsureMyCodexOfficialMarketplaceRegisteredAsync"));
-            Assert.That(bootstrap, Does.Contain("MyCodexOfficialMarketplaceBootstrap.EnsureRegisteredAsync("));
-            Assert.That(bootstrap, Does.Contain("TimeSpan.FromSeconds(30)"));
-            Assert.That(bootstrap, Does.Contain("catch (Exception)"));
-            Assert.That(bootstrap, Does.Not.Contain("MessageBox.Show"));
-            Assert.That(bootstrap, Does.Not.Contain("ex.Message"));
+            var client = new RecordingPluginClient
+            {
+                AddFailuresRemaining = 1,
+                AddFailureMessage = "marketplace 'mycodex-official' is already added from a different source; remove it before adding this source"
+            };
+            Assert.ThrowsAsync<InvalidOperationException>(() => MyCodexOfficialMarketplaceBootstrap.EnsureRegisteredAsync(
+                client, CreateCapabilities(CodexRuntimeSources.System, true), CancellationToken.None));
+            Assert.That(client.Calls, Is.EqualTo(new[] { "list", "installed", "add" }));
         }
 
         private static AppServerProtocolCapabilities CreateCapabilities(string runtimeSource, bool supportsRegistration)

@@ -86,7 +86,9 @@ namespace MyCodex.Application.Tests
                     () => downloader.DownloadVerifiedAsync(
                             new Uri(sourcePath, UriKind.Absolute),
                             asset,
+                            "99.0.0",
                             destinationDirectory,
+                            null,
                             CancellationToken.None)
                         .GetAwaiter()
                         .GetResult(),
@@ -100,6 +102,39 @@ namespace MyCodex.Application.Tests
                     Directory.Delete(rootPath, true);
                 }
             }
+        }
+
+        [TestCase("1.0.0", "old")]
+        [TestCase("invalid", "old")]
+        [TestCase("99.0.0", "missing")]
+        [TestCase("99.0.0", "unsigned")]
+        [TestCase("99.0.0", "changed")]
+        public void LaunchRejectsUntrustedOrChangedDownload(string version, string reason)
+        {
+            var directory = Directory.CreateDirectory(Path.Combine(TestContext.CurrentContext.WorkDirectory,
+                "update-verify-" + Guid.NewGuid().ToString("N")));
+            try
+            {
+                var path = Path.Combine(directory.FullName, "fixture.exe");
+                File.WriteAllText(path, "unsigned");
+                var asset = new UpdateAssetReference
+                {
+                    Size = reason == "missing" ? (long?)null : new FileInfo(path).Length,
+                    Sha256 = UpdatePackageDownloader.ComputeSha256Hex(path)
+                };
+                var download = new AppUpdateDownloadResult(path, version, asset);
+                if (reason == "changed")
+                {
+                    File.WriteAllText(path, "replaced");
+                    asset.Sha256 = UpdatePackageDownloader.ComputeSha256Hex(path);
+                }
+                var failure = Assert.Throws<InvalidOperationException>(() => AppUpdateService.StartInstaller(download, directory.FullName));
+                var key = reason == "old" ? "NotNewer" : reason == "missing" ? "SizeMissing" :
+                    reason == "changed" ? "Sha256Mismatch" : "Signature";
+                Assert.That(failure.Message, Is.EqualTo(MyCodex.Shared.Localization.SharedLocalization.Text(
+                    "UpdatePackage.Error." + key, "missing error")));
+            }
+            finally { directory.Delete(true); }
         }
 
         private static string ResolveSafeDestinationPath(string destinationDirectory, string fileName)

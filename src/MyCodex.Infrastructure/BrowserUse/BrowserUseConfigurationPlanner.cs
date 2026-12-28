@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
+using MyCodex.Infrastructure.Codex;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Infrastructure.BrowserUse
 {
@@ -18,7 +20,6 @@ namespace MyCodex.Infrastructure.BrowserUse
         public string BrowserServicePath { get; set; }
         public string BrowserClientPath { get; set; }
         public string SelectedCodexPath { get; set; }
-        public string SkyPipePath { get; set; }
     }
 
     internal sealed class BrowserUseAccessBinding
@@ -37,6 +38,17 @@ namespace MyCodex.Infrastructure.BrowserUse
 
     internal static class BrowserUseConfigurationPlanner
     {
+        internal static IDictionary<string, object> ApplyToolInstructions(IDictionary<string, object> config,
+            IDictionary<string, object> overrides)
+        {
+            var result = Clone(overrides);
+            var current = result.TryGetValue("developer_instructions", out var explicitValue)
+                ? explicitValue : JsonValueReader.GetValue(config, "developer_instructions");
+            if (current != null && !(current is string)) return overrides;
+            result["developer_instructions"] = MyCodex.Application.Capabilities.BrowserUseToolInstructionComposer.Compose(current as string);
+            return result;
+        }
+
         internal static IDictionary<string, object> SuppressBrowser(IDictionary<string, object> config,
             IDictionary<string, object> overrides, string codexPath)
         {
@@ -61,8 +73,8 @@ namespace MyCodex.Infrastructure.BrowserUse
                 var effective = Clone(config);
                 Merge(effective, overrides);
                 if (Disabled(config) || Disabled(effective)) return false;
-                return Equals(Value(Child(Child(effective, "mcp_servers"), "cua_repl"), "enabled"), true) ||
-                    BrowserPlugins.Any(id => Equals(Value(Child(Child(effective, "plugins"), id), "enabled"), true));
+                return Equals(JsonValueReader.GetValue(Child(Child(effective, "mcp_servers"), "cua_repl"), "enabled"), true) ||
+                    BrowserPlugins.Any(id => Equals(JsonValueReader.GetValue(Child(Child(effective, "plugins"), id), "enabled"), true));
             }
             catch (ArgumentException) { return false; }
         }
@@ -141,34 +153,83 @@ namespace MyCodex.Infrastructure.BrowserUse
             }
         }
 
+        // Unknown managed policy cannot safely be dropped when the helper uses another HOME.
+        private static readonly HashSet<string> KnownRequirements = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "modelProvider", "modelProviders", "allowedLoginMethods", "cliAuthCredentialsStore",
+            "chatgptBaseUrl", "additionalDeveloperInstructions", "allowedApprovalPolicies",
+            "allowedApprovalsReviewers", "allowedSandboxModes", "allowedWindowsSandboxImplementations",
+            "allowedPermissionProfiles", "defaultPermissions", "allowedWebSearchModes",
+            "allowManagedHooksOnly", "allowBrowserAndComputerUse", "allowAppshots", "allowRemoteControl",
+            "computerUse", "browserUse", "inAppBrowser", "featureRequirements", "hooks",
+            "enforceResidency", "network", "application", "autoReview", "models"
+        };
+
+        internal static bool HasUnknownManagedRequirements(IDictionary<string, object> requirements)
+        {
+            return requirements != null && requirements.Any(pair => pair.Value != null && !KnownRequirements.Contains(pair.Key));
+        }
+
+        public static bool HasUnsafeDisabledLayers(IDictionary<string, object> response, IDictionary<string, object> threadOverrides)
+        {
+            // config/read is evaluated before thread-level project trust overrides. It cannot
+            // prove the eventual policy if that override enables a currently disabled layer.
+            var projects = JsonValueReader.GetValue(threadOverrides, "projects") as IDictionary<string, object>;
+            if (projects == null || !projects.Values.Any(project =>
+                Equals(JsonValueReader.GetValue(project as IDictionary<string, object>, "trust_level"), "trusted"))) return false;
+            var layers = JsonValueReader.GetValue(response, "layers") as IEnumerable;
+            if (layers == null || layers is string) return true;
+            foreach (var item in layers)
+            {
+                var layer = item as IDictionary<string, object>;
+                if (layer == null) return true;
+                var disabled = JsonValueReader.GetValue(layer, "disabledReason");
+                if (disabled == null || Equals(disabled, string.Empty)) continue;
+                var config = JsonValueReader.GetValue(layer, "config") as IDictionary<string, object>;
+                if (config == null) return true;
+                // The retired desktop settings cannot change browser authorization.
+                if (HasMeaningfulValue(JsonValueReader.GetValue(config, "mcp_servers")) ||
+                    HasMeaningfulValue(JsonValueReader.GetValue(config, "plugins"), RetiredDesktopIntegration.PluginId, RetiredDesktopIntegration.LegacyPluginId) ||
+                    HasMeaningfulValue(JsonValueReader.GetValue(config, "features"), "computer_use")) return true;
+            }
+            return false;
+        }
+
+        private static bool HasMeaningfulValue(object value, params string[] ignoredKeys)
+        {
+            var map = value as IDictionary<string, object>;
+            return map != null ? map.Any(pair => !ignoredKeys.Contains(pair.Key, StringComparer.Ordinal) &&
+                HasMeaningfulValue(pair.Value)) : value != null;
+        }
+
         private static string CheckRequirements(IDictionary<string, object> requirements)
         {
             try
             {
-                if (MyCodex.Infrastructure.ComputerUse.ComputerUseConfigurationPlanner.HasUnknownManagedRequirements(requirements))
+                if (HasUnknownManagedRequirements(requirements))
                     return "PolicyUnsupported";
                 if (IsFalse(requirements, "allowBrowserAndComputerUse") ||
                     IsFalse(Child(requirements, "featureRequirements"), "browser_use") ||
                     IsFalse(Child(requirements, "featureRequirements"), "browser_use_external")) return "PolicyDenied";
-                var global = Value(requirements, "allowBrowserAndComputerUse");
+                var global = JsonValueReader.GetValue(requirements, "allowBrowserAndComputerUse");
                 if (global != null && !(global is bool)) return "PolicyUnsupported";
                 var features = Child(requirements, "featureRequirements");
                 foreach (var key in new[] { "browser_use", "browser_use_external" })
-                    if (Value(features, key) != null && !(Value(features, key) is bool)) return "PolicyUnsupported";
+                    if (JsonValueReader.GetValue(features, key) != null && !(JsonValueReader.GetValue(features, key) is bool)) return "PolicyUnsupported";
                 var policy = Child(requirements, "browserUse");
                 if (!Known(policy, "allowGlobalPersistentApproval", "allowHistoryAccess", "allowWebmcp", "disableAutoReview",
                     "defaultOriginPolicy", "origins", "extension")) return "PolicyUnsupported";
                 foreach (var key in new[] { "allowGlobalPersistentApproval", "allowHistoryAccess", "allowWebmcp", "disableAutoReview" })
-                    if (Value(policy, key) != null && !(Value(policy, key) is bool)) return "PolicyUnsupported";
+                    if (JsonValueReader.GetValue(policy, key) != null && !(JsonValueReader.GetValue(policy, key) is bool)) return "PolicyUnsupported";
                 if (!ValidOriginPolicy(Child(policy, "defaultOriginPolicy"))) return "PolicyUnsupported";
                 foreach (var origin in Child(policy, "origins").Values)
                     if (!(origin is IDictionary<string, object> map) || !ValidOriginPolicy(map)) return "PolicyUnsupported";
                 var extension = Child(policy, "extension");
                 if (!Known(extension, "requestHeaders")) return "PolicyUnsupported";
-                var headers = Value(extension, "requestHeaders");
+                var headers = JsonValueReader.GetValue(extension, "requestHeaders");
                 if (headers != null && (!(headers is IList list) || list.Cast<object>().Any(item =>
                     !(item is IDictionary<string, object> header) || !Known(header, "name", "value") ||
-                    !(Value(header, "name") is string) || !(Value(header, "value") is string)))) return "PolicyUnsupported";
+                    !(JsonValueReader.GetValue(header, "name") is string) || !(JsonValueReader.GetValue(header, "value") is string)))) return "PolicyUnsupported";
                 return null;
             }
             catch (ArgumentException) { return "PolicyUnsupported"; }
@@ -179,12 +240,12 @@ namespace MyCodex.Infrastructure.BrowserUse
             if (!Known(policy, "access", "accessApprovalLifetime", "autoReview", "downloads", "fullCdpAccess", "persistentApproval", "uploads")) return false;
             foreach (var key in new[] { "access", "autoReview", "downloads", "fullCdpAccess", "uploads" })
             {
-                var value = Value(policy, key);
+                var value = JsonValueReader.GetValue(policy, key);
                 if (value != null && !Equals(value, "allow") && !Equals(value, "deny")) return false;
             }
-            var lifetime = Value(policy, "accessApprovalLifetime");
+            var lifetime = JsonValueReader.GetValue(policy, "accessApprovalLifetime");
             return (lifetime == null || Equals(lifetime, "turn") || Equals(lifetime, "thread")) &&
-                (Value(policy, "persistentApproval") == null || Value(policy, "persistentApproval") is bool);
+                (JsonValueReader.GetValue(policy, "persistentApproval") == null || JsonValueReader.GetValue(policy, "persistentApproval") is bool);
         }
 
         private static bool Known(IDictionary<string, object> map, params string[] keys)
@@ -210,8 +271,8 @@ namespace MyCodex.Infrastructure.BrowserUse
 
         private static bool ServerConflict(IDictionary<string, object> server, BrowserUseComponents components)
         {
-            if (Value(server, "url") != null) return true;
-            var command = Value(server, "command");
+            if (JsonValueReader.GetValue(server, "url") != null) return true;
+            var command = JsonValueReader.GetValue(server, "command");
             if (command == null) return false;
             if (!(command is string executable) || !Absolute(executable)) return true;
             var normalized = Path.GetFullPath(executable);
@@ -256,22 +317,17 @@ namespace MyCodex.Infrastructure.BrowserUse
 
         private static string[] InheritedEnvironment(IDictionary<string, object> server)
         {
-            var names = Value(server, "env_vars");
+            var names = JsonValueReader.GetValue(server, "env_vars");
             if (names == null) return new[] { "CODEX_WINDOWS_REGISTERED_CORE" };
             if (!(names is IList list) || list.Cast<object>().Any(item => !(item is string))) throw new ArgumentException("Expected environment names.");
             return list.Cast<string>().Where(name => !IsOwnedEnvironment(name)).Concat(new[] { "CODEX_WINDOWS_REGISTERED_CORE" })
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         }
 
-        private static object Value(IDictionary<string, object> map, string key)
-        {
-            return map != null && map.TryGetValue(key, out var value) ? value : null;
-        }
-
-        private static bool IsFalse(IDictionary<string, object> map, string key) { return Equals(Value(map, key), false); }
+        private static bool IsFalse(IDictionary<string, object> map, string key) { return Equals(JsonValueReader.GetValue(map, key), false); }
         private static IDictionary<string, object> Child(IDictionary<string, object> map, string key)
         {
-            var value = Value(map, key);
+            var value = JsonValueReader.GetValue(map, key);
             return value == null ? new Dictionary<string, object>() : value as IDictionary<string, object> ?? throw new ArgumentException("Expected a configuration table.");
         }
 
@@ -291,7 +347,7 @@ namespace MyCodex.Infrastructure.BrowserUse
             if (source == null) return;
             foreach (var item in source)
             {
-                if (item.Value is IDictionary<string, object> map && Value(target, item.Key) is IDictionary<string, object> existing) Merge(existing, map);
+                if (item.Value is IDictionary<string, object> map && JsonValueReader.GetValue(target, item.Key) is IDictionary<string, object> existing) Merge(existing, map);
                 else target[item.Key] = Copy(item.Value);
             }
         }

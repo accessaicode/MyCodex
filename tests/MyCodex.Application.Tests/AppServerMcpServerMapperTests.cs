@@ -10,6 +10,68 @@ namespace MyCodex.Application.Tests
     public sealed class AppServerMcpServerMapperTests
     {
         [Test]
+        public void BuildMcpServerStatuses_AttributesLeafOriginsAndPluginIdsToServers()
+        {
+            Func<string, IDictionary<string, object>> origin = type => new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                { "version", "v1" },
+                { "name", new Dictionary<string, object>(StringComparer.Ordinal) { { "type", type }, { "dotCodexFolder", @"E:\repo\.codex" } } }
+            };
+            Func<IDictionary<string, object>> stdio = () => new Dictionary<string, object>(StringComparer.Ordinal) { { "command", "x" } };
+            var statusResult = new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                {
+                    "data",
+                    new object[]
+                    {
+                        new Dictionary<string, object>(StringComparer.Ordinal) { { "name", "bridge" }, { "pluginId", "bridge@market" } },
+                        new Dictionary<string, object>(StringComparer.Ordinal) { { "name", "a" } }
+                    }
+                }
+            };
+            var configResult = new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                {
+                    "config",
+                    new Dictionary<string, object>(StringComparer.Ordinal)
+                    {
+                        {
+                            "mcp_servers",
+                            new Dictionary<string, object>(StringComparer.Ordinal)
+                            {
+                                { "a", stdio() }, { "a.b", stdio() }, { "shared", stdio() }
+                            }
+                        }
+                    }
+                },
+                {
+                    "origins",
+                    new Dictionary<string, object>(StringComparer.Ordinal)
+                    {
+                        { "mcp_servers.a.command", origin("user") },
+                        { "mcp_servers.a.b.command", origin("project") },
+                        { "mcp_servers.shared.command", origin("user") },
+                        { "mcp_servers.shared.enabled", origin("project") },
+                        { "model", origin("system") }
+                    }
+                }
+            };
+
+            var result = AppServerMcpServerMapper.BuildMcpServerStatuses(statusResult, configResult);
+
+            Func<string, MyCodex.Application.DTOs.AppServerMcpServerStatus> server = name => result.Find(item => item.ServerName == name);
+            Assert.Multiple(() =>
+            {
+                Assert.That(server("a").ConfigSourceType, Is.EqualTo("user"), "a.b's origin must not be filed under a.");
+                Assert.That(server("a.b").ConfigSourceType, Is.EqualTo("project"));
+                Assert.That(server("shared").ConfigSourceType, Is.EqualTo("project"), "A non-user layer decides the definition.");
+                Assert.That(server("shared").ConfigSourceText, Does.Contain(@"E:\repo\.codex"));
+                Assert.That(server("bridge").ConfigSourceType, Is.Null);
+                Assert.That(server("bridge").PluginId, Is.EqualTo("bridge@market"));
+            });
+        }
+
+        [Test]
         public void BuildMcpServerStatuses_MergesStatusAndConfigPayloadsByServerName()
         {
             WithCulture("en-US", () =>

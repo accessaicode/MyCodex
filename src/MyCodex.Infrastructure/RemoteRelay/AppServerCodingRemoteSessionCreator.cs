@@ -55,7 +55,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
             }
 
             var snapshot = _appStateStore.Load() ?? new AppStateSnapshot();
-            EnsureLists(snapshot);
+            CodingRemoteStateLists.Ensure(snapshot);
 
             var workspace = FindWorkspace(snapshot, request.WorkspaceId);
             if (workspace == null)
@@ -67,8 +67,8 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 .Where(session => IsSessionForWorkspace(session, workspace.Id))
                 .ToList();
             var sessionIndex = workspaceSessions.Count + 1;
-            var title = BuildRequestedSessionTitle(request.Title, workspace, sessionIndex, workspaceSessions);
-            var session = _sessionService.CreateSession(workspace, sessionIndex, title);
+            var title = BuildRequestedSessionTitle(request.Title, workspace, workspaceSessions);
+            var session = _sessionService.CreateSession(workspace, title);
             session.RuntimeProfileId = ResolveRuntimeProfileId(workspaceSessions, snapshot.RuntimeProfiles);
 
             snapshot.Sessions.Insert(0, session);
@@ -78,14 +78,14 @@ namespace MyCodex.Infrastructure.RemoteRelay
             return Task.FromResult(MapSession(session));
         }
 
-        private string BuildRequestedSessionTitle(string requestedTitle, WorkspaceInfo workspace, int sessionIndex, IReadOnlyList<ChatSession> workspaceSessions)
+        private string BuildRequestedSessionTitle(string requestedTitle, WorkspaceInfo workspace, IReadOnlyList<ChatSession> workspaceSessions)
         {
             if (!string.IsNullOrWhiteSpace(requestedTitle))
             {
                 return requestedTitle.Trim();
             }
 
-            return BuildUniqueSessionTitle(_sessionService.BuildDefaultSessionTitle(workspace, sessionIndex), workspaceSessions);
+            return BuildUniqueSessionTitle(_sessionService.BuildDefaultSessionTitle(workspace), workspaceSessions);
         }
 
         private void SelectSession(AppStateSnapshot snapshot, string workspaceId, string sessionId, string runtimeProfileId)
@@ -190,24 +190,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
             }
 
             return null;
-        }
-
-        private static void EnsureLists(AppStateSnapshot snapshot)
-        {
-            if (snapshot.RecentWorkspaces == null)
-            {
-                snapshot.RecentWorkspaces = new List<WorkspaceInfo>();
-            }
-
-            if (snapshot.Sessions == null)
-            {
-                snapshot.Sessions = new List<ChatSession>();
-            }
-
-            if (snapshot.RuntimeProfiles == null)
-            {
-                snapshot.RuntimeProfiles = new List<RuntimeProfileStateSnapshot>();
-            }
         }
 
         private WorkspaceInfo FindWorkspace(AppStateSnapshot snapshot, string workspaceId)

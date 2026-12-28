@@ -24,7 +24,7 @@ namespace MyCodex.WinForms.Controls
             _texts = texts ?? throw new ArgumentNullException(nameof(texts));
             Height = 185;
             TabStop = true;
-            _list.AccessibleName = AuthenticationCenterUiText.Name(texts.List);
+            _list.AccessibleName = UiLocalization.WithoutMnemonic(texts.List);
             _list.Columns.Add(UiLocalization.Text("AuthenticationAdvanced.Key", "Key"), 160);
             _list.Columns.Add(UiLocalization.Text("AuthenticationAdvanced.Value", "Value"), texts.Typed ? 180 : 240);
             if (texts.Typed) _list.Columns.Add(UiLocalization.Text("AuthenticationAdvanced.Type", "Type"), 90);

@@ -42,7 +42,7 @@ namespace MyCodex.WinForms.Forms
         {
             try
             {
-                var repairService = await ResolveThreadHistoryRepairServiceAsync(session).ConfigureAwait(true);
+                var repairService = await ResolveThreadHistoryRepairServiceAsync().ConfigureAwait(true);
                 return await Task.Run(async () =>
                     await repairService.TryRepairInvalidEncryptedContentAsync(session).ConfigureAwait(false)).ConfigureAwait(true);
             }
@@ -53,7 +53,7 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
-        private async Task<IThreadHistoryRepairService> ResolveThreadHistoryRepairServiceAsync(ChatSession session)
+        private async Task<IThreadHistoryRepairService> ResolveThreadHistoryRepairServiceAsync()
         {
             var localThreadCatalogClient = _appServerClient as IAppServerLocalThreadCatalogClient;
             if (localThreadCatalogClient == null)
@@ -90,6 +90,8 @@ namespace MyCodex.WinForms.Forms
 
         private async Task CompleteInvalidEncryptedContentRepairAndRetryAsync(AppServerEventArgs e, ChatSession session)
         {
+            // The repaired message is sent again by itself, so it counts as a send until then.
+            using var sending = _backendUpdate.BeginSend();
             try
             {
                 var repairResult = await InvalidEncryptedContentRepairWorkflow.RepairWithAppServerRestartFallbackAsync(
@@ -207,8 +209,7 @@ namespace MyCodex.WinForms.Forms
                     retryContext.ApprovalMode,
                     retryContext.ModelId,
                     retryContext.ReasoningEffort,
-                    retryContext.CollaborationMode,
-                    retryContext.ToolContext).ConfigureAwait(true);
+                    retryContext.CollaborationMode).ConfigureAwait(true);
                 if (!sendResult.RepairedInvalidEncryptedContent)
                 {
                     sendResult.InvalidEncryptedContentRepairResult = repairResult;
@@ -243,7 +244,6 @@ namespace MyCodex.WinForms.Forms
             string modelId,
             string reasoningEffort,
             AppServerCollaborationMode collaborationMode,
-            AppServerThreadToolContext toolContext,
             string dispatchText,
             string previewText)
         {
@@ -264,7 +264,6 @@ namespace MyCodex.WinForms.Forms
                 ModelId = modelId,
                 ReasoningEffort = reasoningEffort,
                 CollaborationMode = collaborationMode,
-                ToolContext = toolContext,
                 DispatchText = dispatchText,
                 PreviewText = previewText
             };
@@ -340,8 +339,6 @@ namespace MyCodex.WinForms.Forms
             public string ReasoningEffort { get; set; }
 
             public AppServerCollaborationMode CollaborationMode { get; set; }
-
-            public AppServerThreadToolContext ToolContext { get; set; }
 
             public string DispatchText { get; set; }
 

@@ -50,7 +50,7 @@ namespace MyCodex.Infrastructure.AppServer
                 request.RecurseSubmodules ? "true" : "false").GetAwaiter().GetResult();
             cancellationToken.ThrowIfCancellationRequested();
 
-            return UnixGitCloneWorkflow.BuildResult(request, parentDirectory, folderName, result, progress);
+            return UnixGitCloneWorkflow.BuildResult(parentDirectory, folderName, result, progress);
         }
     }
 }

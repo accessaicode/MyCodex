@@ -18,6 +18,17 @@ namespace MyCodex.Infrastructure.Instances
             get { using (var identity = WindowsIdentity.GetCurrent()) return identity.User.Value; }
         }
 
+        /// <summary>Whether this process was started "as administrator". False where Windows runs everything that way.</summary>
+        internal static bool IsElevated
+        {
+            get
+            {
+                const int tokenElevationType = 18, full = 2;
+                using (var identity = WindowsIdentity.GetCurrent())
+                    return GetTokenInformation(identity.Token, tokenElevationType, out var type, sizeof(int), out _) && type == full;
+            }
+        }
+
         internal static string Route(string channelId, string targetId)
         {
             if (string.IsNullOrWhiteSpace(channelId) || channelId.Length > 64 ||
@@ -152,6 +163,9 @@ namespace MyCodex.Infrastructure.Instances
 
         [DllImport("advapi32.dll", SetLastError = true)]
         private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool GetTokenInformation(IntPtr token, int informationClass, out int information, int length, out int returned);
 
         [DllImport("kernel32.dll")]
         private static extern bool CloseHandle(IntPtr handle);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.WebSockets;
@@ -15,14 +16,17 @@ namespace MyCodex.Infrastructure.RemoteRelay
     internal sealed class SecureRelayChannel : IDisposable
     {
         internal const int MaxBusinessPlaintextBytes = RemoteRelayPayloadJsonSerializer.MaxBusinessJsonCharacters;
-        internal const int MaxWireFrameBytes = 15444672;
+        internal const int MaxWireFrameBytes = (MaxBusinessPlaintextBytes + 16) * 4 / 3 + 1 + 64 * 1024;
         private const ulong MaxSequence = uint.MaxValue;
         private readonly SemaphoreSlim _sendGate = new SemaphoreSlim(1, 1);
         private readonly ClientWebSocket _socket;
+        private readonly string _localIdentityId;
+        private readonly SemaphoreSlim _socketSendGate;
         private readonly IRemoteIdentityStore _identityStore;
         private readonly IRemoteBindingStore _bindingStore;
         private readonly RemoteCommandDispatcher _dispatcher;
         private readonly RemoteDeviceBinding _binding;
+        private readonly RemoteOperationJournal _operations;
         private readonly string _tenantId;
         private readonly string _hostId;
         private readonly string _deviceId;
@@ -32,6 +36,8 @@ namespace MyCodex.Infrastructure.RemoteRelay
         private DateTime? _handshakeDeadlineUtc;
         private System.Security.Cryptography.CngKey _ephemeralKey;
         private SessionHello _clientHello;
+        private readonly ConcurrentDictionary<string, CancellationTokenSource> _backgroundCommands =
+            new ConcurrentDictionary<string, CancellationTokenSource>(StringComparer.Ordinal);
         private SessionHello _serverHello;
         private byte[] _completeTranscript;
         private byte[] _confirmationKey;
@@ -42,34 +48,44 @@ namespace MyCodex.Infrastructure.RemoteRelay
         private ulong _nextSendSequence;
         private ulong _highestReceiveSequence;
 
+        private readonly Func<bool> _controlAllowed;
         public SecureRelayChannel(
             ClientWebSocket socket,
             IRemoteIdentityStore identityStore,
             IRemoteBindingStore bindingStore,
             RemoteCommandDispatcher dispatcher,
-            RemoteDeviceBinding binding)
+            RemoteDeviceBinding binding, string localIdentityId = null, SemaphoreSlim socketSendGate = null, RemoteOperationJournal operations = null, Func<bool> controlAllowed = null)
         {
             _socket = socket ?? throw new ArgumentNullException(nameof(socket));
             _identityStore = identityStore ?? throw new ArgumentNullException(nameof(identityStore));
             _bindingStore = bindingStore ?? throw new ArgumentNullException(nameof(bindingStore));
             _dispatcher = dispatcher;
+            _controlAllowed = controlAllowed;
             _binding = binding ?? throw new ArgumentNullException(nameof(binding));
             _tenantId = binding.TenantId;
             _hostId = binding.HostId;
+            _localIdentityId = localIdentityId ?? binding.HostId;
+            _socketSendGate = socketSendGate;
+            _operations = operations;
             _deviceId = binding.DeviceId;
             _state = ChannelState.AwaitingClientHello;
             _handshakeDeadlineUtc = null;
         }
 
+        internal int BindingVersion => _binding.BindingVersion;
         public bool IsEstablished { get { return _state == ChannelState.Established; } }
 
         public DateTime? HandshakeDeadlineUtc { get { return _handshakeDeadlineUtc; } }
 
-        public async Task HandleAsync(string text, CancellationToken cancellationToken)
+        public Task HandleAsync(string text, CancellationToken cancellationToken)
+        {
+            return HandleFrameAsync(_codec.Deserialize(text), cancellationToken);
+        }
+
+        internal async Task HandleFrameAsync(object frame, CancellationToken cancellationToken)
         {
             try
             {
-                var frame = _codec.Deserialize(text);
                 var hello = frame as SessionHello;
                 if (hello != null)
                 {
@@ -125,7 +141,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
         {
             if (_state != ChannelState.AwaitingClientHello ||
                 !string.Equals(hello.FrameType, SecureRelayFrameTypes.ClientHello, StringComparison.Ordinal) ||
-                !string.Equals(hello.Direction, RelayEnvelopeDirections.MobileToWindows, StringComparison.Ordinal))
+                !string.Equals(hello.Direction, RelayEnvelopeDirections.ControllerToHost, StringComparison.Ordinal))
             {
                 throw new FormatException("The Relay session state is invalid.");
             }
@@ -156,7 +172,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
                     Array.Clear(transcript, 0, transcript.Length);
                 }
 
-                _identityStore.LoadOrCreateHostIdentity(_hostId);
+                _identityStore.LoadOrCreateHostIdentity(_localIdentityId);
                 _ephemeralKey = _crypto.CreateEphemeralAgreementKey();
                 var localEphemeral = CngSecureRemoteCrypto.ExportSec1PublicKey(_ephemeralKey);
                 var serverNonce = RandomBytes(32);
@@ -165,13 +181,13 @@ namespace MyCodex.Infrastructure.RemoteRelay
                     _clientHello = hello;
                     _serverHello = new SessionHello
                     {
-                        ProtocolVersion = 1,
+                        ProtocolVersion = SecureRelayFrameTypes.Version,
                         FrameType = SecureRelayFrameTypes.ServerHello,
                         SessionId = hello.SessionId,
                         TenantId = _tenantId,
                         HostId = _hostId,
                         DeviceId = _deviceId,
-                        Direction = RelayEnvelopeDirections.WindowsToMobile,
+                        Direction = RelayEnvelopeDirections.HostToController,
                         BindingVersion = _binding.BindingVersion,
                         KeyVersion = 1,
                         EphemeralPublicKey = SecureRemoteBase64Url.Encode(localEphemeral),
@@ -223,26 +239,26 @@ namespace MyCodex.Infrastructure.RemoteRelay
         {
             if (_state != ChannelState.AwaitingClientConfirmation ||
                 !HasExpectedRoute(confirmation.SessionId, confirmation.TenantId, confirmation.HostId, confirmation.DeviceId) ||
-                confirmation.ProtocolVersion != 1 ||
+                confirmation.ProtocolVersion != SecureRelayFrameTypes.Version ||
                 !string.Equals(confirmation.FrameType, SecureRelayFrameTypes.Confirmation, StringComparison.Ordinal) ||
-                !string.Equals(confirmation.Direction, RelayEnvelopeDirections.MobileToWindows, StringComparison.Ordinal) ||
-                !string.Equals(confirmation.SenderRole, SecureRelayRoles.Android, StringComparison.Ordinal))
+                !string.Equals(confirmation.Direction, RelayEnvelopeDirections.ControllerToHost, StringComparison.Ordinal) ||
+                !string.Equals(confirmation.SenderRole, SecureRelayRoles.Controller, StringComparison.Ordinal))
             {
                 throw new FormatException("The session confirmation is invalid.");
             }
 
-            ValidateConfirmation(confirmation, SecureRelayRoles.Android);
+            ValidateConfirmation(confirmation, SecureRelayRoles.Controller);
             var response = new SessionConfirmationFrame
             {
-                ProtocolVersion = 1,
+                ProtocolVersion = SecureRelayFrameTypes.Version,
                 FrameType = SecureRelayFrameTypes.Confirmation,
                 SessionId = _clientHello.SessionId,
                 TenantId = _tenantId,
                 HostId = _hostId,
                 DeviceId = _deviceId,
-                Direction = RelayEnvelopeDirections.WindowsToMobile,
-                SenderRole = SecureRelayRoles.Windows,
-                Confirmation = CreateConfirmation(SecureRelayRoles.Windows)
+                Direction = RelayEnvelopeDirections.HostToController,
+                SenderRole = SecureRelayRoles.Host,
+                Confirmation = CreateConfirmation(SecureRelayRoles.Host)
             };
             await SendFrameAsync(response, cancellationToken).ConfigureAwait(false);
             _state = ChannelState.Established;
@@ -252,10 +268,10 @@ namespace MyCodex.Infrastructure.RemoteRelay
         private async Task HandleEnvelopeAsync(SecureRelayEnvelope envelope, CancellationToken cancellationToken)
         {
             if (_state != ChannelState.Established ||
-                envelope.ProtocolVersion != 1 ||
+                envelope.ProtocolVersion != SecureRelayFrameTypes.Version ||
                 !string.Equals(envelope.FrameType, SecureRelayFrameTypes.Envelope, StringComparison.Ordinal) ||
                 !HasExpectedRoute(envelope.SessionId, envelope.TenantId, envelope.HostId, envelope.DeviceId) ||
-                !string.Equals(envelope.Direction, RelayEnvelopeDirections.MobileToWindows, StringComparison.Ordinal) ||
+                !string.Equals(envelope.Direction, RelayEnvelopeDirections.ControllerToHost, StringComparison.Ordinal) ||
                 !string.Equals(envelope.Kind, SecureRelayKinds.Request, StringComparison.Ordinal) ||
                 !string.Equals(envelope.PayloadEncoding, RelayPayloadEncodings.EncryptedJson, StringComparison.Ordinal) ||
                 envelope.Sequence == 0 || envelope.Sequence > MaxSequence || envelope.Sequence != _highestReceiveSequence + 1)
@@ -306,7 +322,21 @@ namespace MyCodex.Infrastructure.RemoteRelay
                         return;
                     }
 
-                    var result = await _dispatcher.DispatchAsync(command, cancellationToken).ConfigureAwait(false);
+                    if (command.CommandType == RemoteCommandTypes.HostAccountGet || command.CommandType == RemoteCommandTypes.HostProvidersList ||
+                        command.CommandType == RemoteCommandTypes.HostProviderApply)
+                    {
+                        if (!TryStartInBackground(command, cancellationToken))
+                        {
+                            var busy = new RemoteRelayEvent
+                            {
+                                RequestId = command.RequestId, OperationId = command.OperationId, EventType = RemoteEventTypes.RemoteError,
+                                Payload = new Dictionary<string, object> { { "code", "account_busy" }, { "message", "account_busy" } }
+                            };
+                            await SendBusinessAsync(SecureRelayKinds.Response, SerializeResponseSafely(busy, command), cancellationToken).ConfigureAwait(false);
+                        }
+                        return;
+                    }
+                    var result = await DispatchOnceAsync(command, cancellationToken).ConfigureAwait(false);
                     Trace.TraceInformation(
                         "[RemoteRelay] Command dispatched. Device={0}; Type={1}; Request={2}; Result={3}",
                         RemoteRelayDiagnostics.ShortId(_deviceId),
@@ -330,7 +360,51 @@ namespace MyCodex.Infrastructure.RemoteRelay
             }
         }
 
-        private async Task SendBusinessAsync(string kind, string payload, CancellationToken cancellationToken)
+        private Task<RemoteRelayEvent> DispatchOnceAsync(RemoteRelayCommand command, CancellationToken token) => _operations == null
+            ? _dispatcher.DispatchAsync(command, token, HasActiveBinding)
+            : _operations.DispatchAsync(_tenantId, command, () => _dispatcher.DispatchAsync(command, token, HasActiveBinding));
+
+        // One slow command of each kind per phone. Keep the shared receive loop free for stop and approval commands.
+        private bool TryStartInBackground(RemoteRelayCommand command, CancellationToken token)
+        {
+            var read = CancellationTokenSource.CreateLinkedTokenSource(token);
+            if (!_backgroundCommands.TryAdd(command.CommandType, read))
+            {
+                read.Dispose();
+                return false;
+            }
+            var hello = _clientHello;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    if (read.IsCancellationRequested || !IsEstablished || !HasActiveBinding()) return;
+                    var result = await DispatchOnceAsync(command, read.Token).ConfigureAwait(false);
+                    if (!read.IsCancellationRequested)
+                        await SendBusinessAsync(SecureRelayKinds.Response, SerializeResponseSafely(result, command), token, hello).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (read.IsCancellationRequested) { }
+                catch (Exception e) { Trace.TraceWarning("Background command ended ({0}).", e.GetType().Name); }
+                finally
+                {
+                    ((ICollection<KeyValuePair<string, CancellationTokenSource>>)_backgroundCommands).Remove(
+                        new KeyValuePair<string, CancellationTokenSource>(command.CommandType, read));
+                    read.Dispose();
+                }
+            });
+            return true;
+        }
+
+        private void CancelBackgroundCommands()
+        {
+            foreach (var kind in _backgroundCommands.Keys)
+            {
+                try { if (_backgroundCommands.TryRemove(kind, out var read)) read.Cancel(); }
+                catch (ObjectDisposedException) { }
+            }
+        }
+
+        private async Task SendBusinessAsync(string kind, string payload, CancellationToken cancellationToken, SessionHello expectedHello = null)
         {
             if (payload == null) throw new ArgumentNullException(nameof(payload));
             var plaintext = new UTF8Encoding(false, true).GetBytes(payload);
@@ -340,6 +414,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 await _sendGate.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
+                    if (expectedHello != null && !ReferenceEquals(_clientHello, expectedHello)) return;
                     if (_state != ChannelState.Established || !HasActiveBinding() || _nextSendSequence >= MaxSequence)
                     {
                         throw new InvalidOperationException("The secure Relay channel is unavailable.");
@@ -386,8 +461,8 @@ namespace MyCodex.Infrastructure.RemoteRelay
             var nonce = CreateNonce(_sendNoncePrefix, sequence);
             var envelope = new SecureRelayEnvelope
             {
-                ProtocolVersion = 1, FrameType = SecureRelayFrameTypes.Envelope, SessionId = _clientHello.SessionId,
-                TenantId = _tenantId, HostId = _hostId, DeviceId = _deviceId, Direction = RelayEnvelopeDirections.WindowsToMobile,
+                ProtocolVersion = SecureRelayFrameTypes.Version, FrameType = SecureRelayFrameTypes.Envelope, SessionId = _clientHello.SessionId,
+                TenantId = _tenantId, HostId = _hostId, DeviceId = _deviceId, Direction = RelayEnvelopeDirections.HostToController,
                 Kind = kind, MessageId = SecureRemoteBase64Url.Encode(RandomBytes(16)), Sequence = sequence,
                 CreatedAt = UtcNowMilliseconds(), PayloadEncoding = RelayPayloadEncodings.EncryptedJson, Nonce = SecureRemoteBase64Url.Encode(nonce)
             };
@@ -424,7 +499,12 @@ namespace MyCodex.Infrastructure.RemoteRelay
         {
             var text = _codec.Serialize(frame);
             var bytes = Encoding.UTF8.GetBytes(text);
-            try { await _socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, cancellationToken).ConfigureAwait(false); }
+            try
+            {
+                if (_socketSendGate != null) await _socketSendGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try { await _socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, cancellationToken).ConfigureAwait(false); }
+                finally { _socketSendGate?.Release(); }
+            }
             finally { Array.Clear(bytes, 0, bytes.Length); }
         }
 
@@ -435,10 +515,10 @@ namespace MyCodex.Infrastructure.RemoteRelay
             var master = _crypto.HkdfSha256(sharedSecret, salt, _completeTranscript, 32);
             try
             {
-                _receiveKey = Derive(master, "android to windows key", 32);
-                _sendKey = Derive(master, "windows to android key", 32);
-                _receiveNoncePrefix = Derive(master, "android to windows nonce prefix", 4);
-                _sendNoncePrefix = Derive(master, "windows to android nonce prefix", 4);
+                _receiveKey = Derive(master, "controller to host key", 32);
+                _sendKey = Derive(master, "host to controller key", 32);
+                _receiveNoncePrefix = Derive(master, "controller to host nonce prefix", 4);
+                _sendNoncePrefix = Derive(master, "host to controller nonce prefix", 4);
                 _confirmationKey = Derive(master, "session confirmation", 32);
             }
             finally { Array.Clear(salt, 0, salt.Length); Array.Clear(master, 0, master.Length); }
@@ -447,7 +527,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
         private byte[] Derive(byte[] master, string label, int length) { return _crypto.HkdfSha256(master, new byte[0], Encoding.UTF8.GetBytes(label), length); }
         private string CreateConfirmation(string role)
         {
-            var transcript = SecureRemoteTranscript.EncodeConfirmationTranscript(_completeTranscript, role);
+            var transcript = SecureRemoteTranscript.EncodeConfirmationTranscript(_completeTranscript, role, SecureRelayFrameTypes.Version);
             try { using (var hmac = new HMACSHA256(_confirmationKey)) return SecureRemoteBase64Url.Encode(hmac.ComputeHash(transcript)); }
             finally { Array.Clear(transcript, 0, transcript.Length); }
         }
@@ -462,7 +542,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
             var sessionId = DecodeExact(hello.SessionId, 32);
             try
             {
-                if (hello.ProtocolVersion != 1 || !HasExpectedRoute(hello.SessionId, hello.TenantId, hello.HostId, hello.DeviceId) || hello.KeyVersion != keyVersion || hello.BindingVersion != bindingVersion)
+                if (hello.ProtocolVersion != SecureRelayFrameTypes.Version || !HasExpectedRoute(hello.SessionId, hello.TenantId, hello.HostId, hello.DeviceId) || hello.KeyVersion != keyVersion || hello.BindingVersion != bindingVersion)
                 {
                     throw new FormatException("The session Hello is invalid.");
                 }
@@ -472,6 +552,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
         private bool HasExpectedRoute(string sessionId, string tenant, string host, string device) { return !string.IsNullOrWhiteSpace(sessionId) && string.Equals(tenant, _tenantId, StringComparison.Ordinal) && string.Equals(host, _hostId, StringComparison.Ordinal) && string.Equals(device, _deviceId, StringComparison.Ordinal); }
         private bool HasActiveBinding()
         {
+            if (_controlAllowed != null && !_controlAllowed()) return false;
             var active = _bindingStore.FindActive(_tenantId, _hostId, _deviceId);
             return active != null && active.BindingVersion == _binding.BindingVersion && active.DeviceKeyVersion == _binding.DeviceKeyVersion && string.Equals(active.DeviceSigningPublicKey, _binding.DeviceSigningPublicKey, StringComparison.Ordinal) && string.Equals(active.DeviceAgreementPublicKey, _binding.DeviceAgreementPublicKey, StringComparison.Ordinal);
         }
@@ -489,13 +570,14 @@ namespace MyCodex.Infrastructure.RemoteRelay
             {
                 _state = ChannelState.AwaitingClientHello;
                 _handshakeDeadlineUtc = null;
+                CancelBackgroundCommands();
                 _clientHello = null; _serverHello = null; _nextSendSequence = 0; _highestReceiveSequence = 0;
                 Clear(ref _completeTranscript); Clear(ref _confirmationKey); Clear(ref _receiveKey); Clear(ref _sendKey); Clear(ref _receiveNoncePrefix); Clear(ref _sendNoncePrefix);
                 if (_ephemeralKey != null) { _ephemeralKey.Dispose(); _ephemeralKey = null; }
             }
             finally { _sendGate.Release(); }
         }
-        public void Close() { if (_state == ChannelState.Closed) return; _state=ChannelState.Closed; Clear(ref _completeTranscript);Clear(ref _confirmationKey);Clear(ref _receiveKey);Clear(ref _sendKey);Clear(ref _receiveNoncePrefix);Clear(ref _sendNoncePrefix);if(_ephemeralKey!=null){_ephemeralKey.Dispose();_ephemeralKey=null;} try{_socket.Abort();}catch(ObjectDisposedException){} }
+        public void Close() { if (_state == ChannelState.Closed) return; _state=ChannelState.Closed; CancelBackgroundCommands(); Clear(ref _completeTranscript);Clear(ref _confirmationKey);Clear(ref _receiveKey);Clear(ref _sendKey);Clear(ref _receiveNoncePrefix);Clear(ref _sendNoncePrefix);if(_ephemeralKey!=null){_ephemeralKey.Dispose();_ephemeralKey=null;} if (_socketSendGate == null) { try{_socket.Abort();}catch(ObjectDisposedException){} } }
         public void Dispose() { Close(); }
         private static void Clear(ref byte[] value) { if(value!=null){Array.Clear(value,0,value.Length);value=null;} }
         private enum ChannelState { AwaitingClientHello, AwaitingClientConfirmation, Established, Closed }

@@ -107,13 +107,13 @@ namespace MyCodex.Infrastructure.AppServer
 
         public async Task SendUserMessageAsync(string threadId, string workspacePath,
             IReadOnlyCollection<AppServerUserInputItem> inputItems, ApprovalMode? approvalMode,
-            string modelId, string reasoningEffort, AppServerCollaborationMode collaborationMode = null)
+            string modelId, string reasoningEffort, AppServerCollaborationMode collaborationMode = null, string[] additionalDirectories = null)
         {
             await WithProviderRecoveryAsync(threadId, workspacePath, async () =>
             {
                 using (RuntimeOperationGate.Shared.EnterOperation())
                     await SendUserMessageForAuthenticationGateAsync(threadId, workspacePath, inputItems,
-                        approvalMode, modelId, reasoningEffort, collaborationMode).ConfigureAwait(false);
+                        approvalMode, modelId, reasoningEffort, collaborationMode, additionalDirectories).ConfigureAwait(false);
                 return true;
             }).ConfigureAwait(false);
         }
@@ -130,13 +130,13 @@ namespace MyCodex.Infrastructure.AppServer
         }
 
         public async Task SubmitCompactThreadRequestAsync(string threadId, string workspacePath,
-            ApprovalMode? approvalMode, string modelId)
+            ApprovalMode? approvalMode)
         {
             await WithProviderRecoveryAsync(threadId, workspacePath, async () =>
             {
                 using (RuntimeOperationGate.Shared.EnterOperation())
                     await SubmitCompactThreadForAuthenticationGateAsync(threadId, workspacePath,
-                        approvalMode, modelId).ConfigureAwait(false);
+                        approvalMode).ConfigureAwait(false);
                 return true;
             }).ConfigureAwait(false);
         }

@@ -87,6 +87,23 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void TypingAroundFirstAttachmentAfterAnOrdinaryDraftKeepsTheMarkerTracked()
+        {
+            var attachment = CreateAttachment("notes.txt", "[File: notes.txt]");
+            using (var host = CreateHost(out var composer))
+            {
+                composer.SelectedText = "开头，";
+                composer.InsertAttachments(new[] { attachment });
+                composer.SelectedText = "结尾";
+                composer.Select(0, 0);
+                composer.SelectedText = "字";
+                composer.RemoveAttachment(attachment);
+
+                Assert.That(composer.Text, Is.EqualTo("字开头，结尾"));
+            }
+        }
+
+        [Test]
         public void ConsecutiveAttachmentInsertionsRemainSeparated()
         {
             var first = CreateAttachment("one.txt", "[File: one.txt]");

@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using MyCodex.Domain.Enums;
+using MyCodex.WinForms.Controls;
 using MyCodex.WinForms.Localization;
 using MyCodex.WinForms.Theming;
 
@@ -9,6 +10,9 @@ namespace MyCodex.WinForms.Forms
 {
     public partial class MainForm
     {
+        private readonly MenuItem _cloudAccountMenuItem = new MenuItem();
+        private readonly MenuItem _deviceConnectionsMenuItem = new MenuItem();
+
         private void ApplyMainFormLocalizedText()
         {
             _statusLabel.Text = UiLocalization.Text("Status.Ready", "Ready");
@@ -18,64 +22,66 @@ namespace MyCodex.WinForms.Forms
             _helpMenuItem.Text = UiLocalization.Text("MainMenu.Help", "&Help");
             _openWorkspaceFileMenuItem.Text = UiLocalization.Text("MainMenu.OpenWorkspace", "&Open Workspace...");
             _openWslWorkspaceFileMenuItem.Text = UiLocalization.Text("MainMenu.OpenWslWorkspace", "Open &WSL Workspace...");
-            _openGlobalFileBrowserMenuItem.Text = UiLocalization.Text("MainMenu.OpenGlobalFileBrowser", "Open Global File Browser(&E)...");
+            _openGlobalFileBrowserMenuItem.Text = UiLocalization.Text("MainMenu.OpenGlobalFileBrowser", "Open Global File Browser(&E)");
             _newSessionFileMenuItem.Text = UiLocalization.Text("MainMenu.NewSession", "&New Session");
             _automationsMenuItem.Text = UiLocalization.Text("MainMenu.Automations", "Automations(&A)");
             _targetReloadMenuItem.Text = UiLocalization.Text("MainMenu.TargetReload", "Reload Target(&R)");
             _exitMenuItem.Text = UiLocalization.Text("MainMenu.Exit", "E&xit");
             _gitWorkbenchMenuItem.Text = UiLocalization.Text("MainMenu.GitWorkbench", "Git &Workbench...");
             _gitCloneMenuItem.Text = UiLocalization.Text("MainMenu.GitClone", "&Clone Repository...");
-            _gitRemoteRepositoriesMenuItem.Text = UiLocalization.Text("MainMenu.GitRemoteRepositories", "Remote Repositories(&P)...");
-            _gitMarketMenuItem.Text = UiLocalization.Text("MainMenu.GitMarket", "GitHub Store(&M)...");
+            _gitRemoteRepositoriesMenuItem.Text = UiLocalization.Text("MainMenu.GitRemoteRepositories", "Remote Repositories(&P)");
+            _gitMarketMenuItem.Text = UiLocalization.Text("MainMenu.GitMarket", "GitHub Store(&M)");
             _gitEnvironmentMenuItem.Text = UiLocalization.Text("MainMenu.GitEnvironment", "Git &Environment...");
-            _gitRemoteCredentialsMenuItem.Text = UiLocalization.Text("MainMenu.GitRemoteCredentials", "Remote Credentials(&R)...");
-            _userCenterMenuItem.Text = UiLocalization.Text("MainMenu.UserCenter", "&User Center");
+            _gitRemoteCredentialsMenuItem.Text = UiLocalization.Text("MainMenu.GitRemoteCredentials", "Remote Credentials(&R)");
+            _cloudAccountMenuItem.Text = UiLocalization.Text("MainMenu.AccountServices", "Account and Cloud Services(&M)");
+            _deviceConnectionsMenuItem.Text = UiLocalization.Text("MainMenu.DeviceConnections", "Device Connections(&R)");
+            _userCenterMenuItem.Text = UiLocalization.Text("MainMenu.UserCenter", "Quota and &Usage");
             if (_authenticationCenterMenuItem != null)
                 _authenticationCenterMenuItem.Text = UiLocalization.Text("MainMenu.AuthenticationCenter", "&Authentication Center…");
-            _userManualMenuItem.Text = UiLocalization.Text("MainMenu.UserManual", "&User Manual");
+            _userManualMenuItem.Text = UiLocalization.Text("MainMenu.UserManual", "User &Manual");
             _officialWebsiteMenuItem.Text = UiLocalization.Text("MainMenu.OfficialWebsite", "Visit &Website");
             _checkUpdatesMenuItem.Text = UiLocalization.Text("MainMenu.CheckUpdates", "Check for &Updates...");
             _openLogDirectoryMenuItem.Text = UiLocalization.Text("MainMenu.OpenLogDirectory", "Open &Log Directory");
-            _donateMenuItem.Text = UiLocalization.Text("MainMenu.DonateSupport", "Support the Project(&D)...");
+            _donateMenuItem.Text = UiLocalization.Text("MainMenu.DonateSupport", "Support the Project(&D)");
             _aboutMenuItem.Text = UiLocalization.Text("MainMenu.About", "A&bout...");
             _planModeMenuItem.Text = UiLocalization.Text("MainMenu.PlanMode", "&Plan Mode");
             _goalMenuItem.Text = UiLocalization.Text("MainForm.Context.Goal", "Goal(&G)");
-            _goalSetMenuItem.Text = UiLocalization.Text("MainForm.Goal.Set", "Set Goal(&S)...");
+            _goalSetMenuItem.Text = UiLocalization.Text("MainForm.Goal.Set", "Set Goal(&S)");
             _goalViewMenuItem.Text = UiLocalization.Text("MainForm.Goal.View", "View Goal(&V)");
             _goalClearMenuItem.Text = UiLocalization.Text("MainForm.Goal.Clear", "Clear Goal(&C)");
             _fileImportSyncMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.Menu", "Import && Sync(&I)");
             _fileSyncThreadsMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.SyncThreadHistory", "S&ync Thread History...");
-            _fileImportOtherSessionsMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.ImportOtherSessions", "Import Other Sessions(&O)...");
-            _fileExternalAgentConfigImportMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.ExternalAgentConfigImport", "Import External Agent Config(&C)...");
+            _fileImportOtherSessionsMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.ImportOtherSessions", "Import Other Sessions(&O)");
+            _fileExternalAgentConfigImportMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.ExternalAgentConfigImport", "Import External Agent Config(&C)");
             _workspaceImportSyncMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.Menu", "Import && Sync(&I)");
             _workspaceSyncThreadsMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.SyncThreadHistory", "S&ync Thread History...");
-            _workspaceImportOtherSessionsMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.ImportOtherSessions", "Import Other Sessions(&O)...");
-            _workspaceExternalAgentConfigImportMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.ExternalAgentConfigImport", "Import External Agent Config(&C)...");
+            _workspaceImportOtherSessionsMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.ImportOtherSessions", "Import Other Sessions(&O)");
+            _workspaceExternalAgentConfigImportMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.ExternalAgentConfigImport", "Import External Agent Config(&C)");
             _commandMenuButton.Text = UiLocalization.Text("MainForm.Button.Command", "Terminal(&K)");
             _commandMenuButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.Command", "Terminal");
-            _diffWorkbenchButton.Text = UiLocalization.Text("MainForm.Button.DiffWorkbench", "Git Workbench(&H)");
+            _diffWorkbenchButton.Text = UiLocalization.Text("MainForm.Button.DiffWorkbench", "Git Workbench(&B)");
             _diffWorkbenchButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.DiffWorkbench", "Git Workbench");
             _attachmentButton.Text = UiLocalization.Text("MainForm.Button.Attach", "&Attach");
             _attachmentButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.Attach", "Attach");
-            _selectImageAttachmentMenuItem.Text = UiLocalization.Text("MainForm.Attachment.Image", "Image(&I)...");
-            _selectFileAttachmentMenuItem.Text = UiLocalization.Text("MainForm.Attachment.File", "File(&F)...");
-            _selectFolderAttachmentMenuItem.Text = UiLocalization.Text("MainForm.Attachment.Folder", "Folder(&D)...");
-            _selectSkillAttachmentMenuItem.Text = UiLocalization.Text("MainForm.Attachment.Skill", "Skill(&K)...");
-            _selectPluginAttachmentMenuItem.Text = UiLocalization.Text("MainForm.Attachment.Plugin", "Plugin(&P)...");
+            _selectImageAttachmentMenuItem.Text = UiLocalization.Text("MainForm.Attachment.Image", "Image(&I)");
+            _selectFileAttachmentMenuItem.Text = UiLocalization.Text("MainForm.Attachment.File", "File(&F)");
+            _selectFolderAttachmentMenuItem.Text = UiLocalization.Text("MainForm.Attachment.Folder", "Folder(&D)");
+            _selectSkillAttachmentMenuItem.Text = UiLocalization.Text("MainForm.Attachment.Skill", "Skill(&K)");
+            _selectPluginAttachmentMenuItem.Text = UiLocalization.Text("MainForm.Attachment.Plugin", "Plugin(&P)");
             _removeSelectedAttachmentMenuItem.Text = UiLocalization.Text("MainForm.Attachment.RemoveSelected", "Remove Selected(&R)");
             _clearAttachmentsMenuItem.Text = UiLocalization.Text("MainForm.Attachment.ClearItems", "Clear Items(&C)");
-            _workspaceAppServerFilesMenuItem.Text = UiLocalization.Text("MainForm.Workspace.AppServerFiles", "File Browser(&F)...");
-            _workspaceProjectInstructionsMenuItem.Text = UiLocalization.Text("MainForm.Workspace.ProjectInstructions", "Project Instructions(&I)...");
-            _workspaceCreateAutomationMenuItem.Text = UiLocalization.Text("MainForm.Workspace.CreateAutomation", "Create Project Automation(&A)...");
+            _workspaceAppServerFilesMenuItem.Text = UiLocalization.Text("MainForm.Workspace.AppServerFiles", "File Browser(&F)");
+            _workspaceProjectInstructionsMenuItem.Text = UiLocalization.Text("MainForm.Workspace.ProjectInstructions", "Project Instructions(&P)");
+            _workspaceCreateAutomationMenuItem.Text = UiLocalization.Text("MainForm.Workspace.CreateAutomation", "Create Project Automation(&T)");
             _sessionSubAgentsMenuItem.Text = UiLocalization.Text("MainForm.Session.SubAgents", "View Suba&gents...");
-            _sessionCreateAutomationMenuItem.Text = UiLocalization.Text("MainForm.SessionMenu.CreateAutomation", "Create Automation(&A)");
-            _activitySettingsMenuItem.Text = UiLocalization.Text("MainForm.Activity.Settings", "Message Settings(&S)...");
+            _sessionCreateAutomationMenuItem.Text = UiLocalization.Text("MainForm.SessionMenu.CreateAutomation", "Create Automation(&T)");
+            _activitySettingsMenuItem.Text = UiLocalization.Text("MainForm.Activity.Settings", "Message Settings(&S)");
             _clearActivityMenuItem.Text = UiLocalization.Text("MainForm.Activity.ClearAll", "Clear All Activity(&C)");
             _showActivityLogMenuItem.Text = UiLocalization.Text("MainForm.Log.ShowActivityLog", "Show Log(&S)");
             _clearLogMenuItem.Text = UiLocalization.Text("MainForm.Log.Clear", "Clear Log(&L)");
             _sendButton.Text = UiLocalization.Text("MainForm.Button.Send", "&Send");
             _sendButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.Send", "Send");
-            _stopButton.Text = UiLocalization.Text("MainForm.Button.Stop", "&Stop");
+            _stopButton.Text = UiLocalization.Text("MainForm.Button.Stop", "Stop(&Q)");
             _stopButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.Stop", "Stop");
             RefreshPendingAsyncInputButton();
             _voiceChat.RefreshControls();
@@ -88,7 +94,7 @@ namespace MyCodex.WinForms.Forms
             ApplyWorkspaceListColumnText();
             _sessionList.AccessibleName = UiLocalization.Text("MainForm.Accessible.Sessions", "Sessions");
             ApplySessionListColumnText();
-            _chatHistoryListBox.AccessibleName = UiLocalization.Text("MainForm.Accessible.ChatHistory", "Messages");
+            _inactiveHistory.ListBox.AccessibleName = _chatHistoryListBox.AccessibleName = UiLocalization.Text("MainForm.Accessible.ChatHistory", "Messages");
             _pendingAttachmentListBox.AccessibleName = UiLocalization.Text("MainForm.Accessible.PendingItems", "Pending items");
             _inputBox.AccessibleName = UiLocalization.Text("MainForm.Accessible.Input", "Input");
             _activityBrowseControl.AccessibleName = UiLocalization.Text("MainForm.Accessible.Activity", "Activity");
@@ -143,7 +149,7 @@ namespace MyCodex.WinForms.Forms
             _attachmentButton.TabIndex = 3;
             _commandMenuButton.Text = UiLocalization.Text("MainForm.Button.Command", "Terminal(&K)");
             _commandMenuButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.Command", "Terminal");
-            _diffWorkbenchButton.Text = UiLocalization.Text("MainForm.Button.DiffWorkbench", "Git Workbench(&H)");
+            _diffWorkbenchButton.Text = UiLocalization.Text("MainForm.Button.DiffWorkbench", "Git Workbench(&B)");
             _diffWorkbenchButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.DiffWorkbench", "Git Workbench");
 
             _attachmentButton.Width = 96;
@@ -185,6 +191,7 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyListView(_sessionList);
             UiTheme.ApplyListBox(_pendingAttachmentListBox);
             UiTheme.ApplyListBox(_chatHistoryListBox);
+            UiTheme.ApplyListBox(_inactiveHistory.ListBox);
             _inputBox.ApplyTheme();
             UiTheme.ApplyButton(_commandMenuButton, UiGlyph.Command);
             UiTheme.ApplyButton(_diffWorkbenchButton, UiGlyph.FileChange);
@@ -251,6 +258,11 @@ namespace MyCodex.WinForms.Forms
             _gitMarketMenuItem.Click += OnGitMarketMenuItemClick;
             _gitEnvironmentMenuItem.Click += OnGitEnvironmentMenuItemClick;
             _gitRemoteCredentialsMenuItem.Click += OnGitRemoteCredentialsMenuItemClick;
+            _cloudAccountMenuItem.Click += (sender, args) =>
+            {
+                using (var form = new OfficialCloudForm(_remoteHostServiceController, OpenVault, _screenReaderService, phoneWake: PhoneWake)) form.ShowDialog(this);
+            };
+            _deviceConnectionsMenuItem.Click += (sender, args) => OfficialCloudForm.OpenDevices(this, _remoteHostServiceController, _screenReaderService, PhoneWake);
             _userCenterMenuItem.Click += OnUserCenterMenuItemClick;
             _userManualMenuItem.Click += OnUserManualMenuItemClick;
             _officialWebsiteMenuItem.Click += OnOfficialWebsiteMenuItemClick;
@@ -278,6 +290,8 @@ namespace MyCodex.WinForms.Forms
             _gitMenuItem.MenuItems.Add(_gitMarketMenuItem);
             _gitMenuItem.MenuItems.Add(_gitRemoteCredentialsMenuItem);
             _gitMenuItem.MenuItems.Add(_gitEnvironmentMenuItem);
+            _accountMenuItem.MenuItems.Add(_cloudAccountMenuItem);
+            _accountMenuItem.MenuItems.Add(_deviceConnectionsMenuItem);
             _accountMenuItem.MenuItems.Add(_userCenterMenuItem);
             InitializeAuthenticationCenterMenu();
             _helpMenuItem.MenuItems.Add(_userManualMenuItem);
@@ -321,13 +335,19 @@ namespace MyCodex.WinForms.Forms
             _chatHistoryContextMenu.MenuItems.Add(_compactChatHistoryMenuItem);
             _chatHistoryContextMenu.MenuItems.Add(_reviewChatHistoryMenuItem);
             _chatHistoryContextMenu.Popup += ChatHistoryContextMenu_Popup;
-            _chatHistoryListBox.ContextMenu = _chatHistoryContextMenu;
-            _chatHistoryListBox.KeyDown += ChatHistoryListBox_KeyDown;
-            _chatHistoryListBox.AnchorNavigationRequested += ChatHistoryListBox_AnchorNavigationRequested;
-            _chatHistoryListBox.SelectionSummaryRequested += ChatHistoryListBox_SelectionSummaryRequested;
-            _chatHistoryListBox.Enter += ChatHistoryListBox_Enter;
-            _chatHistoryListBox.SelectedIndexChanged += ChatHistoryListBox_SelectedIndexChanged;
-            _chatHistoryListBox.MouseDown += ChatHistoryListBox_MouseDown;
+            ConfigureHistoryList(_chatHistoryListBox);
+            ConfigureHistoryList(_inactiveHistory.ListBox);
+        }
+
+        private void ConfigureHistoryList(ChatHistoryListBox list)
+        {
+            list.ContextMenu = _chatHistoryContextMenu;
+            list.KeyDown += ChatHistoryListBox_KeyDown;
+            list.AnchorNavigationRequested += ChatHistoryListBox_AnchorNavigationRequested;
+            list.SelectionSummaryRequested += ChatHistoryListBox_SelectionSummaryRequested;
+            list.Enter += ChatHistoryListBox_Enter;
+            list.SelectedIndexChanged += ChatHistoryListBox_SelectedIndexChanged;
+            list.MouseDown += ChatHistoryListBox_MouseDown;
         }
 
         private void BuildLayout()
@@ -552,6 +572,8 @@ namespace MyCodex.WinForms.Forms
             _composePanel.Controls.Add(buttonPanel);
 
             panel.Controls.Add(_chatHistoryListBox);
+            _inactiveHistory.ListBox.Visible = false;
+            panel.Controls.Add(_inactiveHistory.ListBox);
             panel.Controls.Add(_composePanel);
             panel.Controls.Add(infoPanel);
             return panel;

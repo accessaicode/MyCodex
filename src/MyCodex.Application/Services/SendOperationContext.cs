@@ -1,4 +1,5 @@
 using System;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Application.Services
 {
@@ -10,10 +11,10 @@ namespace MyCodex.Application.Services
             string workspaceId,
             string sessionId)
         {
-            RuntimeSource = Normalize(runtimeSource);
-            RuntimeProfileId = Normalize(runtimeProfileId);
-            WorkspaceId = Normalize(workspaceId);
-            SessionId = Normalize(sessionId);
+            RuntimeSource = TextValueHelper.TrimToEmpty(runtimeSource);
+            RuntimeProfileId = TextValueHelper.TrimToEmpty(runtimeProfileId);
+            WorkspaceId = TextValueHelper.TrimToEmpty(workspaceId);
+            SessionId = TextValueHelper.TrimToEmpty(sessionId);
         }
 
         public string RuntimeSource { get; }
@@ -30,23 +31,18 @@ namespace MyCodex.Application.Services
             string workspaceId,
             string sessionId)
         {
-            return string.Equals(RuntimeSource, Normalize(runtimeSource), StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(RuntimeProfileId, Normalize(runtimeProfileId), StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(WorkspaceId, Normalize(workspaceId), StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(SessionId, Normalize(sessionId), StringComparison.OrdinalIgnoreCase);
+            return string.Equals(RuntimeSource, TextValueHelper.TrimToEmpty(runtimeSource), StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(RuntimeProfileId, TextValueHelper.TrimToEmpty(runtimeProfileId), StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(WorkspaceId, TextValueHelper.TrimToEmpty(workspaceId), StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(SessionId, TextValueHelper.TrimToEmpty(sessionId), StringComparison.OrdinalIgnoreCase);
         }
 
         public bool MatchesRuntime(
             string runtimeSource,
             string runtimeProfileId)
         {
-            return string.Equals(RuntimeSource, Normalize(runtimeSource), StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(RuntimeProfileId, Normalize(runtimeProfileId), StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static string Normalize(string value)
-        {
-            return string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
+            return string.Equals(RuntimeSource, TextValueHelper.TrimToEmpty(runtimeSource), StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(RuntimeProfileId, TextValueHelper.TrimToEmpty(runtimeProfileId), StringComparison.OrdinalIgnoreCase);
         }
     }
 }

@@ -46,7 +46,7 @@ namespace MyCodex.Application.Tests
                 Assert.That(transition, Is.Not.Null);
                 AssertBlocked(() => client.ExecuteCommandAsync("unused", "unused", ApprovalMode.FullAccess, "unused", 1, (id, text) => { }));
                 AssertBlocked(() => client.SendUserMessageAsync("unused", "unused", null, null, null, null));
-                AssertBlocked(() => client.SubmitCompactThreadRequestAsync("unused", "unused", null, null));
+                AssertBlocked(() => client.SubmitCompactThreadRequestAsync("unused", "unused", null));
                 AssertBlocked(() => client.GetAuthenticationStateAsync(true));
                 AssertBlocked(() => automation.StartAsync(null));
             }
@@ -102,16 +102,16 @@ namespace MyCodex.Application.Tests
                 if (method == "gui/mcp/list") return new Dictionary<string, object>
                     { { "version", "v1" }, { "servers", new object[0] } };
                 writes++;
-                return new Dictionary<string, object> { { "imported", 1 } };
+                return new Dictionary<string, object> { { "saved", true } };
             });
             var coordinator = new AuthenticationMcpCoordinator(backend, runtime, RuntimeOperationGate.Shared.TryEnterTransition);
             await coordinator.ReadAsync(CancellationToken.None);
-            Assert.That(await coordinator.ImportAsync(CancellationToken.None), Is.False);
+            Assert.That(await coordinator.SaveAsync("probe", new Dictionary<string, object> { { "command", "x" } }, CancellationToken.None), Is.False);
             Assert.That(reloads, Is.EqualTo(1), "Reload must reach the transport, not be rejected by its own transition.");
             failReload = false;
             Assert.That(await coordinator.RetryReloadAsync(CancellationToken.None), Is.True);
             Assert.That(reloads, Is.EqualTo(2));
-            Assert.That(writes, Is.EqualTo(1), "Retry must never repeat the import.");
+            Assert.That(writes, Is.EqualTo(1), "Retry must never repeat the write.");
             Assert.That(coordinator.ReloadPending, Is.False);
         }
 

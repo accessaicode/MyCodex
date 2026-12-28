@@ -431,6 +431,27 @@ namespace MyCodex.Application.Tests
             }
         }
 
+        [Test]
+        public void ApplyEvent_DiffRevisionMovesOnlyWhenTheDiffChanges()
+        {
+            var state = new TurnProgressSummaryState();
+            TurnProgressSummaryReducer.ApplyEvent(state, Event("turn_started"));
+            var started = state.DiffRevision;
+
+            TurnProgressSummaryReducer.ApplyEvent(state, Event("reasoning_summary_delta", "Thinking"));
+            TurnProgressSummaryReducer.ApplyEvent(state, Event("plan_delta", planDeltaText: "Plan"));
+            Assert.That(state.DiffRevision, Is.EqualTo(started));
+
+            TurnProgressSummaryReducer.ApplyEvent(state, Event("turn_diff_updated", "diff --git a/x b/x", changedFiles: new[] { "x" }));
+            Assert.That(state.DiffRevision, Is.EqualTo(started + 1));
+
+            TurnProgressSummaryReducer.ApplyEvent(state, Event("file_change_patch_updated", details: "editing"));
+            Assert.That(state.DiffRevision, Is.EqualTo(started + 1));
+
+            TurnProgressSummaryReducer.ApplyEvent(state, Event("file_change_completed", changedFiles: new[] { "x", "y" }));
+            Assert.That(state.DiffRevision, Is.EqualTo(started + 2));
+        }
+
         private static AppServerEventArgs Event(
             string eventType,
             string content = null,

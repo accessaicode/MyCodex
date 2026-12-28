@@ -87,7 +87,7 @@ namespace MyCodex.Infrastructure.AppServer
                     result != null ? result.Host : string.Empty,
                     result != null ? result.Attempts : 0,
                     result != null ? (int)result.Elapsed.TotalMilliseconds : 0,
-                    result != null ? AbbreviateForLog(result.LastError, 1000) : string.Empty);
+                    result != null ? AppServerEventDiagnostics.AbbreviateForLog(result.LastError, 1000) : string.Empty);
             }
             finally
             {
@@ -418,16 +418,6 @@ namespace MyCodex.Infrastructure.AppServer
                 .ToArray();
 
             return names.Length == 0 ? "(none)" : string.Join(",", names);
-        }
-
-        private static string AbbreviateForLog(string text, int maxLength)
-        {
-            if (string.IsNullOrEmpty(text) || maxLength <= 0 || text.Length <= maxLength)
-            {
-                return text ?? string.Empty;
-            }
-
-            return text.Substring(0, maxLength) + "...";
         }
     }
 

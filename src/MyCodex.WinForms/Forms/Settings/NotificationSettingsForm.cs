@@ -163,13 +163,7 @@ namespace MyCodex.WinForms.Forms
             Close();
         }
 
-        internal bool ApplySelection(IWin32Window owner)
-        {
-            ApplySelection();
-            return true;
-        }
-
-        private void ApplySelection()
+        internal void ApplySelection()
         {
             TurnCompletedMode = ToMode(_turnCompletedSoundCheckBox.Checked);
             SubAgentTurnCompletedMode = ToMode(_subAgentTurnCompletedSoundCheckBox.Checked);

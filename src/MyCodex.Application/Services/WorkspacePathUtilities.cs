@@ -43,14 +43,23 @@ namespace MyCodex.Application.Services
                    (trimmedPath.Length == 6 || trimmedPath[6] == '/');
         }
 
-        public static string NormalizeUnixAbsolutePath(string path)
+        public static bool IsExactUnixWorkspacePath(string path)
+        {
+            if (string.IsNullOrEmpty(path) || path[0] != '/' || path.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0) return false;
+            var exact = path.Length > 1 && path.EndsWith("/", StringComparison.Ordinal) ? path.Substring(0, path.Length - 1) : path;
+            return string.Equals(exact, NormalizeUnixAbsolutePath(path), StringComparison.Ordinal) &&
+                string.Equals(exact, NormalizeUnixAbsolutePath(exact), StringComparison.Ordinal);
+        }
+
+        public static string NormalizeUnixAbsolutePath(string path, bool native = false)
         {
             if (string.IsNullOrWhiteSpace(path))
             {
                 return string.Empty;
             }
 
-            var trimmedPath = path.Trim().Trim('"').Replace('\\', '/');
+            // A native Unix filename can contain backslashes, quotes and trailing spaces.
+            var trimmedPath = native ? path.TrimStart() : path.Trim().Trim('"').Replace('\\', '/');
             if (!LooksLikeUnixAbsolutePath(trimmedPath))
             {
                 return trimmedPath;
@@ -113,13 +122,15 @@ namespace MyCodex.Application.Services
                 return string.Empty;
             }
 
-            var trimmedPath = normalizedPath.TrimEnd('\\', '/');
+            var unix = LooksLikeUnixAbsolutePath(normalizedPath);
+            var trimmedPath = unix ? normalizedPath.TrimEnd('/') : normalizedPath.TrimEnd('\\', '/');
             if (trimmedPath.Length == 0)
             {
                 return normalizedPath;
             }
 
-            var separatorIndex = Math.Max(trimmedPath.LastIndexOf('\\'), trimmedPath.LastIndexOf('/'));
+            var separatorIndex = trimmedPath.LastIndexOf('/');
+            if (!unix) separatorIndex = Math.Max(separatorIndex, trimmedPath.LastIndexOf('\\'));
             var name = separatorIndex >= 0 ? trimmedPath.Substring(separatorIndex + 1) : trimmedPath;
             return string.IsNullOrWhiteSpace(name) ? normalizedPath : name;
         }

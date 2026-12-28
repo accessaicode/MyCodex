@@ -11,7 +11,7 @@ namespace MyCodex.Infrastructure.AppServer
 {
     public sealed class CodexThreadHistoryRepairService : IThreadHistoryRepairService
     {
-        private static readonly Encoding Utf8NoBom = new UTF8Encoding(false);
+        private static readonly Encoding Utf8NoBom = new UTF8Encoding(false, true);
         private readonly List<string> _allowedRoots;
         private readonly Action<string, string, string> _replaceFile;
 
@@ -60,74 +60,57 @@ namespace MyCodex.Infrastructure.AppServer
                 return Task.FromResult(ThreadHistoryRepairResult.NotRepaired("unsupported session path"));
             }
 
-            if (!File.Exists(sessionPath))
+            var source = new FileInfo(sessionPath);
+            if (!source.Exists)
             {
                 return Task.FromResult(ThreadHistoryRepairResult.NotRepaired("session file missing"));
             }
 
-            var originalText = File.ReadAllText(sessionPath, Encoding.UTF8);
-            var hasTrailingNewline = EndsWithNewline(originalText);
-            var lineEnding = originalText.IndexOf("\r\n", StringComparison.Ordinal) >= 0 ? "\r\n" : "\n";
-            var lines = SplitLines(originalText);
-            if (lines.Count == 0)
+            if (source.Length == 0)
             {
                 return Task.FromResult(ThreadHistoryRepairResult.NotRepaired("session file empty"));
-            }
-
-            var repairCount = 0;
-            for (var i = 0; i < lines.Count; i++)
-            {
-                var line = lines[i];
-                if (string.IsNullOrWhiteSpace(line) ||
-                    line.IndexOf("encrypted", StringComparison.OrdinalIgnoreCase) < 0)
-                {
-                    continue;
-                }
-
-                string repairedLine;
-                var lineRepairCount = RepairLine(line, out repairedLine);
-                if (lineRepairCount <= 0)
-                {
-                    continue;
-                }
-
-                lines[i] = repairedLine;
-                repairCount += lineRepairCount;
-            }
-
-            if (repairCount <= 0)
-            {
-                return Task.FromResult(ThreadHistoryRepairResult.NotRepaired("no corrupted encrypted content found"));
-            }
-
-            var repairedText = string.Join(lineEnding, lines.ToArray());
-            if (hasTrailingNewline)
-            {
-                repairedText += lineEnding;
             }
 
             var temporaryPath = sessionPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
             var backupPath = sessionPath + "." + Guid.NewGuid().ToString("N") + ".bak";
             try
             {
-                File.WriteAllText(temporaryPath, repairedText, Utf8NoBom);
-                VerifyJsonLines(temporaryPath);
-
-                if (!TryNormalizeRepairTarget(sessionPath, out sessionPath))
+                // Keep appenders out until File.Replace completes. Windows needs delete sharing for the swap.
+                using (var input = new FileStream(sessionPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+                using (var reader = new StreamReader(input, Utf8NoBom, detectEncodingFromByteOrderMarks: false))
                 {
-                    return Task.FromResult(ThreadHistoryRepairResult.NotRepaired("unsupported session path"));
-                }
+                    int repairCount;
+                    using (var output = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    using (var writer = new StreamWriter(output, Utf8NoBom))
+                    {
+                        repairCount = WriteRepairedHistory(reader, writer);
+                    }
 
-                if (File.Exists(sessionPath))
-                {
+                    if (repairCount == 0)
+                    {
+                        return Task.FromResult(ThreadHistoryRepairResult.NotRepaired("no corrupted encrypted content found"));
+                    }
+
+                    VerifyJsonLines(temporaryPath);
+                    if (!TryNormalizeRepairTarget(sessionPath, out sessionPath))
+                    {
+                        return Task.FromResult(ThreadHistoryRepairResult.NotRepaired("unsupported session path"));
+                    }
+
+                    var current = new FileInfo(sessionPath);
+                    if (!current.Exists || current.Length != source.Length || current.LastWriteTimeUtc != source.LastWriteTimeUtc ||
+                        new FileInfo(temporaryPath).Length != source.Length)
+                    {
+                        return Task.FromResult(ThreadHistoryRepairResult.NotRepaired("session file changed"));
+                    }
+
                     _replaceFile(temporaryPath, sessionPath, backupPath);
+                    return Task.FromResult(ThreadHistoryRepairResult.CreateRepaired(repairCount));
                 }
-                else
-                {
-                    File.Move(temporaryPath, sessionPath);
-                }
-
-                return Task.FromResult(ThreadHistoryRepairResult.CreateRepaired(repairCount));
+            }
+            catch (DecoderFallbackException)
+            {
+                return Task.FromResult(ThreadHistoryRepairResult.NotRepaired("invalid session encoding"));
             }
             catch (Exception ex) when (
                 ex is IOException ||
@@ -137,7 +120,7 @@ namespace MyCodex.Infrastructure.AppServer
                 ex is ArgumentException ||
                 ex is NotSupportedException)
             {
-                return Task.FromResult(ThreadHistoryRepairResult.NotRepaired("repair write failed"));
+                return Task.FromResult(ThreadHistoryRepairResult.NotRepaired("repair failed"));
             }
             finally
             {
@@ -165,16 +148,63 @@ namespace MyCodex.Infrastructure.AppServer
             }
         }
 
-        private static void VerifyJsonLines(string path)
+        private static int WriteRepairedHistory(StreamReader reader, StreamWriter writer)
         {
-            foreach (var line in File.ReadLines(path, Encoding.UTF8))
+            if (reader.Peek() == '\uFEFF')
             {
-                if (string.IsNullOrWhiteSpace(line))
+                writer.Write((char)reader.Read());
+            }
+
+            var repairs = 0;
+            var serializer = AppServerJsonValue.CreateSerializer();
+            foreach (var line in ReadLinesWithEndings(reader))
+            {
+                var result = line;
+                if (line.IndexOf("encrypted", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                    serializer.DeserializeObject(line) is IDictionary<string, object> record)
                 {
-                    continue;
+                    repairs += RepairLine(line, record, out result);
                 }
 
-                if (AppServerJsonValue.DeserializeDictionary(line) == null)
+                writer.Write(result);
+            }
+
+            return repairs;
+        }
+
+        // ReadLine drops mixed CRLF/LF endings and the distinction between a final newline and EOF.
+        private static IEnumerable<string> ReadLinesWithEndings(StreamReader reader)
+        {
+            var buffer = new char[8192];
+            var line = new StringBuilder();
+            int count;
+            while ((count = reader.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                var start = 0;
+                int end;
+                while ((end = Array.IndexOf(buffer, '\n', start, count - start)) >= 0)
+                {
+                    line.Append(buffer, start, end - start + 1);
+                    yield return line.ToString();
+                    line.Clear();
+                    start = end + 1;
+                }
+
+                line.Append(buffer, start, count - start);
+            }
+
+            if (line.Length > 0)
+            {
+                yield return line.ToString();
+            }
+        }
+
+        private static void VerifyJsonLines(string path)
+        {
+            var serializer = AppServerJsonValue.CreateSerializer();
+            foreach (var line in File.ReadLines(path, Utf8NoBom))
+            {
+                if (!string.IsNullOrWhiteSpace(line) && !(serializer.DeserializeObject(line) is IDictionary<string, object>))
                 {
                     throw new InvalidDataException("Repaired session history contains an invalid JSON line.");
                 }
@@ -200,70 +230,93 @@ namespace MyCodex.Infrastructure.AppServer
             }
         }
 
-        private static int RepairLine(string line, out string repairedLine)
+        private static int RepairLine(string line, IDictionary<string, object> record, out string repairedLine)
         {
             repairedLine = line;
-            if (string.IsNullOrWhiteSpace(line))
+            var payload = AppServerJsonValueReader.GetValue(record, "payload") as IDictionary<string, object>;
+            var item = payload ?? record;
+            var type = AppServerJsonValueReader.GetString(item, "type");
+            // Only reasoning is disposable. Compaction summaries require confirmation, and tool data may use the same keys.
+            if (!string.IsNullOrEmpty(type) && !string.Equals(type, "reasoning", StringComparison.Ordinal))
             {
                 return 0;
             }
 
-            var repairCount = 0;
-            var searchIndex = 0;
-            while (TryFindEncryptedContentProperty(repairedLine, searchIndex, out var property))
+            var objectStart = 0;
+            if (payload != null)
             {
-                repairedLine = RemoveJsonProperty(repairedLine, property);
-                searchIndex = Math.Max(0, property.PropertyStartIndex);
-                repairCount++;
+                var recordType = AppServerJsonValueReader.GetString(record, "type");
+                if ((!string.IsNullOrEmpty(recordType) && !string.Equals(recordType, "response_item", StringComparison.Ordinal)) ||
+                    !TryLocateProperty(line, 0, "payload", out _, out objectStart))
+                {
+                    return 0;
+                }
+            }
+
+            var repairCount = 0;
+            foreach (var pair in item)
+            {
+                if (!(pair.Value is string) ||
+                    (!string.Equals(pair.Key, "encrypted_content", StringComparison.OrdinalIgnoreCase) &&
+                     !string.Equals(pair.Key, "encryptedContent", StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                if (TryLocateProperty(repairedLine, objectStart, pair.Key, out var start, out var valueStart) &&
+                    valueStart < repairedLine.Length && repairedLine[valueStart] == '"')
+                {
+                    var end = FindJsonStringEnd(repairedLine, valueStart);
+                    if (end < 0) throw new InvalidDataException();
+                    repairedLine = RemoveJsonProperty(repairedLine, start, end + 1);
+                    repairCount++;
+                }
             }
 
             return repairCount;
         }
 
-        private static bool TryFindEncryptedContentProperty(string line, int startIndex, out JsonStringProperty property)
+        // Locate only a direct member of the parsed object, skipping nested objects and quoted JSON in tool output.
+        private static bool TryLocateProperty(string line, int objectStart, string key, out int start, out int valueStart)
         {
-            property = null;
-            var encryptedContentIndex = line.IndexOf("\"encrypted_content\"", startIndex, StringComparison.OrdinalIgnoreCase);
-            var encryptedContentCamelIndex = line.IndexOf("\"encryptedContent\"", startIndex, StringComparison.OrdinalIgnoreCase);
-            var propertyStartIndex = ChooseEarliestIndex(encryptedContentIndex, encryptedContentCamelIndex);
-            if (propertyStartIndex < 0)
+            var depth = 0;
+            for (var i = objectStart; i < line.Length; i++)
             {
-                return false;
+                if (line[i] == '{' || line[i] == '[')
+                {
+                    depth++;
+                }
+                else if (line[i] == '}' || line[i] == ']')
+                {
+                    if (--depth == 0) break;
+                }
+                else if (line[i] == '"')
+                {
+                    var quote = i;
+                    i = FindJsonStringEnd(line, quote);
+                    if (i < 0) break;
+                    if (depth != 1 || i - quote - 1 != key.Length ||
+                        string.CompareOrdinal(line, quote + 1, key, 0, key.Length) != 0)
+                    {
+                        continue;
+                    }
+
+                    var colon = SkipWhitespace(line, i + 1);
+                    if (colon < line.Length && line[colon] == ':')
+                    {
+                        start = quote;
+                        valueStart = SkipWhitespace(line, colon + 1);
+                        return true;
+                    }
+                }
             }
 
-            var keyEndIndex = propertyStartIndex +
-                (propertyStartIndex == encryptedContentIndex ? "\"encrypted_content\"".Length : "\"encryptedContent\"".Length);
-            var colonIndex = SkipWhitespace(line, keyEndIndex);
-            if (colonIndex >= line.Length || line[colonIndex] != ':')
-            {
-                return TryFindEncryptedContentProperty(line, keyEndIndex, out property);
-            }
-
-            var valueStartIndex = SkipWhitespace(line, colonIndex + 1);
-            if (valueStartIndex >= line.Length || line[valueStartIndex] != '"')
-            {
-                return TryFindEncryptedContentProperty(line, valueStartIndex, out property);
-            }
-
-            var valueEndIndex = FindJsonStringEnd(line, valueStartIndex);
-            if (valueEndIndex < 0)
-            {
-                return false;
-            }
-
-            property = new JsonStringProperty
-            {
-                PropertyStartIndex = propertyStartIndex,
-                ValueEndIndex = valueEndIndex,
-                RawValue = line.Substring(valueStartIndex + 1, valueEndIndex - valueStartIndex - 1)
-            };
-            return true;
+            start = valueStart = -1;
+            return false;
         }
 
-        private static string RemoveJsonProperty(string line, JsonStringProperty property)
+        private static string RemoveJsonProperty(string line, int removeStartIndex, int removeEndIndex)
         {
-            var removeStartIndex = property.PropertyStartIndex;
-            var removeEndIndex = property.ValueEndIndex + 1;
             var nextIndex = SkipWhitespace(line, removeEndIndex);
             if (nextIndex < line.Length && line[nextIndex] == ',')
             {
@@ -278,22 +331,10 @@ namespace MyCodex.Infrastructure.AppServer
                 }
             }
 
-            return line.Remove(removeStartIndex, removeEndIndex - removeStartIndex);
-        }
-
-        private static int ChooseEarliestIndex(int left, int right)
-        {
-            if (left < 0)
-            {
-                return right;
-            }
-
-            if (right < 0)
-            {
-                return left;
-            }
-
-            return Math.Min(left, right);
+            // Codex paginates by UTF-8 byte offset. JSON whitespace keeps later records in place.
+            var length = removeEndIndex - removeStartIndex;
+            var padding = new string(' ', Utf8NoBom.GetByteCount(line.Substring(removeStartIndex, length)));
+            return line.Remove(removeStartIndex, length).Insert(removeStartIndex, padding);
         }
 
         private static int SkipWhitespace(string value, int startIndex)
@@ -343,34 +384,6 @@ namespace MyCodex.Infrastructure.AppServer
             }
 
             return -1;
-        }
-
-        private static bool EndsWithNewline(string value)
-        {
-            return !string.IsNullOrEmpty(value) &&
-                   (value.EndsWith("\n", StringComparison.Ordinal) ||
-                    value.EndsWith("\r\n", StringComparison.Ordinal));
-        }
-
-        private static List<string> SplitLines(string value)
-        {
-            var normalized = (value ?? string.Empty).Replace("\r\n", "\n");
-            var parts = new List<string>(normalized.Split(new[] { '\n' }));
-            if (parts.Count > 0 && parts[parts.Count - 1].Length == 0 && EndsWithNewline(value))
-            {
-                parts.RemoveAt(parts.Count - 1);
-            }
-
-            return parts;
-        }
-
-        private sealed class JsonStringProperty
-        {
-            public int PropertyStartIndex { get; set; }
-
-            public int ValueEndIndex { get; set; }
-
-            public string RawValue { get; set; }
         }
     }
 }

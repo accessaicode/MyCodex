@@ -4,7 +4,7 @@
 
 请不要在公开 Issue、讨论区或拉取请求中披露安全漏洞。
 
-请通过本仓库的 **Security → Report a vulnerability**（GitHub 私密漏洞报告）提交，并尽量说明：
+请通过 [GitHub 私密漏洞报告](https://github.com/accessaicode/MyCodex/security/advisories/new) 提交，并尽量说明：
 
 - 受影响的版本和执行目标（Windows、WSL 或远程 SSH）
 - 复现步骤和影响范围
@@ -14,11 +14,10 @@
 
 ## 范围
 
-本仓库只包含 Windows 桌面客户端。认证后端、Relay 和 Android 客户端的问题请到对应仓库报告：
+Windows 客户端、手机连接和凭据云同步的问题可在本仓库私下报告。认证后台和 Android 客户端的问题请到对应仓库报告。
 
-- [MyCodex-auth-host](https://github.com/jintonglu6688/MyCodex-auth-host)
-- [MyCodex-relay](https://github.com/jintonglu6688/MyCodex-relay)
-- [MyCodex-android](https://github.com/jintonglu6688/MyCodex-android)
+- [MyCodex 认证后台](https://github.com/accessaicode/MyCodex-auth-host/security/advisories/new)
+- [MyCodex Android](https://github.com/accessaicode/MyCodex-android/security/advisories/new)
 
 ## 支持的版本
 

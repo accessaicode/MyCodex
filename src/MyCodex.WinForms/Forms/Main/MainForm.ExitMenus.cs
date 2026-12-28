@@ -8,7 +8,7 @@ namespace MyCodex.WinForms.Forms
     {
         private void ConfigureAllTargetExitMenus()
         {
-            var text = UiLocalization.Text("MainForm.ExitAll.Menu", "Exit all MyCodex targets(&Q)...");
+            var text = UiLocalization.Text("MainForm.ExitAll.Menu", "Exit all MyCodex targets(&Q)");
             var fileExit = new MenuItem(text);
             var trayExit = new MenuItem(text);
             fileExit.Click += async (sender, args) => await RunAllTargetExitAsync();

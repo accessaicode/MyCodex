@@ -79,7 +79,7 @@ namespace MyCodex.Application.Tests
                     default: throw new InvalidOperationException("Unexpected method: " + method);
                 }
             });
-            using (var editor = new AuthenticationProviderEditForm(client, null, null,
+            using (var editor = new AuthenticationProviderEditForm(client, null,
                 new AuthenticationProviderPreset { Id = "chatgpt", Name = "Personal ChatGPT", Kind = "chatgpt", Available = true }, false,
                 code => actions.Add("copied"), url => actions.Add("opened"), save: async (edit, token) => new AuthenticationSaveResult { Provider = await client.SaveAsync(edit, token), Reconnected = true }))
             {

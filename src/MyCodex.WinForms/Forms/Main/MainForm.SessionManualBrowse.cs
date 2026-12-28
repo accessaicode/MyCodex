@@ -57,8 +57,7 @@ namespace MyCodex.WinForms.Forms
                 {
                     var form = GetOpenSessionWorkbenchForManualBrowse(sessionId);
                     form?.SetManualBrowseStatus(text);
-                },
-                AllowLongMessageSpeech = ShouldAllowLongChatSpeechText
+                }
             });
             _sessionManualBrowseContexts[sessionId] = context;
             return context;

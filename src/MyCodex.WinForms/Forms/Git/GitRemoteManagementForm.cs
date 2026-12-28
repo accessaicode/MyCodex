@@ -14,7 +14,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class GitRemoteManagementForm : Form, IRuntimeTransitionWindow
+    internal sealed class GitRemoteManagementForm : DismissibleDialog, IRuntimeTransitionWindow
     {
         bool IRuntimeTransitionWindow.IsBusyForRuntimeTransition => _isBusy;
 
@@ -29,7 +29,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _copyNameButton;
         private readonly Button _copyFetchUrlButton;
         private readonly Button _copyPushUrlButton;
-        private readonly Button _closeButton;
         private readonly ContextMenu _contextMenu;
         private readonly MenuItem _addMenuItem;
         private readonly MenuItem _editMenuItem;
@@ -74,7 +73,6 @@ namespace MyCodex.WinForms.Forms
             _copyNameButton = UiControlFactory.CreateActionButton(UiLocalization.Text("GitRemoteManagementForm.Button.CopyName", "Copy Name(&N)"), UiLocalization.Text("GitRemoteManagementForm.Accessible.CopyName", "Copy name"), 4, 118);
             _copyFetchUrlButton = UiControlFactory.CreateActionButton(UiLocalization.Text("GitRemoteManagementForm.Button.CopyFetchUrl", "Copy Fetch(&F)"), UiLocalization.Text("GitRemoteManagementForm.Accessible.CopyFetchUrl", "Copy fetch URL"), 5, 118);
             _copyPushUrlButton = UiControlFactory.CreateActionButton(UiLocalization.Text("GitRemoteManagementForm.Button.CopyPushUrl", "Copy Push(&P)"), UiLocalization.Text("GitRemoteManagementForm.Accessible.CopyPushUrl", "Copy push URL"), 6, 118);
-            _closeButton = UiControlFactory.CreateActionButton(UiLocalization.Text("GitRemoteManagementForm.Button.Close", "&Close"), UiLocalization.Text("GitRemoteManagementForm.Accessible.Close", "Close"), 7, 118);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
             UiTheme.ApplyButton(_addButton, UiGlyph.NewSession);
@@ -83,7 +81,6 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_copyNameButton, UiGlyph.Info);
             UiTheme.ApplyButton(_copyFetchUrlButton, UiGlyph.Info);
             UiTheme.ApplyButton(_copyPushUrlButton, UiGlyph.Info);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _contextMenu = new ContextMenu();
             _addMenuItem = new MenuItem(UiLocalization.Text("GitRemoteManagementForm.Menu.Add", "Add(&A)"));
@@ -104,31 +101,29 @@ namespace MyCodex.WinForms.Forms
             _contextMenu.MenuItems.Add(_refreshMenuItem);
             _remoteListView.ContextMenu = _contextMenu;
 
-            _refreshButton.Click += async (sender, e) => await LoadRemotesAsync(true);
+            _refreshButton.Click += async (sender, e) => await LoadRemotesAsync();
             _addButton.Click += async (sender, e) => await AddRemoteAsync();
             _editButton.Click += async (sender, e) => await EditSelectedRemoteAsync();
             _deleteButton.Click += async (sender, e) => await DeleteSelectedRemoteAsync();
             _copyNameButton.Click += (sender, e) => CopySelectedValue(RemoteCopyKind.Name);
             _copyFetchUrlButton.Click += (sender, e) => CopySelectedValue(RemoteCopyKind.FetchUrl);
             _copyPushUrlButton.Click += (sender, e) => CopySelectedValue(RemoteCopyKind.PushUrl);
-            _closeButton.Click += (sender, e) => Close();
             _addMenuItem.Click += async (sender, e) => await AddRemoteAsync();
             _editMenuItem.Click += async (sender, e) => await EditSelectedRemoteAsync();
             _deleteMenuItem.Click += async (sender, e) => await DeleteSelectedRemoteAsync();
             _copyNameMenuItem.Click += (sender, e) => CopySelectedValue(RemoteCopyKind.Name);
             _copyFetchUrlMenuItem.Click += (sender, e) => CopySelectedValue(RemoteCopyKind.FetchUrl);
             _copyPushUrlMenuItem.Click += (sender, e) => CopySelectedValue(RemoteCopyKind.PushUrl);
-            _refreshMenuItem.Click += async (sender, e) => await LoadRemotesAsync(true);
+            _refreshMenuItem.Click += async (sender, e) => await LoadRemotesAsync();
             _contextMenu.Popup += (sender, e) => RefreshActionState();
             _remoteListView.SelectedIndexChanged += (sender, e) => RefreshActionState();
             _remoteListView.ItemActivate += async (sender, e) => await EditSelectedRemoteAsync();
             _remoteListView.MouseDown += RemoteListView_MouseDown;
             _remoteListView.KeyDown += RemoteListView_KeyDown;
             KeyDown += GitRemoteManagementForm_KeyDown;
-            Shown += async (sender, e) => await LoadRemotesAsync(false);
+            Shown += async (sender, e) => await LoadRemotesAsync();
 
             BuildLayout();
-            CancelButton = _closeButton;
             SetOperationLog(UiLocalization.Text("GitRemoteManagementForm.Status.Preparing", "Preparing remotes..."));
             RefreshActionState();
         }
@@ -154,7 +149,7 @@ namespace MyCodex.WinForms.Forms
             if (e.KeyCode == Keys.F5)
             {
                 e.SuppressKeyPress = true;
-                await LoadRemotesAsync(true);
+                await LoadRemotesAsync();
             }
         }
 
@@ -192,7 +187,7 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
-        private async Task LoadRemotesAsync(bool announceStatus)
+        private async Task LoadRemotesAsync()
         {
             if (_isBusy)
             {
@@ -617,7 +612,6 @@ namespace MyCodex.WinForms.Forms
             footer.Controls.Add(_copyFetchUrlButton);
             footer.Controls.Add(_copyPushUrlButton);
             footer.Controls.Add(_refreshButton);
-            footer.Controls.Add(_closeButton);
             root.Controls.Add(footer, 0, 3);
             Controls.Add(root);
         }

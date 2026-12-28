@@ -21,16 +21,34 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
         private readonly string _targetName;
         private readonly bool _localWindows;
         private readonly Func<string, IDictionary<string, object>, CancellationToken, Task<IDictionary<string, object>>> _request;
-        private Func<CancellationToken, Task> _updateBackend;
+        private UnixAuthenticationHost _unixHost;
         internal Func<string, Task> CredentialDiagnostics { get; set; }
         internal Func<Task<bool>> PendingMigrationCheck { get; set; }
 
-        public bool CanUpdateBackend => _updateBackend != null;
+        internal async Task<IDictionary<string, object>> VaultRequestAsync(string operation, IDictionary<string, object> fields, CancellationToken token)
+        {
+            if (operation != "list" && operation != "export" && operation != "describe" && operation != "preflight" && operation != "import" && operation != "removeLocal")
+                throw new ArgumentOutOfRangeException(nameof(operation));
+            if (operation == "list" || operation == "import" || operation == "removeLocal")
+            {
+                var status = await _request("status", new Dictionary<string, object>(), token).ConfigureAwait(false);
+                if (!status.TryGetValue("vaultProtocolVersion", out var version) || !Equals(version, 1) ||
+                    !status.TryGetValue("guardedVaultWrites", out var guarded) || !Equals(guarded, true))
+                    throw new AuthenticationCenterException("vault_backend_update_required");
+            }
+            return await _request("vault/" + operation, fields, token).ConfigureAwait(false);
+        }
+
+        public bool CanUpdateBackend => _unixHost != null;
+        public bool BackendUpdateRequired => _unixHost?.UpdateRequired == true;
+
+        public Task<Func<Task>> PrepareAutomaticUpdateAsync(CancellationToken cancellationToken) =>
+            _unixHost?.PrepareAutomaticUpdateAsync(cancellationToken) ?? Task.FromResult<Func<Task>>(null);
 
         public Task UpdateBackendAsync(CancellationToken cancellationToken)
         {
-            if (_updateBackend == null) throw new AuthenticationCenterException("unsupported_target");
-            return _updateBackend(cancellationToken);
+            if (_unixHost == null) throw new AuthenticationCenterException("unsupported_target");
+            return _unixHost.UpdateAsync(cancellationToken);
         }
 
         public AuthenticationCenterClient(string targetName,
@@ -135,7 +153,7 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             var distribution = config != null ? config.DistributionName : WslAppServerConfigSnapshot.DefaultDistributionName;
             return new AuthenticationCenterClient("WSL: " + distribution, transport.RequestAsync)
             {
-                _updateBackend = transport.UpdateAsync,
+                _unixHost = transport,
                 PendingMigrationCheck = transport.HasPendingMigrationAsync
             };
         }
@@ -146,7 +164,7 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             var target = config == null ? string.Empty : config.HostName;
             return new AuthenticationCenterClient("SSH: " + target, transport.RequestAsync)
             {
-                _updateBackend = transport.UpdateAsync,
+                _unixHost = transport,
                 PendingMigrationCheck = transport.HasPendingMigrationAsync
             };
         }

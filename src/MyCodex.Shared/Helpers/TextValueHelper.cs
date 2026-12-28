@@ -9,6 +9,11 @@ namespace MyCodex.Shared.Helpers
         }
 
         /// <summary>Returns the first value that is not null or white space, trimmed; otherwise an empty string.</summary>
+        public static string TrimToEmpty(string value)
+        {
+            return TrimToNull(value) ?? string.Empty;
+        }
+
         public static string FirstNonEmptyTrimmed(params string[] values)
         {
             if (values == null)

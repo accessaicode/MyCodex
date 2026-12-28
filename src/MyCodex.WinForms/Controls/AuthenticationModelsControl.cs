@@ -18,7 +18,7 @@ namespace MyCodex.WinForms.Controls
         private readonly List<AuthenticationCatalogModel> _models = new List<AuthenticationCatalogModel>();
         private string _defaultModel;
 
-        public AuthenticationModelsControl(IScreenReaderService reader = null)
+        public AuthenticationModelsControl()
         {
             TabStop = true;
             _list.AccessibleName = UiLocalization.Text("AuthenticationModels.List", "Models");

@@ -251,6 +251,25 @@ namespace MyCodex.Application.Tests
             Assert.That(state.NeedsThreadViewCheck("thread-1", "thread-1"), Is.True);
         }
 
+        [TestCase("/repo", true, false, true)]
+        [TestCase("/other", true, false, false)]
+        [TestCase("/repo", false, false, false)]
+        [TestCase("/repo", true, true, false)]
+        public async Task OpeningFolderOnlyTrustsItsExactRuntimeKey(string reviewed, bool exact, bool untrusted, bool expected)
+        {
+            var config = new FakeConfigClient();
+            config.Snapshot.UntrustedProjectPath = "/repo";
+            config.Snapshot.TrustMatchesRequestedWorkspace = exact;
+            config.Snapshot.ProjectExplicitlyUntrusted = untrusted;
+            config.Snapshot.Layers.Add(new AppServerConfigLayer { SourceType = "user", Version = "before" });
+            var hooks = new FakeHookClient();
+            var service = new HookManagementService(hooks, config);
+
+            Assert.That(await service.TrustProjectAsync("/repo", reviewed, true), Is.EqualTo(expected));
+            Assert.That(config.ProjectWrites, Is.EqualTo(expected ? 1 : 0));
+            Assert.That(hooks.Writes, Is.Empty);
+        }
+
         private static AppServerHookInfo Hook(string key, string hash)
         {
             return new AppServerHookInfo { Key = key, CurrentHash = hash, TrustStatus = "untrusted", Enabled = true };
@@ -296,6 +315,8 @@ namespace MyCodex.Application.Tests
 
         internal sealed class FakeConfigClient : IAppServerConfigClient
         {
+            public int ProjectWrites { get; private set; }
+
             public AppServerConfigSnapshot Snapshot { get; } = new AppServerConfigSnapshot();
 
             public Task<AppServerConfigSnapshot> ReadConfigAsync(string workspacePath, bool includeLayers)
@@ -310,7 +331,20 @@ namespace MyCodex.Application.Tests
 
             public Task WriteConfigBatchAsync(IReadOnlyCollection<AppServerConfigWriteEdit> edits, string filePath = null, string expectedVersion = null, bool reloadUserConfig = false)
             {
-                throw new NotSupportedException();
+                Assert.That(filePath, Is.Null);
+                Assert.That(expectedVersion, Is.EqualTo("before"));
+                Assert.That(reloadUserConfig, Is.True);
+                var edit = edits.Single();
+                Assert.That(edit.KeyPath, Is.EqualTo("projects"));
+                Assert.That(edit.MergeStrategy, Is.EqualTo("upsert"));
+                var project = ((Dictionary<string, object>)edit.Value).Single();
+                Assert.That(project.Key, Is.EqualTo(Snapshot.UntrustedProjectPath));
+                var setting = ((Dictionary<string, object>)project.Value).Single();
+                Assert.That(setting.Key, Is.EqualTo("trust_level"));
+                Assert.That(setting.Value, Is.EqualTo("trusted"));
+                ProjectWrites++;
+                Snapshot.UntrustedProjectPath = null;
+                return Task.CompletedTask;
             }
 
             public Task<AppServerConfigRequirementsSnapshot> ReadConfigRequirementsAsync()

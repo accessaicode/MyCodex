@@ -28,7 +28,7 @@ namespace MyCodex.Application.Tests
             {
             var client = new FakeAuthenticationClient();
             var screenReader = new FakeScreenReaderService();
-            using (var form = new AuthenticationBootstrapForm(client, screenReader))
+            using (var form = new AuthenticationBootstrapForm(client))
             {
                 form.Show();
                 System.Windows.Forms.Application.DoEvents();
@@ -69,7 +69,6 @@ namespace MyCodex.Application.Tests
                 string openedUrl = null;
                 using (var form = new AuthenticationBootstrapForm(
                     client,
-                    new FakeScreenReaderService(),
                     url => openedUrl = url))
                 {
                     form.Show();
@@ -80,12 +79,33 @@ namespace MyCodex.Application.Tests
                     System.Windows.Forms.Application.DoEvents();
 
                     Assert.That(openedUrl, Is.EqualTo(authenticationUrl));
+                    var check = FormTestDriver.Field<Button>(form, "_refreshButton");
+                    Assert.That(form.ActiveControl, Is.SameAs(check), "Focus the next step when browser sign-in is pending.");
+                    Assert.That(check.Focused, Is.True);
+                    check.PerformClick();
+                    Assert.That(check.Focused, Is.True);
                 }
             }
             finally
             {
                 CultureInfo.CurrentCulture = originalCulture;
                 CultureInfo.CurrentUICulture = originalUiCulture;
+            }
+        }
+
+        [Test]
+        public void BrowserLogin_PreparesTheNextActionWithoutTakingFocusFromAnotherWindow()
+        {
+            var client = new FakeAuthenticationClient { ChatGptAuthUrl = "https://chatgpt.example.test/auth" };
+            using (var browser = new Form { ShowInTaskbar = false })
+            using (var form = new AuthenticationBootstrapForm(client, url => browser.Show()))
+            {
+                var address = new TextBox();
+                browser.Controls.Add(address);
+                form.Show();
+                FormTestDriver.Field<Button>(form, "_chatGptButton").PerformClick();
+                Assert.That(address.Focused, Is.True);
+                Assert.That(form.ActiveControl, Is.SameAs(FormTestDriver.Field<Button>(form, "_refreshButton")));
             }
         }
 
@@ -105,7 +125,6 @@ namespace MyCodex.Application.Tests
                 var screenReader = new FakeScreenReaderService();
                 using (var form = new AuthenticationBootstrapForm(
                     client,
-                    screenReader,
                     url => throw new InvalidOperationException("Synthetic browser failure")))
                 {
                     form.Show();
@@ -146,7 +165,7 @@ namespace MyCodex.Application.Tests
             {
                 ChatGptAuthUrl = "https://chatgpt.example.test/auth?flow=cancel"
             };
-            using (var form = new AuthenticationBootstrapForm(client, new FakeScreenReaderService(), url => { }))
+            using (var form = new AuthenticationBootstrapForm(client, url => { }))
             {
                 form.Show();
                 System.Windows.Forms.Application.DoEvents();
@@ -175,7 +194,7 @@ namespace MyCodex.Application.Tests
         public void ChatGptLogin_ClosingTheWindowCancelsTheUnfinishedSignIn()
         {
             var client = new FakeAuthenticationClient { ChatGptAuthUrl = "https://chatgpt.example.test/auth?flow=close" };
-            using (var form = new AuthenticationBootstrapForm(client, new FakeScreenReaderService(), url => { }))
+            using (var form = new AuthenticationBootstrapForm(client, url => { }))
             {
                 form.Show();
                 System.Windows.Forms.Application.DoEvents();
@@ -209,7 +228,6 @@ namespace MyCodex.Application.Tests
                 string openedUrl = null;
                 using (var form = new AuthenticationBootstrapForm(
                     client,
-                    screenReader,
                     url => openedUrl = url))
                 {
                     form.Show();
@@ -224,6 +242,7 @@ namespace MyCodex.Application.Tests
                     Assert.That(openedUrl, Is.EqualTo(verificationUrl));
                     Assert.That(deviceCodeTextBox.Text, Is.EqualTo(userCode));
                     Assert.That(deviceCodeTextBox.ReadOnly, Is.True);
+                    Assert.That(deviceCodeTextBox.Focused, Is.True);
                     Assert.That(screenReader.Messages, Is.Empty);
                 }
             }

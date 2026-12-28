@@ -5,6 +5,7 @@ using MyCodex.Application.DTOs;
 using MyCodex.Application.Interfaces;
 using MyCodex.Application.Services;
 using MyCodex.Infrastructure.AppServer;
+using MyCodex.Infrastructure.AuthenticationCenter;
 using MyCodex.WinForms.Localization;
 
 namespace MyCodex.WinForms.Forms
@@ -25,7 +26,11 @@ namespace MyCodex.WinForms.Forms
                     (cwd, token) => _appServerClient.ReadConfigAsync(cwd, false, token),
                     client.RunSessionProviderMaintenanceAsync);
                 client.ThreadProviderRecovery = providerMigration.TryRepairAsync;
-                client.SessionProviderRecoveryBeforeConnect = providerMigration.RecoverBeforeConnectAsync;
+                client.SessionProviderRecoveryBeforeConnect = async () =>
+                {
+                    var recovered = await providerMigration.RecoverBeforeConnectAsync().ConfigureAwait(false);
+                    System.Threading.Interlocked.Exchange(ref _preflightAuthenticationClient, recovered as AuthenticationCenterClient);
+                };
             }
         }
 

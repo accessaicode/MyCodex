@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Services;
@@ -23,12 +24,13 @@ namespace MyCodex.Application.Tests
             var client = new ReviewClient();
             var workflow = Create(client);
             var session = new ChatSession { ThreadId = "source" };
-            var workspace = new WorkspaceInfo { RootPath = "/repo" };
+            var workspace = new WorkspaceInfo { RootPath = "/repo", AdditionalDirectories = new List<string> { "/shared" } };
             if (detached)
                 await workflow.StartDetachedReviewAsync(session, workspace, ApprovalMode.ReadOnly, "model", "high", "review", target);
             else
                 await workflow.StartInlineReviewAsync(session, workspace, ApprovalMode.ReadOnly, "model", "high", "review", target);
             Assert.That(client.Target, Is.SameAs(target));
+            Assert.That(client.Directories, Is.EqualTo(workspace.AdditionalDirectories));
             Assert.That(client.Detached, Is.EqualTo(detached));
             Assert.That(client.Model, Is.EqualTo("model"));
             Assert.That(client.Effort, Is.EqualTo("high"));
@@ -57,8 +59,7 @@ namespace MyCodex.Application.Tests
             var source = new ChatSession { ThreadId = "source" };
             var result = await Create(new ReviewClient()).ResolveReviewSessionAsync(source,
                 new WorkspaceInfo { Id = "workspace", RootPath = "/repo" },
-                new AppServerReviewStartResult { ReviewThreadId = "review" }, id => null,
-                ApprovalMode.FullAccess, "inferred-model", "high");
+                new AppServerReviewStartResult { ReviewThreadId = "review" }, id => null);
             Assert.That(result.IsNewSession, Is.True);
             Assert.That(result.Session.ModelId, Is.Null);
             Assert.That(result.Session.ReasoningEffort, Is.Null);
@@ -75,8 +76,7 @@ namespace MyCodex.Application.Tests
             var source = new ChatSession { ThreadId = "source", ModelId = "explicit", ReasoningEffort = "low" };
             var operation = Create(client).ResolveReviewSessionAsync(source,
                 new WorkspaceInfo { Id = "workspace", RootPath = "/repo" },
-                new AppServerReviewStartResult { ReviewThreadId = "review" }, id => existing,
-                null, "inferred", "high");
+                new AppServerReviewStartResult { ReviewThreadId = "review" }, id => existing);
             existing = new ChatSession { ThreadId = "review" };
             pendingRead.SetResult(new AppServerThreadDetails { ThreadId = "review" });
             var result = await operation;
@@ -96,7 +96,7 @@ namespace MyCodex.Application.Tests
                 {
                     ReviewThreadId = "created",
                     CreatedThread = new AppServerThreadSummary { ThreadId = "created", WorkingDirectory = "/repo" }
-                }, id => null, null, null, null);
+                }, id => null);
             Assert.That(result.IsNewSession, Is.True);
             Assert.That(result.Session.ThreadId, Is.EqualTo("created"));
             Assert.That(result.Session.ReviewSourceThreadId, Is.EqualTo("source"));
@@ -143,14 +143,16 @@ namespace MyCodex.Application.Tests
             internal string Model;
             internal string Effort;
             internal string ReviewModel;
+            internal string[] Directories;
             internal AppServerReviewTarget Target;
             internal bool Detached;
             internal Task<AppServerThreadDetails> Read = Task.FromResult(new AppServerThreadDetails { ThreadId = "review" });
             public override Task<AppServerReviewStartResult> StartReviewAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId,
-                AppServerReviewTarget target, bool runDetached, string reasoningEffort = null, string reviewModelId = null)
+                AppServerReviewTarget target, bool runDetached, string reasoningEffort = null, string reviewModelId = null, string[] additionalDirectories = null)
             {
                 Model = modelId; Effort = reasoningEffort; ReviewModel = reviewModelId;
                 Target = target; Detached = runDetached;
+                Directories = additionalDirectories;
                 return Task.FromResult(new AppServerReviewStartResult { ReviewThreadId = threadId, TurnId = "turn" });
             }
             public override Task<AppServerThreadDetails> ReadThreadAsync(string threadId) { return Read; }

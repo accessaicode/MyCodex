@@ -12,7 +12,19 @@ namespace MyCodex.Infrastructure.Updates
 {
     public sealed class AppUpdateService
     {
-        public static ProcessStartInfo CreateInstallerStartInfo(string installerPath, string installationDirectory)
+        public static bool StartInstaller(AppUpdateDownloadResult download, string installationDirectory)
+        {
+            // The user may have left the confirmation dialog open. Keep the file locked through launch.
+            var start = CreateInstallerStartInfo(download.InstallerPath, installationDirectory);
+            using (File.OpenRead(start.FileName))
+            {
+                UpdatePackageDownloader.VerifyInstaller(download);
+                using (var installer = Process.Start(start))
+                    return installer != null;
+            }
+        }
+
+        internal static ProcessStartInfo CreateInstallerStartInfo(string installerPath, string installationDirectory)
         {
             var installer = Path.GetFullPath(installerPath ?? throw new ArgumentNullException(nameof(installerPath)));
             if (!File.Exists(installer) || !string.Equals(Path.GetExtension(installer), ".exe", StringComparison.OrdinalIgnoreCase))
@@ -25,7 +37,8 @@ namespace MyCodex.Infrastructure.Updates
             return new ProcessStartInfo
             {
                 FileName = installer,
-                Arguments = "/SP- /DIR=" + WindowsCommandLineArgumentEscaper.Quote(installation),
+                Arguments = "/SP- /MYCODEXUPDATE=1 /LANG=" + (System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh"
+                    ? "chinesesimp" : "english") + " /DIR=" + WindowsCommandLineArgumentEscaper.Quote(installation),
                 UseShellExecute = true
             };
         }
@@ -74,10 +87,18 @@ namespace MyCodex.Infrastructure.Updates
                     "Update manifest does not include an app package."));
             }
 
+            // Bind the prompt and the signed product version to the same stable release.
+            var version = appPackage.Version.Trim();
+            if (version.StartsWith("v", StringComparison.OrdinalIgnoreCase)) version = version.Substring(1);
+            if (!Version.TryParse(version, out var parsed) || parsed.Build < 0 || parsed.ToString() != version)
+                throw new InvalidOperationException(SharedLocalization.Text(
+                    "UpdateManifest.Error.Invalid", "Update manifest is invalid."));
+            appPackage.Version = parsed.Revision == 0 ? parsed.ToString(3) : version;
+
             return new AppUpdateCheckResult
             {
                 CurrentVersion = currentVersion,
-                LatestVersion = appPackage.Version.Trim(),
+                LatestVersion = appPackage.Version,
                 IsConfigured = true,
                 IsUpdateAvailable = UpdateVersionComparer.Compare(appPackage.Version, currentVersion) > 0,
                 ReleaseNotes = appPackage.ReleaseNotes,
@@ -86,6 +107,27 @@ namespace MyCodex.Infrastructure.Updates
                 Manifest = manifest,
                 Package = appPackage
             };
+        }
+
+        private string IgnoredVersionPath => Path.Combine(_appConfigService.GetSharedDataDirectory(), "config", "ignored-app-version");
+
+        public void IgnoreVersion(string version)
+        {
+            AtomicFileWriter.WriteText(IgnoredVersionPath, version);
+        }
+
+        public bool ShouldPrompt(AppUpdateCheckResult check, bool automatic)
+        {
+            if (!check.IsUpdateAvailable) return false;
+            if (!automatic || !File.Exists(IgnoredVersionPath)) return true;
+            try
+            {
+                return !string.Equals(File.ReadAllText(IgnoredVersionPath), check.LatestVersion, StringComparison.Ordinal);
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                return true;
+            }
         }
 
         public async Task<AppUpdateDownloadResult> DownloadAsync(
@@ -124,18 +166,13 @@ namespace MyCodex.Infrastructure.Updates
 
             var updateDirectory = Path.Combine(_appConfigService.GetUpdateTempDirectory(), versionDirectoryName);
             var sourceUri = _manifestClient.ResolveAssetUri(checkResult.Package.Asset, checkResult.Manifest);
-            var installerPath = await _downloader.DownloadVerifiedAsync(
+            return await _downloader.DownloadVerifiedAsync(
                 sourceUri,
                 checkResult.Package.Asset,
+                checkResult.Package.Version,
                 updateDirectory,
                 progress,
                 cancellationToken).ConfigureAwait(false);
-
-            return new AppUpdateDownloadResult
-            {
-                Version = checkResult.Package.Version,
-                InstallerPath = installerPath
-            };
         }
     }
 }

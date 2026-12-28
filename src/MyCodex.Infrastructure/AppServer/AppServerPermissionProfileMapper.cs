@@ -10,7 +10,7 @@ namespace MyCodex.Infrastructure.AppServer
         {
             var listResult = new AppServerPermissionProfileListResult
             {
-                NextCursor = AppServerJsonValue.GetString(result, "nextCursor")
+                NextCursor = AppServerJsonValueReader.GetString(result, "nextCursor")
             };
 
             foreach (var item in AppServerJsonValueReader.GetArray(result, "data"))
@@ -21,7 +21,7 @@ namespace MyCodex.Infrastructure.AppServer
                     continue;
                 }
 
-                var id = AppServerJsonValue.GetString(profile, "id");
+                var id = AppServerJsonValueReader.GetString(profile, "id");
                 if (string.IsNullOrWhiteSpace(id))
                 {
                     continue;
@@ -30,7 +30,7 @@ namespace MyCodex.Infrastructure.AppServer
                 listResult.Profiles.Add(new AppServerPermissionProfileSummary
                 {
                     Id = id,
-                    Description = AppServerJsonValue.GetString(profile, "description")
+                    Description = AppServerJsonValueReader.GetString(profile, "description")
                 });
             }
 

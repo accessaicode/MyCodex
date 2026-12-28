@@ -30,6 +30,7 @@ namespace MyCodex.Application.Tests
             _legacy = new AppConfigService(_root);
             new TargetDataMigration(_legacy).Run();
             _catalog = new TargetCatalogStore(_legacy);
+            _catalog.SetRememberLastTarget(true, "windows");
             _channel = "RemovalTest-" + Guid.NewGuid().ToString("N");
         }
 
@@ -315,15 +316,19 @@ namespace MyCodex.Application.Tests
             config.TenantId = "fixture-tenant";
             configStore.ProtectAccessSecret(config, "fixture-secret-not-real");
             configStore.Save(config);
-            var binding = new RemoteDeviceBinding
-            {
-                ClaimId = "fixture-claim", TenantId = config.TenantId, HostId = config.HostId,
-                DeviceId = "fixture-phone", DeviceSigningPublicKey = "fixture-signing",
-                DeviceAgreementPublicKey = "fixture-agreement", DeviceKeyVersion = 1
-            };
-            var bindings = new JsonRemoteBindingStore(paths.GetRemoteBindingsFilePath());
-            bindings.SavePending(binding);
-            bindings.Activate(binding.ClaimId, binding.BindingVersion);
+            new JsonRemoteBindingStore(paths.GetRemoteBindingsFilePath()).ApproveCloudGrant(
+                config.TenantId,
+                config.HostId,
+                new OfficialCloudClient.Grant
+                {
+                    RequestId = "fixture-claim",
+                    BindingVersion = 1,
+                    Device = new OfficialCloudClient.Device
+                    {
+                        Id = "fixture-phone", Role = "controller",
+                        SigningKey = "fixture-signing", AgreementKey = "fixture-agreement"
+                    }
+                });
             return config.HostId;
         }
 
@@ -350,15 +355,6 @@ namespace MyCodex.Application.Tests
                 OnRevoke?.Invoke();
                 return Task.FromResult(false);
             }
-
-            public Task<RelayMetadata> GetMetadataAsync(RelayHostConfig config, CancellationToken cancellationToken) { throw new NotSupportedException(); }
-            public Task<RelayHostRegistrationResult> EnrollHostAsync(RelayHostConfig config, RemoteEndpointIdentity identity, CancellationToken cancellationToken) { throw new NotSupportedException(); }
-            public Task<RelayPairingInvite> CreatePairingInviteAsync(RelayHostConfig config, CreatePairingInviteRequest request, CancellationToken cancellationToken) { throw new NotSupportedException(); }
-            public Task CancelPairingInviteAsync(RelayHostConfig config, string inviteId, CancellationToken cancellationToken) { throw new NotSupportedException(); }
-            public Task<IReadOnlyList<OpaquePairingClaim>> ListPairingClaimsAsync(RelayHostConfig config, string hostId, CancellationToken cancellationToken) { throw new NotSupportedException(); }
-            public Task ApprovePairingClaimAsync(RelayHostConfig config, PairingApprovalRequest request, CancellationToken cancellationToken) { throw new NotSupportedException(); }
-            public Task RejectPairingClaimAsync(RelayHostConfig config, string hostId, string claimId, string deviceId, CancellationToken cancellationToken) { throw new NotSupportedException(); }
-            public Task<IReadOnlyList<RelayDeviceSummary>> ListDevicesAsync(RelayHostConfig config, string hostId, CancellationToken cancellationToken) { throw new NotSupportedException(); }
         }
     }
 }

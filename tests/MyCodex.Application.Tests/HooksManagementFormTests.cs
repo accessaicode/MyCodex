@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Services;
@@ -14,6 +15,51 @@ namespace MyCodex.Application.Tests
     [TestFixture]
     public sealed class HooksManagementFormTests
     {
+        [Test]
+        [Apartment(ApartmentState.STA)]
+        public async Task RestoringAndCreatingOnlyDoNotGrantTrustButExplicitlyOpeningTheFolderDoes()
+        {
+            const string project = "/work/repo";
+            var config = new HookManagementServiceTests.FakeConfigClient();
+            config.Snapshot.UntrustedProjectPath = project;
+            config.Snapshot.TrustMatchesRequestedWorkspace = true;
+            config.Snapshot.Layers.Add(new AppServerConfigLayer { SourceType = "user", Version = "before" });
+            var hooks = new HookManagementServiceTests.FakeHookClient();
+            var service = new HookManagementService(hooks, config);
+            using (var owner = new Form())
+            {
+                var prompts = new HookReviewPromptCoordinator(owner, () => service, () => project, () => null, _ => { });
+                await prompts.CheckAfterConnectAsync();
+                Assert.That(await prompts.GetNewSessionProjectAsync(project), Is.EqualTo(project));
+                await prompts.CompleteNewSessionChoiceAsync(project, project, false);
+                Assert.That(await prompts.GetNewSessionProjectAsync(project), Is.Null);
+                Assert.That(config.ProjectWrites, Is.Zero);
+                await prompts.DuringSessionCreationAsync(() => prompts.TrustSelectedFolderAsync(project));
+                Assert.That(config.ProjectWrites, Is.EqualTo(1));
+                Assert.That(await prompts.GetNewSessionProjectAsync(project), Is.Null);
+                Assert.That(hooks.Writes, Is.Empty);
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        [Apartment(ApartmentState.STA)]
+        public void NewSessionExplainsProjectAndCanCreateWithoutTrust(bool chooseDefault)
+        {
+            using (var form = new SessionTitleForm("New", "Title", "", "Work", "Create", "Create", "Title required", "/work/repo"))
+            {
+                var title = FormTestDriver.Field<TextBox>(form, "_titleTextBox");
+                var confirm = (Button)form.AcceptButton;
+                var only = FormTestDriver.Descendants<Button>(form).Single(button => button != confirm && button != form.CancelButton);
+                Assert.That(title.AccessibleDescription, Does.Contain("/work/repo"));
+                Assert.That(form.Text, Is.EqualTo(confirm.AccessibleName));
+                Assert.That(only.AccessibleName, Is.Not.Empty);
+                FormTestDriver.Invoke(form, "ConfirmButton_Click", chooseDefault ? confirm : only, System.EventArgs.Empty);
+                Assert.That(form.DialogResult, Is.EqualTo(DialogResult.OK));
+                Assert.That(form.TrustProjectOnCreate, Is.EqualTo(chooseDefault));
+            }
+        }
+
         [Test]
         [Apartment(ApartmentState.STA)]
         public void Form_KeepsFocusableControlsNamedOrderedAndResizable()

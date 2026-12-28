@@ -7,6 +7,13 @@ namespace MyCodex.Domain.Entities
     [DataContract]
     public class AppStateSnapshot
     {
+        // Process-local only. A queued refresh must yield to a newer explicit save from this target.
+        [IgnoreDataMember]
+        public long StoreRevision { get; set; }
+
+        [IgnoreDataMember]
+        public long LastStructuralRevision { get; set; }
+
         [DataMember]
         public List<WorkspaceInfo> RecentWorkspaces { get; set; } = new List<WorkspaceInfo>();
 

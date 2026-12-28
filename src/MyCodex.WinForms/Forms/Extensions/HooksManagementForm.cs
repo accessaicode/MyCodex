@@ -16,7 +16,7 @@ using MyCodex.WinForms.Theming;
 namespace MyCodex.WinForms.Forms
 {
     /// <summary>Reviews hooks for one target's workspace or thread; trust only ever covers the hash the user saw.</summary>
-    public sealed class HooksManagementForm : Form
+    public sealed class HooksManagementForm : DismissibleDialog
     {
         private readonly HookManagementService _service;
         private readonly string _workspacePath;
@@ -32,7 +32,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _openSourceButton;
         private readonly Button _newButton;
         private readonly Button _deleteButton;
-        private readonly Button _closeButton;
         private AppServerHooksListResult _list;
         private bool _isBusy;
 
@@ -114,11 +113,6 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("HooksManagementForm.Accessible.Delete", "Delete hook"),
                 9);
             UiTheme.ApplyButton(_deleteButton, UiGlyph.Delete);
-            _closeButton = UiControlFactory.CreateListActionButton(
-                UiLocalization.Text("HooksManagementForm.Button.Close", "Close(&C)"),
-                UiLocalization.Text("HooksManagementForm.Accessible.Close", "Close"),
-                10);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
 
             _statusLabel = UiControlFactory.CreateMutedLabel(string.Empty);
@@ -133,7 +127,6 @@ namespace MyCodex.WinForms.Forms
             _openSourceButton.Click += async (sender, e) => await RunAsync(OpenSourceAsync);
             _newButton.Click += async (sender, e) => await RunAsync(AddHookAsync);
             _deleteButton.Click += async (sender, e) => await RunAsync(DeleteSelectedAsync);
-            _closeButton.Click += (sender, e) => Close();
             KeyDown += async (sender, e) =>
             {
                 if (e.KeyCode == Keys.F5 && !_isBusy)
@@ -145,7 +138,6 @@ namespace MyCodex.WinForms.Forms
             Shown += async (sender, e) => await RunAsync(LoadAsync);
 
             BuildLayout();
-            CancelButton = _closeButton;
             SetStatus(UiLocalization.Text("HooksManagementForm.Status.Loading", "Reading hooks."));
             RefreshButtons();
         }
@@ -161,7 +153,7 @@ namespace MyCodex.WinForms.Forms
                 BackColor = UiTheme.WindowBackColor,
                 TabStop = false
             };
-            actions.Controls.AddRange(new Control[] { _refreshButton, _trustButton, _revokeButton, _enableButton, _disableButton, _openSourceButton, _newButton, _deleteButton, _closeButton });
+            actions.Controls.AddRange(new Control[] { _refreshButton, _trustButton, _revokeButton, _enableButton, _disableButton, _openSourceButton, _newButton, _deleteButton });
 
             var root = new TableLayoutPanel
             {
@@ -492,12 +484,10 @@ namespace MyCodex.WinForms.Forms
             switch (hook.Source)
             {
                 case "plugin":
-                    var pluginId = hook.PluginId ?? string.Empty;
-                    var at = pluginId.IndexOf('@');
                     return string.Format(
                         CultureInfo.CurrentCulture,
                         UiLocalization.Text("HooksManagementForm.Source.Plugin", "{0} plugin"),
-                        at > 0 ? pluginId.Substring(0, at) : pluginId);
+                        AppServerPluginIdentity.GetBaseName(hook.PluginId) ?? string.Empty);
                 case "project":
                     return string.Format(
                         CultureInfo.CurrentCulture,

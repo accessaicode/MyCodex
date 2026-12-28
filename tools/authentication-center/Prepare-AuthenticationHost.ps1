@@ -8,20 +8,9 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
-$hostVersion = '0.5.0'
+$hostVersion = '0.6.2'
 if ([string]::IsNullOrWhiteSpace($DestinationRoot)) { $DestinationRoot = Join-Path $repositoryRoot 'runtime\auth-core' }
 if ([string]::IsNullOrWhiteSpace($SourceRoot)) {
-    $existingManifest = Join-Path $DestinationRoot 'mycodex-auth-host.manifest.json'
-    if ($Configuration -eq 'Debug' -and (Test-Path -LiteralPath $existingManifest -PathType Leaf)) {
-        # A package from another backend version is replaced by the pinned release; any other mismatch still fails.
-        if ((Get-Content -LiteralPath $existingManifest -Raw | ConvertFrom-Json).hostVersion -ceq $hostVersion) {
-            . (Join-Path $PSScriptRoot 'Test-AuthenticationHostPackage.ps1')
-            $existing = Test-AuthenticationHostPackage -PackageRoot $DestinationRoot -AllowDevelopment
-            Write-Host "Using verified local authentication backend for Debug: $($existing.sourceRevision); uncommitted changes: $($existing.sourceDirty)"
-            return
-        }
-        Write-Host "The local authentication backend is not version $hostVersion; preparing the pinned release."
-    }
     & (Join-Path $PSScriptRoot 'Prepare-AuthenticationHostRelease.ps1') -DestinationRoot $DestinationRoot
     return
 }
@@ -69,6 +58,9 @@ $package = [ordered]@{
     schemaVersion = 1
     hostVersion = $identity.hostVersion
     protocolVersion = $identity.protocolVersion
+    vaultProtocolVersion = $identity.vaultProtocolVersion
+    supportsSyncAll = $identity.supportsSyncAll
+    guardedVaultWrites = $identity.guardedVaultWrites
     upstreamRevision = $identity.upstreamRevision
     sourceRevision = $identity.sourceRevision
     sourceDirty = $identity.sourceDirty

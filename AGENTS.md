@@ -57,7 +57,7 @@ dotnet test tests\MyCodex.Application.Tests\MyCodex.Application.Tests.csproj -c 
 |---|---|
 | `MyCodex.Shared` | constants, path and command-line helpers, `JsonValueReader`, `TextValueHelper`, shared localization |
 | `MyCodex.Domain` | serializable entities and enums only |
-| `MyCodex.Application` | DTOs, interfaces, capabilities, internal tool contracts, planners, and pure services: the default home for logic that can be tested without WinForms or processes |
+| `MyCodex.Application` | DTOs, interfaces, capabilities, planners, and pure services: the default home for logic that can be tested without WinForms or processes |
 | `MyCodex.Infrastructure` | App Server transport and mappers, process launch, WSL and remote bridges, persistence, updates, marketplace, Git and GitHub execution, screen readers and TTS |
 | `MyCodex.WinForms` | `Program`, forms, controls, theming, localization, resources, composition |
 
@@ -68,7 +68,7 @@ dotnet test tests\MyCodex.Application.Tests\MyCodex.Application.Tests.csproj -c 
 - Planners and builders return data or commands and leave controls and processes to their callers.
 - App Server wire translation lives in `Infrastructure\AppServer` mappers, one protocol family per mapper; reuse the mapper that already owns a payload family. Process and execution-target launch stays in the Infrastructure launch services, persistence normalization in stores, Git command building and parsing in Application services (`GitCommandLineBuilder`, `GitRepositoryService`, `GitDiffService`), GitHub CLI behind `Infrastructure\GitHosting`, marketplace catalogs and package handling behind `Infrastructure\Markets`. Forms reach App Server registration and plugin operations through Application interfaces and services, not the transport.
 - Read JSON payload values with `JsonValueReader` (`AppServerJsonValueReader` inside App Server code). A private reader is justified only by different semantics, such as invariant-culture conversion.
-- Dynamic and internal tools register and run through `Application\InternalTools` contracts and the App Server dynamic tool mappers.
+- MyCodex registers no App Server dynamic tools: `AppServerDynamicRequestCoordinator` answers every `item/tool/call` with a failure built by `AppServerDynamicToolResponseMapper`, so a turn never waits on the host. Host capabilities reach the model through MCP servers, plugins, and Skills.
 - Remove interface members that have no production caller, together with their implementations, helpers, and tests.
 
 ## Size and the ratchet
@@ -91,6 +91,7 @@ Every change, bug fixes included, lands on both sides of the WSL and Remote Unix
 
 - `AppServerClient`, the facade for `IAppServerClient`, sits on the send, reconnect, reader, timeout, pending-request, event-delivery, dynamic-tool, and target-setup paths; treat changes there as high risk. Keep `IAppServerClient` signatures and event shape, the JSON-RPC wire format, request IDs, and timeout, cancellation, and disconnect behavior unless the task changes that contract.
 - Send App Server only collaboration mode strings that its schema or `collaborationMode/list` confirms; MyCodex-side names such as `office`, `daily`, or `coding` stay local.
+- MCP servers change only through the authentication center (`AuthenticationMcpCoordinator` over `gui/mcp/*`), which follows each application's configuration file and writes it. MyCodex never writes `mcp_servers` into `config.toml` itself; without an authentication center the MCP list is read-only.
 - WSL paths go through the WSL bridge, path mapper, command executor, and command-line helpers. Remote Mac SSH and Remote Unix SSH share the remote Unix bridges; route remote filesystem, Git, skill, plugin, and MCP work through them with remote paths.
 
 ## Multiple targets
@@ -109,7 +110,7 @@ Every change, bug fixes included, lands on both sides of the WSL and Remote Unix
 - Coding and Office are coexisting interaction contexts: two tabs in one main window sharing its execution target. Switching tabs keeps work in the other mode running. Import and sync keep Office sessions and coding sessions apart.
 - Office settings and retained Office state are scoped by execution target: the local Windows target, each WSL distribution, and each Remote Unix SSH profile. Options edits only the active target's Office root.
 - The Office root defaults to the Documents `MyCodex-office` folder on Windows and `$HOME/MyCodex-office` on WSL and Remote Unix; an unresolved Unix home is reported as an error, never replaced by a Windows path. Target-specific directory work goes through `IOfficeRuntimeFileSystem` and the WSL and remote bridges.
-- Office capabilities and document tooling live in `Application\Capabilities`, `Application\InternalTools`, the App Server dynamic tool mappers, and WinForms mode routing, outside general App Server transport code.
+- Office capabilities live in `Application\Capabilities` and WinForms mode routing, outside general App Server transport code; document work reaches the model through Skills, plugins, MCP tools, and CLI tools.
 
 ## Code style
 

@@ -15,10 +15,9 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    public sealed partial class McpManagementForm : Form
+    public sealed partial class McpManagementForm : DismissibleDialog
     {
         private readonly IAppServerConnectionClient _connectionClient;
-        private readonly IAppServerConfigClient _configClient;
         private readonly IAppServerMcpClient _mcpClient;
         private readonly IScreenReaderService _screenReaderService;
         private readonly McpReauthenticationState _mcpReauthenticationState;
@@ -34,7 +33,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _advancedDiagnosticsButton;
         private readonly Button _refreshButton;
         private readonly Button _loginButton;
-        private readonly Button _closeButton;
         private readonly ContextMenu _serverContextMenu;
         private readonly MenuItem _addMenuItem;
         private readonly MenuItem _deleteMenuItem;
@@ -69,7 +67,6 @@ namespace MyCodex.WinForms.Forms
             : this(
                 appServerClient,
                 appServerClient,
-                appServerClient,
                 screenReaderService,
                 mcpReauthenticationState,
                 nativeMcp)
@@ -78,14 +75,12 @@ namespace MyCodex.WinForms.Forms
 
         internal McpManagementForm(
             IAppServerConnectionClient connectionClient,
-            IAppServerConfigClient configClient,
             IAppServerMcpClient mcpClient,
             IScreenReaderService screenReaderService,
             McpReauthenticationState mcpReauthenticationState,
             AuthenticationMcpCoordinator nativeMcp = null)
         {
             _connectionClient = connectionClient ?? throw new ArgumentNullException(nameof(connectionClient));
-            _configClient = configClient ?? throw new ArgumentNullException(nameof(configClient));
             _mcpClient = mcpClient ?? throw new ArgumentNullException(nameof(mcpClient));
             _nativeMcp = nativeMcp;
             _screenReaderService = screenReaderService;
@@ -148,10 +143,6 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("McpManagementForm.Button.Delete", "Delete(&X)"),
                 UiLocalization.Text("McpManagementForm.Accessible.Delete", "Delete"),
                 7);
-            _closeButton = UiControlFactory.CreateListActionButton(
-                UiLocalization.Text("McpManagementForm.Button.Close", "Close(&C)"),
-                UiLocalization.Text("McpManagementForm.Accessible.Close", "Close"),
-                8);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
             UiTheme.ApplyButton(_addButton, UiGlyph.NewSession);
@@ -161,15 +152,14 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_settingsButton, UiGlyph.Model);
             UiTheme.ApplyButton(_advancedDiagnosticsButton, UiGlyph.Info);
             UiTheme.ApplyButton(_loginButton, UiGlyph.Account);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _serverContextMenu = new ContextMenu();
-            _addMenuItem = new MenuItem(UiLocalization.Text("McpManagementForm.Menu.Add", "Add(&A)..."));
+            _addMenuItem = new MenuItem(UiLocalization.Text("McpManagementForm.Menu.Add", "Add(&A)"));
             _deleteMenuItem = new MenuItem(UiLocalization.Text("McpManagementForm.Menu.Delete", "Delete(&X)"));
             _enableMenuItem = new MenuItem(UiLocalization.Text("McpManagementForm.Menu.Enable", "Enable(&E)"));
             _disableMenuItem = new MenuItem(UiLocalization.Text("McpManagementForm.Menu.Disable", "Disable(&D)"));
-            _settingsMenuItem = new MenuItem(UiLocalization.Text("McpManagementForm.Menu.Settings", "Settings(&S)..."));
-            _advancedDiagnosticsMenuItem = new MenuItem(UiLocalization.Text("McpManagementForm.Menu.AdvancedDiagnostics", "Advanced Diagnostics(&V)..."));
+            _settingsMenuItem = new MenuItem(UiLocalization.Text("McpManagementForm.Menu.Settings", "Settings(&S)"));
+            _advancedDiagnosticsMenuItem = new MenuItem(UiLocalization.Text("McpManagementForm.Menu.AdvancedDiagnostics", "Advanced Diagnostics(&V)"));
             _loginMenuItem = new MenuItem(UiLocalization.Text("McpManagementForm.Menu.Login", "Login(&G)"));
             _serverContextMenu.MenuItems.Add(_addMenuItem);
             _serverContextMenu.MenuItems.Add(_settingsMenuItem);
@@ -194,7 +184,6 @@ namespace MyCodex.WinForms.Forms
             _advancedDiagnosticsButton.Click += AdvancedDiagnosticsButton_Click;
             _refreshButton.Click += RefreshButton_Click;
             _loginButton.Click += LoginButton_Click;
-            _closeButton.Click += CloseButton_Click;
             _addMenuItem.Click += AddButton_Click;
             _deleteMenuItem.Click += DeleteButton_Click;
             _enableMenuItem.Click += EnableButton_Click;
@@ -210,7 +199,6 @@ namespace MyCodex.WinForms.Forms
 
             InitializeNativeMcpActions();
             BuildLayout();
-            CancelButton = _closeButton;
             SetStatus(UiLocalization.Text("McpManagementForm.Status.Preparing", "Preparing to read MCP server status."));
             RefreshActionButtons();
             PrepareReauthenticationNotification(_mcpReauthenticationState.ConsumePending());
@@ -352,12 +340,6 @@ namespace MyCodex.WinForms.Forms
                     }
                 }
             }
-        }
-
-        private void CloseButton_Click(object sender, EventArgs e)
-        {
-            DialogResult = DialogResult.Cancel;
-            Close();
         }
 
         private void FilterComboBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -570,7 +552,7 @@ namespace MyCodex.WinForms.Forms
                 }
                 BindServers(servers);
                 UpdateStatusForCurrentFilter(updateStatusWhenEmpty);
-                if (_nativeMcp != null) SetStatus(NativeMcpHint());
+                SetStatus(NativeMcpHint());
                 var pendingNotification = _pendingReauthenticationNotification;
                 _pendingReauthenticationNotification = null;
                 ApplyReauthenticationNotification(pendingNotification, false);
@@ -595,19 +577,8 @@ namespace MyCodex.WinForms.Forms
         private async System.Threading.Tasks.Task SetSelectedServerEnabledAsync(bool enabled)
         {
             var server = GetSelectedServer();
-            if (server == null || _isBusy)
+            if (server == null || _isBusy || !EnsureServerEditableHere(server))
             {
-                return;
-            }
-
-            if (server.ConfigValues == null)
-            {
-                MessageBox.Show(
-                    this,
-                    UiLocalization.Text("McpManagementForm.Message.NoWritableConfigForToggle", "Current server has no writable config source and cannot switch enabled state directly."),
-                    AppConstants.AppName,
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
                 return;
             }
 
@@ -623,12 +594,6 @@ namespace MyCodex.WinForms.Forms
                     AppServerConfigWriteEdit.CreateReplace(BuildServerConfigFieldKeyPath(server.ServerName, "enabled"), enabled)
                 },
                 string.Format(
-                    UiLocalization.Text("McpManagementForm.Status.SavingServerSettings", "Saving settings for {0}..."),
-                    server.ServerName),
-                string.Format(
-                    UiLocalization.Text("McpManagementForm.Status.SaveServerSettingsFailed", "Failed to save settings for {0}."),
-                    server.ServerName),
-                string.Format(
                     UiLocalization.Text(
                         enabled ? "McpManagementForm.Status.ServerEnabledTemplate" : "McpManagementForm.Status.ServerDisabledTemplate",
                         enabled ? "{0} has been enabled." : "{0} has been disabled."),
@@ -638,7 +603,7 @@ namespace MyCodex.WinForms.Forms
 
         private async System.Threading.Tasks.Task AddServerAsync()
         {
-            if (_isBusy)
+            if (!CanMutate())
             {
                 return;
             }
@@ -653,12 +618,6 @@ namespace MyCodex.WinForms.Forms
                 await WriteServerConfigEditsAsync(
                     form.EditedServerName,
                     BuildServerSettingEdits(form.EditedServerName, form.EditedConfig),
-                    string.Format(
-                        UiLocalization.Text("McpManagementForm.Status.AddingServer", "Adding {0}..."),
-                        form.EditedServerName),
-                    string.Format(
-                        UiLocalization.Text("McpManagementForm.Status.AddServerFailed", "Failed to add {0}."),
-                        form.EditedServerName),
                     string.Format(
                         UiLocalization.Text("McpManagementForm.Status.ServerAdded", "{0} has been added."),
                         form.EditedServerName),
@@ -685,14 +644,8 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (server.ConfigValues == null)
+            if (!EnsureServerEditableHere(server))
             {
-                MessageBox.Show(
-                    this,
-                    UiLocalization.Text("McpManagementForm.Message.NoWritableConfigForDelete", "Current server has no writable config source and cannot be deleted directly."),
-                    AppConstants.AppName,
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
                 return;
             }
 
@@ -717,12 +670,6 @@ namespace MyCodex.WinForms.Forms
                     AppServerConfigWriteEdit.CreateReplace(BuildServerConfigKeyPath(server.ServerName), null)
                 },
                 string.Format(
-                    UiLocalization.Text("McpManagementForm.Status.DeletingServer", "Deleting {0}..."),
-                    server.ServerName),
-                string.Format(
-                    UiLocalization.Text("McpManagementForm.Status.DeleteServerFailed", "Failed to delete {0}."),
-                    server.ServerName),
-                string.Format(
                     UiLocalization.Text("McpManagementForm.Status.ServerDeleted", "{0} has been deleted."),
                     server.ServerName),
                 null);
@@ -731,7 +678,7 @@ namespace MyCodex.WinForms.Forms
         private async System.Threading.Tasks.Task OpenSelectedServerSettingsAsync()
         {
             var server = GetSelectedServer();
-            if (server == null || _isBusy || (_nativeMcp != null && (!_nativeMcp.CanWrite || !_nativeMcp.IsManaged(server.ServerName))))
+            if (server == null || _isBusy || !EnsureServerEditableHere(server))
             {
                 return;
             }
@@ -746,12 +693,6 @@ namespace MyCodex.WinForms.Forms
                 await WriteServerConfigEditsAsync(
                     form.EditedServerName,
                     BuildServerSettingEdits(form.EditedServerName, form.EditedConfig),
-                    string.Format(
-                        UiLocalization.Text("McpManagementForm.Status.SavingServerSettings", "Saving settings for {0}..."),
-                        form.EditedServerName),
-                    string.Format(
-                        UiLocalization.Text("McpManagementForm.Status.SaveServerSettingsFailed", "Failed to save settings for {0}."),
-                        form.EditedServerName),
                     string.Format(
                         UiLocalization.Text("McpManagementForm.Status.ServerSettingsSaved", "Settings for {0} have been saved."),
                         form.EditedServerName),
@@ -807,90 +748,17 @@ namespace MyCodex.WinForms.Forms
         private async System.Threading.Tasks.Task WriteServerConfigEditsAsync(
             string serverName,
             IReadOnlyCollection<AppServerConfigWriteEdit> edits,
-            string savingStatus,
-            string failureStatus,
             string successStatus,
             string selectedServerNameAfterReload)
         {
-            if (string.IsNullOrWhiteSpace(serverName) || edits == null || edits.Count == 0)
+            if (string.IsNullOrWhiteSpace(serverName) || edits == null || edits.Count == 0 || !CanMutate())
             {
                 return;
             }
 
-            if (_isBusy)
-            {
-                return;
-            }
-
-            if (_nativeMcp != null)
-            {
-                await RunNativeMcpMutationAsync(
-                    () => _nativeMcp.WriteAsync(serverName, edits, _lifetimeCancellation.Token),
-                    successStatus, selectedServerNameAfterReload);
-                return;
-            }
-
-            SetBusy(true);
-            if (!await EnsureAppServerAvailableForActionAsync(UiLocalization.Text("McpManagementForm.Action.WriteConfig", "Write MCP config")))
-            {
-                if (!IsDisposed && !Disposing)
-                {
-                    SetBusy(false);
-                }
-                return;
-            }
-
-            try
-            {
-                SetStatus(savingStatus);
-                var snapshot = await _configClient.ReadConfigAsync(null, true);
-                var guard = AppServerConfigWriteGuard.Evaluate(snapshot, edits);
-                if (!guard.CanWrite)
-                {
-                    SetStatus(UiLocalization.Text(
-                        "McpManagementForm.Status.ConfigWriteRequiresReload",
-                        "MCP configuration changed or could not be verified. Use Target Reload, review it, and try again."));
-                    return;
-                }
-
-                await _configClient.WriteConfigBatchAsync(
-                    edits,
-                    expectedVersion: guard.ExpectedVersion,
-                    reloadUserConfig: true);
-                await _mcpClient.ReloadMcpServerConfigAsync();
-                if (IsDisposed || Disposing || _lifetimeCancellation.IsCancellationRequested)
-                {
-                    return;
-                }
-            }
-            catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception)
-            {
-                if (IsDisposed || Disposing || _lifetimeCancellation.IsCancellationRequested)
-                {
-                    return;
-                }
-                var message = UiLocalization.Text(
-                    "McpManagementForm.Message.ConfigWriteConflict",
-                    "MCP configuration was not changed. Another client may have changed it. Use Target Reload, review the effective configuration, and try again.");
-                SetStatus(message);
-                MessageBox.Show(this, message, AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-            finally
-            {
-                if (!IsDisposed && !Disposing)
-                {
-                    SetBusy(false);
-                }
-            }
-
-            _preferredServerName = selectedServerNameAfterReload;
-            await LoadServerStatusesAsync(true);
-            SetStatus(successStatus);
+            await RunNativeMcpMutationAsync(
+                () => _nativeMcp.WriteAsync(serverName, edits, _lifetimeCancellation.Token),
+                successStatus, selectedServerNameAfterReload);
         }
 
         private void BindServers(IEnumerable<AppServerMcpServerStatus> servers)
@@ -920,6 +788,7 @@ namespace MyCodex.WinForms.Forms
                     {
                         server.ServerName,
                         BuildStatusText(server),
+                        BuildOwnershipText(server),
                         BuildServerListSummary(server)
                     })
                     {
@@ -1054,14 +923,15 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            using (var form = new McpServerDetailsForm(
+            using (var form = new ExtensionDetailsForm(
                 string.Format(
                     UiLocalization.Text("McpServerDetailsForm.Title.Template", "MCP Server Details - {0}"),
                     selectedServer.ServerName),
                 string.Format(
                     UiLocalization.Text("McpServerDetailsForm.Header.Template", "Details for {0}"),
                     selectedServer.ServerName),
-                BuildServerDetailText(selectedServer)))
+                BuildServerDetailText(selectedServer),
+                UiLocalization.Text("McpServerDetailsForm.Accessible.Details", "MCP Server Details")))
             {
                 form.ShowDialog(this);
             }
@@ -1078,14 +948,15 @@ namespace MyCodex.WinForms.Forms
         {
             var selectedServer = GetSelectedServer();
             var canEdit = !_isBusy && selectedServer != null;
-            var hasConfig = canEdit && selectedServer.ConfigValues != null;
+            var canMutate = CanMutate();
+            var canMutateSelected = canMutate && selectedServer != null;
 
-            _addButton.Enabled = !_isBusy;
+            _addButton.Enabled = canMutate;
             _filterComboBox.Enabled = !_isBusy;
-            _deleteButton.Enabled = hasConfig && selectedServer.IsRequired != true;
-            _enableButton.Enabled = hasConfig && selectedServer.Enabled != true;
-            _disableButton.Enabled = hasConfig && selectedServer.Enabled != false;
-            _settingsButton.Enabled = canEdit;
+            _deleteButton.Enabled = canMutateSelected && selectedServer.IsRequired != true;
+            _enableButton.Enabled = canMutateSelected && selectedServer.Enabled != true;
+            _disableButton.Enabled = canMutateSelected && selectedServer.Enabled != false;
+            _settingsButton.Enabled = canMutateSelected;
             _advancedDiagnosticsButton.Enabled = canEdit;
             _refreshButton.Enabled = !_isBusy;
             _loginButton.Enabled = canEdit && selectedServer.SupportsOAuth && selectedServer.Enabled != false;
@@ -1097,16 +968,23 @@ namespace MyCodex.WinForms.Forms
         {
             var selectedServer = GetSelectedServer();
             var canEdit = !_isBusy && selectedServer != null;
-            var hasConfig = canEdit && selectedServer.ConfigValues != null;
+            var canMutate = CanMutate();
+            var canMutateSelected = canMutate && selectedServer != null;
 
-            _addMenuItem.Enabled = !_isBusy;
-            _deleteMenuItem.Enabled = hasConfig && selectedServer.IsRequired != true;
-            _enableMenuItem.Enabled = hasConfig && selectedServer.Enabled != true;
-            _disableMenuItem.Enabled = hasConfig && selectedServer.Enabled != false;
-            _settingsMenuItem.Enabled = canEdit;
+            _addMenuItem.Enabled = canMutate;
+            _deleteMenuItem.Enabled = canMutateSelected && selectedServer.IsRequired != true;
+            _enableMenuItem.Enabled = canMutateSelected && selectedServer.Enabled != true;
+            _disableMenuItem.Enabled = canMutateSelected && selectedServer.Enabled != false;
+            _settingsMenuItem.Enabled = canMutateSelected;
             _advancedDiagnosticsMenuItem.Enabled = canEdit;
             _loginMenuItem.Enabled = canEdit && selectedServer.SupportsOAuth && selectedServer.Enabled != false;
             RefreshNativeMcpActions();
+        }
+
+        // Only the authentication center changes MCP servers; while its snapshot is missing or a reload is pending, change nothing.
+        private bool CanMutate()
+        {
+            return !_isBusy && _nativeMcp != null && _nativeMcp.CanWrite;
         }
 
         private void SetBusy(bool isBusy)
@@ -1136,50 +1014,22 @@ namespace MyCodex.WinForms.Forms
             _statusLabel.Text = text;
         }
 
-        private async System.Threading.Tasks.Task<bool> EnsureAppServerAvailableForActionAsync(
+        private System.Threading.Tasks.Task<bool> EnsureAppServerAvailableForActionAsync(
             string actionName,
             AppServerProtocolFeature requiredFeature = AppServerProtocolFeature.McpManagement)
         {
-            try
-            {
-                await _connectionClient.ConnectAsync();
-                if (!AppServerProtocolFeatureSupport.IsSupported(
-                        _connectionClient.ProtocolCapabilities,
-                        requiredFeature))
-                {
-                    if (IsDisposed || Disposing || _lifetimeCancellation.IsCancellationRequested)
-                    {
-                        return false;
-                    }
-
-                    var featureName = requiredFeature == AppServerProtocolFeature.McpOAuth
-                        ? UiLocalization.Text("McpManagementForm.Feature.McpOAuth", "MCP OAuth")
-                        : UiLocalization.Text("McpManagementForm.Feature.McpManagement", "MCP management");
-                    var message = string.Format(
-                        UiLocalization.Text(
-                            "ProtocolCapabilities.Message.FeatureNotSupported.Template",
-                            "Current Codex runtime does not support {0}. Switch to a standard or newer runtime to use this feature."),
-                        featureName);
-                    SetStatus(message);
-                    MessageBox.Show(this, message, AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return false;
-                }
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                if (IsDisposed || Disposing || _lifetimeCancellation.IsCancellationRequested)
-                {
-                    return false;
-                }
-
-                SetStatus(string.Format(
+            return AppServerFeatureAvailabilityGuard.EnsureAsync(
+                this,
+                _connectionClient,
+                requiredFeature,
+                requiredFeature == AppServerProtocolFeature.McpOAuth
+                    ? UiLocalization.Text("McpManagementForm.Feature.McpOAuth", "MCP OAuth")
+                    : UiLocalization.Text("McpManagementForm.Feature.McpManagement", "MCP management"),
+                string.Format(
                     UiLocalization.Text("McpManagementForm.Status.ActionFailedDisconnected", "{0} failed because App Server is not connected."),
-                    actionName));
-                MessageBox.Show(this, ex.Message, AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return false;
-            }
+                    actionName),
+                SetStatus,
+                _lifetimeCancellation.Token);
         }
 
         private string GetSelectedServerName()
@@ -1323,7 +1173,7 @@ namespace MyCodex.WinForms.Forms
             buttonsPanel.Controls.Add(_enableButton);
             buttonsPanel.Controls.Add(_disableButton);
             buttonsPanel.Controls.Add(_deleteButton);
-            buttonsPanel.Controls.Add(_importNativeMcpButton);
+            buttonsPanel.Controls.Add(_applicationsButton);
             buttonsPanel.Controls.Add(_reloadNativeMcpButton);
 
             mainLayout.Controls.Add(titleLabel, 0, 0);
@@ -1357,7 +1207,8 @@ namespace MyCodex.WinForms.Forms
 
             listView.Columns.Add(UiLocalization.Text("McpManagementForm.Column.Server", "Server"), 200, HorizontalAlignment.Left);
             listView.Columns.Add(UiLocalization.Text("McpManagementForm.Column.Status", "Status"), 110, HorizontalAlignment.Left);
-            listView.Columns.Add(UiLocalization.Text("McpManagementForm.Column.Summary", "Summary"), 650, HorizontalAlignment.Left);
+            listView.Columns.Add(UiLocalization.Text("McpManagementForm.Column.Source", "Source"), 160, HorizontalAlignment.Left);
+            listView.Columns.Add(UiLocalization.Text("McpManagementForm.Column.Summary", "Summary"), 490, HorizontalAlignment.Left);
             return listView;
         }
 
@@ -1571,50 +1422,6 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
-        private static Dictionary<string, object> CloneDictionary(IDictionary<string, object> source)
-        {
-            if (source == null)
-            {
-                return null;
-            }
-
-            var result = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
-            foreach (var pair in source)
-            {
-                result[pair.Key] = CloneValue(pair.Value);
-            }
-
-            return result;
-        }
-
-        private static object CloneValue(object value)
-        {
-            var dictionary = value as IDictionary<string, object>;
-            if (dictionary != null)
-            {
-                return CloneDictionary(dictionary);
-            }
-
-            if (value == null || value is string)
-            {
-                return value;
-            }
-
-            var enumerable = value as IEnumerable;
-            if (enumerable != null)
-            {
-                var items = new List<object>();
-                foreach (var item in enumerable)
-                {
-                    items.Add(CloneValue(item));
-                }
-
-                return items.ToArray();
-            }
-
-            return value;
-        }
-
         private static object GetArrayValue(IDictionary<string, object> source, string key)
         {
             var rawValue = JsonValueReader.GetValue(source, key);
@@ -1640,7 +1447,7 @@ namespace MyCodex.WinForms.Forms
 
         private static Dictionary<string, object> GetDictionaryValue(IDictionary<string, object> source, string key)
         {
-            return CloneDictionary(JsonValueReader.GetValue(source, key) as IDictionary<string, object>);
+            return JsonValueReader.CloneDictionary(JsonValueReader.GetValue(source, key) as IDictionary<string, object>);
         }
     }
 

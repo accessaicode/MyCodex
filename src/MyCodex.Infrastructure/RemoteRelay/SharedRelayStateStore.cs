@@ -18,12 +18,9 @@ namespace MyCodex.Infrastructure.RemoteRelay
         public string ExecutablePath { get; set; }
         public long StartTimeUtcTicks { get; set; }
 
-        public static SharedRelayProcessRecord Capture(Process process, string expectedExecutablePath = null)
+        public static SharedRelayProcessRecord Capture(Process process)
         {
-            var identity = expectedExecutablePath == null
-                ? new EmbeddedRelayProcessAccess().Inspect(process)
-                : new EmbeddedRelayProcessController().CaptureStartedProcess(
-                    process, process.Id, expectedExecutablePath, TimeSpan.FromSeconds(3));
+            var identity = new EmbeddedRelayProcessAccess().Inspect(process);
             if (identity == null)
             {
                 throw new InvalidOperationException("Unable to verify the shared Relay process identity.");

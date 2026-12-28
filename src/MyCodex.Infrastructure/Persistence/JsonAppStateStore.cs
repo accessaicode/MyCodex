@@ -5,6 +5,8 @@ using System.IO;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using MyCodex.Application.Interfaces;
 using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
@@ -21,8 +23,10 @@ namespace MyCodex.Infrastructure.Persistence
         private readonly RuntimeProfileService _runtimeProfileService;
         private readonly OfficeRuntimeScopeService _officeRuntimeScopeService;
         private readonly DataContractJsonSerializer _serializer;
-        private readonly object _sync = new object();
+        private readonly SemaphoreSlim _sync = new SemaphoreSlim(1, 1);
         private volatile bool _saveBlocked;
+        private long _revision;
+        private long _lastStructuralRevision;
 
         public JsonAppStateStore(AppConfigService appConfigService)
             : this(appConfigService, null, null)
@@ -56,20 +60,33 @@ namespace MyCodex.Infrastructure.Persistence
 
         public AppStateSnapshot Load(AppConfigSnapshot appConfig)
         {
-            lock (_sync)
-            {
-                ThrowIfSaveBlocked();
-                appConfig = appConfig ?? new AppConfigSnapshot();
-                string runtimeAppStatePath;
-                if (_runtimeScopedConfigFileStore.TryGetRuntimeAppStateFilePathForAsyncAccess(appConfig, out runtimeAppStatePath))
-                {
-                    PruneLocalEndpointStateFile();
-                    return LoadRuntimeEndpointState(appConfig, runtimeAppStatePath);
-                }
+            _sync.Wait();
+            try { return LoadCore(appConfig); }
+            finally { _sync.Release(); }
+        }
 
-                var filePath = _appConfigService.GetAppStateFilePath();
-                return CreateLocalOnlySnapshot(LoadLocalFileWithRecovery(filePath));
+        private AppStateSnapshot LoadCore(AppConfigSnapshot appConfig, bool repairHistory = true)
+        {
+            ThrowIfSaveBlocked();
+            appConfig = appConfig ?? new AppConfigSnapshot();
+            AppStateSnapshot snapshot;
+            string runtimeAppStatePath;
+            if (_runtimeScopedConfigFileStore.TryGetRuntimeAppStateFilePathForAsyncAccess(appConfig, out runtimeAppStatePath))
+            {
+                PruneLocalEndpointStateFile();
+                snapshot = LoadRuntimeEndpointState(appConfig, runtimeAppStatePath);
             }
+            else
+            {
+                snapshot = CreateLocalOnlySnapshot(LoadLocalFileWithRecovery(_appConfigService.GetAppStateFilePath()));
+            }
+
+            // Only restored sessions need history repair. Saving can copy each session several times.
+            if (repairHistory)
+                foreach (var session in snapshot.Sessions) RepairSubAgentMetadataFromLocalSessionFile(session);
+            snapshot.StoreRevision = _revision;
+            snapshot.LastStructuralRevision = _lastStructuralRevision;
+            return snapshot;
         }
 
         public void Save(AppStateSnapshot snapshot)
@@ -79,28 +96,77 @@ namespace MyCodex.Infrastructure.Persistence
 
         public void Save(AppStateSnapshot snapshot, AppConfigSnapshot appConfig)
         {
-            if (snapshot == null)
+            if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
+            _sync.Wait();
+            try
             {
-                throw new ArgumentNullException(nameof(snapshot));
+                SaveCore(snapshot, appConfig);
+                snapshot.StoreRevision = _lastStructuralRevision = ++_revision;
+                snapshot.LastStructuralRevision = _lastStructuralRevision;
+            }
+            finally { _sync.Release(); }
+        }
+
+        public void SaveMessageActivity(ChatSession session)
+        {
+            // Do not replace sessions or preferences changed while the phone was waiting for its turn.
+            var config = LoadAppConfigSnapshot();
+            _sync.Wait();
+            try
+            {
+                var snapshot = LoadCore(config, false);
+                var stored = snapshot.Sessions.Find(s => s.Id == session.Id && s.ThreadId == session.ThreadId);
+                if (stored == null || stored.LastActiveAt > session.LastActiveAt) return;
+                stored.LastActiveAt = session.LastActiveAt;
+                stored.Preview = session.Preview;
+                SaveCore(snapshot, config);
+                _revision++;
+            }
+            finally { _sync.Release(); }
+        }
+
+        public async Task<AppStateSnapshot> SaveAsync(AppStateSnapshot snapshot, AppConfigSnapshot runtime)
+        {
+            if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
+            // Freeze live sessions before yielding. Reserve the same gate as manual saves and exit before dispatch.
+            var revision = snapshot.StoreRevision;
+            var copy = CreateSerializableSnapshot(snapshot);
+            var target = runtime == null ? null : new AppConfigSnapshot
+            {
+                CodexRuntimeSource = runtime.CodexRuntimeSource,
+                WslAppServer = RuntimeProfileService.CloneWslAppServerConfig(runtime.WslAppServer),
+                RemoteMacSsh = RuntimeProfileService.CloneRemoteMacSshConfig(runtime.RemoteMacSsh),
+                RemoteUnixSshProfiles = RuntimeProfileService.CloneRemoteUnixProfiles(runtime.RemoteUnixSshProfiles),
+                SelectedRemoteUnixSshProfileId = runtime.SelectedRemoteUnixSshProfileId
+            };
+            await _sync.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                // A phone command may have committed while its UI reload is still queued.
+                if (revision != _revision)
+                    return await Task.Run(() => LoadCore(target)).ConfigureAwait(false);
+                await Task.Run(() => SaveCore(copy, target)).ConfigureAwait(false);
+                return null;
+            }
+            finally { _sync.Release(); }
+        }
+
+        private void SaveCore(AppStateSnapshot snapshot, AppConfigSnapshot appConfig)
+        {
+            ThrowIfSaveBlocked();
+
+            appConfig = appConfig ?? new AppConfigSnapshot();
+            string runtimeAppStatePath;
+            if (_runtimeScopedConfigFileStore.TryGetRuntimeAppStateFilePathForAsyncAccess(appConfig, out runtimeAppStatePath))
+            {
+                SaveRuntimeEndpointState(appConfig, runtimeAppStatePath, snapshot);
+                PruneLocalEndpointStateFile();
+                return;
             }
 
-            lock (_sync)
-            {
-                ThrowIfSaveBlocked();
-
-                appConfig = appConfig ?? new AppConfigSnapshot();
-                string runtimeAppStatePath;
-                if (_runtimeScopedConfigFileStore.TryGetRuntimeAppStateFilePathForAsyncAccess(appConfig, out runtimeAppStatePath))
-                {
-                    SaveRuntimeEndpointState(appConfig, runtimeAppStatePath, snapshot);
-                    PruneLocalEndpointStateFile();
-                    return;
-                }
-
-                var localSnapshot = CreateLocalOnlySnapshot(snapshot);
-                localSnapshot = PreserveExistingLocalProjectStateForEndpointOnlySave(snapshot, localSnapshot);
-                SaveLocalSnapshot(localSnapshot);
-            }
+            var localSnapshot = CreateLocalOnlySnapshot(snapshot);
+            localSnapshot = PreserveExistingLocalProjectStateForEndpointOnlySave(snapshot, localSnapshot);
+            SaveLocalSnapshot(localSnapshot);
         }
 
         private void SaveLocalSnapshot(AppStateSnapshot snapshot)
@@ -150,7 +216,7 @@ namespace MyCodex.Infrastructure.Persistence
                 return localSnapshot;
             }
 
-            localSnapshot.RecentWorkspaces = CloneWorkspaces(existingLocalSnapshot.RecentWorkspaces);
+            localSnapshot.RecentWorkspaces = WorkspaceService.CloneWorkspaces(existingLocalSnapshot.RecentWorkspaces);
             localSnapshot.Sessions = CopyLocalSessions(existingLocalSnapshot.Sessions);
             localSnapshot.RuntimeProfiles = CopyLocalRuntimeProfileStates(existingLocalSnapshot.RuntimeProfiles);
             localSnapshot.OfficeRuntimeStates = CopyLocalOfficeRuntimeStates(existingLocalSnapshot.OfficeRuntimeStates);
@@ -347,59 +413,9 @@ namespace MyCodex.Infrastructure.Persistence
                         continue;
                     }
 
-                    var serializableSession = new ChatSession
-                    {
-                        Id = session.Id,
-                        WorkspaceId = session.WorkspaceId,
-                        Mode = session.Mode,
-                        RuntimeProfileId = session.RuntimeProfileId,
-                        OfficeRuntimeScopeId = session.OfficeRuntimeScopeId,
-                        ThreadId = session.ThreadId,
-                        Title = session.Title,
-                        CreatedAt = NormalizeDateTimeForJson(session.CreatedAt),
-                        LastActiveAt = NormalizeDateTimeForJson(session.LastActiveAt),
-                        ApprovalMode = session.ApprovalMode,
-                        IsImported = session.IsImported,
-                        ThreadSource = session.ThreadSource,
-                        Preview = session.Preview,
-                        SessionPath = session.SessionPath,
-                        ModelId = session.ModelId,
-                        ModelProviderId = session.ModelProviderId,
-                        ReasoningEffort = session.ReasoningEffort,
-                        AutomationModelSettingsInitialized = session.AutomationModelSettingsInitialized,
-                        IsPlanModeEnabled = session.IsPlanModeEnabled,
-                        ThreadGoalObjective = session.ThreadGoalObjective,
-                        ThreadGoalStatus = session.ThreadGoalStatus,
-                        ThreadGoalTokenBudget = session.ThreadGoalTokenBudget,
-                        ThreadGoalTokensUsed = session.ThreadGoalTokensUsed,
-                        ThreadGoalTimeUsedSeconds = session.ThreadGoalTimeUsedSeconds,
-                        ThreadGoalCreatedAt = session.ThreadGoalCreatedAt,
-                        ThreadGoalUpdatedAt = session.ThreadGoalUpdatedAt,
-                        ThreadTokenUsageModelContextWindow = session.ThreadTokenUsageModelContextWindow,
-                        ThreadTokenUsageTotalTokens = session.ThreadTokenUsageTotalTokens,
-                        ThreadTokenUsageInputTokens = session.ThreadTokenUsageInputTokens,
-                        ThreadTokenUsageCachedInputTokens = session.ThreadTokenUsageCachedInputTokens,
-                        ThreadTokenUsageOutputTokens = session.ThreadTokenUsageOutputTokens,
-                        ThreadTokenUsageReasoningOutputTokens = session.ThreadTokenUsageReasoningOutputTokens,
-                        ThreadTokenUsageLastTotalTokens = session.ThreadTokenUsageLastTotalTokens,
-                        ThreadTokenUsageLastInputTokens = session.ThreadTokenUsageLastInputTokens,
-                        ThreadTokenUsageLastCachedInputTokens = session.ThreadTokenUsageLastCachedInputTokens,
-                        ThreadTokenUsageLastOutputTokens = session.ThreadTokenUsageLastOutputTokens,
-                        ThreadTokenUsageLastReasoningOutputTokens = session.ThreadTokenUsageLastReasoningOutputTokens,
-                        IsFork = session.IsFork,
-                        ForkSourceThreadId = session.ForkSourceThreadId,
-                        ForkSourceTitle = session.ForkSourceTitle,
-                        ForkIndex = session.ForkIndex,
-                        IsReview = session.IsReview,
-                        ReviewSourceThreadId = session.ReviewSourceThreadId,
-                        ReviewSourceTitle = session.ReviewSourceTitle,
-                        IsSubAgent = session.IsSubAgent,
-                        ParentThreadId = session.ParentThreadId,
-                        SubAgentDepth = session.SubAgentDepth,
-                        SubAgentNickname = session.SubAgentNickname,
-                        SubAgentRole = session.SubAgentRole
-                    };
-                    RepairSubAgentMetadataFromLocalSessionFile(serializableSession);
+                    var serializableSession = CloneSession(session, session.RuntimeProfileId);
+                    serializableSession.CreatedAt = NormalizeDateTimeForJson(session.CreatedAt);
+                    serializableSession.LastActiveAt = NormalizeDateTimeForJson(session.LastActiveAt);
                     serializableSnapshot.Sessions.Add(serializableSession);
                 }
             }
@@ -452,7 +468,8 @@ namespace MyCodex.Infrastructure.Persistence
         {
             snapshot = snapshot ?? new AppStateSnapshot();
             var currentRuntimeProfileId = _runtimeProfileService.GetCurrentRuntimeProfileId(appConfig);
-            var currentOfficeRuntimeScopeId = _officeRuntimeScopeService.ResolveTarget(appConfig).RuntimeScopeId;
+            var target = _officeRuntimeScopeService.ResolveTarget(appConfig);
+            var currentOfficeRuntimeScopeId = target.RuntimeScopeId;
             var activeProfile = FindRuntimeProfileState(snapshot.RuntimeProfiles, currentRuntimeProfileId);
             var workspaces = activeProfile != null && activeProfile.RecentWorkspaces != null && activeProfile.RecentWorkspaces.Count > 0
                 ? activeProfile.RecentWorkspaces
@@ -480,7 +497,7 @@ namespace MyCodex.Infrastructure.Persistence
                 MainSplitterDistance = snapshot.MainSplitterDistance,
                 ContentSplitterDistance = snapshot.ContentSplitterDistance,
                 RightSplitterDistance = snapshot.RightSplitterDistance,
-                RecentWorkspaces = CopyEndpointWorkspaces(workspaces),
+                RecentWorkspaces = CopyEndpointWorkspaces(workspaces, target.HostPlatform == AppServerHostPlatform.Wsl),
                 RuntimeProfiles = new List<RuntimeProfileStateSnapshot>(),
                 OfficeRuntimeStates = CopyOfficeRuntimeStatesForScope(
                     snapshot.OfficeRuntimeStates,
@@ -506,7 +523,7 @@ namespace MyCodex.Infrastructure.Persistence
                 RuntimeProfileId = currentRuntimeProfileId,
                 CurrentWorkspaceId = result.CurrentWorkspaceId,
                 CurrentSessionId = result.CurrentSessionId,
-                RecentWorkspaces = CloneWorkspaces(result.RecentWorkspaces)
+                RecentWorkspaces = WorkspaceService.CloneWorkspaces(result.RecentWorkspaces)
             });
             return result;
         }
@@ -515,7 +532,11 @@ namespace MyCodex.Infrastructure.Persistence
         {
             snapshot = snapshot ?? new AppStateSnapshot();
             var currentRuntimeProfileId = _runtimeProfileService.GetCurrentRuntimeProfileId(appConfig);
-            var currentOfficeRuntimeScopeId = _officeRuntimeScopeService.ResolveTarget(appConfig).RuntimeScopeId;
+            var target = _officeRuntimeScopeService.ResolveTarget(appConfig);
+            var currentOfficeRuntimeScopeId = target.RuntimeScopeId;
+            // Only a workspace explicitly owned by this WSL profile can carry a Windows drive path.
+            var wslProfile = target.HostPlatform == AppServerHostPlatform.Wsl
+                ? FindRuntimeProfileState(snapshot.RuntimeProfiles, currentRuntimeProfileId) : null;
             var result = new AppStateSnapshot
             {
                 HasCompletedThreadImportPrompt = snapshot.HasCompletedThreadImportPrompt,
@@ -532,7 +553,7 @@ namespace MyCodex.Infrastructure.Persistence
                 MainSplitterDistance = snapshot.MainSplitterDistance,
                 ContentSplitterDistance = snapshot.ContentSplitterDistance,
                 RightSplitterDistance = snapshot.RightSplitterDistance,
-                RecentWorkspaces = CopyEndpointWorkspaces(snapshot.RecentWorkspaces),
+                RecentWorkspaces = CopyEndpointWorkspaces(snapshot.RecentWorkspaces, wslProfile != null, wslProfile),
                 RuntimeProfiles = new List<RuntimeProfileStateSnapshot>(),
                 OfficeRuntimeStates = CopyOfficeRuntimeStatesForScope(
                     snapshot.OfficeRuntimeStates,
@@ -654,7 +675,7 @@ namespace MyCodex.Infrastructure.Persistence
                     continue;
                 }
 
-                profile.RecentWorkspaces = CopyCodingWorkspaces(snapshot.RecentWorkspaces);
+                profile.RecentWorkspaces = WorkspaceService.CloneWorkspaces(snapshot.RecentWorkspaces, WorkspaceKind.Coding);
                 if (profile.RecentWorkspaces.Count == 0)
                 {
                     continue;
@@ -686,7 +707,7 @@ namespace MyCodex.Infrastructure.Persistence
                 return;
             }
 
-            snapshot.RecentWorkspaces = CloneWorkspaces(windowsProfile.RecentWorkspaces);
+            snapshot.RecentWorkspaces = WorkspaceService.CloneWorkspaces(windowsProfile.RecentWorkspaces);
             if (!ContainsWorkspace(snapshot.RecentWorkspaces, snapshot.CurrentWorkspaceId))
             {
                 snapshot.CurrentWorkspaceId = ContainsWorkspace(snapshot.RecentWorkspaces, windowsProfile.CurrentWorkspaceId)
@@ -716,13 +737,14 @@ namespace MyCodex.Infrastructure.Persistence
                     continue;
                 }
 
-                result.Add(CloneWorkspace(workspace));
+                result.Add(WorkspaceService.CloneWorkspace(workspace));
             }
 
             return result;
         }
 
-        private static List<WorkspaceInfo> CopyCodingWorkspaces(IEnumerable<WorkspaceInfo> workspaces)
+        private static List<WorkspaceInfo> CopyEndpointWorkspaces(IEnumerable<WorkspaceInfo> workspaces,
+            bool allowMountedDrives, RuntimeProfileStateSnapshot sourceProfile = null)
         {
             var result = new List<WorkspaceInfo>();
             if (workspaces == null)
@@ -732,31 +754,16 @@ namespace MyCodex.Infrastructure.Persistence
 
             foreach (var workspace in workspaces)
             {
-                if (workspace != null && workspace.Kind == WorkspaceKind.Coding)
-                {
-                    result.Add(CloneWorkspace(workspace));
-                }
-            }
-
-            return result;
-        }
-
-        private static List<WorkspaceInfo> CopyEndpointWorkspaces(IEnumerable<WorkspaceInfo> workspaces)
-        {
-            var result = new List<WorkspaceInfo>();
-            if (workspaces == null)
-            {
-                return result;
-            }
-
-            foreach (var workspace in workspaces)
-            {
-                if (workspace == null || !LooksLikeEndpointPath(workspace.RootPath))
+                if (workspace == null) continue;
+                var mounted = allowMountedDrives && workspace.Kind == WorkspaceKind.Coding &&
+                    WorkspacePathUtilities.LooksLikeWindowsDriveAbsolutePath(workspace.RootPath) &&
+                    (sourceProfile == null || ContainsWorkspace(sourceProfile.RecentWorkspaces, workspace.Id));
+                if (!mounted && !LooksLikeEndpointPath(workspace.RootPath))
                 {
                     continue;
                 }
 
-                result.Add(CloneWorkspace(workspace));
+                result.Add(WorkspaceService.CloneWorkspace(workspace));
             }
 
             return result;
@@ -1146,25 +1153,6 @@ namespace MyCodex.Infrastructure.Persistence
             return false;
         }
 
-        private static List<WorkspaceInfo> CloneWorkspaces(IEnumerable<WorkspaceInfo> workspaces)
-        {
-            var result = new List<WorkspaceInfo>();
-            if (workspaces == null)
-            {
-                return result;
-            }
-
-            foreach (var workspace in workspaces)
-            {
-                if (workspace != null)
-                {
-                    result.Add(CloneWorkspace(workspace));
-                }
-            }
-
-            return result;
-        }
-
         private static OfficeRuntimeStateSnapshot CloneOfficeRuntimeState(OfficeRuntimeStateSnapshot state)
         {
             return new OfficeRuntimeStateSnapshot
@@ -1172,26 +1160,14 @@ namespace MyCodex.Infrastructure.Persistence
                 RuntimeScopeId = state.RuntimeScopeId,
                 CurrentWorkspaceId = state.CurrentWorkspaceId,
                 CurrentSessionId = state.CurrentSessionId,
-                RecentWorkspaces = CloneWorkspaces(state.RecentWorkspaces)
+                RecentWorkspaces = WorkspaceService.CloneWorkspaces(state.RecentWorkspaces)
             };
         }
 
-        private static WorkspaceInfo CloneWorkspace(WorkspaceInfo workspace)
-        {
-            return new WorkspaceInfo
-            {
-                Id = workspace.Id,
-                Name = workspace.Name,
-                RootPath = workspace.RootPath,
-                GitBranch = workspace.GitBranch,
-                Kind = workspace.Kind,
-                LastOpenedAt = workspace.LastOpenedAt
-            };
-        }
-
+        // The single field-by-field copy of a session; JsonAppStateStoreTests checks it covers every property.
         private static ChatSession CloneSession(ChatSession session, string runtimeProfileId)
         {
-            var clone = new ChatSession
+            return new ChatSession
             {
                 Id = session.Id,
                 WorkspaceId = session.WorkspaceId,
@@ -1243,8 +1219,6 @@ namespace MyCodex.Infrastructure.Persistence
                 SubAgentNickname = session.SubAgentNickname,
                 SubAgentRole = session.SubAgentRole
             };
-            RepairSubAgentMetadataFromLocalSessionFile(clone);
-            return clone;
         }
 
         private static void RepairSubAgentMetadataFromLocalSessionFile(ChatSession session)
@@ -1312,15 +1286,9 @@ namespace MyCodex.Infrastructure.Persistence
                     continue;
                 }
 
-                target.Add(new WorkspaceInfo
-                {
-                    Id = workspace.Id,
-                    Name = workspace.Name,
-                    RootPath = workspace.RootPath,
-                    GitBranch = workspace.GitBranch,
-                    Kind = workspace.Kind,
-                    LastOpenedAt = NormalizeDateTimeForJson(workspace.LastOpenedAt)
-                });
+                var copy = WorkspaceService.CloneWorkspace(workspace);
+                copy.LastOpenedAt = NormalizeDateTimeForJson(workspace.LastOpenedAt);
+                target.Add(copy);
             }
         }
 

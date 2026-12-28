@@ -20,28 +20,34 @@ namespace MyCodex.Application.Tests
                 "{\"threadId\":\"thread-1\",\"serverName\":\"probe\",\"mode\":\"form\",\"message\":\"Allow probe to call echo?\",\"requestedSchema\":{\"type\":\"object\",\"properties\":{}},\"_meta\":{\"codex_approval_kind\":\"mcp_tool_call\",\"persist\":[\"session\",\"always\"]}}");
         }
 
-        private static IDictionary<string, object> ComputerUseRequest()
+        private static IDictionary<string, object> ExternalAppRequest()
         {
-            // Shape captured from official node_repl/WindowsHelperTransport against an
-            // owned test window. Thread/turn identities are replaced with synthetic values.
-            return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(
-                "{\"threadId\":\"thread-1\",\"turnId\":null,\"serverName\":\"node_repl\",\"mode\":\"form\",\"_meta\":{\"codex_approval_kind\":\"mcp_tool_call\",\"connector_id\":\"computer-use\",\"connector_name\":\"Computer Use\",\"persist\":[\"session\",\"always\"],\"x-codex-turn-metadata\":{\"session_id\":\"thread-1\",\"turn_id\":\"turn-1\"},\"riskLevel\":\"low\",\"tool_params\":{\"app\":\"cuatestwindow.exe\"},\"tool_params_display\":[{\"display_name\":\"App\",\"name\":\"app\",\"value\":\"cuatestwindow\"}]},\"message\":\"Allow Codex to use cuatestwindow?\",\"requestedSchema\":{\"type\":\"object\",\"properties\":{}}}");
+            var request = Request();
+            request["serverName"] = "external-server";
+            request["message"] = "Allow external app?";
+            var meta = (IDictionary<string, object>)request["_meta"];
+            meta["connector_id"] = "computer-use";
+            meta["tool_params"] = new Dictionary<string, object> { { "app", "external-app.exe" } };
+            return request;
         }
 
-        [TestCase("en-US", "Always allow this app", "Always allow this tool")]
-        [TestCase("zh-CN", "始终允许此应用", "始终允许此工具")]
-        public void ComputerUsePersistentChoiceNamesTheApplication(string culture, string appLabel, string toolLabel)
+        [TestCase("en-US", "Always allow this tool")]
+        [TestCase("zh-CN", "始终允许此工具")]
+        public void ExternalAppApprovalUsesGenericToolChoices(string culture, string toolLabel)
         {
             var previous = CultureInfo.CurrentUICulture;
             try
             {
                 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
-                var request = ComputerUseRequest();
+                var request = ExternalAppRequest();
                 Assert.That(AppServerMcpToolApprovalMapper.IsToolApproval(request), Is.True);
-                var question = AppServerMcpToolApprovalMapper.BuildChoices(request).Single();
+                var pending = AppServerInteractionRequestMapper.BuildPendingMcpElicitationRequest(42, "42", request);
+                var question = pending.Questions.Single();
                 Assert.That(question.Options.Select(option => option.Value), Is.EqualTo(new[] { "once", "session", "always" }));
-                Assert.That(question.Options.Last().Label, Is.EqualTo(appLabel));
-                Assert.That(question.Description, Is.EqualTo("Allow Codex to use cuatestwindow?"));
+                Assert.That(question.Options.Last().Label, Is.EqualTo(toolLabel));
+                Assert.That(pending.Content, Does.Contain("external-server").And.EndWith("Allow external app?"));
+                Assert.That(pending.Details, Is.EqualTo("Allow external app?"));
+                Assert.That(question.Description, Is.Null.Or.Empty, "The prompt already contains the approval message.");
                 Assert.That(AppServerMcpToolApprovalMapper.BuildChoices(Request()).Single().Options.Last().Label, Is.EqualTo(toolLabel));
             }
             finally { CultureInfo.CurrentUICulture = previous; }
@@ -120,73 +126,6 @@ namespace MyCodex.Application.Tests
                 }, 7L);
             Assert.That(response["action"], Is.EqualTo("accept"));
             Assert.That(events.Single().EventType, Is.EqualTo("approval_resolved"));
-        }
-
-        [TestCase("once", null)]
-        [TestCase("session", "session")]
-        [TestCase("always", "always")]
-        public async Task ComputerUseManualScopeUsesTheOfficialResponse(string choice, string persist)
-        {
-            var events = new List<AppServerEventArgs>();
-            IDictionary<string, object> response = null;
-            var coordinator = Coordinator(ApprovalMode.Auto, events, result => response = result);
-            coordinator.HandleServerRequest(new Dictionary<string, object>
-            {
-                { "id", 42 }, { "method", "mcpServer/elicitation/request" }, { "params", ComputerUseRequest() }
-            }, 7L);
-            var question = events.Single().ToolQuestions.Single();
-            await coordinator.ResolveToolUserInputRequestAsync("42", new Dictionary<string, string[]> { { question.Id, new[] { choice } } });
-            Assert.That(response["action"], Is.EqualTo("accept"));
-            Assert.That((IDictionary<string, object>)response["content"], Is.Empty);
-            if (persist == null) Assert.That(response.ContainsKey("_meta"), Is.False);
-            else Assert.That(((IDictionary<string, object>)response["_meta"])["persist"], Is.EqualTo(persist));
-        }
-
-        [TestCase(ApprovalMode.FullAccess)]
-        [TestCase(ApprovalMode.FullAccessAutoApprove)]
-        public void ComputerUseFullAccessDoesNotCreatePersistentAuthorization(ApprovalMode mode)
-        {
-            var events = new List<AppServerEventArgs>();
-            IDictionary<string, object> response = null;
-            Coordinator(mode, events, result => response = result).HandleServerRequest(new Dictionary<string, object>
-            {
-                { "id", 42 }, { "method", "mcpServer/elicitation/request" }, { "params", ComputerUseRequest() }
-            }, 7L);
-            Assert.That(events.Single().EventType, Is.EqualTo("approval_resolved"));
-            Assert.That(response["action"], Is.EqualTo("accept"));
-            Assert.That(response.ContainsKey("_meta"), Is.False);
-        }
-
-        [TestCase("codex_strict_auto_review")]
-        [TestCase("codex_requires_user_input")]
-        [TestCase("input-schema")]
-        public void ComputerUseStrictOrAdditionalInputStillRequiresTheUser(string variant)
-        {
-            var request = ComputerUseRequest();
-            if (variant == "input-schema")
-            {
-                ((IDictionary<string, object>)request["requestedSchema"])["properties"] =
-                    new Dictionary<string, object> { { "answer", new Dictionary<string, object> { { "type", "string" } } } };
-            }
-            else ((IDictionary<string, object>)request["_meta"])[variant] = true;
-            var events = new List<AppServerEventArgs>();
-            Coordinator(ApprovalMode.FullAccess, events, _ => Assert.Fail("Must remain manual.")).HandleServerRequest(
-                new Dictionary<string, object>
-                {
-                    { "id", 42 }, { "method", "mcpServer/elicitation/request" }, { "params", request }
-                }, 7L);
-            Assert.That(events.Single().EventType, Is.EqualTo("mcp_elicitation_requested"));
-        }
-
-        [Test]
-        public void ComputerUseCannotRequestAnUnadvertisedPersistentScope()
-        {
-            var request = ComputerUseRequest();
-            ((IDictionary<string, object>)request["_meta"])["persist"] = new[] { "session" };
-            Assert.That(AppServerMcpToolApprovalMapper.BuildChoices(request).Single().Options.Select(option => option.Value),
-                Is.EqualTo(new[] { "once", "session" }));
-            Assert.That(AppServerMcpToolApprovalMapper.BuildResponse(request,
-                new Dictionary<string, string[]> { { AppServerMcpToolApprovalMapper.QuestionId, new[] { "always" } } })["action"], Is.EqualTo("cancel"));
         }
 
         [TestCase(ApprovalMode.FullAccess, true)]
@@ -312,7 +251,7 @@ namespace MyCodex.Application.Tests
             List<AppServerEventArgs> events, Action<IDictionary<string, object>> reply)
         {
             return new AppServerDynamicRequestCoordinator(new object(), new AppServerPendingRequestRegistry(),
-                () => null, _ => mode, _ => null, () => 9L,
+                _ => mode, () => 9L,
                 (id, result, epoch) =>
                 {
                     Assert.That(id, Is.EqualTo(42));

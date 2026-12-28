@@ -1,4 +1,4 @@
-// Synthetic parent/native control with real framed authorization pipes and signatures.
+// Synthetic parent control with real framed authorization pipes and signatures.
 // No browser, desktop actions, profiles, or user policy changes.
 // Run on Windows: node tools/diagnostics/Test-BrowserUseControl.mjs
 import assert from 'node:assert/strict';
@@ -6,7 +6,7 @@ import net from 'node:net';
 import { randomUUID, randomBytes, createPublicKey, verify } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
 import { test } from 'node:test';
-import { createBrowserUseControl } from '../../src/MyCodex.Infrastructure/ComputerUse/Host/browser-use-control.mjs';
+import { createBrowserUseControl } from '../../src/MyCodex.Infrastructure/BrowserUse/Host/browser-use-control.mjs';
 
 assert.equal(process.platform, 'win32', 'These tests require Windows named pipes.');
 const PIPE_PREFIX = String.raw`\\.\pipe\mycodex-browser-access-`;
@@ -51,26 +51,12 @@ async function request(access, overrides = {}) {
 
 function fixture(t) {
     const events = [];
-    const calls = [];
     const observed = new EventEmitter();
-    const live = new Set();
-    let nativeHook;
     const bridge = createBrowserUseControl({
-        native: { async control(message) {
-            calls.push(message);
-            await nativeHook?.(message);
-            if (message.command === 'allocate') {
-                const slot = randomUUID(); live.add(slot); return { slot };
-            }
-            if (message.command === 'shutdown') { live.clear(); return null; }
-            if (!live.has(message.slot)) throw new Error('Unknown native slot');
-            if (message.command === 'remove') live.delete(message.slot);
-            return null;
-        } },
         emit(event) { events.push(event); observed.emit(event.event, event); }
     });
     t.after(() => bridge.shutdown());
-    return { bridge, events, calls, observed, setNativeHook: hook => { nativeHook = hook; } };
+    return { bridge, events, observed };
 }
 
 async function allocate(bridge, { publish = true, bind = true } = {}) {
@@ -86,8 +72,27 @@ async function allocate(bridge, { publish = true, bind = true } = {}) {
     return { slot, access };
 }
 
+test('browser-only host authorizes its page pipe without creating a desktop pipe', async t => {
+    const observed = new EventEmitter();
+    const bridge = createBrowserUseControl({ emit: event => observed.emit(event.event, event) });
+    t.after(() => bridge.control({ command: 'shutdown' }));
+    const { slot, pipePath } = await bridge.control({ command: 'allocate', helperHome: process.cwd() });
+    assert.equal(pipePath, undefined);
+    const access = await bridge.control({ command: 'allocateBrowser', slot });
+    await bridge.control({ command: 'publishBrowser', slot });
+    await bridge.control({ command: 'bind', slot, thread: 'thread-1' });
+    await bridge.control({ command: 'begin', slot, turn: 'turn-1' });
+    const preparing = once(observed, 'browserPrepare');
+    const result = request(access);
+    const [event] = await preparing;
+    await bridge.control({ command: 'browserPrepareResult', requestId: event.id, prepared: true });
+    assert.deepEqual(await result, { allowed: true });
+    await bridge.control({ command: 'end', slot, turn: 'turn-1' });
+    await bridge.control({ command: 'remove', slot });
+});
+
 test('real signed access waits for parent preparation and reports exact live context', async t => {
-    const { bridge, observed, calls, events } = fixture(t);
+    const { bridge, observed, events } = fixture(t);
     const { access } = await allocate(bridge);
     const notification = once(observed, 'browserPrepare');
     const response = request(access);
@@ -99,7 +104,6 @@ test('real signed access waits for parent preparation and reports exact live con
     await bridge.control({ command: 'browserPrepareResult', requestId: event.id, prepared: true });
     assert.deepEqual(await response, { allowed: true });
     assert.equal(events.length, 1);
-    assert.deepEqual(calls.map(call => call.command), ['allocate', 'bind', 'begin']);
 });
 
 test('the host cannot authorize before explicit ACL publication or for a foreign context', async t => {
@@ -135,41 +139,30 @@ test('unknown, duplicate and nonboolean approval results cannot approve another 
     assert.deepEqual(await response, { allowed: false });
 });
 
-test('end revokes pending authorization before native cleanup and ignores a late approval', async t => {
-    const { bridge, observed, setNativeHook } = fixture(t);
+test('end revokes pending authorization and ignores a late approval', async t => {
+    const { bridge, observed } = fixture(t);
     const { slot, access } = await allocate(bridge);
     const notification = once(observed, 'browserPrepare');
     const response = request(access);
     const [event] = await notification;
-    setNativeHook(async message => { if (message.command === 'end') throw new Error('Synthetic native end failure'); });
-    await assert.rejects(bridge.control({ command: 'end', slot, turn: 'turn-1' }));
+    await bridge.control({ command: 'end', slot, turn: 'turn-1' });
     await bridge.control({ command: 'browserPrepareResult', requestId: event.id, prepared: true });
     assert.deepEqual(await response, { disconnected: true });
     assert.deepEqual(await request(access), { allowed: false });
 });
 
-for (const transition of ['bind', 'begin']) test(`${transition} revokes the previous authorization before awaiting native transition`, async t => {
-    const { bridge, observed, setNativeHook } = fixture(t);
+for (const transition of ['bind', 'begin']) test(`${transition} revokes the previous authorization on session transition`, async t => {
+    const { bridge, observed } = fixture(t);
     const { slot, access } = await allocate(bridge);
     const notification = once(observed, 'browserPrepare');
     const response = request(access);
     const [event] = await notification;
-    let entered;
-    const enteredNative = new Promise(resolve => { entered = resolve; });
-    let release;
-    const nativeWait = new Promise(resolve => { release = resolve; });
-    setNativeHook(async message => {
-        if (message.command === transition) { entered(); await nativeWait; }
-    });
-    const changing = bridge.control({ command: transition, slot, thread: 'thread-2', turn: 'turn-2' });
-    await enteredNative;
-    try {
-        await bridge.control({ command: 'browserPrepareResult', requestId: event.id, prepared: true });
-        assert.deepEqual(await response, { disconnected: true });
-    } finally { release(); await changing; }
+    await bridge.control({ command: transition, slot, thread: 'thread-2', turn: 'turn-2' });
+    await bridge.control({ command: 'browserPrepareResult', requestId: event.id, prepared: true });
+    assert.deepEqual(await response, { disconnected: true });
 });
 
-test('rejects foreign native slots and concurrent browser allocations for one slot', async t => {
+test('rejects foreign slots and concurrent browser allocations for one slot', async t => {
     const { bridge } = fixture(t);
     const foreign = randomUUID();
     await assert.rejects(bridge.control({ command: 'allocateBrowser', slot: foreign }));
@@ -182,19 +175,12 @@ test('rejects foreign native slots and concurrent browser allocations for one sl
     assert.equal(results.filter(result => result.status === 'rejected').length, 1);
 });
 
-test('end during a pending native begin prevents late browser reactivation', async t => {
-    const { bridge, events, setNativeHook } = fixture(t);
+test('end after begin and stale end cannot revive or cancel another turn', async t => {
+    const { bridge, events } = fixture(t);
     const { slot, access } = await allocate(bridge);
-    let entered;
-    const enteredNative = new Promise(resolve => { entered = resolve; });
-    let release;
-    const waiting = new Promise(resolve => { release = resolve; });
-    setNativeHook(async message => { if (message.command === 'begin') { entered(); await waiting; } });
-    const beginning = bridge.control({ command: 'begin', slot, turn: 'turn-2' });
-    await enteredNative;
+    await bridge.control({ command: 'begin', slot, turn: 'turn-2' });
+    assert.equal(await bridge.control({ command: 'end', slot, turn: 'turn-1' }), false);
     await bridge.control({ command: 'end', slot, turn: 'turn-2' });
-    release();
-    await beginning;
     assert.deepEqual(await request(access, { turnId: 'turn-2' }), { allowed: false });
     assert.equal(events.length, 0);
 });
@@ -209,6 +195,24 @@ test('cancelling browser allocation closes its late pipe without reviving the bi
     await assert.rejects(bridge.control({ command: 'publishBrowser', slot }));
     const replacement = await bridge.control({ command: 'allocateBrowser', slot });
     assert.ok(replacement.executorId);
+});
+
+test('browser revocation keeps conversation lifecycle and other sessions alive', async t => {
+    const { bridge, observed } = fixture(t);
+    const first = await allocate(bridge);
+    const second = await allocate(bridge);
+    await bridge.control({ command: 'bind', slot: second.slot, thread: 'thread-2' });
+    await bridge.control({ command: 'begin', slot: second.slot, turn: 'turn-2' });
+    await bridge.control({ command: 'removeBrowser', slot: first.slot });
+    await assert.rejects(request(first.access));
+    assert.equal(await bridge.control({ command: 'end', slot: first.slot, turn: 'turn-1' }), true);
+    await bridge.control({ command: 'begin', slot: first.slot, turn: 'next-turn' });
+    await bridge.control({ command: 'remove', slot: first.slot });
+    const notification = once(observed, 'browserPrepare');
+    const response = request(second.access, { sessionId: 'thread-2', turnId: 'turn-2' });
+    const [event] = await notification;
+    await bridge.control({ command: 'browserPrepareResult', requestId: event.id, prepared: true });
+    assert.deepEqual(await response, { allowed: true });
 });
 
 test('remove and shutdown revoke live policy requests and close every authorization pipe', async t => {

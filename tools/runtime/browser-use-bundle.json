@@ -1,8 +1,31 @@
 {
-    "bundleId":  "b4",
+    "bundleId":  "b10",
     "runtimeVersion":  "local",
-    "nodeVersion":  "24.22.3-cua.1",
+    "nodeVersion":  "24.24.0-cua.1",
     "browserVersion":  "0.1.1",
-    "cuaReplVersion":  "0.1.6",
-    "manifestSha256":  "1BB5A4C8C437E51A1ECCDF51DD74BB15FB1B14799F134D1F0826EDBEB1B33365"
+    "cuaReplVersion":  "0.1.8",
+    "retainedPaths":  [
+                          "manifest.json",
+                          "bin/LICENSE",
+                          "bin/node.exe",
+                          "bin/node_repl.exe",
+                          "bin/node_modules/@oai/browser-desktop/",
+                          "bin/node_modules/@oai/cua-repl/",
+                          "bin/node_modules/@oai/cua/dist/",
+                          "bin/node_modules/@oai/cua/docs/",
+                          "bin/node_modules/@oai/cua/package.json",
+                          "bin/node_modules/abstract-level/",
+                          "bin/node_modules/base64-js/",
+                          "bin/node_modules/buffer/",
+                          "bin/node_modules/classic-level/",
+                          "bin/node_modules/ieee754/",
+                          "bin/node_modules/is-buffer/",
+                          "bin/node_modules/level-supports/",
+                          "bin/node_modules/level-transcoder/",
+                          "bin/node_modules/maybe-combine-errors/",
+                          "bin/node_modules/module-error/",
+                          "bin/node_modules/napi-macros/",
+                          "bin/node_modules/node-gyp-build/"
+                      ],
+    "manifestSha256":  "7C71D853F70E171688D5F0B3D2ED7FC98FCD142DF53157CE3C17BC2123F5EC94"
 }

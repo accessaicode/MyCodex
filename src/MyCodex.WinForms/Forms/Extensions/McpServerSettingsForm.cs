@@ -34,7 +34,7 @@ namespace MyCodex.WinForms.Forms
         {
             _server = server;
             _isNewServer = server == null;
-            _baseConfig = CloneDictionary(server != null ? server.ConfigValues : null) ?? new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            _baseConfig = JsonValueReader.CloneDictionary(server != null ? server.ConfigValues : null) ?? new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
             _existingServerNames = new HashSet<string>(
                 (existingServerNames ?? Enumerable.Empty<string>())
                     .Where(item => !string.IsNullOrWhiteSpace(item)),
@@ -305,7 +305,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            var config = CloneDictionary(_baseConfig) ?? new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            var config = JsonValueReader.CloneDictionary(_baseConfig) ?? new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
             config["enabled"] = _enabledCheckBox.Checked;
 
             if (_httpRadioButton.Checked)
@@ -576,50 +576,6 @@ namespace MyCodex.WinForms.Forms
             }
 
             return string.Join(Environment.NewLine, lines.ToArray());
-        }
-
-        private static Dictionary<string, object> CloneDictionary(IDictionary<string, object> source)
-        {
-            if (source == null)
-            {
-                return null;
-            }
-
-            var result = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
-            foreach (var pair in source)
-            {
-                result[pair.Key] = CloneValue(pair.Value);
-            }
-
-            return result;
-        }
-
-        private static object CloneValue(object value)
-        {
-            var dictionary = value as IDictionary<string, object>;
-            if (dictionary != null)
-            {
-                return CloneDictionary(dictionary);
-            }
-
-            if (value == null || value is string)
-            {
-                return value;
-            }
-
-            var enumerable = value as IEnumerable;
-            if (enumerable != null)
-            {
-                var items = new List<object>();
-                foreach (var item in enumerable)
-                {
-                    items.Add(CloneValue(item));
-                }
-
-                return items.ToArray();
-            }
-
-            return value;
         }
 
         private static void RemoveKeys(IDictionary<string, object> target, params string[] keys)

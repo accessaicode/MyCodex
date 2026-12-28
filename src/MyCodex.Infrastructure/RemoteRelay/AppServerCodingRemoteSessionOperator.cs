@@ -44,7 +44,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
             }
 
             var snapshot = _appStateStore.Load() ?? new AppStateSnapshot();
-            EnsureLists(snapshot);
+            CodingRemoteStateLists.Ensure(snapshot);
 
             var session = FindSession(snapshot, request.SessionId);
             if (session == null)
@@ -305,14 +305,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 .OrderByDescending(ResolveUpdatedAt)
                 .FirstOrDefault();
             return replacement != null ? replacement.Id : null;
-        }
-
-        private static void EnsureLists(AppStateSnapshot snapshot)
-        {
-            if (snapshot.Sessions == null)
-            {
-                snapshot.Sessions = new List<ChatSession>();
-            }
         }
 
         private ChatSession FindSession(AppStateSnapshot snapshot, string sessionId)

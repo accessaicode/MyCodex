@@ -15,7 +15,7 @@ namespace MyCodex.WinForms.Forms
         private readonly ListBox _status;
         private readonly Button _retry;
         private readonly Button _continue;
-        private readonly Button _close;
+        private readonly Button _exit;
         private bool _running;
 
         public TargetMigrationForm(TargetDataMigration migration)
@@ -37,18 +37,18 @@ namespace MyCodex.WinForms.Forms
             };
             _retry = CreateButton("TargetMigrationForm.Button.Retry", "Retry(&R)", "TargetMigrationForm.Accessible.Retry", "Retry", 1, UiGlyph.Refresh);
             _continue = CreateButton("TargetMigrationForm.Button.Continue", "Continue(&C)", "TargetMigrationForm.Accessible.Continue", "Continue", 2, UiGlyph.Ok);
-            _close = CreateButton("TargetMigrationForm.Button.Close", "Close(&L)", "TargetMigrationForm.Accessible.Close", "Close", 3, UiGlyph.Cancel);
+            _exit = CreateButton("TargetMigrationForm.Button.Exit", "Exit(&X)", "TargetMigrationForm.Accessible.Exit", "Exit", 3, UiGlyph.Cancel);
             _retry.Enabled = false;
             _continue.Enabled = false;
             _retry.Click += async (s, e) => await RunMigrationAsync();
             _continue.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
-            _close.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
+            _exit.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.LeftToRight, TabStop = false, Padding = new Padding(8) };
-            buttons.Controls.AddRange(new Control[] { _retry, _continue, _close });
+            buttons.Controls.AddRange(new Control[] { _retry, _continue, _exit });
             Controls.Add(_status);
             Controls.Add(buttons);
             AcceptButton = _continue;
-            CancelButton = _close;
+            CancelButton = _exit;
             UiTheme.ApplyForm(this);
             UiTheme.ApplyListBox(_status);
             Shown += async (s, e) => await RunMigrationAsync();
@@ -61,7 +61,7 @@ namespace MyCodex.WinForms.Forms
         {
             if (_running) return;
             _running = true;
-            _retry.Enabled = _continue.Enabled = _close.Enabled = false;
+            _retry.Enabled = _continue.Enabled = _exit.Enabled = false;
             _status.Items.Add(UiLocalization.Text("TargetMigrationForm.Status.Starting", "Preserving legacy files and generating the new target layout..."));
             try
             {
@@ -81,7 +81,7 @@ namespace MyCodex.WinForms.Forms
             finally
             {
                 _running = false;
-                _close.Enabled = true;
+                _exit.Enabled = true;
                 _status.SelectedIndex = _status.Items.Count - 1;
             }
         }

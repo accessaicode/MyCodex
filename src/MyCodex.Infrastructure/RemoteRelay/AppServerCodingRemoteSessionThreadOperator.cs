@@ -57,7 +57,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
 
             if (string.Equals(request.Action, CodingRemoteSessionThreadActions.Compact, StringComparison.OrdinalIgnoreCase))
             {
-                return await CompactAsync(snapshot, session, cancellationToken).ConfigureAwait(false);
+                return await CompactAsync(snapshot, session).ConfigureAwait(false);
             }
 
             throw new CodingRemoteOperationException(RemoteErrorCodes.InvalidCommand, "Unsupported session thread operation.");
@@ -103,7 +103,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
             var forkSummary = await service.ForkAsync(sourceSession, sourceWorkspace, lastTurnId,
                 sourceSession.ApprovalMode, settings.ModelId, settings.ReasoningEffort, cancellationToken).ConfigureAwait(false);
             var title = NormalizeTitle(request.Title, sourceSession.Title, "Fork");
-            var createdSession = CreateLocalSession(snapshot, sourceWorkspace, sourceSession, forkSummary, title, isFork: true);
+            var createdSession = CreateLocalSession(sourceWorkspace, sourceSession, forkSummary, title, isFork: true);
             SaveCreatedSession(snapshot, createdSession, request.SwitchToCreatedSession);
             var warning = await service.TrySetNameAsync(forkSummary.ThreadId, title).ConfigureAwait(false);
 
@@ -122,8 +122,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
 
         private async Task<CodingRemoteSessionThreadOperationResult> CompactAsync(
             AppStateSnapshot snapshot,
-            ChatSession session,
-            CancellationToken cancellationToken)
+            ChatSession session)
         {
             var workspace = FindWorkspace(snapshot, session.WorkspaceId);
             if (workspace == null)
@@ -137,16 +136,14 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 await appServerClient.SubmitCompactThreadRequestAsync(
                     session.ThreadId,
                     workspace.RootPath,
-                    session.ApprovalMode,
-                    session.ModelId).ConfigureAwait(false);
+                    session.ApprovalMode).ConfigureAwait(false);
             }
             else
             {
                 await _threadClient.CompactThreadAsync(
                     session.ThreadId,
                     workspace.RootPath,
-                    session.ApprovalMode,
-                    session.ModelId).ConfigureAwait(false);
+                    session.ApprovalMode).ConfigureAwait(false);
             }
 
             session.LastActiveAt = DateTime.UtcNow;
@@ -187,7 +184,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
         }
 
         private static ChatSession CreateLocalSession(
-            AppStateSnapshot snapshot,
             WorkspaceInfo targetWorkspace,
             ChatSession sourceSession,
             AppServerThreadSummary forkSummary,

@@ -47,6 +47,8 @@ namespace MyCodex.Infrastructure.Codex
                 if (!File.Exists(CodexRuntimeUpdateService.ResolvePackageCodexExecutablePath(staging, targetTriple)))
                     throw new InvalidDataException(SharedLocalization.Text("CodexRuntimeUpdate.Error.IntegrityCheckFailed",
                         "Codex runtime package integrity check failed."));
+                var version = Path.GetFileName(Path.GetDirectoryName(destination));
+                var receipt = CodexRuntimeReceipt.Create(version, targetTriple, CodexRuntimeReceipt.Hashes(packageRoot));
                 cancellationToken.ThrowIfCancellationRequested();
                 using (var executableLocks = ReserveUnusedExecutables(destination, false))
                 {
@@ -60,7 +62,16 @@ namespace MyCodex.Infrastructure.Codex
                         executableLocks.SetRestoreDirectory(backup);
                         movedOriginal = true;
                     }
-                    try { Directory.Move(staging, destination); }
+                    try
+                    {
+                        Directory.Move(staging, destination);
+                        try { CodexRuntimeReceipt.Save(_root, receipt); }
+                        catch
+                        {
+                            Directory.Move(destination, staging);
+                            throw;
+                        }
+                    }
                     catch (Exception publishError)
                     {
                         if (movedOriginal)

@@ -10,9 +10,14 @@ namespace MyCodex.WinForms.Controls
 {
     internal sealed class AttachmentComposerTextBox : ThemedTextBox
     {
+        private const int WmImeStartComposition = 0x010D;
+        private const int WmImeEndComposition = 0x010E;
+        private const int WmKillFocus = 0x0008;
+        private const int WmDestroy = 0x0002;
         private readonly List<TrackedAttachment> _attachments = new List<TrackedAttachment>();
         private string _previousText = string.Empty;
         private bool _isResettingText;
+        private bool _isImeComposing;
 
         internal AttachmentComposerTextBox()
         {
@@ -29,6 +34,8 @@ namespace MyCodex.WinForms.Controls
             WordWrap = false;
             ApplyTheme();
         }
+
+        internal bool HasInput => _isImeComposing || TextLength > 0;
 
         internal int AccessibleCaretOffset
         {
@@ -59,9 +66,9 @@ namespace MyCodex.WinForms.Controls
                 _isResettingText = false;
             }
 
-            _previousText = Text ?? string.Empty;
             _attachments.Clear();
             _attachments.AddRange(visualDocument.Attachments);
+            _previousText = _attachments.Count == 0 ? string.Empty : Text;
 
             var sourceStart = Math.Max(0, Math.Min(selectionStart, sourceText.Length));
             var normalizedSelectionLength = Math.Max(0, selectionLength);
@@ -101,6 +108,7 @@ namespace MyCodex.WinForms.Controls
                 (hasSyntheticTrailingLineBreak ? Environment.NewLine : string.Empty);
             var markerStart = selectionStart + (hasSyntheticLeadingLineBreak ? Environment.NewLine.Length : 0);
             SelectedText = insertion;
+            _previousText = Text;
             for (var index = 0; index < insertedAttachments.Length; index++)
             {
                 var attachment = insertedAttachments[index];
@@ -173,8 +181,29 @@ namespace MyCodex.WinForms.Controls
             Font = UiTheme.CreateUiFont(UiTheme.ReadingFontSize, FontStyle.Regular);
         }
 
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == WmImeStartComposition)
+            {
+                _isImeComposing = true;
+            }
+            else if (m.Msg == WmImeEndComposition || m.Msg == WmKillFocus || m.Msg == WmDestroy)
+            {
+                _isImeComposing = false;
+            }
+
+            base.WndProc(ref m);
+        }
+
         protected override bool ProcessCmdKey(ref Message message, Keys keyData)
         {
+            if (_isImeComposing && keyData == Keys.Escape)
+            {
+                // Let the native editor handle Esc before a parent window can hide or close.
+                DefWndProc(ref message);
+                return true;
+            }
+
             if (keyData == Keys.Tab || keyData == (Keys.Shift | Keys.Tab))
             {
                 return ProcessDialogKey(keyData);
@@ -185,15 +214,14 @@ namespace MyCodex.WinForms.Controls
 
         protected override void OnTextChanged(EventArgs e)
         {
-            var currentText = Text ?? string.Empty;
-            if (!_isResettingText)
+            if (!_isResettingText && _attachments.Count > 0)
             {
+                var currentText = Text;
                 UpdateTrackedAttachments(_previousText, currentText);
+                _previousText = _attachments.Count == 0 ? string.Empty : currentText;
             }
 
-            _previousText = currentText;
             base.OnTextChanged(e);
-            _previousText = Text ?? string.Empty;
         }
 
         private static VisualDocument BuildVisualDocument(
@@ -407,7 +435,7 @@ namespace MyCodex.WinForms.Controls
         {
             previousText = previousText ?? string.Empty;
             currentText = currentText ?? string.Empty;
-            if (string.Equals(previousText, currentText, StringComparison.Ordinal) || _attachments.Count == 0)
+            if (string.Equals(previousText, currentText, StringComparison.Ordinal))
             {
                 return;
             }

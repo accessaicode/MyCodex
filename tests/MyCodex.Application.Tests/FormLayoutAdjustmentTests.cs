@@ -10,11 +10,11 @@ using MyCodex.Application.Tests.TestSupport;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
 using MyCodex.Infrastructure.Codex;
+using MyCodex.Infrastructure.Git;
 using MyCodex.Infrastructure.GitHosting;
 using MyCodex.Infrastructure.Persistence;
 using MyCodex.Shared.Constants;
 using MyCodex.WinForms.Forms;
-using MyCodex.WinForms.Localization;
 using NUnit.Framework;
 
 namespace MyCodex.Application.Tests
@@ -24,17 +24,22 @@ namespace MyCodex.Application.Tests
     public sealed class FormLayoutAdjustmentTests
     {
         [Test]
-        public void GitRemoteRepositoriesForm_ShowsCloseButtonInFooter()
+        public void GitRemoteRepositoriesForm_EscapeClosesFromRepositoryListWithoutFooterButton()
         {
             using (var form = new GitRemoteRepositoriesForm(
                        new GitHostingProviderService(new[] { new FakeGitHostingProvider() }),
                        null))
             {
-                var closeAccessibleName = UiLocalization.Text("GitRemoteRepositoriesForm.Accessible.Close", "Close");
-
-                Assert.That(
-                    FindButtons(form).Any(button => string.Equals(button.AccessibleName, closeAccessibleName, StringComparison.Ordinal)),
-                    Is.True);
+                form.ShowInTaskbar = false;
+                form.Show();
+                var list = FormTestDriver.Field<ListView>(form, "_repositoryListView");
+                var status = FormTestDriver.Field<Label>(form, "_statusLabel");
+                Assert.That(status.Visible && status.Height > 0, Is.True);
+                Assert.That(form.CancelButton, Is.Null);
+                Assert.That(FormTestDriver.Descendants<Button>(form).Select(button => button.AccessibleName),
+                    Has.None.EqualTo("关闭").And.None.EqualTo("Close"));
+                Assert.That(FormTestDriver.PreprocessPlainKey(list, Keys.Escape), Is.EqualTo(PreProcessControlState.MessageProcessed));
+                Assert.That(form.IsDisposed, Is.True);
             }
         }
 
@@ -49,6 +54,57 @@ namespace MyCodex.Application.Tests
                 form.Show();
                 GuiConsistencyTests.AssertInputRowsFit(form);
             }
+        }
+
+        [Test]
+        public void GitRemoteRepositoriesForm_FilterMnemonicFocusesSearch()
+        {
+            using (var form = new GitRemoteRepositoriesForm(
+                       new GitHostingProviderService(new[] { new FakeGitHostingProvider() }), null) { TopLevel = false })
+            {
+                form.Show();
+                form.ActiveControl = FormTestDriver.Field<ListView>(form, "_repositoryListView");
+                Assert.That(FormTestDriver.Invoke<bool>(form, "ProcessMnemonic", 'f'), Is.True);
+                Assert.That(form.ActiveControl, Is.SameAs(FormTestDriver.Field<TextBox>(form, "_githubFilterTextBox")));
+                Assert.That(FormTestDriver.Invoke<bool>(form, "ProcessMnemonic", 'v'), Is.True);
+                Assert.That(form.ActiveControl, Is.SameAs(FormTestDriver.Field<ComboBox>(form, "_visibilityFilterComboBox")));
+            }
+        }
+
+        [Test]
+        public void GitCloneForm_DirectoryAndFolderMnemonicsFocusDifferentFields()
+        {
+            using (var form = new GitCloneForm(new GitCloneService(), new GitHubCliService(), null, null, null, null)
+                   { TopLevel = false })
+            {
+                form.Show();
+                Assert.That(FormTestDriver.Invoke<bool>(form, "ProcessMnemonic", 'd'), Is.True);
+                Assert.That(form.ActiveControl, Is.SameAs(FormTestDriver.Field<TextBox>(form, "_targetParentTextBox")));
+                Assert.That(FormTestDriver.Invoke<bool>(form, "ProcessMnemonic", 'f'), Is.True);
+                Assert.That(form.ActiveControl, Is.SameAs(FormTestDriver.Field<TextBox>(form, "_targetFolderTextBox")));
+            }
+        }
+
+        [Test]
+        public void AmpersandsInNamesDoNotInterceptCancel()
+        {
+            using (var form = TargetManagerForm.CreateRemovalConfirmation(new TargetProfileSnapshot { Kind = "Ssh", Name = "R&C" }))
+                AssertCancelMnemonic(form);
+            using (var form = new SessionTitleForm("New", "Title", "", "Work", "Create", "Create", "Required", @"D:\R&C"))
+                AssertCancelMnemonic(form, FormTestDriver.Field<TextBox>(form, "_titleTextBox"));
+            using (var form = new LocalSessionDeleteConfirmationForm("Remove R&C?", true))
+                AssertCancelMnemonic(form);
+            using (var form = new GitResetCommitForm("R&C"))
+                AssertCancelMnemonic(form);
+        }
+
+        private static void AssertCancelMnemonic(Form form, Control focus = null)
+        {
+            form.TopLevel = false;
+            form.Show();
+            form.ActiveControl = focus ?? (Control)form.CancelButton;
+            Assert.That(FormTestDriver.Invoke<bool>(form, "ProcessMnemonic", 'c'), Is.True, form.Text);
+            Assert.That(form.DialogResult, Is.EqualTo(DialogResult.Cancel), form.Text);
         }
 
         [Test]
@@ -151,28 +207,6 @@ namespace MyCodex.Application.Tests
                 new CodexRuntimeUpdateService(appConfigService),
                 null,
                 text => { });
-        }
-
-        private static IEnumerable<Button> FindButtons(Control root)
-        {
-            if (root == null)
-            {
-                yield break;
-            }
-
-            foreach (Control child in root.Controls)
-            {
-                var button = child as Button;
-                if (button != null)
-                {
-                    yield return button;
-                }
-
-                foreach (var descendant in FindButtons(child))
-                {
-                    yield return descendant;
-                }
-            }
         }
 
         private sealed class FakeGitHostingProvider : IGitHostingProvider

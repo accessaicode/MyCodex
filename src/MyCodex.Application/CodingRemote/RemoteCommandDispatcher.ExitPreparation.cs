@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using MyCodex.Application.RemoteRelay;
@@ -25,7 +26,9 @@ namespace MyCodex.Application.CodingRemote
             lock (_dispatchSync) _exitPrepared = false;
         }
 
-        public async Task<RemoteRelayEvent> DispatchAsync(RemoteRelayCommand command, CancellationToken cancellationToken)
+        // stillAuthorized is asked again right before a slow command changes the computer.
+        public async Task<RemoteRelayEvent> DispatchAsync(RemoteRelayCommand command, CancellationToken cancellationToken,
+            Func<bool> stillAuthorized = null)
         {
             lock (_dispatchSync)
             {
@@ -34,7 +37,7 @@ namespace MyCodex.Application.CodingRemote
                         RemoteErrorCodes.OperationFailed, "This target is preparing to exit. Retry after exit is cancelled.");
                 _activeDispatches++;
             }
-            try { return await DispatchCoreAsync(command, cancellationToken).ConfigureAwait(false); }
+            try { return await DispatchCoreAsync(command, cancellationToken, stillAuthorized).ConfigureAwait(false); }
             finally { lock (_dispatchSync) _activeDispatches--; }
         }
     }

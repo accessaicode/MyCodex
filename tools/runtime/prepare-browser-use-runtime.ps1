@@ -1,6 +1,7 @@
 param(
     [string]$SourceRuntime,
     [string]$VerifyRoot,
+    [string]$InventoryRoot,
     [switch]$UpdatePin
 )
 
@@ -10,31 +11,19 @@ $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $pinPath = Join-Path $PSScriptRoot 'browser-use-bundle.json'
 $pin = Get-Content -LiteralPath $pinPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($pin.bundleId -notmatch '^[a-zA-Z0-9._-]+$' -or $pin.bundleId -in @('.', '..')) { throw 'Invalid Browser Use bundle identity.' }
-if ($VerifyRoot -and ($UpdatePin -or $SourceRuntime)) { throw 'VerifyRoot is read-only and cannot prepare or update a bundle.' }
-$bundleRoot = if ($VerifyRoot) { [IO.Path]::GetFullPath($VerifyRoot) } else { Join-Path $repoRoot ('runtime\browser\' + $pin.bundleId) }
+if ($InventoryRoot -and $SourceRuntime) { throw 'Cannot copy files while inventorying a staged bundle.' }
+if ($VerifyRoot -and ($UpdatePin -or $SourceRuntime -or $InventoryRoot)) { throw 'VerifyRoot is read-only and cannot prepare or update a bundle.' }
+$bundleRoot = if ($VerifyRoot) { [IO.Path]::GetFullPath($VerifyRoot) } elseif ($InventoryRoot) { [IO.Path]::GetFullPath($InventoryRoot) } else { Join-Path $repoRoot ('runtime\browser\' + $pin.bundleId) }
 $runtimeRoot = $bundleRoot
 $manifestPath = Join-Path $bundleRoot 'bundle.json'
 $utf8 = New-Object Text.UTF8Encoding($false)
-
-function Assert-UnlinkedAncestors([string]$path) {
-    $current = [IO.Path]::GetFullPath($path)
-    while ($current) {
-        if (Test-Path -LiteralPath $current) {
-            $entry = Get-Item -LiteralPath $current -Force
-            if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked Browser Use ancestor is unsupported.' }
-        }
-        $parent = [IO.Directory]::GetParent($current)
-        $current = if ($parent) { $parent.FullName } else { $null }
-    }
+# Only reviewed browser files are retained; desktop Computer Use and unused upstream packages stay out by default.
+$retainedPaths = @($pin.retainedPaths)
+if ($retainedPaths.Count -eq 0 -or @($retainedPaths | Where-Object { $_ -isnot [string] -or $_ -match '(^/|\\|:|(^|/)\.{1,2}(/|$)|//)' }).Count) {
+    throw 'Invalid Browser Use retained path list.'
 }
 
-function Assert-UnlinkedTree([string]$root) {
-    $entry = Get-Item -LiteralPath $root -Force
-    if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked Browser Use path is unsupported.' }
-    if ($entry.PSIsContainer) {
-        foreach ($child in Get-ChildItem -LiteralPath $root -Force) { Assert-UnlinkedTree $child.FullName }
-    }
-}
+. (Join-Path $PSScriptRoot 'BrowserComponentPaths.ps1')
 
 function Assert-RuntimeMetadata([string]$root) {
     $runtime = Get-Content -LiteralPath (Join-Path $root 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -48,7 +37,7 @@ function Assert-RuntimeMetadata([string]$root) {
 }
 
 function Assert-OfficialExecutables([string]$root) {
-    foreach ($relative in @('bin\node.exe', 'bin\node_repl.exe', 'bin\node_modules\@oai\sky\bin\windows\codex-computer-use.exe')) {
+    foreach ($relative in @('bin\node.exe', 'bin\node_repl.exe')) {
         $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $root $relative)
         if ($signature.Status -ne 'Valid' -or
             $signature.SignerCertificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false) -ne 'OpenAI OpCo, LLC') {
@@ -59,7 +48,7 @@ function Assert-OfficialExecutables([string]$root) {
 
 Assert-UnlinkedAncestors $bundleRoot
 if (-not (Test-Path -LiteralPath $runtimeRoot)) {
-    if ($VerifyRoot) { throw 'The packaged Browser Use bundle is missing.' }
+    if ($VerifyRoot -or $InventoryRoot) { throw 'The packaged Browser Use bundle is missing.' }
     if ([string]::IsNullOrWhiteSpace($SourceRuntime)) {
         $installedRoot = Join-Path $env:LOCALAPPDATA 'OpenAI\Codex\runtimes\cua_node'
         $candidates = @(if (Test-Path -LiteralPath $installedRoot) {
@@ -82,14 +71,26 @@ if (-not (Test-Path -LiteralPath $runtimeRoot)) {
     Assert-OfficialExecutables $SourceRuntime
     if (Test-Path -LiteralPath $bundleRoot) { throw 'Incomplete destination exists; preserve it and prepare a fresh reviewed bundle.' }
     New-Item -ItemType Directory -Path $bundleRoot | Out-Null
-    foreach ($entry in Get-ChildItem -LiteralPath $SourceRuntime -Force) { Copy-Item -LiteralPath $entry.FullName -Destination $runtimeRoot -Recurse }
+    $sourceRoot = [IO.Path]::GetFullPath($SourceRuntime).TrimEnd('\')
+    foreach ($entry in Get-ChildItem -LiteralPath $sourceRoot -File -Recurse -Force) {
+        $relative = $entry.FullName.Substring($sourceRoot.Length + 1).Replace('\', '/')
+        if (-not (Test-RetainedPath $relative $retainedPaths)) { continue }
+        $destination = Join-Path $runtimeRoot $relative
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination)) | Out-Null
+        Copy-Item -LiteralPath $entry.FullName -Destination $destination
+    }
 }
 Assert-UnlinkedTree $bundleRoot
 Assert-RuntimeMetadata $runtimeRoot
+foreach ($file in Get-ChildItem -LiteralPath $bundleRoot -File -Recurse -Force) {
+    if ($file.FullName -ne $manifestPath -and -not (Test-RetainedPath $file.FullName.Substring($bundleRoot.Length + 1).Replace('\', '/') $retainedPaths)) {
+        throw 'Browser Use bundle contains a file outside the reviewed allowlist.'
+    }
+}
 if ($VerifyRoot -and -not (Test-Path -LiteralPath $manifestPath)) { throw 'The packaged Browser Use manifest is missing.' }
 
+if ($InventoryRoot -or $UpdatePin -or -not (Test-Path -LiteralPath $manifestPath)) { Assert-OfficialExecutables $runtimeRoot }
 if ($UpdatePin -or -not (Test-Path -LiteralPath $manifestPath)) {
-    Assert-OfficialExecutables $runtimeRoot
     $paths = [Collections.Generic.List[string]]::new()
     foreach ($file in Get-ChildItem -LiteralPath $bundleRoot -File -Recurse) {
         if ($file.FullName -ne $manifestPath) { $paths.Add($file.FullName.Substring($bundleRoot.Length + 1).Replace('\', '/')) }
@@ -137,5 +138,10 @@ foreach ($entry in $manifest.files) {
 foreach ($required in @('bin/node.exe', 'bin/node_repl.exe', 'bin/node_modules/@oai/cua-repl/bin/cua-repl.mjs',
     'bin/node_modules/@oai/browser-desktop/scripts/browser-service.mjs', 'bin/node_modules/@oai/browser-desktop/scripts/browser-client.mjs')) {
     if (-not $seen.Contains($required)) { throw 'Browser Use required entry is missing.' }
+}
+foreach ($retained in $retainedPaths) {
+    if (-not @($seen | Where-Object { $_ -ceq $retained -or ($retained.EndsWith('/') -and $_.StartsWith($retained, [StringComparison]::Ordinal)) }).Count) {
+        throw 'Browser Use retained path matched no file; review the upstream layout.'
+    }
 }
 Write-Host "Prepared and verified Browser Use bundle: $($pin.bundleId)"

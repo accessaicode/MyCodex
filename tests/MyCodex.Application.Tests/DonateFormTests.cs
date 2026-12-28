@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 using MyCodex.Application.Tests.TestSupport;
@@ -22,14 +20,13 @@ namespace MyCodex.Application.Tests
 
                 var infoTextBox = FormTestDriver.Single<TextBox>(form);
                 var qrPictureBox = FormTestDriver.Single<PictureBox>(form);
-                var closeButton = FormTestDriver.Single<Button>(form);
+                Assert.That(FormTestDriver.Descendants<Button>(form), Is.Empty);
 
                 Assert.That(infoTextBox.TabStop, Is.True);
                 Assert.That(infoTextBox.TabIndex, Is.EqualTo(0));
                 Assert.That(qrPictureBox.TabStop, Is.True);
                 Assert.That(qrPictureBox.TabIndex, Is.EqualTo(1));
                 Assert.That(qrPictureBox.AccessibleRole, Is.EqualTo(AccessibleRole.Graphic));
-                Assert.That(closeButton.TabIndex, Is.EqualTo(2));
 
                 infoTextBox.Focus();
                 System.Windows.Forms.Application.DoEvents();
@@ -42,16 +39,19 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        private static IEnumerable<Control> Flatten(Control control)
+        [TestCase(false, Keys.Enter)]
+        [TestCase(true, Keys.Enter)]
+        [TestCase(false, Keys.Escape)]
+        [TestCase(true, Keys.Escape)]
+        public void DescriptionAndQrCodeSupportKeyboardDismissal(bool onPicture, Keys key)
         {
-            yield return control;
-
-            foreach (Control child in control.Controls)
+            using (var form = new DonateForm())
             {
-                foreach (var nested in Flatten(child))
-                {
-                    yield return nested;
-                }
+                form.Show();
+                Control control = onPicture ? (Control)FormTestDriver.Single<PictureBox>(form) : FormTestDriver.Single<TextBox>(form);
+                control.Focus();
+                Assert.That(FormTestDriver.PreprocessPlainKey(control, key), Is.EqualTo(PreProcessControlState.MessageProcessed));
+                Assert.That(form.IsDisposed, Is.True);
             }
         }
     }

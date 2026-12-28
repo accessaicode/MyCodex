@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Serialization;
@@ -119,41 +118,6 @@ namespace MyCodex.Infrastructure.Persistence
         public void SaveShared(SharedRelayServiceConfigSnapshot shared)
         {
             WithMutationLock(state => SaveSharedCore(shared, state));
-        }
-
-        internal void SaveSharedForManagement(SharedRelayServiceConfigSnapshot shared, string[] confirmedLeaseIds, Action validateOwners = null)
-        {
-            if (confirmedLeaseIds == null) throw new ArgumentNullException(nameof(confirmedLeaseIds));
-            WithMutationLock(state =>
-            {
-                validateOwners?.Invoke();
-                var currentIds = state.Leases.Select(lease => lease.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray();
-                if (!currentIds.SequenceEqual(confirmedLeaseIds.OrderBy(id => id, StringComparer.Ordinal), StringComparer.Ordinal))
-                    throw new InvalidOperationException("The shared service users changed. Review the affected targets again before saving.");
-                var previous = ReadShared();
-                var changed = SaveSharedCore(shared, null);
-                if (EmbeddedConfigurationChanged(previous, shared))
-                {
-                    state.SettingsRevision++;
-                    state.Ready = false;
-                    state.Error = null;
-                }
-                return changed;
-            });
-        }
-
-        private static bool EmbeddedConfigurationChanged(SharedRelayServiceConfigSnapshot previous, SharedRelayServiceConfigSnapshot current)
-        {
-            if (!RemoteServiceConfigPlanner.IsEmbeddedMode(current.RemoteServiceMode)) return false;
-            return RemoteServiceConfigurationComparer.ConnectionChanged(
-                RemoteServiceConfigProjection.Compose(previous, new TargetRemoteIdentitySnapshot()),
-                RemoteServiceConfigProjection.Compose(current, new TargetRemoteIdentitySnapshot()));
-        }
-
-        internal void SaveSharedFromService(SharedRelayServiceConfigSnapshot shared)
-        {
-            // The helper already holds the lifecycle file gate while updating its own metadata.
-            WithLock(() => SaveSharedCore(shared, null));
         }
 
         private bool SaveSharedCore(SharedRelayServiceConfigSnapshot shared, SharedRelayState state)

@@ -15,12 +15,25 @@ namespace MyCodex.Infrastructure.BrowserUse
         private readonly string _root;
         private readonly Func<byte[]> _readVerifiedHost;
         private readonly IBrowserNativeMessagingRegistration _registration;
+        private readonly BrowserExtensionHostBundle.Pin _pin;
+        private readonly BrowserExtensionBridgeInspector _inspector;
 
-        internal BrowserExtensionBridgeInstaller(string localAppData, Func<byte[]> readVerifiedHost, IBrowserNativeMessagingRegistration registration)
+        internal BrowserExtensionBridgeInstaller(string localAppData, Func<byte[]> readVerifiedHost, IBrowserNativeMessagingRegistration registration,
+            BrowserExtensionHostBundle.Pin pin = null, Func<string, string> readRegistry = null)
         {
             _root = Path.GetFullPath(Path.Combine(localAppData, "MyCodex", "browser-host"));
             _readVerifiedHost = readVerifiedHost ?? throw new ArgumentNullException(nameof(readVerifiedHost));
             _registration = registration ?? throw new ArgumentNullException(nameof(registration));
+            _pin = pin ?? BrowserExtensionHostBundle.ReadPin();
+            _inspector = new BrowserExtensionBridgeInspector(localAppData, readRegistry ?? ReadOwnRegistration, _pin);
+        }
+
+        private string ReadOwnRegistration(string key)
+        {
+            foreach (var browser in new[] { BrowserExtensionBrowser.Edge, BrowserExtensionBrowser.Chrome })
+                if (string.Equals(key, "HKEY_CURRENT_USER\\" + BrowserNativeMessagingRegistration.KeyPath(browser), StringComparison.OrdinalIgnoreCase))
+                    return _registration.Read(browser).Data as string;
+            return null;
         }
 
         internal string Install(BrowserExtensionBrowser browser, CancellationToken token)
@@ -29,6 +42,8 @@ namespace MyCodex.Infrastructure.BrowserUse
             token.ThrowIfCancellationRequested();
             var hostBytes = _readVerifiedHost();
             if (hostBytes == null || hostBytes.Length == 0) throw new InvalidDataException("BROWSER_HOST_INCOMPLETE");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(_pin.bundleId ?? "", "^h[0-9]+$"))
+                throw new InvalidDataException("BROWSER_HOST_PIN_INVALID");
             BrowserExtensionHostBundle.RejectLinkedAncestors(_root);
             Directory.CreateDirectory(_root);
             using (var lease = AcquireLease(token))
@@ -50,9 +65,12 @@ namespace MyCodex.Infrastructure.BrowserUse
         private string Publish(BrowserExtensionBrowser browser, string registryPath, byte[] hostBytes, CancellationToken token)
         {
             var original = _registration.Read(browser);
+            var previous = _inspector.Read(browser);
+            if (previous.State == BrowserExtensionBridgeState.Registered || previous.State == BrowserExtensionBridgeState.NewerVersion) return null;
+            if (previous.State == BrowserExtensionBridgeState.Unknown) throw new IOException("BROWSER_BRIDGE_UNREADABLE");
             var id = Guid.NewGuid().ToString("N");
             // A fresh generation leaves binaries used by an already-running browser untouched.
-            var directory = Path.Combine(_root, "h1", id);
+            var directory = Path.Combine(_root, _pin.bundleId, id);
             var backup = Path.Combine(_root, "backups", id + ".json");
             var manifest = Path.Combine(directory, "com.openai.codexextension.json");
             BrowserExtensionHostBundle.RejectLinkedAncestors(directory);
@@ -74,7 +92,9 @@ namespace MyCodex.Infrastructure.BrowserUse
                 { "installedManifest", manifest }
             }));
             token.ThrowIfCancellationRequested();
-            if (!original.Matches(_registration.Read(browser))) throw new IOException("BROWSER_REGISTRATION_CHANGED");
+            if (!original.Matches(_registration.Read(browser)) ||
+                !previous.Matches(_inspector.Read(browser)))
+                throw new IOException("BROWSER_REGISTRATION_CHANGED");
             var installed = new BrowserNativeMessagingValue { Exists = true, Data = manifest, Kind = RegistryValueKind.String };
             try
             {

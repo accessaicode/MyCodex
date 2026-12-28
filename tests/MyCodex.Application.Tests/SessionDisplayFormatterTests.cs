@@ -176,13 +176,13 @@ namespace MyCodex.Application.Tests
             using (UseCulture("en-US"))
             {
                 Assert.That(
-                    SessionTitleStrategy.BuildForkTitle("Source title", 1),
+                    SessionTitleStrategy.BuildForkTitle("Source title"),
                     Is.EqualTo("Source title"));
                 Assert.That(
-                    SessionTitleStrategy.BuildForkTitle("Source title - Fork 1", 2),
+                    SessionTitleStrategy.BuildForkTitle("Source title - Fork 1"),
                     Is.EqualTo("Source title"));
                 Assert.That(
-                    SessionTitleStrategy.BuildForkTitle("Fork 3 | Source title - Fork 1", 4),
+                    SessionTitleStrategy.BuildForkTitle("Fork 3 | Source title - Fork 1"),
                     Is.EqualTo("Source title"));
             }
         }

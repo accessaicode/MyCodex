@@ -24,8 +24,6 @@ namespace MyCodex.WinForms.Forms
         internal Action<string> SpeakManualText { get; set; }
 
         internal Action<string> SetStatus { get; set; }
-
-        internal Func<bool> AllowLongMessageSpeech { get; set; }
     }
 
     internal sealed class ManualBrowseContext
@@ -304,7 +302,7 @@ namespace MyCodex.WinForms.Forms
             _messageSnapshot = ChatHistorySelectionSnapshot.Capture(item, targetIndex);
             ResetMessageLineCursor();
             _callbacks.EnsureMessageVisible?.Invoke(targetIndex);
-            Speak(ChatHistorySpeechFormatter.BuildBrowseText(item, AllowLongMessageSpeech()));
+            Speak(ChatHistorySpeechFormatter.BuildSpeechText(item));
         }
 
         private void ReadRelativeMessageLine(int direction)
@@ -324,9 +322,7 @@ namespace MyCodex.WinForms.Forms
             if (!ReferenceEquals(_messageLineItem, item))
             {
                 _messageLineItem = item;
-                _messageLines = ChatHistorySpeechFormatter.BuildReadableLines(item)
-                    .Select(NormalizeReadableLine)
-                    .ToArray();
+                _messageLines = ChatHistorySpeechFormatter.BuildReadableLines(item);
                 if (!preserveLineCursor)
                 {
                     _messageLineIndex = 0;
@@ -501,11 +497,6 @@ namespace MyCodex.WinForms.Forms
         private void Speak(string text)
         {
             _callbacks.SpeakManualText?.Invoke(text);
-        }
-
-        private bool AllowLongMessageSpeech()
-        {
-            return _callbacks.AllowLongMessageSpeech != null && _callbacks.AllowLongMessageSpeech();
         }
 
         private static int CalculateRelativeIndex(int currentIndex, int count, int direction, int step)

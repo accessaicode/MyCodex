@@ -14,7 +14,8 @@ namespace MyCodex.Application.Interfaces
         Task<AuthenticationMcpSnapshot> ReadMcpAsync(CancellationToken cancellationToken);
         Task SaveMcpAsync(string serverId, IDictionary<string, object> config, bool enabled, string expectedVersion, CancellationToken cancellationToken);
         Task DeleteMcpAsync(string serverId, string expectedVersion, CancellationToken cancellationToken);
-        Task<int> ImportMcpAsync(string expectedVersion, CancellationToken cancellationToken);
+        Task ToggleMcpApplicationAsync(string serverId, string application, bool enabled, string expectedVersion, CancellationToken cancellationToken);
+        Task SetMcpApplicationAuthorizedAsync(string application, bool authorized, string expectedVersion, CancellationToken cancellationToken);
         Task<AuthenticationProvider> ReadForEditAsync(AuthenticationProvider provider, CancellationToken cancellationToken);
         Task<IReadOnlyList<AuthenticationProviderPreset>> ReadPresetsAsync(CancellationToken cancellationToken);
         Task<IReadOnlyList<AuthenticationCatalogModel>> FetchModelsAsync(AuthenticationModelFetchRequest request, CancellationToken cancellationToken);

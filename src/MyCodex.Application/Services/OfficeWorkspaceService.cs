@@ -129,8 +129,7 @@ namespace MyCodex.Application.Services
 
         public WorkspaceInfo ResolveOfficeWorkspaceForImport(
             string configuredRootPath,
-            string candidateWorkingDirectory,
-            IEnumerable<WorkspaceInfo> knownOfficeWorkspaces)
+            string candidateWorkingDirectory)
         {
             EnsurePathIsWithinOfficeRoot(
                 AppServerHostPlatform.Windows,
@@ -143,8 +142,7 @@ namespace MyCodex.Application.Services
             string runtimeScopeId,
             AppServerHostPlatform hostPlatform,
             string resolvedRootPath,
-            string candidateWorkingDirectory,
-            IEnumerable<WorkspaceInfo> knownOfficeWorkspaces)
+            string candidateWorkingDirectory)
         {
             EnsurePathIsWithinOfficeRoot(
                 hostPlatform,

@@ -9,7 +9,7 @@ namespace MyCodex.WinForms.Dialogs
     {
         private const int HResultCanceled = unchecked((int)0x800704C7);
 
-        public static bool TryPickFolder(IWin32Window owner, string title, string initialPath, out string selectedPath)
+        public static bool TryPickFolder(IWin32Window owner, string title, string initialPath, out string selectedPath, string confirmText = null)
         {
             selectedPath = null;
 
@@ -20,6 +20,8 @@ namespace MyCodex.WinForms.Dialogs
             {
                 dialog = (IFileOpenDialog)new FileOpenDialog();
                 ConfigureDialog(dialog, title, initialPath, out initialFolder);
+
+                if (confirmText != null) dialog.SetOkButtonLabel(confirmText);
 
                 var ownerHandle = owner == null ? IntPtr.Zero : owner.Handle;
                 var showResult = dialog.Show(ownerHandle);

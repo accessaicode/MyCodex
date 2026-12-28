@@ -209,13 +209,18 @@ namespace MyCodex.WinForms.Theming
             }
             else
             {
-                comboBox.DrawMode = DrawMode.OwnerDrawFixed;
                 comboBox.FlatStyle = FlatStyle.Flat;
                 comboBox.BackColor = CardBackColor;
                 comboBox.ForeColor = TextColor;
+                // On net48 setting ItemHeight in owner-draw mode forces a native handle, even on hidden tabs.
+                if (!comboBox.IsHandleCreated)
+                {
+                    comboBox.DrawMode = DrawMode.Normal;
+                }
                 comboBox.ItemHeight = Math.Max(
                     state.ItemHeight,
                     TextRenderer.MeasureText("Ag", comboBox.Font).Height + Scale(6));
+                comboBox.DrawMode = DrawMode.OwnerDrawFixed;
             }
 
             comboBox.Invalidate();

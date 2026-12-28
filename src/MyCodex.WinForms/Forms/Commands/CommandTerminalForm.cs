@@ -18,7 +18,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _sendButton;
         private readonly Button _presetButton;
         private readonly Button _stopButton;
-        private readonly Button _closeButton;
         private readonly CommandTerminalBuffer _buffer;
         private bool _canStartCommand;
         private bool _canSubmitInput;
@@ -71,7 +70,7 @@ namespace MyCodex.WinForms.Forms
             var inputPanel = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                ColumnCount = 6,
+                ColumnCount = 5,
                 RowCount = 1,
                 Height = 34,
                 BackColor = UiTheme.WindowBackColor,
@@ -79,7 +78,6 @@ namespace MyCodex.WinForms.Forms
             };
             inputPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             inputPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            inputPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             inputPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             inputPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             inputPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -116,23 +114,17 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_stopButton, UiGlyph.Stop);
             _stopButton.Click += StopButton_Click;
 
-            _closeButton = CreateButton("CommandTerminalForm.Button.Close", "Close(&C)", "CommandTerminalForm.Accessible.Close", "Close", 4);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
-            _closeButton.Click += CloseButton_Click;
-
             inputPanel.Controls.Add(inputLabel, 0, 0);
             inputPanel.Controls.Add(_inputTextBox, 1, 0);
             inputPanel.Controls.Add(_sendButton, 2, 0);
             inputPanel.Controls.Add(_presetButton, 3, 0);
             inputPanel.Controls.Add(_stopButton, 4, 0);
-            inputPanel.Controls.Add(_closeButton, 5, 0);
 
             root.Controls.Add(header, 0, 0);
             root.Controls.Add(_outputControl, 0, 1);
             root.Controls.Add(inputPanel, 0, 2);
             Controls.Add(root);
 
-            CancelButton = _closeButton;
             UpdateCommand(commandTask, canStartCommand, canSubmitInput, canStopCommand);
         }
 
@@ -239,11 +231,6 @@ namespace MyCodex.WinForms.Forms
         private void PresetButton_Click(object sender, EventArgs e)
         {
             PresetsRequested?.Invoke(this, EventArgs.Empty);
-        }
-
-        private void CloseButton_Click(object sender, EventArgs e)
-        {
-            Close();
         }
 
         private void OutputControl_Resize(object sender, EventArgs e)

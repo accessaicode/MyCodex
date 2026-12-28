@@ -11,7 +11,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class PluginDetailsForm : Form
+    internal sealed class PluginDetailsForm : DismissibleDialog
     {
         private readonly IAppServerPluginClient _appServerClient;
         private readonly string _marketplaceName;
@@ -21,7 +21,6 @@ namespace MyCodex.WinForms.Forms
         private readonly ComboBox _skillComboBox;
         private readonly Button _previewSkillButton;
         private readonly Label _statusLabel;
-        private readonly Button _closeButton;
 
         public PluginDetailsForm(
             string title,
@@ -115,17 +114,6 @@ namespace MyCodex.WinForms.Forms
                 TabStop = false
             };
 
-            _closeButton = new Button
-            {
-                Text = UiLocalization.Text("PluginDetailsForm.Button.Close", "&Close"),
-                AutoSize = true,
-                MinimumSize = new Size(108, 0),
-                AccessibleName = UiLocalization.Text("PluginDetailsForm.Accessible.Close", "Close"),
-                TabIndex = 3
-            };
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
-            _closeButton.Click += CloseButton_Click;
-
             var previewPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -141,24 +129,11 @@ namespace MyCodex.WinForms.Forms
             previewPanel.Controls.Add(_skillComboBox);
             previewPanel.Controls.Add(_previewSkillButton);
 
-            var actionPanel = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false,
-                Margin = new Padding(0),
-                Padding = new Padding(0),
-                AutoSize = true,
-                BackColor = UiTheme.WindowBackColor,
-                TabStop = false
-            };
-            actionPanel.Controls.Add(_closeButton);
-
             var root = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 5,
+                RowCount = 4,
                 BackColor = UiTheme.WindowBackColor,
                 Padding = new Padding(UiTheme.OuterPadding),
                 TabStop = false
@@ -167,15 +142,12 @@ namespace MyCodex.WinForms.Forms
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.Controls.Add(headerLabel, 0, 0);
             root.Controls.Add(_detailTextBox, 0, 1);
             root.Controls.Add(previewPanel, 0, 2);
             root.Controls.Add(_statusLabel, 0, 3);
-            root.Controls.Add(actionPanel, 0, 4);
 
             Controls.Add(root);
-            CancelButton = _closeButton;
             Shown += PluginDetailsForm_Shown;
         }
 
@@ -183,12 +155,6 @@ namespace MyCodex.WinForms.Forms
         {
             _detailTextBox.Focus();
             TextBoxCaretHelper.MoveToStart(_detailTextBox);
-        }
-
-        private void CloseButton_Click(object sender, EventArgs e)
-        {
-            DialogResult = DialogResult.Cancel;
-            Close();
         }
 
         private async void PreviewSkillButton_Click(object sender, EventArgs e)

@@ -10,6 +10,17 @@ namespace MyCodex.Application.Tests
     {
         private readonly TargetRuntimeSettingsPlanner _planner = new TargetRuntimeSettingsPlanner();
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ChangingOnlyRemotePermissionKeepsLocalWorkRunning(bool allow)
+        {
+            var target = new TargetProfileSnapshot { Id = "windows", Kind = "Windows", Name = "PC", AllowRemoteControl = !allow };
+            var config = new AppConfigSnapshot();
+            var draft = _planner.Build(target, config);
+            draft.AllowRemoteControl = allow;
+            Assert.That(_planner.RequiresReconnect(target, config, draft), Is.False);
+        }
+
         [Test]
         public void NameOnlyAndInactiveFields_DoNotReconnectWindowsOrMutateDraftInput()
         {

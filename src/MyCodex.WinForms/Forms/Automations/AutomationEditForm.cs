@@ -113,21 +113,21 @@ namespace MyCodex.WinForms.Forms
             _promptTextBox.Multiline = true;
             _promptTextBox.ScrollBars = ScrollBars.Vertical;
 
-            _insertPluginButton = CreateButton(
+            _insertPluginButton = UiControlFactory.CreateDialogButton(
                 UiLocalization.Text("AutomationEditForm.Button.InsertPlugin", "Plugin(&G)"),
                 UiLocalization.Text("AutomationEditForm.Accessible.InsertPlugin", "Insert plugin"),
                 10,
-                DialogResult.None);
-            _insertSkillButton = CreateButton(
+                UiGlyph.Cancel);
+            _insertSkillButton = UiControlFactory.CreateDialogButton(
                 UiLocalization.Text("AutomationEditForm.Button.InsertSkill", "Skill(&K)"),
                 UiLocalization.Text("AutomationEditForm.Accessible.InsertSkill", "Insert skill"),
                 11,
-                DialogResult.None);
-            _removeInputButton = CreateButton(
+                UiGlyph.Cancel);
+            _removeInputButton = UiControlFactory.CreateDialogButton(
                 UiLocalization.Text("AutomationEditForm.Button.RemoveInput", "Remove(&R)"),
                 UiLocalization.Text("AutomationEditForm.Accessible.RemoveInput", "Remove inserted item"),
                 13,
-                DialogResult.None);
+                UiGlyph.Cancel);
             _inputItemsListView = CreateInputItemsListView();
             _inputItemsListView.TabIndex = 12;
 
@@ -141,8 +141,8 @@ namespace MyCodex.WinForms.Forms
             };
             UiTheme.ApplyCheckBox(_autoArchiveCheckBox);
 
-            _okButton = CreateButton(UiLocalization.Text("Common.OK", "&OK"), UiLocalization.Text("Common.Accessible.OK", "OK"), 15, DialogResult.OK);
-            _cancelButton = CreateButton(UiLocalization.Text("Common.Cancel", "&Cancel"), UiLocalization.Text("Common.Accessible.Cancel", "Cancel"), 16, DialogResult.Cancel);
+            _okButton = UiControlFactory.CreateDialogButton(UiLocalization.Text("Common.OK", "&OK"), UiLocalization.Text("Common.Accessible.OK", "OK"), 15, UiGlyph.Ok, DialogResult.OK);
+            _cancelButton = UiControlFactory.CreateDialogButton(UiLocalization.Text("Common.Cancel", "&Cancel"), UiLocalization.Text("Common.Accessible.Cancel", "Cancel"), 16, UiGlyph.Cancel, DialogResult.Cancel);
             _okButton.Click += OkButton_Click;
             _insertPluginButton.Click += async (sender, e) => await InsertInputItemAsync(_inputSelectionCallbacks != null ? _inputSelectionCallbacks.SelectPluginAsync : null);
             _insertSkillButton.Click += async (sender, e) => await InsertInputItemAsync(_inputSelectionCallbacks != null ? _inputSelectionCallbacks.SelectSkillAsync : null);
@@ -972,21 +972,6 @@ namespace MyCodex.WinForms.Forms
             panel.Controls.Add(label, 0, 0);
             panel.Controls.Add(control, 0, 1);
             return panel;
-        }
-
-        private static Button CreateButton(string text, string accessibleName, int tabIndex, DialogResult result)
-        {
-            var button = new Button
-            {
-                Text = text,
-                AccessibleName = accessibleName,
-                AutoSize = true,
-                TabIndex = tabIndex,
-                DialogResult = result,
-                UseMnemonic = true
-            };
-            UiTheme.ApplyDialogButton(button, result == DialogResult.OK ? UiGlyph.Ok : UiGlyph.Cancel);
-            return button;
         }
 
         private sealed class AutomationKindItem

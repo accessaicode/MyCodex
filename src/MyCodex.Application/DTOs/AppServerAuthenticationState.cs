@@ -6,7 +6,7 @@ namespace MyCodex.Application.DTOs
 
         public bool IsAuthenticated { get; set; }
 
-        public bool RequiresOpenAiAuth { get; set; }
+        public bool? RequiresOpenAiAuth { get; set; }
 
         public string AuthMode { get; set; }
 

@@ -85,7 +85,9 @@ namespace MyCodex.WinForms.Forms
             SelectValue(_talkMode, _initial.TalkMode == VoiceTalkMode.Toggle ? VoiceTalkMode.Toggle : VoiceTalkMode.Hold);
             SelectValue(_pace, _initial.FasterSpeech);
             SelectValue(_volume, VoiceChatPreferences.NormalizeOutputVolumePercent(_initial.OutputVolumePercent));
-            FillVoices(null);
+            _voice.Items.Add(new Choice(UiLocalization.Text("VoiceSettings.Voice.Default", "Official default"), null));
+            if (!string.IsNullOrWhiteSpace(_initial.Voice)) _voice.Items.Add(new Choice(_initial.Voice, _initial.Voice));
+            _voice.SelectedIndex = _voice.Items.Count - 1;
 
             BuildLayout();
             // The voice list is read only when the tab is first shown, so opening Options stays offline.
@@ -116,7 +118,12 @@ namespace MyCodex.WinForms.Forms
                     return;
                 }
 
-                FillVoices(catalog?.Voices);
+                // A user may have selected the default while the catalog was loading.
+                var names = new HashSet<string>(StringComparer.Ordinal) { _initial.Voice };
+                foreach (var name in catalog?.Voices ?? Array.Empty<string>())
+                {
+                    if (!string.IsNullOrWhiteSpace(name) && names.Add(name)) _voice.Items.Add(new Choice(name, name));
+                }
                 if (_preview == null)
                 {
                     _status.Text = string.Empty;
@@ -132,29 +139,6 @@ namespace MyCodex.WinForms.Forms
                     _status.Text = ex.Message;
                 }
             }
-        }
-
-        // Keeps the saved voice selectable even when the catalog is not loaded, so saving never drops it.
-        private void FillVoices(IEnumerable<string> voices)
-        {
-            var selected = (_voice.SelectedItem as Choice)?.Value as string ?? _initial.Voice;
-            _voice.Items.Clear();
-            _voice.Items.Add(new Choice(UiLocalization.Text("VoiceSettings.Voice.Default", "Official default"), null));
-            var names = new List<string>(voices ?? new string[0]);
-            if (!string.IsNullOrWhiteSpace(selected) && !names.Contains(selected))
-            {
-                names.Insert(0, selected);
-            }
-
-            foreach (var name in names)
-            {
-                if (!string.IsNullOrWhiteSpace(name))
-                {
-                    _voice.Items.Add(new Choice(name, name));
-                }
-            }
-
-            SelectValue(_voice, selected);
         }
 
         internal VoiceChatSettings ReadSettings()

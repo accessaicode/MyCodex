@@ -23,6 +23,30 @@ namespace MyCodex.Application.Tests
     public sealed class OptionsFormTests
     {
         [Test]
+        public void DialogMnemonics_OValidatesAndCCancelsWithoutSaving()
+        {
+            using (var owner = new Form())
+            using (var group = new TargetWindowGroup(owner, () => "R&C"))
+            using (var form = new OptionsForm(new AppConfigSnapshot(), null) { TopLevel = false })
+            {
+                form.SetTargetDisplayName("R&C");
+                var validations = 0;
+                form.ValidateSelection = () => { validations++; return false; };
+                form.Show();
+                group.RefreshTitles();
+                Assert.That(form.Text, Is.EqualTo(OptionsForm.BaseTitle + " - R&C"));
+
+                Assert.That(FormTestDriver.Invoke<bool>(form, "ProcessMnemonic", 'o'), Is.True);
+                Assert.That(validations, Is.EqualTo(1));
+                Assert.That(form.DialogResult, Is.EqualTo(DialogResult.None));
+                form.ActiveControl = (Control)form.CancelButton;
+                Assert.That(FormTestDriver.Invoke<bool>(form, "ProcessMnemonic", 'c'), Is.True);
+                Assert.That(form.DialogResult, Is.EqualTo(DialogResult.Cancel));
+                Assert.That(validations, Is.EqualTo(1));
+            }
+        }
+
+        [Test]
         public void TargetPreferences_LoadAndKeepDraftAfterValidationFailure()
         {
             using (var form = new OptionsForm(new AppConfigSnapshot
@@ -51,7 +75,7 @@ namespace MyCodex.Application.Tests
                 Assert.That(form.EnableAutomaticChatReading, Is.False);
                 Assert.That(key.Enabled, Is.True);
                 Assert.That(FormTestDriver.Field<Label>(form, "_mainWindowHotKeyStateLabel").Text, Does.Contain("Alt+Shift+M"));
-                Assert.That(FormTestDriver.Field<Label>(form, "_targetOptionsLabel").Text, Does.Contain("Ubuntu"));
+                Assert.That(form.Text, Is.EqualTo(OptionsForm.BaseTitle + " - Ubuntu"));
                 Assert.That(form.FormBorderStyle, Is.EqualTo(FormBorderStyle.Sizable));
                 Assert.That(form.MinimumSize.Width, Is.GreaterThan(0));
             }
@@ -278,7 +302,7 @@ namespace MyCodex.Application.Tests
                 SendMessageSoundEnabled = true,
                 CloseSessionWorkbenchOnEscape = false,
                 ActiveTurnFollowUpMode = ActiveTurnFollowUpMode.Steer,
-                ScreenReaderProvider = ScreenReaderProviderKind.ByCtrl,
+                ScreenReaderProvider = ScreenReaderProviderKind.BaoYiWebApi,
                 ManualBrowseUseReaderMainChannel = true,
                 ScreenReaderIndependentChannelName = "Main",
                 OfficeShowActivityPane = true,
@@ -319,7 +343,7 @@ namespace MyCodex.Application.Tests
                 Assert.That(form.SendMessageSoundEnabled, Is.True);
                 Assert.That(form.CloseSessionWorkbenchOnEscape, Is.True);
                 Assert.That(form.ActiveTurnFollowUpMode, Is.EqualTo(ActiveTurnFollowUpMode.Queue));
-                Assert.That(form.ScreenReaderProvider, Is.EqualTo(ScreenReaderProviderKind.ByCtrl));
+                Assert.That(form.ScreenReaderProvider, Is.EqualTo(ScreenReaderProviderKind.BaoYiWebApi));
                 Assert.That(form.ManualBrowseUseReaderMainChannel, Is.True);
                 Assert.That(form.ScreenReaderIndependentChannelName, Is.EqualTo("Main"));
             }
@@ -358,13 +382,13 @@ namespace MyCodex.Application.Tests
         {
             var context = new OfficeDirectoryOptionsContext
             {
-                RuntimeDisplayName = "Ubuntu 24.04",
+                RuntimeDisplayName = "Ubuntu R&C",
                 HostPlatform = AppServerHostPlatform.Wsl,
                 ConfiguredRootPath = "/srv/mycodex-office",
                 EffectiveRootPath = "/srv/mycodex-office"
             };
 
-            using (var form = new OptionsForm(new AppConfigSnapshot(), null, null, null, context))
+            using (var form = new OptionsForm(new AppConfigSnapshot(), null, null, context))
             {
                 var runtime = FormTestDriver.Field<Label>(form, "_officeRuntimeDisplayNameLabel");
                 var path = FormTestDriver.Field<TextBox>(form, "_officeRootPathTextBox");
@@ -372,7 +396,8 @@ namespace MyCodex.Application.Tests
                 var restoreDefault = FormTestDriver.Field<Button>(form, "_officeRootRestoreDefaultButton");
                 var activity = FormTestDriver.Field<CheckBox>(form, "_officeShowActivityPaneCheckBox");
 
-                Assert.That(runtime.Text, Is.EqualTo("Ubuntu 24.04"));
+                Assert.That(runtime.UseMnemonic, Is.False);
+                Assert.That(runtime.Text, Is.EqualTo("Ubuntu R&C"));
                 Assert.That(runtime.AccessibleName, Is.EqualTo(UiLocalization.Text("OptionsForm.Accessible.OfficeRuntimeValue", "Current runtime")));
                 Assert.That(runtime.TabStop, Is.False);
                 Assert.That(path.Text, Is.EqualTo("/srv/mycodex-office"));
@@ -408,7 +433,7 @@ namespace MyCodex.Application.Tests
                 }
             };
 
-            using (var form = new OptionsForm(new AppConfigSnapshot(), null, null, null, context))
+            using (var form = new OptionsForm(new AppConfigSnapshot(), null, null, context))
             {
                 InvokePrivateEventHandler(form, "OfficeRootBrowseButton_Click");
                 FormTestDriver.ClickOk(form);
@@ -429,7 +454,7 @@ namespace MyCodex.Application.Tests
                 EffectiveRootPath = "/home/alice/MyCodex-office"
             };
 
-            using (var form = new OptionsForm(new AppConfigSnapshot(), null, null, null, context))
+            using (var form = new OptionsForm(new AppConfigSnapshot(), null, null, context))
             {
                 Assert.That(FormTestDriver.Field<TextBox>(form, "_officeRootPathTextBox").Text,
                     Is.EqualTo("/home/alice/MyCodex-office"));
@@ -451,7 +476,7 @@ namespace MyCodex.Application.Tests
                 EffectiveRootPath = "/srv/office"
             };
 
-            using (var form = new OptionsForm(new AppConfigSnapshot(), null, null, null, context))
+            using (var form = new OptionsForm(new AppConfigSnapshot(), null, null, context))
             {
                 InvokePrivateEventHandler(form, "OfficeRootRestoreDefaultButton_Click");
 
@@ -479,7 +504,7 @@ namespace MyCodex.Application.Tests
                 EffectiveRootPath = "/home/alice/work"
             };
 
-            using (var form = new OptionsForm(new AppConfigSnapshot(), null, null, null, context))
+            using (var form = new OptionsForm(new AppConfigSnapshot(), null, null, context))
             {
                 var path = FormTestDriver.Field<TextBox>(form, "_officeRootPathTextBox");
                 var status = FormTestDriver.Field<Label>(form, "_officeRootStatusLabel");
@@ -498,7 +523,6 @@ namespace MyCodex.Application.Tests
         {
             using (var form = new OptionsForm(
                 new AppConfigSnapshot(),
-                null,
                 null,
                 null,
                 new OfficeDirectoryOptionsContext
@@ -530,7 +554,6 @@ namespace MyCodex.Application.Tests
                 new AppConfigSnapshot(),
                 null,
                 null,
-                null,
                 new OfficeDirectoryOptionsContext
                 {
                     RuntimeDisplayName = "Ubuntu",
@@ -553,7 +576,6 @@ namespace MyCodex.Application.Tests
             var unavailableText = "Remote mode settings are unavailable.";
             using (var form = new OptionsForm(
                 new AppConfigSnapshot(),
-                null,
                 null,
                 null,
                 new OfficeDirectoryOptionsContext
@@ -835,7 +857,7 @@ namespace MyCodex.Application.Tests
                 false,
                 false))
             {
-                Assert.That(form.ApplySelection(null), Is.True);
+                form.ApplySelection();
 
                 Assert.That(form.TurnCompletedMode, Is.EqualTo(NotificationPromptMode.Sound));
                 Assert.That(form.SubAgentTurnCompletedMode, Is.EqualTo(NotificationPromptMode.Sound));
@@ -971,13 +993,6 @@ namespace MyCodex.Application.Tests
             var property = item.GetType().GetProperty("Value", BindingFlags.Instance | BindingFlags.Public);
             Assert.That(property, Is.Not.Null);
             return (string)property.GetValue(item, null);
-        }
-
-        private static string GetChoiceValue(object item)
-        {
-            var property = item.GetType().GetProperty("Value", BindingFlags.Instance | BindingFlags.Public);
-            Assert.That(property, Is.Not.Null);
-            return property.GetValue(item, null) as string;
         }
 
         private static void InvokePrivateEventHandler(OptionsForm form, string methodName)

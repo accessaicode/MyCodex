@@ -12,7 +12,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class GitHubDiscussionForm : Form, IRuntimeTransitionWindow
+    internal sealed class GitHubDiscussionForm : DismissibleDialog, IRuntimeTransitionWindow
     {
         bool IRuntimeTransitionWindow.IsBusyForRuntimeTransition => _loadCancellation != null;
 
@@ -26,7 +26,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Label _statusLabel;
         private readonly Button _commentButton;
         private readonly Button _refreshButton;
-        private readonly Button _closeButton;
         private CancellationTokenSource _loadCancellation;
 
         public GitHubDiscussionForm(
@@ -94,20 +93,13 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("GitHubDiscussionForm.Accessible.Comment", "Comment"),
                 2,
                 112);
-            _closeButton = UiControlFactory.CreateActionButton(
-                UiLocalization.Text("GitHubDiscussionForm.Button.Close", "Close(&L)"),
-                UiLocalization.Text("GitHubDiscussionForm.Accessible.Close", "Close"),
-                4,
-                112);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
             UiTheme.ApplyButton(_commentButton, UiGlyph.Command);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _entryListBox.SelectedIndexChanged += (sender, e) => UpdateSelectedEntryContent();
             _refreshButton.Click += async (sender, e) => await LoadDiscussionAsync();
             _commentButton.Click += async (sender, e) => await AddCommentAsync();
-            _closeButton.Click += (sender, e) => Close();
             KeyDown += GitHubDiscussionForm_KeyDown;
             FormClosing += GitHubDiscussionForm_FormClosing;
             Shown += async (sender, e) =>
@@ -117,7 +109,6 @@ namespace MyCodex.WinForms.Forms
             };
 
             BuildLayout();
-            CancelButton = _closeButton;
             SetStatus(UiLocalization.Text("GitHubDiscussionForm.Status.Ready", "Discussion is not loaded."), false);
         }
 

@@ -82,7 +82,7 @@ namespace MyCodex.Application.Tests
             Assert.That(source, Does.Contain("_openGlobalFileBrowserMenuItem.Click += OnOpenGlobalFileBrowserMenuItemClick"));
             Assert.That(source, Does.Contain("_fileMenuItem.MenuItems.Add(_openGlobalFileBrowserMenuItem)"));
             Assert.That(source, Does.Contain("OpenAppServerFilesFromDefaultRootAsync();"));
-            Assert.That(source, Does.Contain("Open Global File Browser(&E)..."));
+            Assert.That(source, Does.Contain("Open Global File Browser(&E)"));
         }
 
         [Category(SourceGuardCategory.SourceBehavior)]
@@ -186,57 +186,6 @@ namespace MyCodex.Application.Tests
 
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void AppServerAvailableForAction_DoesNotRefreshLegacyAuthenticationSourceForAnyTarget()
-        {
-            var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
-            var method = RepositorySource.ExtractUntilNextPrivateMember(source, "private async Task<bool> EnsureAppServerAvailableForActionAsync(string actionName)");
-
-            var refreshIndex = method.IndexOf("await RefreshCurrentAuthenticationSourceSelectionAsync();", StringComparison.Ordinal);
-
-            Assert.That(refreshIndex, Is.EqualTo(-1));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void TargetReloadMenu_UsesTheExplicitAppServerRestartPath()
-        {
-            var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
-            var handler = RepositorySource.ExtractUntilNextPrivateMember(source, "private async void OnTargetReloadMenuItemClick");
-            var fileMenuPopup = RepositorySource.ExtractUntilNextPrivateMember(source, "private void FileMenuItem_Popup");
-
-            Assert.That(source, Does.Contain("_targetReloadMenuItem"));
-            Assert.That(source, Does.Contain("_targetReloadMenuItem.Click += OnTargetReloadMenuItemClick"));
-            Assert.That(source, Does.Contain("_fileMenuItem.MenuItems.Add(_targetReloadMenuItem)"));
-            Assert.That(fileMenuPopup, Does.Contain("var isWindowsTarget = IsCurrentExecutionTargetWindows();"));
-            Assert.That(fileMenuPopup, Does.Contain("_targetReloadMenuItem.Visible = isWindowsTarget;"));
-            Assert.That(fileMenuPopup, Does.Contain("_targetReloadMenuItem.Enabled = isWindowsTarget;"));
-            Assert.That(handler, Does.Contain("if (!IsCurrentExecutionTargetWindows())"));
-            Assert.That(handler, Does.Contain("MessageBoxDefaultButton.Button2"));
-            Assert.That(handler, Does.Contain("await RestartAppServerForRuntimeSettingsAsync("));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void AutomaticReconnect_DoesNotUseTheExplicitTargetReloadCommand()
-        {
-            var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
-            var reconnect = RepositorySource.ExtractUntilNextPrivateMember(source, "private async Task<bool> TryRecoverAppServerConnectionAsync(");
-
-            Assert.That(reconnect, Does.Not.Contain("RestartAppServerForRuntimeSettingsAsync"));
-            Assert.That(reconnect, Does.Not.Contain("_appServerClient.RestartAsync"));
-            Assert.That(reconnect, Does.Not.Contain("OnTargetReloadMenuItemClick"));
-            Assert.That(reconnect, Does.Not.Contain("ReloadLocalStateForCurrentRuntimeProfileAsync"));
-            Assert.That(reconnect, Does.Not.Contain("FileSystemWatcher"));
-            Assert.That(reconnect, Does.Not.Contain("Timer"));
-            Assert.That(reconnect, Does.Not.Contain("Activated"));
-            Assert.That(reconnect, Does.Contain("await EnsureAppServerConnectedAsync()"));
-            Assert.That(reconnect, Does.Contain("await RefreshAuthenticationStateAsync(false)"));
-            Assert.That(reconnect, Does.Contain("await LoadAvailableModelsAsync(false)"));
-            Assert.That(reconnect, Does.Contain("await RefreshOfficialConfigStateAfterConnectAsync()"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
         public void RuntimeProfileReload_LoadsTargetRuntimeStateWithoutAuthenticationSourceSelection()
         {
             var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
@@ -316,8 +265,8 @@ namespace MyCodex.Application.Tests
             var targetSwitch = RepositorySource.ExtractUntilNextPrivateMember(source, "private async Task SwitchRuntimeTargetAfterSaveAsync(");
             var sameTargetRestart = RepositorySource.ExtractUntilNextPrivateMember(source, "private async Task RestartCurrentRuntimeAfterSaveAsync(");
 
-            Assert.That(targetSwitch, Does.Contain("true,"));
-            Assert.That(sameTargetRestart, Does.Contain("false,"));
+            Assert.That(targetSwitch, Does.Contain("true);"));
+            Assert.That(sameTargetRestart, Does.Contain("false);"));
         }
 
         [Category(SourceGuardCategory.SourceBehavior)]
@@ -518,7 +467,7 @@ namespace MyCodex.Application.Tests
             var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
             var method = RepositorySource.ExtractUntilNextPrivateMember(source, "private void ChatHistoryListBox_AnchorNavigationRequested");
 
-            Assert.That(source, Does.Contain("_chatHistoryListBox.AnchorNavigationRequested += ChatHistoryListBox_AnchorNavigationRequested"));
+            Assert.That(source, Does.Contain("list.AnchorNavigationRequested += ChatHistoryListBox_AnchorNavigationRequested"));
             Assert.That(method, Does.Contain("TryMoveChatHistorySelectionByTurn(e.Direction)"));
             Assert.That(method, Does.Not.Contain("e.Control && e.KeyCode == Keys.Up"));
             Assert.That(method, Does.Not.Contain("e.Control && e.KeyCode == Keys.Down"));

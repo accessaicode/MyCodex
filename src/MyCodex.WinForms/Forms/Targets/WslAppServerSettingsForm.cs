@@ -111,7 +111,7 @@ namespace MyCodex.WinForms.Forms
             _lastWindowsSandboxStatus = AppServerWindowsSandboxReadinessStatus.Unknown;
             wslConfig = CloneWslConfig(wslConfig);
             remoteMacConfig = CloneRemoteMacConfig(remoteMacConfig);
-            _remoteProfiles = NormalizeRemoteProfiles(remoteProfiles, selectedRemoteProfileId, remoteMacConfig);
+            _remoteProfiles = NormalizeRemoteProfiles(remoteProfiles, remoteMacConfig);
 
             Text = UiLocalization.Text("WslAppServerSettingsForm.Title", "App Server Runtime");
             StartPosition = FormStartPosition.CenterParent;
@@ -561,10 +561,6 @@ namespace MyCodex.WinForms.Forms
 
         public bool BundledRuntimeUpdated { get; private set; }
 
-        public string UpdatedBundledRuntimeVersion { get; private set; }
-
-        public string UpdatedBundledRuntimeTargetTriple { get; private set; }
-
         internal string WindowsSandboxStatusTextForTests
         {
             get { return _windowsSandboxStatusTextBox.Text; }
@@ -994,7 +990,7 @@ namespace MyCodex.WinForms.Forms
             var label = new Label
             {
                 Text = labelText,
-                AccessibleName = labelText,
+                AccessibleName = UiLocalization.WithoutMnemonic(labelText),
                 AutoSize = true,
                 Dock = DockStyle.Fill,
                 Margin = new Padding(0, 6, 8, 6),
@@ -1101,7 +1097,6 @@ namespace MyCodex.WinForms.Forms
         {
             var isWsl = IsWslSelected();
             var isCustom = IsCustomSelected();
-            var isBundled = IsBundledFamilySelected();
             var isRemoteUnix = IsRemoteMacSelected();
             var isWindowsRuntime = !isWsl && !isRemoteUnix;
 
@@ -1273,7 +1268,7 @@ namespace MyCodex.WinForms.Forms
                 "WSL mode starts the App Server with:"));
             builder.AppendLine("wsl.exe -d " + config.DistributionName + " --exec " + config.CodexCommand + " app-server --enable goals --listen stdio://");
             builder.AppendLine();
-            AppendCodexHomeDiagnostics(builder, config);
+            AppendCodexHomeDiagnostics(builder);
             builder.AppendLine();
             builder.AppendLine(UiLocalization.Text(
                 "WslAppServerSettingsForm.Diagnostics.PathNote",
@@ -1520,11 +1515,6 @@ namespace MyCodex.WinForms.Forms
             return string.Equals(GetSelectedRuntimeSource(), CodexRuntimeSources.Custom, StringComparison.OrdinalIgnoreCase);
         }
 
-        private bool IsBundledFamilySelected()
-        {
-            return CodexRuntimeSources.IsBundledFamily(GetSelectedRuntimeSource());
-        }
-
         private bool IsRemoteMacSelected()
         {
             return CodexRuntimeSources.IsRemoteUnixSsh(GetSelectedRuntimeSource());
@@ -1700,7 +1690,6 @@ namespace MyCodex.WinForms.Forms
 
         private static List<RemoteUnixSshProfileConfigSnapshot> NormalizeRemoteProfiles(
             IList<RemoteUnixSshProfileConfigSnapshot> profiles,
-            string selectedProfileId,
             RemoteMacSshConfigSnapshot fallbackConfig)
         {
             var result = CloneRemoteProfiles(profiles);
@@ -1836,7 +1825,7 @@ namespace MyCodex.WinForms.Forms
             builder.AppendLine(string.Format(
                 UiLocalization.Text("WslAppServerSettingsForm.Diagnostics.Command.Template", "Command: {0}"),
                 config.CodexCommand));
-            AppendCodexHomeDiagnostics(builder, config);
+            AppendCodexHomeDiagnostics(builder);
             return builder.ToString();
         }
 
@@ -1850,7 +1839,7 @@ namespace MyCodex.WinForms.Forms
             builder.AppendLine(string.Format(
                 UiLocalization.Text("WslAppServerSettingsForm.Diagnostics.Command.Template", "Command: {0}"),
                 config.CodexCommand));
-            AppendCodexHomeDiagnostics(builder, config);
+            AppendCodexHomeDiagnostics(builder);
             builder.AppendLine();
             builder.AppendLine(ex != null ? ex.Message : UiLocalization.Text("Common.Value.UnknownError", "Unknown error"));
             return builder.ToString();
@@ -1904,8 +1893,7 @@ namespace MyCodex.WinForms.Forms
 
         private void AppendBundledRuntimeDiagnostics(StringBuilder builder)
         {
-            var source = GetSelectedRuntimeSource();
-            var info = _runtimeUpdateService.GetInstalledInfo(source);
+            var info = _runtimeUpdateService.GetInstalledInfo();
             builder.AppendLine(string.Format(
                 UiLocalization.Text("WslAppServerSettingsForm.Diagnostics.BundledInstalledVersion.Template", "Installed version: {0}"),
                 string.IsNullOrWhiteSpace(info.InstalledVersion) ? UiLocalization.Text("Common.Value.Unknown", "Unknown") : info.InstalledVersion));
@@ -1914,7 +1902,7 @@ namespace MyCodex.WinForms.Forms
                 info.TargetTriple));
         }
 
-        private static void AppendCodexHomeDiagnostics(StringBuilder builder, WslAppServerConfigSnapshot config)
+        private static void AppendCodexHomeDiagnostics(StringBuilder builder)
         {
             builder.AppendLine(string.Format(
                 UiLocalization.Text("WslAppServerSettingsForm.Diagnostics.CodexHomeStrategy.Template", "Codex Home: {0}"),

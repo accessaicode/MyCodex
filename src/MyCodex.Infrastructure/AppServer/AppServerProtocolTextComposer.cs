@@ -133,6 +133,8 @@ namespace MyCodex.Infrastructure.AppServer
             return builder.ToString();
         }
 
+        private static readonly char[] LineBreaks = { '\r', '\n' };
+
         internal static string BuildRecentTextPreview(string text, int maxLines, int maxCharacters)
         {
             if (string.IsNullOrWhiteSpace(text))
@@ -140,15 +142,21 @@ namespace MyCodex.Infrastructure.AppServer
                 return string.Empty;
             }
 
-            var rawLines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-            var lines = new List<string>();
-            for (var i = 0; i < rawLines.Length; i++)
+            // Streaming deltas call this with the whole accumulated text; scan back from the end
+            // for the last non-blank lines instead of splitting all of it.
+            var wanted = Math.Max(1, maxLines);
+            var lines = new List<string>(wanted);
+            var end = text.Length;
+            while (end > 0 && lines.Count < wanted)
             {
-                var line = rawLines[i].Trim();
-                if (!string.IsNullOrWhiteSpace(line))
+                var start = text.LastIndexOfAny(LineBreaks, end - 1);
+                var line = text.Substring(start + 1, end - start - 1).Trim();
+                if (line.Length > 0)
                 {
                     lines.Add(line);
                 }
+
+                end = start;
             }
 
             if (lines.Count == 0)
@@ -156,9 +164,8 @@ namespace MyCodex.Infrastructure.AppServer
                 return string.Empty;
             }
 
-            var startIndex = Math.Max(0, lines.Count - Math.Max(1, maxLines));
-            var selectedLines = lines.GetRange(startIndex, lines.Count - startIndex);
-            var result = string.Join(Environment.NewLine, selectedLines.ToArray());
+            lines.Reverse();
+            var result = string.Join(Environment.NewLine, lines);
             if (result.Length > maxCharacters)
             {
                 result = result.Substring(0, maxCharacters).TrimEnd() + "...";

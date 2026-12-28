@@ -21,7 +21,7 @@ namespace MyCodex.WinForms.Forms
         PublicBrowse = 1
     }
 
-    internal sealed class GitHubRepositoryDetailsForm : Form, IRuntimeTransitionWindow
+    internal sealed class GitHubRepositoryDetailsForm : DismissibleDialog, IRuntimeTransitionWindow
     {
         bool IRuntimeTransitionWindow.IsBusyForRuntimeTransition => _loadCancellation != null;
 
@@ -57,7 +57,6 @@ namespace MyCodex.WinForms.Forms
         private readonly ComboBox _pullRequestScopeFilterComboBox;
         private readonly Button _pullRequestApplyFilterButton;
         private readonly Button _refreshButton;
-        private readonly Button _closeButton;
         private readonly ContextMenu _branchesContextMenu;
         private readonly MenuItem _copyBranchNameMenuItem;
         private readonly MenuItem _copyBranchCommitShaMenuItem;
@@ -233,22 +232,14 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("GitHubRepositoryDetailsForm.Accessible.Refresh", "Refresh"),
                 2,
                 112);
-            _closeButton = UiControlFactory.CreateActionButton(
-                UiLocalization.Text("GitHubRepositoryDetailsForm.Button.Close", "Close(&C)"),
-                UiLocalization.Text("GitHubRepositoryDetailsForm.Accessible.Close", "Close"),
-                3,
-                112);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
             UiTheme.ApplyButton(_issueApplyFilterButton, UiGlyph.Search);
             UiTheme.ApplyButton(_pullRequestApplyFilterButton, UiGlyph.Search);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
-            ConfigureHiddenCloseButton(_closeButton);
 
             _refreshButton.Click += async (sender, e) => await LoadCurrentTabAsync(true, true);
             _issueApplyFilterButton.Click += async (sender, e) => await ApplyIssueFiltersAsync();
             _pullRequestApplyFilterButton.Click += async (sender, e) => await ApplyPullRequestFiltersAsync();
-            _closeButton.Click += (sender, e) => Close();
             _tabs.SelectedIndexChanged += (sender, e) => UpdateSelectedTabLoadPrompt();
             _overviewListBox.SelectedIndexChanged += (sender, e) => UpdateOverviewDetails();
             _branchesListView.SelectedIndexChanged += (sender, e) => UpdateBranchDetails();
@@ -303,7 +294,6 @@ namespace MyCodex.WinForms.Forms
             };
 
             BuildLayout();
-            CancelButton = _closeButton;
             SetStatus(UiLocalization.Text("GitHubRepositoryDetailsForm.Status.Ready", "Repository details are ready."), false);
         }
 
@@ -2221,19 +2211,6 @@ namespace MyCodex.WinForms.Forms
             Controls.Add(root);
         }
 
-        private static void ConfigureHiddenCloseButton(Button button)
-        {
-            if (button == null)
-            {
-                return;
-            }
-
-            button.Visible = false;
-            button.TabStop = false;
-            button.Width = 1;
-            button.Height = 1;
-            button.Margin = Padding.Empty;
-        }
         private static ListBox CreateListBox(string accessibleName)
         {
             var listBox = new ListBox
@@ -2757,12 +2734,12 @@ namespace MyCodex.WinForms.Forms
                 _bodyTextBox.ScrollBars = ScrollBars.Vertical;
                 _bodyTextBox.Height = 180;
                 _okButton = CreateDialogButton(
-                    UiLocalization.Text("GitHubIssueCreateForm.Button.OK", "Create(&C)"),
+                    UiLocalization.Text("GitHubIssueCreateForm.Button.OK", "Create(&O)"),
                     UiLocalization.Text("GitHubIssueCreateForm.Accessible.OK", "Create"),
                     DialogResult.OK,
                     2);
                 _cancelButton = CreateDialogButton(
-                    UiLocalization.Text("GitHubIssueCreateForm.Button.Cancel", "Cancel(&N)"),
+                    UiLocalization.Text("GitHubIssueCreateForm.Button.Cancel", "&Cancel"),
                     UiLocalization.Text("GitHubIssueCreateForm.Accessible.Cancel", "Cancel"),
                     DialogResult.Cancel,
                     3);
@@ -2862,12 +2839,12 @@ namespace MyCodex.WinForms.Forms
                 };
                 UiTheme.ApplyCheckBox(_draftCheckBox);
                 _okButton = CreateDialogButton(
-                    UiLocalization.Text("GitHubPullRequestCreateForm.Button.OK", "Create(&C)"),
+                    UiLocalization.Text("GitHubPullRequestCreateForm.Button.OK", "Create(&O)"),
                     UiLocalization.Text("GitHubPullRequestCreateForm.Accessible.OK", "Create"),
                     DialogResult.OK,
                     4);
                 _cancelButton = CreateDialogButton(
-                    UiLocalization.Text("GitHubPullRequestCreateForm.Button.Cancel", "Cancel(&N)"),
+                    UiLocalization.Text("GitHubPullRequestCreateForm.Button.Cancel", "&Cancel"),
                     UiLocalization.Text("GitHubPullRequestCreateForm.Accessible.Cancel", "Cancel"),
                     DialogResult.Cancel,
                     5);

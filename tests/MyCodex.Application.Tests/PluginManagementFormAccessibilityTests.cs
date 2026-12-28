@@ -47,7 +47,7 @@ namespace MyCodex.Application.Tests
                 Assert.That(FormTestDriver.Field<Button>(form, "_uninstallButton").TabIndex, Is.EqualTo(4));
                 Assert.That(FormTestDriver.Field<Button>(form, "_openAuthButton").TabIndex, Is.EqualTo(5));
                 Assert.That(FormTestDriver.Field<Button>(form, "_openFolderButton").TabIndex, Is.EqualTo(6));
-                Assert.That(FormTestDriver.Field<Button>(form, "_closeButton").TabIndex, Is.EqualTo(7));
+                Assert.That(form.CancelButton, Is.Null);
                 Assert.That(form.Text, Does.Contain("Preview").Or.Contain("预览"));
             }
         }
@@ -85,6 +85,23 @@ namespace MyCodex.Application.Tests
                 Assert.That(split.Panel1MinSize, Is.GreaterThanOrEqualTo(UiTheme.Scale(260)));
                 Assert.That(split.Panel2MinSize, Is.GreaterThanOrEqualTo(UiTheme.Scale(420)));
                 Assert.That(split.SplitterDistance, Is.GreaterThanOrEqualTo(UiTheme.Scale(260)));
+            }
+        }
+
+        [Test]
+        public void EscapeWaitsUntilPluginOperationIsIdle()
+        {
+            using (var screenReader = new RecordingScreenReaderService())
+            using (var form = CreateForm(screenReader))
+            {
+                FormTestDriver.DetachShown(form, "OnShown");
+                form.Show();
+                FormTestDriver.Invoke(form, "SetBusy", true);
+                FormTestDriver.PreprocessPlainKey(form, Keys.Escape);
+                Assert.That(form.Visible, Is.True);
+                FormTestDriver.Invoke(form, "SetBusy", false);
+                FormTestDriver.PreprocessPlainKey(form, Keys.Escape);
+                Assert.That(form.IsDisposed, Is.True);
             }
         }
 

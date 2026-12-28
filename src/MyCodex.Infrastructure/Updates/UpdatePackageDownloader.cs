@@ -10,23 +10,10 @@ namespace MyCodex.Infrastructure.Updates
 {
     public sealed class UpdatePackageDownloader
     {
-        public async Task<string> DownloadVerifiedAsync(
+        internal async Task<AppUpdateDownloadResult> DownloadVerifiedAsync(
             Uri sourceUri,
             UpdateAssetReference asset,
-            string destinationDirectory,
-            CancellationToken cancellationToken)
-        {
-            return await DownloadVerifiedAsync(
-                sourceUri,
-                asset,
-                destinationDirectory,
-                null,
-                cancellationToken).ConfigureAwait(false);
-        }
-
-        public async Task<string> DownloadVerifiedAsync(
-            Uri sourceUri,
-            UpdateAssetReference asset,
+            string version,
             string destinationDirectory,
             IProgress<UpdateDownloadProgress> progress,
             CancellationToken cancellationToken)
@@ -59,18 +46,34 @@ namespace MyCodex.Infrastructure.Updates
             }
 
             var destinationPath = ResolveSafeDestinationPath(destinationDirectory, fileName);
+            var download = new AppUpdateDownloadResult(destinationPath, version, asset);
             try
             {
                 await UpdateFileTransfer.DownloadFileAsync(sourceUri, destinationPath, progress, cancellationToken).ConfigureAwait(false);
-                VerifySize(destinationPath, asset.Size);
-                VerifySha256(destinationPath, asset.Sha256);
-                return destinationPath;
+                await Task.Run(() => VerifyInstaller(download), cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                return download;
             }
             catch
             {
                 TryDeleteFile(destinationPath);
                 throw;
             }
+        }
+
+        internal static void VerifyInstaller(AppUpdateDownloadResult download)
+        {
+            var path = download.InstallerPath;
+            if (!Version.TryParse(download.Version, out var version) ||
+                version <= typeof(UpdatePackageDownloader).Assembly.GetName().Version)
+                throw new InvalidOperationException(SharedLocalization.Text(
+                    "UpdatePackage.Error.NotNewer", "The installer must be newer than the installed version."));
+
+            VerifySize(path, download.Size);
+            VerifySha256(path, download.Sha256);
+            if (!WindowsReleaseSignature.IsInstaller(path, download.Version))
+                throw new InvalidOperationException(SharedLocalization.Text(
+                    "UpdatePackage.Error.Signature", "Could not verify the MyCodex installer signature, timestamp or version. Installation stopped."));
         }
 
         public static string ComputeSha256Hex(string filePath)
@@ -118,7 +121,8 @@ namespace MyCodex.Infrastructure.Updates
         {
             if (!expectedSize.HasValue)
             {
-                return;
+                throw new InvalidOperationException(SharedLocalization.Text(
+                    "UpdatePackage.Error.SizeMissing", "The update manifest does not specify the installer size."));
             }
 
             var actualSize = new FileInfo(filePath).Length;

@@ -14,7 +14,6 @@ using MyCodex.Application.DTOs;
 using MyCodex.Application.CodingRemote;
 using MyCodex.Application.Capabilities;
 using MyCodex.Application.Interfaces;
-using MyCodex.Application.InternalTools;
 using MyCodex.Application.RemoteRelay;
 using MyCodex.Application.Services;
 using MyCodex.Domain.Enums;
@@ -31,7 +30,6 @@ using MyCodex.Shared.Helpers;
 using MyCodex.WinForms;
 using MyCodex.WinForms.Controls;
 using MyCodex.WinForms.Localization;
-using MyCodex.WinForms.RemoteHost;
 using MyCodex.WinForms.Skills;
 using MyCodex.WinForms.Theming;
 
@@ -452,8 +450,7 @@ namespace MyCodex.WinForms.Forms
                     officeTarget.RuntimeScopeId,
                     officeTarget.HostPlatform,
                     ResolveOfficeRootPathForHistorySync(),
-                    path,
-                    _recentWorkspaces),
+                    path),
                 IsAutomationOfficePath);
             var interactionMode = MainFormSessionWorkspacePlanner.ResolveInteractionMode(
                 session,
@@ -473,8 +470,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            UpsertRecentWorkspace(workspace);
-            _currentWorkspace = workspace;
+            _currentWorkspace = UpsertRecentWorkspace(workspace);
             if (interactionMode == AppInteractionMode.Office)
             {
                 _currentOfficeWorkspaceId = workspace.Id;
@@ -501,8 +497,7 @@ namespace MyCodex.WinForms.Forms
                     target.RuntimeScopeId,
                     target.HostPlatform,
                     ResolveOfficeRootPathForHistorySync(),
-                    path,
-                    _recentWorkspaces);
+                    path);
                 return true;
             }
             catch

@@ -2,7 +2,6 @@
 import argparse
 import hashlib
 import http.server
-import importlib.util
 import json
 import os
 import queue
@@ -12,12 +11,9 @@ import threading
 import time
 import uuid
 
-from computer_use_probe_windows import Job
+from browser_probe_support import Job, Rpc
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location('owned_plugin_probe', Path(__file__).with_name('Probe-ComputerUse.py'))
-probe = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(probe)
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--codex', required=True)
@@ -65,7 +61,7 @@ try:
                              text=True, encoding='utf-8', creationflags=subprocess.CREATE_NO_WINDOW)
     job.add(child)
     threading.Thread(target=lambda: list(child.stderr), daemon=True).start()
-    rpc = probe.Rpc(child)
+    rpc = Rpc(child)
     rpc.request('initialize', {'clientInfo': {'name': 'owned-browser-setup-probe', 'version': '1'}, 'capabilities': {'experimentalApi': True}})
     rpc.send({'method': 'initialized', 'params': {}})
     initial = rpc.request('config/read', {'includeLayers': False})['config']

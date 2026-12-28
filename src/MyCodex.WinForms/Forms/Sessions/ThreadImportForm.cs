@@ -13,7 +13,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    public class ThreadImportForm : Form
+    public class ThreadImportForm : DismissibleDialog
     {
         private readonly IAppServerConnectionClient _connectionClient;
         private readonly IAppServerThreadClient _threadClient;
@@ -28,9 +28,10 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _clearSelectionButton;
         private readonly Button _currentWorkspaceButton;
         private readonly Button _importButton;
-        private readonly Button _cancelButton;
 
         private bool _isLoading;
+
+        protected override bool CanCloseOnEscape => !_isLoading;
 
         public ThreadImportForm(
             IAppServerClient appServerClient,
@@ -104,30 +105,24 @@ namespace MyCodex.WinForms.Forms
             _importButton = UiControlFactory.CreateCompactButton(
                 UiLocalization.Text("ThreadImportForm.Button.Import", "Sync(&S)"),
                 UiLocalization.Text("ThreadImportForm.Accessible.Import", "Sync"));
-            _cancelButton = UiControlFactory.CreateCompactButton(
-                UiLocalization.Text("ThreadImportForm.Button.Close", "Close(&C)"),
-                UiLocalization.Text("ThreadImportForm.Accessible.Close", "Close"));
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
             UiTheme.ApplyButton(_selectAllButton, UiGlyph.Ok);
             UiTheme.ApplyButton(_clearSelectionButton, UiGlyph.Cancel);
             UiTheme.ApplyButton(_currentWorkspaceButton, UiGlyph.Workspace);
             UiTheme.ApplyButton(_importButton, UiGlyph.Download);
-            UiTheme.ApplyButton(_cancelButton, UiGlyph.Cancel);
 
             _refreshButton.Click += RefreshButton_Click;
             _selectAllButton.Click += SelectAllButton_Click;
             _clearSelectionButton.Click += ClearSelectionButton_Click;
             _currentWorkspaceButton.Click += CurrentWorkspaceButton_Click;
             _importButton.Click += ImportButton_Click;
-            _cancelButton.Click += CancelButton_Click;
             _threadListView.ItemChecked += ThreadListView_ItemChecked;
             _threadListView.KeyDown += ThreadListView_KeyDown;
             KeyDown += ThreadImportForm_KeyDown;
 
             BuildLayout();
             Shown += OnShown;
-            CancelButton = _cancelButton;
         }
 
         public List<AppServerThreadSummary> GetSelectedThreads()
@@ -377,12 +372,6 @@ namespace MyCodex.WinForms.Forms
             Close();
         }
 
-        private void CancelButton_Click(object sender, EventArgs e)
-        {
-            DialogResult = DialogResult.Cancel;
-            Close();
-        }
-
         private void ThreadListView_ItemChecked(object sender, ItemCheckedEventArgs e)
         {
             UpdateImportButtonState();
@@ -400,14 +389,6 @@ namespace MyCodex.WinForms.Forms
 
         private async void ThreadImportForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.Escape)
-            {
-                e.Handled = true;
-                e.SuppressKeyPress = true;
-                CancelButton_Click(_cancelButton, EventArgs.Empty);
-                return;
-            }
-
             if (e.KeyCode == Keys.F5)
             {
                 e.Handled = true;
@@ -445,7 +426,6 @@ namespace MyCodex.WinForms.Forms
             _clearSelectionButton.Enabled = enabled;
             _currentWorkspaceButton.Enabled = enabled && !string.IsNullOrWhiteSpace(_currentWorkspacePath);
             _importButton.Enabled = enabled && _threadListView.CheckedItems.Count > 0;
-            _cancelButton.Enabled = enabled;
         }
 
         private void SetAllCheckedState(bool isChecked)

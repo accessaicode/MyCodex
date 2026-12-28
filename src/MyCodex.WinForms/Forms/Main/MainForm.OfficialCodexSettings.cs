@@ -14,46 +14,9 @@ namespace MyCodex.WinForms.Forms
 {
     public partial class MainForm
     {
-        private bool ConfirmOfficialOptionsUpdate(IWin32Window owner = null)
-        {
-            return MessageBox.Show(
-                owner ?? this,
-                UiLocalization.Text(
-                    "MainForm.SessionSettings.Confirm.OfficialOptions.Body",
-                    "Official Codex settings affect Codex runtime behavior. Save these changes?"),
-                UiLocalization.Text(
-                    "MainForm.SessionSettings.Confirm.OfficialOptions.Title",
-                    "Confirm Official Settings"),
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning,
-                MessageBoxDefaultButton.Button2) == DialogResult.Yes;
-        }
-
-        private static OfficialCodexSettingsSelection CreateOfficialCodexSettingsSelection(
-            OfficialCodexSettingsForm form)
-        {
-            return new OfficialCodexSettingsSelection
-            {
-                ModelReasoningSummary = form.ModelReasoningSummary,
-                ModelVerbosity = form.ModelVerbosity,
-                ServiceTier = form.ServiceTier,
-                WebSearchMode = form.WebSearchMode,
-                WebSearchContextSize = form.WebSearchContextSize,
-                ViewImageToolEnabled = form.ViewImageToolEnabled,
-                ToolOutputTokenLimit = form.ToolOutputTokenLimit,
-                ProjectDocMaxBytes = form.ProjectDocMaxBytes
-            };
-        }
-
         private async Task<bool> TryWriteOfficialCodexSettingsAsync(
-            OfficialCodexSettingsSelection requested)
-        {
-            return await TryWriteOfficialCodexSettingsAsync(
-                snapshot => OfficialCodexSettingsEditPlanner.BuildEdits(snapshot, requested));
-        }
-
-        private async Task<bool> TryWriteOfficialCodexSettingsAsync(
-            Func<AppServerConfigSnapshot, IReadOnlyCollection<AppServerConfigWriteEdit>> buildEdits)
+            Func<AppServerConfigSnapshot, IReadOnlyCollection<AppServerConfigWriteEdit>> buildEdits,
+            AppServerConfigSnapshot snapshot = null)
         {
             if (!await EnsureAppServerAvailableForActionAsync(
                 UiLocalization.Text(
@@ -65,7 +28,8 @@ namespace MyCodex.WinForms.Forms
 
             try
             {
-                var snapshot = await _appServerClient.ReadConfigAsync(null, true);
+                // Options edits must use the version the user reviewed, including when another client has since saved.
+                snapshot = snapshot ?? await _appServerClient.ReadConfigAsync(null, true);
                 var edits = buildEdits(snapshot);
                 if (edits.Count == 0)
                 {

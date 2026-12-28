@@ -156,11 +156,11 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            var shortcut = GetMainWindowHotKeyStateText().Replace("&", "&&");
-            _showMainWindowTrayMenuItem.Text = string.Format(
+            var shortcut = GetMainWindowHotKeyStateText();
+            _showMainWindowTrayMenuItem.Text = UiLocalization.FormatMenuText(
                 UiLocalization.Text("MainForm.Tray.ShowMainWindow", "Show Main Window ({0})(&S)"),
                 shortcut);
-            _hideMainWindowTrayMenuItem.Text = string.Format(
+            _hideMainWindowTrayMenuItem.Text = UiLocalization.FormatMenuText(
                 UiLocalization.Text("MainForm.Tray.HideMainWindow", "Hide Main Window ({0})(&H)"),
                 shortcut);
             RefreshTargetTrayMenuText();

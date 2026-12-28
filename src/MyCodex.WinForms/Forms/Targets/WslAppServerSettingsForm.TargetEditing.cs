@@ -22,6 +22,7 @@ namespace MyCodex.WinForms.Forms
         private string _expectedRuntimeRevision;
         private TargetRuntimeSettings _initialTargetSettings;
         private TextBox _targetNameTextBox;
+        private CheckBox _allowRemoteControl;
         private ComboBox _targetDistributionComboBox;
         private TableLayoutPanel _targetDistributionPanel;
         private Button _refreshDistributionsButton;
@@ -79,6 +80,7 @@ namespace MyCodex.WinForms.Forms
             _initialTargetSettings = new TargetRuntimeSettings
             {
                 ExpectedRuntimeRevision = saved.ExpectedRuntimeRevision,
+                AllowRemoteControl = saved.AllowRemoteControl,
                 Name = saved.Name,
                 CodexRuntimeSource = saved.CodexRuntimeSource,
                 CodexCustomExecutablePath = saved.CodexCustomExecutablePath,
@@ -86,6 +88,7 @@ namespace MyCodex.WinForms.Forms
                 WslAppServer = CloneWslConfig(saved.WslAppServer),
                 RemoteSsh = CloneRemoteMacConfig(saved.RemoteSsh)
             };
+            _allowRemoteControl.Checked = saved.AllowRemoteControl != false;
             _expectedRuntimeRevision = saved.ExpectedRuntimeRevision;
             _isNewTarget = false;
             _introLabel.Text = UiLocalization.Text("TargetSettingsForm.Intro.Existing", "Changes apply only to this target. Close an SSH target before changing its host, then detect the connection and confirm its host key. A different WSL distribution or SSH user requires a new target.");
@@ -150,18 +153,27 @@ namespace MyCodex.WinForms.Forms
             _targetNameTextBox.MaxLength = 120;
             _targetNameTextBox.Text = settings.Name;
             _settingsLayout.SuspendLayout();
-            _settingsLayout.RowCount++;
+            _settingsLayout.RowCount += 2;
             for (var i = _settingsLayout.Controls.Count - 1; i >= 0; i--)
             {
                 var control = _settingsLayout.Controls[i];
                 var row = _settingsLayout.GetRow(control);
                 if (row >= 1)
                 {
-                    _settingsLayout.SetRow(control, row + 1);
+                    _settingsLayout.SetRow(control, row + 2);
                 }
             }
 
             _settingsLayout.RowStyles.Insert(1, new RowStyle(SizeType.AutoSize));
+            _settingsLayout.RowStyles.Insert(2, new RowStyle(SizeType.AutoSize));
+            _allowRemoteControl = new ThemedCheckBox { Text = UiLocalization.Text("TargetSettings.AllowRemote", "Allow remote control of this target"),
+                AutoSize = true, Checked = settings.AllowRemoteControl != false };
+            _allowRemoteControl.AccessibleName = _allowRemoteControl.Text;
+            _allowRemoteControl.AccessibleDescription = UiLocalization.Text("TargetSettings.AllowRemoteHint");
+            var remoteOptions = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+            remoteOptions.Controls.Add(_allowRemoteControl);
+            remoteOptions.Controls.Add(UiControlFactory.CreateMutedLabel(_allowRemoteControl.AccessibleDescription));
+            _settingsLayout.Controls.Add(remoteOptions, 1, 2);
             AddRow(_settingsLayout, 1, UiLocalization.Text("TargetSettingsForm.Label.Name", "Name(&M)"), _targetNameTextBox);
             _settingsLayout.ResumeLayout(true);
             foreach (Control control in _settingsLayout.Controls)
@@ -407,6 +419,7 @@ namespace MyCodex.WinForms.Forms
             var settings = new TargetRuntimeSettings
             {
                 ExpectedRuntimeRevision = _expectedRuntimeRevision,
+                AllowRemoteControl = _allowRemoteControl.Checked,
                 BundledRuntimeUpdated = BundledRuntimeUpdated,
                 Name = (_targetNameTextBox.Text ?? string.Empty).Trim(),
                 CodexRuntimeSource = GetSelectedRuntimeSource(),

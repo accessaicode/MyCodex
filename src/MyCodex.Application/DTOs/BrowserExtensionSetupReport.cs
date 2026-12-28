@@ -5,7 +5,8 @@ namespace MyCodex.Application.DTOs
     public enum BrowserExtensionBrowser { Edge, Chrome }
     public enum BrowserExtensionSetupPage { Store, Extensions }
     public enum BrowserExtensionInstallState { NotInstalled, Enabled, Disabled, Unknown }
-    public enum BrowserExtensionBridgeState { Missing, Registered, Invalid, Unknown }
+    public enum BrowserExtensionBridgeState { Missing, Registered, Invalid, Unknown, UpdateAvailable, NewerVersion }
+    public enum BrowserExtensionBridgeSource { Unknown, MyCodex, OtherApplication }
     public enum BrowserAutomationToolState { Unknown, Missing, Disabled, Configured, Ready }
 
     public sealed class BrowserExtensionProfileStatus
@@ -18,6 +19,8 @@ namespace MyCodex.Application.DTOs
     {
         public bool? BrowserInstalled { get; set; }
         public BrowserExtensionBridgeState Bridge { get; set; }
+        public BrowserExtensionBridgeSource BridgeSource { get; set; }
+        public bool? BridgeRestartRequired { get; set; }
         public BrowserAutomationToolState Tools { get; set; }
         public List<BrowserExtensionProfileStatus> Profiles { get; } = new List<BrowserExtensionProfileStatus>();
     }

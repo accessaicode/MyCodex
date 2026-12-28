@@ -6,206 +6,11 @@ namespace MyCodex.Application.RemoteRelay
 {
     public static class SecureRemoteTranscript
     {
-        private const string PairingPackageDomain = "MYCODEX-PAIRING-PACKAGE-V1";
-        private const string PairingClaimDomain = "MYCODEX-PAIRING-CLAIM-V1";
-        private const string PairingApprovalDomain = "MYCODEX-PAIRING-APPROVAL-V1";
         private const string RelayChallengeDomain = "MYCODEX-RELAY-CHALLENGE-V1";
         private const string RelayProofDomain = "MYCODEX-RELAY-PROOF-V1";
-        private const string SessionHelloDomain = "MYCODEX-SESSION-HELLO-V1";
-        private const string SessionConfirmationDomain = "MYCODEX-SESSION-CONFIRM-V1";
-        private const string EnvelopeAadDomain = "MYCODEX-ENVELOPE-AAD-V1";
-
-        public static byte[] EncodePairingPackage(PairingPackage value)
-        {
-            if (value == null)
-            {
-                throw new ArgumentNullException(nameof(value));
-            }
-
-            if (value.Relay == null)
-            {
-                throw new ArgumentException("The Relay descriptor is required.", nameof(value));
-            }
-
-            using (var output = new MemoryStream())
-            {
-                AppendString(output, PairingPackageDomain);
-                AppendInt64(output, value.Version);
-                AppendString(output, value.Relay.Url);
-                AppendBase64Url(output, value.Relay.SigningPublicKey);
-                AppendBase64Url(output, value.Relay.SigningKeyFingerprint);
-                AppendBase64Url(output, value.Relay.EmbeddedTlsCertificateSha256 ?? string.Empty);
-                AppendString(output, value.TenantId);
-                AppendString(output, value.HostId);
-                AppendString(output, value.HostName);
-                AppendString(output, value.InviteId);
-                AppendBase64Url(output, value.InviteSecret);
-                AppendInt64(output, value.ExpiresAt);
-                AppendBase64Url(output, value.HostSigningPublicKey);
-                AppendBase64Url(output, value.HostAgreementPublicKey);
-                AppendInt64(output, value.HostKeyVersion);
-                return output.ToArray();
-            }
-        }
-
-        public static byte[] EncodePairingClaim(PairingClaim value)
-        {
-            if (value == null)
-            {
-                throw new ArgumentNullException(nameof(value));
-            }
-
-            using (var output = new MemoryStream())
-            {
-                AppendString(output, PairingClaimDomain);
-                AppendInt64(output, value.ProtocolVersion);
-                AppendString(output, value.ClaimId);
-                AppendString(output, value.InviteId);
-                AppendString(output, value.TenantId);
-                AppendString(output, value.HostId);
-                AppendString(output, value.DeviceId);
-                AppendString(output, value.DeviceName);
-                AppendString(output, value.Platform);
-                AppendString(output, value.AppVersion);
-                AppendBytes(output, value.DeviceSigningPublicKey);
-                AppendBytes(output, value.DeviceAgreementPublicKey);
-                AppendInt64(output, value.DeviceKeyVersion);
-                AppendBytes(output, value.ClientNonce);
-                AppendInt64(output, value.CreatedAt);
-                return output.ToArray();
-            }
-        }
-
-        public static byte[] EncodeVisiblePairingClaimHeader(PairingClaimHeader value)
-        {
-            if (value == null)
-            {
-                throw new ArgumentNullException(nameof(value));
-            }
-
-            using (var output = new MemoryStream())
-            {
-                AppendString(output, PairingClaimDomain);
-                AppendInt64(output, value.ProtocolVersion);
-                AppendString(output, value.InviteId);
-                AppendString(output, value.TenantId);
-                AppendString(output, value.HostId);
-                AppendString(output, value.ClaimId);
-                AppendString(output, value.DeviceId);
-                AppendBase64Url(output, value.DeviceAgreementPublicKey);
-                AppendInt64(output, value.DeviceKeyVersion);
-                AppendBase64Url(output, value.ClientNonce);
-                AppendInt64(output, value.CiphertextLength);
-                return output.ToArray();
-            }
-        }
-
-        public static byte[] EncodePairingClaimForSignature(PairingClaim value)
-        {
-            if (value == null)
-            {
-                throw new ArgumentNullException(nameof(value));
-            }
-
-            var transcript = EncodePairingClaim(value);
-            try
-            {
-                return Join(transcript, EncodeField(value.InviteProof));
-            }
-            finally
-            {
-                Array.Clear(transcript, 0, transcript.Length);
-            }
-        }
-
-        public static byte[] EncodePairingClaimPlaintext(PairingClaim value)
-        {
-            if (value == null)
-            {
-                throw new ArgumentNullException(nameof(value));
-            }
-
-            var transcript = EncodePairingClaimForSignature(value);
-            try
-            {
-                return Join(transcript, EncodeField(value.DeviceSignature));
-            }
-            finally
-            {
-                Array.Clear(transcript, 0, transcript.Length);
-            }
-        }
-
-        public static byte[] EncodePairingApproval(PairingApproval value)
-        {
-            if (value == null)
-            {
-                throw new ArgumentNullException(nameof(value));
-            }
-
-            using (var output = new MemoryStream())
-            {
-                AppendString(output, PairingApprovalDomain);
-                AppendInt64(output, value.ProtocolVersion);
-                AppendString(output, value.BindingId);
-                AppendString(output, value.TenantId);
-                AppendString(output, value.HostId);
-                AppendString(output, value.DeviceId);
-                AppendBytes(output, value.HostSigningPublicKey);
-                AppendBytes(output, value.HostAgreementPublicKey);
-                AppendInt64(output, value.HostKeyVersion);
-                AppendBytes(output, value.DeviceSigningPublicKey);
-                AppendBytes(output, value.DeviceAgreementPublicKey);
-                AppendInt64(output, value.DeviceKeyVersion);
-                AppendBytes(output, value.RelaySigningPublicKey);
-                AppendBytes(output, value.RelaySigningKeyFingerprint);
-                AppendInt64(output, value.ApprovedAt);
-                AppendInt64(output, value.BindingVersion);
-                return output.ToArray();
-            }
-        }
-
-        public static byte[] EncodePairingApprovalPlaintext(PairingApproval value, byte[] hostSignature)
-        {
-            if (hostSignature == null)
-            {
-                throw new ArgumentNullException(nameof(hostSignature));
-            }
-
-            var transcript = EncodePairingApproval(value);
-            try
-            {
-                return Join(transcript, EncodeField(hostSignature));
-            }
-            finally
-            {
-                Array.Clear(transcript, 0, transcript.Length);
-            }
-        }
-
-        public static byte[] EncodePairingApprovalHeader(PairingApprovalHeader value)
-        {
-            if (value == null)
-            {
-                throw new ArgumentNullException(nameof(value));
-            }
-
-            using (var output = new MemoryStream())
-            {
-                AppendString(output, PairingApprovalDomain);
-                AppendInt64(output, value.ProtocolVersion);
-                AppendString(output, value.ClaimId);
-                AppendString(output, value.InviteId);
-                AppendString(output, value.TenantId);
-                AppendString(output, value.HostId);
-                AppendString(output, value.DeviceId);
-                AppendString(output, value.Status);
-                AppendInt64(output, value.BindingVersion);
-                AppendBase64Url(output, value.ApprovalNonce);
-                AppendInt64(output, value.CiphertextLength);
-                return output.ToArray();
-            }
-        }
+        private const string SessionHelloDomain = "MYCODEX-SESSION-HELLO-V";
+        private const string SessionConfirmationDomain = "MYCODEX-SESSION-CONFIRM-V";
+        private const string EnvelopeAadDomain = "MYCODEX-ENVELOPE-AAD-V";
 
         public static byte[] EncodeRelayChallenge(AuthChallenge value)
         {
@@ -276,7 +81,7 @@ namespace MyCodex.Application.RemoteRelay
 
             using (var output = new MemoryStream())
             {
-                AppendString(output, SessionHelloDomain);
+                AppendString(output, SessionHelloDomain + value.ProtocolVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 AppendInt64(output, value.ProtocolVersion);
                 AppendString(output, value.FrameType);
                 AppendString(output, value.SessionId);
@@ -317,7 +122,7 @@ namespace MyCodex.Application.RemoteRelay
 
             using (var output = new MemoryStream())
             {
-                AppendString(output, EnvelopeAadDomain);
+                AppendString(output, EnvelopeAadDomain + value.ProtocolVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 AppendInt64(output, value.ProtocolVersion);
                 AppendString(output, value.FrameType);
                 AppendString(output, value.SessionId);
@@ -335,7 +140,7 @@ namespace MyCodex.Application.RemoteRelay
             }
         }
 
-        public static byte[] EncodeConfirmationTranscript(byte[] completeTranscript, string senderRole)
+        public static byte[] EncodeConfirmationTranscript(byte[] completeTranscript, string senderRole, long protocolVersion)
         {
             if (completeTranscript == null)
             {
@@ -344,7 +149,7 @@ namespace MyCodex.Application.RemoteRelay
 
             using (var output = new MemoryStream())
             {
-                AppendString(output, SessionConfirmationDomain);
+                AppendString(output, SessionConfirmationDomain + protocolVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 AppendBytes(output, completeTranscript);
                 AppendString(output, senderRole);
                 return output.ToArray();

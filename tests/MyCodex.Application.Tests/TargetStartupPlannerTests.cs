@@ -73,6 +73,18 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void StartupWithoutRemembering_UsesWindowsUnlessTargetOrWorkspaceIsSpecified()
+        {
+            var catalog = Catalog("ssh-build");
+            catalog.RememberLastTarget = false;
+            Assert.That(TargetStartupPlanner.Resolve(catalog, null, null).Target.Id, Is.EqualTo("windows"));
+            Assert.That(TargetStartupPlanner.Resolve(catalog, "ssh-build", null).Target.Id, Is.EqualTo("ssh-build"));
+            Assert.That(TargetStartupPlanner.Resolve(catalog, null, @"\\wsl$\Ubuntu\home\alice").Target.Id, Is.EqualTo("wsl-ubuntu"));
+            Assert.That(TargetStartupPlanner.Resolve(catalog, "wsl-debian", "/home/alice").Target.Id, Is.EqualTo("wsl-debian"));
+            Assert.Throws<InvalidOperationException>(() => TargetStartupPlanner.Resolve(catalog, null, "/home/alice"));
+        }
+
+        [Test]
         public void NoWorkspace_ReopensSavedTargetAndExplicitSelectionWins()
         {
             var catalog = Catalog("ssh-build");
@@ -117,6 +129,7 @@ namespace MyCodex.Application.Tests
         {
             return new TargetCatalogSnapshot
             {
+                RememberLastTarget = true,
                 LastOpenedTargetId = lastOpened,
                 Targets = new List<TargetProfileSnapshot>
                 {

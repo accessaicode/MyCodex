@@ -215,6 +215,62 @@ namespace MyCodex.Application.Tests
             }
         }
 
+        [TestCase("en-US", false)]
+        [TestCase("zh-CN", false)]
+        [TestCase("zh-CN", true)]
+        public async Task UserMessageEchoKeepsExistingRowsAndPhoneMessageAppendsOnce(string culture, bool useSendButton)
+        {
+            using (UseCulture(culture))
+            {
+                var details = new AppServerThreadDetails { ThreadId = "thread-1", TurnCount = 1 };
+                details.Messages.Add(new AppServerThreadMessage { Sender = "Codex", Content = "earlier reply" });
+                var workflow = new SessionHistoryLoadWorkflow(
+                    new SessionHistoryStateStore(),
+                    new SessionHistoryDisplayBuilder("System", "Error", _ => "model",
+                        ChatHistoryItemFactory.Create, ChatHistoryItemFactory.GetDefaultCategory),
+                    _ => Task.FromResult(details), _ => false, _ => false);
+                using (var form = CreateForm(historyLoadWorkflow: workflow))
+                {
+                    Show(form);
+                    var workbench = FormTestDriver.Single<ChatWorkbenchControl>(form);
+                    var history = FormTestDriver.Single<ChatHistoryListBox>(form);
+                    var input = FormTestDriver.Single<AttachmentComposerTextBox>(form);
+                    input.Focus();
+                    workbench.SetInputText("desktop message");
+                    var historyFocusEvents = 0;
+                    history.GotFocus += (sender, args) => historyFocusEvents++;
+                    if (useSendButton)
+                    {
+                        var send = FormTestDriver.Field<Button>(workbench, "_sendButton");
+                        Assert.That(send.Focus(), Is.True);
+                        send.PerformClick();
+                    }
+                    else
+                    {
+                        await workbench.SendCurrentInputAsync();
+                    }
+                    var existing = history.Items.Cast<ChatHistoryItem>().ToArray();
+                    Assert.That(existing.Last().MarkdownText, Is.EqualTo("desktop message"));
+                    workbench.SetInputText("next draft");
+                    details.Messages.Add(new AppServerThreadMessage { Sender = "User", Content = "desktop message", TurnId = "turn-1" });
+                    var changed = new AppServerEventArgs("user_message_changed", "", threadId: details.ThreadId);
+                    form.HandleAppServerEvent(changed);
+                    Assert.That(history.Items.Cast<ChatHistoryItem>(), Is.EqualTo(existing));
+                    Assert.That(existing.Last().TurnId, Is.EqualTo("turn-1"));
+
+                    details.Messages.Add(new AppServerThreadMessage { Sender = "User", Content = "phone message", TurnId = "turn-2" });
+                    form.HandleAppServerEvent(changed);
+                    form.HandleAppServerEvent(changed);
+                    Assert.That(history.Items.Cast<ChatHistoryItem>().Take(existing.Length), Is.EqualTo(existing));
+                    Assert.That(history.Items.Count, Is.EqualTo(existing.Length + 1));
+                    Assert.That(((ChatHistoryItem)history.Items[existing.Length]).MarkdownText, Is.EqualTo("phone message"));
+                    Assert.That(input.Text, Is.EqualTo("next draft"));
+                    Assert.That(historyFocusEvents, Is.Zero);
+                    Assert.That(input.Focused, Is.True);
+                }
+            }
+        }
+
         [Test]
         public void TurnTerminalReloadsDetachedHistoryAfterAnEventInvalidatesIt()
         {
@@ -338,16 +394,16 @@ namespace MyCodex.Application.Tests
             using (UseCulture("en-US"))
             using (var form = CreateForm())
             {
-                AssertMnemonic(form, "File browser", "MainForm.Workspace.AppServerFiles", "File Browser(&F)...");
-                AssertMnemonic(form, "Git workbench", "MainForm.Button.DiffWorkbench", "Git Workbench(&H)");
+                AssertMnemonic(form, "File browser", "MainForm.Workspace.AppServerFiles", "File Browser(&F)");
+                AssertMnemonic(form, "Git workbench", "MainForm.Button.DiffWorkbench", "Git Workbench(&B)");
                 AssertMnemonic(form, "Terminal", "MainForm.Button.Command", "Terminal(&K)");
                 AssertMnemonic(form, "Subagents", "MainForm.Session.SubAgents", "View Suba&gents...");
                 AssertMnemonic(form, "Insert", "MainForm.Button.Attach", "&Attach");
                 AssertMnemonic(form, "Send", "MainForm.Button.Send", "&Send");
-                AssertMnemonic(form, "Stop", "MainForm.Button.Stop", "&Stop");
+                AssertMnemonic(form, "Stop", "MainForm.Button.Stop", "Stop(&Q)");
                 Assert.That(
-                    UiLocalization.Text("MainForm.Button.DiffWorkbench", "Git Workbench(&H)"),
-                    Is.EqualTo("Git Workbench(&H)"));
+                    UiLocalization.Text("MainForm.Button.DiffWorkbench", "Git Workbench(&B)"),
+                    Is.EqualTo("Git Workbench(&B)"));
             }
         }
 

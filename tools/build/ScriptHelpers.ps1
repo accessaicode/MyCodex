@@ -60,3 +60,22 @@ function Remove-DirectorySafely {
 
     Remove-Item -LiteralPath $resolvedPath -Recurse -Force
 }
+
+function Remove-RetiredBrowserPayload {
+    param([string]$PackageSourceDir, [string]$BundleId, [ValidateSet('browser', 'browser-host')][string]$Payload = 'browser')
+
+    if ($BundleId -notmatch '^[a-zA-Z0-9._-]+$' -or $BundleId -in @('.', '..')) { throw 'Invalid Browser Use bundle identity.' }
+    $browserRoot = Join-Path (Join-Path $PackageSourceDir 'runtime') $Payload
+    if (-not (Test-Path -LiteralPath $browserRoot)) { return }
+    foreach ($path in @($PackageSourceDir, (Join-Path $PackageSourceDir 'runtime'), $browserRoot)) {
+        if ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked browser output cannot be cleaned.' }
+    }
+    if (Get-ChildItem -LiteralPath $browserRoot -Recurse -Force -Attributes ReparsePoint) { throw 'Linked browser output cannot be cleaned.' }
+    foreach ($bundle in Get-ChildItem -LiteralPath $browserRoot -Directory) {
+        if ($bundle.Name -eq $BundleId -and $Payload -eq 'browser-host') { continue }
+        $retired = if ($bundle.Name -eq $BundleId) {
+            @('sky', 'cua') | ForEach-Object { Join-Path $bundle.FullName "bin\node_modules\@oai\$_\bin" }
+        } else { $bundle.FullName }
+        foreach ($path in $retired) { Remove-DirectorySafely -Path $path -AllowedRoot $browserRoot }
+    }
+}

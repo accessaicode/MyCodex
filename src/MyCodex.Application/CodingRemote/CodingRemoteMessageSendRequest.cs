@@ -11,6 +11,8 @@ namespace MyCodex.Application.CodingRemote
 
         public string SessionId { get; set; }
 
+        public string RequiredThreadId { get; set; }
+
         public string Text { get; set; }
 
         public string DeviceId { get; set; }

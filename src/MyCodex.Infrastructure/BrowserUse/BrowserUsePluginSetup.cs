@@ -4,8 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Interfaces;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Infrastructure.BrowserUse
 {
@@ -30,14 +32,7 @@ namespace MyCodex.Infrastructure.BrowserUse
             {
                 var path = Path.Combine(root, item.Key);
                 BrowserExtensionHostBundle.RejectLinkedAncestors(path);
-                using (var expected = typeof(BrowserUsePluginSetup).Assembly.GetManifestResourceStream(item.Value))
-                using (var copy = new MemoryStream())
-                {
-                    if (expected == null) throw new InvalidDataException("BROWSER_PLUGIN_PACKAGE_INVALID");
-                    expected.CopyTo(copy);
-                    if (new FileInfo(path).Length != copy.Length || !File.ReadAllBytes(path).SequenceEqual(copy.ToArray()))
-                        throw new InvalidDataException("BROWSER_PLUGIN_PACKAGE_INVALID");
-                }
+                if (!MatchesResource(path, item.Value)) throw new InvalidDataException("BROWSER_PLUGIN_PACKAGE_INVALID");
             }
             return root;
         }
@@ -68,7 +63,11 @@ namespace MyCodex.Infrastructure.BrowserUse
             var plugins = await client.GetInstalledPluginsAsync(token).ConfigureAwait(false);
             var own = plugins.Plugins.FirstOrDefault(value => value.PluginId == PluginId && value.Installed);
             var source = Path.Combine(root, "plugins", "browser-use");
-            if (own != null && own.Enabled && SamePath(own.SourcePath, source)) return false;
+            var version = JsonValueReader.GetString(new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(
+                File.ReadAllText(Path.Combine(source, ".codex-plugin", "plugin.json"))), "version");
+            // plugin/installed reports source metadata; inspect the skill actually loaded from cache.
+            if (own != null && own.Enabled && SamePath(own.SourcePath, source) &&
+                await HasCurrentCacheAsync(client, root, version).ConfigureAwait(false)) return false;
             if (own != null && !SamePath(own.SourcePath, source))
             {
                 if (own.Name != "browser-use" || own.MarketplaceId != Marketplace || own.SourceType != "local" ||
@@ -85,9 +84,39 @@ namespace MyCodex.Infrastructure.BrowserUse
             token.ThrowIfCancellationRequested();
             await client.WriteConfigBatchAsync(new[] { AppServerConfigWriteEdit.CreateReplace(EnableKey, true) }, reloadUserConfig: true).ConfigureAwait(false);
             var installed = await client.GetInstalledPluginsAsync(token).ConfigureAwait(false);
-            if (!installed.Plugins.Any(value => value.PluginId == PluginId && value.Installed && value.Enabled && SamePath(value.SourcePath, source)))
+            if (!installed.Plugins.Any(value => value.PluginId == PluginId && value.Installed && value.Enabled &&
+                SamePath(value.SourcePath, source)) || !await HasCurrentCacheAsync(client, root, version).ConfigureAwait(false))
                 throw new InvalidDataException("BROWSER_PLUGIN_NOT_ENABLED");
             return true;
+        }
+
+        private static async Task<bool> HasCurrentCacheAsync(IAppServerClient client, string root, string version)
+        {
+            var snapshots = await client.ListSkillsAsync(new[] { root }, forceReload: true).ConfigureAwait(false);
+            var suffix = Path.DirectorySeparatorChar + Path.Combine("plugins", "cache", Marketplace, "browser-use", version,
+                "skills", "browser-use", "SKILL.md");
+            foreach (var skill in snapshots.SelectMany(snapshot => snapshot.Skills))
+            {
+                if (skill.Name != "browser-use:browser-use" || string.IsNullOrWhiteSpace(skill.Path) ||
+                    !Path.GetFullPath(skill.Path).EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) continue;
+                var cache = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(skill.Path)));
+                return MatchesResource(skill.Path, "MyCodex.BrowserUse.PluginSkill") &&
+                    MatchesResource(Path.Combine(cache, ".codex-plugin", "plugin.json"), "MyCodex.BrowserUse.PluginManifest");
+            }
+            return false;
+        }
+
+        private static bool MatchesResource(string path, string resource)
+        {
+            BrowserExtensionHostBundle.RejectLinkedAncestors(path);
+            if (!File.Exists(path)) return false;
+            using (var expected = typeof(BrowserUsePluginSetup).Assembly.GetManifestResourceStream(resource))
+            using (var copy = new MemoryStream())
+            {
+                if (expected == null) throw new InvalidDataException("BROWSER_PLUGIN_PACKAGE_INVALID");
+                expected.CopyTo(copy);
+                return new FileInfo(path).Length == copy.Length && File.ReadAllBytes(path).SequenceEqual(copy.ToArray());
+            }
         }
 
         internal static BrowserAutomationToolState State(IReadOnlyCollection<AppServerPluginSummary> plugins, IReadOnlyCollection<AppServerMcpServerStatus> servers)

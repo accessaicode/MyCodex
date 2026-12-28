@@ -11,6 +11,9 @@ namespace MyCodex.Application.DTOs
         public string ExpectedRuntimeRevision { get; set; }
 
         [DataMember(EmitDefaultValue = false)]
+        public bool? AllowRemoteControl { get; set; }
+
+        [DataMember(EmitDefaultValue = false)]
         public bool BundledRuntimeUpdated { get; set; }
 
         [DataMember]

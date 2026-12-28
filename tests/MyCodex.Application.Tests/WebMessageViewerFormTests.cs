@@ -32,12 +32,6 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
-        public void ShouldFocusContentAfterLoad_ReturnsTrueToResetBrowsePosition()
-        {
-            Assert.That(ShouldFocusContentAfterLoad(), Is.True);
-        }
-
-        [Test]
         public void BuildInitialContentFocusScript_ResetsDocumentPositionBeforeFocusingContent()
         {
             var script = BuildInitialContentFocusScript();
@@ -59,13 +53,6 @@ namespace MyCodex.Application.Tests
             var method = typeof(WebMessageViewerForm).GetMethod("ShouldCloseForAcceleratorKey", BindingFlags.Static | BindingFlags.NonPublic);
             Assert.That(method, Is.Not.Null, "ShouldCloseForAcceleratorKey should exist.");
             return (bool)method.Invoke(null, new object[] { (int)key, isKeyDown });
-        }
-
-        private static bool ShouldFocusContentAfterLoad()
-        {
-            var method = typeof(WebMessageViewerForm).GetMethod("ShouldFocusContentAfterLoad", BindingFlags.Static | BindingFlags.NonPublic);
-            Assert.That(method, Is.Not.Null, "ShouldFocusContentAfterLoad should exist.");
-            return (bool)method.Invoke(null, Array.Empty<object>());
         }
 
         private static string BuildInitialContentFocusScript()

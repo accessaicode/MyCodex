@@ -48,6 +48,16 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void FailedReceiptPublicationRestoresThePreviousPackage()
+        {
+            var executable = Installed("0.124.0", "original");
+            Directory.CreateDirectory(Path.Combine(_paths.GetBundledCodexDirectory(), CodexRuntimeReceipt.FileName));
+            using (var reservation = Reserve())
+                Assert.Catch(() => reservation.PublishPackage(Package("new"), Destination("0.124.0"), Triple, true, CancellationToken.None));
+            Assert.That(File.ReadAllText(executable), Is.EqualTo("original"));
+        }
+
+        [Test]
         public void PublishExistingCompleteWithoutForce_DoesNotRewriteIt()
         {
             var oldExe = Installed("0.124.0", "old");
@@ -150,9 +160,13 @@ namespace MyCodex.Application.Tests
             Installed("0.123.0", "old");
             Installed("0.124.0", "keep");
             var newer = Installed("0.125.0", "newer");
+            var preview = Installed("0.124.0-beta.1", "preview");
+            var manual = Installed("custom", "manual");
             var service = new CodexRuntimeUpdateService(_paths, () => Enumerable.Empty<string>());
             Assert.That(service.RemoveObsoleteInstalledVersions("0.124.0", Triple), Is.EqualTo(new[] { "0.123.0" }));
             Assert.That(File.ReadAllText(newer), Is.EqualTo("newer"));
+            Assert.That(File.ReadAllText(preview), Is.EqualTo("preview"));
+            Assert.That(File.ReadAllText(manual), Is.EqualTo("manual"));
         }
 
         [Test]

@@ -3,11 +3,10 @@ using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using MyCodex.Application.Interfaces;
+using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
-using MyCodex.Infrastructure.ByCtrl;
 using MyCodex.Infrastructure.Nvda;
-using MyCodex.Infrastructure.Persistence;
 using MyCodex.Infrastructure.Zdsr;
 using MyCodex.Shared.Localization;
 
@@ -17,7 +16,6 @@ namespace MyCodex.Infrastructure.Tts
     {
         private readonly object _syncRoot = new object();
         private readonly object _operationQueueLock = new object();
-        private readonly IScreenReaderService _byCtrlService;
         private readonly IScreenReaderService _baoYiWebApiService;
         private readonly IScreenReaderService _zdsrService;
         private readonly IScreenReaderService _nvdaService;
@@ -28,19 +26,13 @@ namespace MyCodex.Infrastructure.Tts
         private string _independentChannelName;
         private string _lastError;
 
-        public ConfigurableScreenReaderService(AppConfigService appConfigService, IAppConfigStore appConfigStore)
+        public ConfigurableScreenReaderService(IAppConfigStore appConfigStore)
         {
-            if (appConfigService == null)
-            {
-                throw new ArgumentNullException(nameof(appConfigService));
-            }
-
             if (appConfigStore == null)
             {
                 throw new ArgumentNullException(nameof(appConfigStore));
             }
 
-            _byCtrlService = new ByCtrlScreenReaderService(appConfigService);
             _baoYiWebApiService = new BaoYiWebApiScreenReaderService();
             _zdsrService = new ZdsrScreenReaderService();
             _nvdaService = new NvdaScreenReaderService();
@@ -58,13 +50,11 @@ namespace MyCodex.Infrastructure.Tts
         }
 
         internal ConfigurableScreenReaderService(
-            IScreenReaderService byCtrlService,
             IScreenReaderService baoYiWebApiService,
             IScreenReaderService zdsrService,
             IScreenReaderService nvdaService,
             AppConfigSnapshot snapshot)
         {
-            _byCtrlService = byCtrlService ?? throw new ArgumentNullException(nameof(byCtrlService));
             _baoYiWebApiService = baoYiWebApiService ?? throw new ArgumentNullException(nameof(baoYiWebApiService));
             _zdsrService = zdsrService ?? throw new ArgumentNullException(nameof(zdsrService));
             _nvdaService = nvdaService ?? throw new ArgumentNullException(nameof(nvdaService));
@@ -109,7 +99,7 @@ namespace MyCodex.Infrastructure.Tts
         {
             lock (_syncRoot)
             {
-                var preferredProvider = NormalizeProvider(snapshot != null ? snapshot.ScreenReaderProvider : ScreenReaderProviderKind.Auto);
+                var preferredProvider = ScreenReaderProviders.Normalize(snapshot?.ScreenReaderProvider ?? ScreenReaderProviderKind.Auto);
                 if (_preferredProvider != preferredProvider)
                 {
                     _lastSuccessfulAutomaticProvider = ScreenReaderProviderKind.Auto;
@@ -233,7 +223,6 @@ namespace MyCodex.Infrastructure.Tts
                 _operationQueueTail = _operationQueueTail.ContinueWith(delegate
                 {
                     StopOwnedOutputCore();
-                    _byCtrlService.Dispose();
                     _baoYiWebApiService.Dispose();
                     _zdsrService.Dispose();
                     _nvdaService.Dispose();
@@ -290,10 +279,8 @@ namespace MyCodex.Infrastructure.Tts
 
         private IScreenReaderService ResolveProviderService(ScreenReaderProviderKind provider)
         {
-            switch (NormalizeProvider(provider))
+            switch (provider)
             {
-                case ScreenReaderProviderKind.ByCtrl:
-                    return _byCtrlService;
                 case ScreenReaderProviderKind.BaoYiWebApi:
                     return _baoYiWebApiService;
                 case ScreenReaderProviderKind.Zdsr:
@@ -419,7 +406,8 @@ namespace MyCodex.Infrastructure.Tts
             }
 
             return preferredProvider == ScreenReaderProviderKind.Auto ||
-                   NormalizeProvider(provider) == ScreenReaderProviderKind.Zdsr;
+                   provider == ScreenReaderProviderKind.BaoYiWebApi ||
+                   provider == ScreenReaderProviderKind.Zdsr;
         }
 
         private bool QueueScreenReaderOperation(string operationName, Func<bool> operation)
@@ -472,13 +460,6 @@ namespace MyCodex.Infrastructure.Tts
 
         private static void ApplyIndependentChannelName(IScreenReaderService service, string channelName)
         {
-            var byCtrlService = service as ByCtrlScreenReaderService;
-            if (byCtrlService != null)
-            {
-                byCtrlService.ApplyIndependentChannelName(channelName);
-                return;
-            }
-
             var baoYiWebApiService = service as BaoYiWebApiScreenReaderService;
             if (baoYiWebApiService != null)
             {
@@ -495,29 +476,8 @@ namespace MyCodex.Infrastructure.Tts
 
         private static bool IsMultiChannelScreenReaderService(Type serviceType)
         {
-            return serviceType == typeof(ByCtrlScreenReaderService) ||
-                   serviceType == typeof(BaoYiWebApiScreenReaderService) ||
+            return serviceType == typeof(BaoYiWebApiScreenReaderService) ||
                    serviceType == typeof(ZdsrScreenReaderService);
-        }
-
-        private static ScreenReaderProviderKind NormalizeProvider(ScreenReaderProviderKind provider)
-        {
-            if ((int)provider == 1)
-            {
-                return ScreenReaderProviderKind.ByCtrl;
-            }
-
-            switch (provider)
-            {
-                case ScreenReaderProviderKind.Auto:
-                case ScreenReaderProviderKind.ByCtrl:
-                case ScreenReaderProviderKind.BaoYiWebApi:
-                case ScreenReaderProviderKind.Zdsr:
-                case ScreenReaderProviderKind.Nvda:
-                    return provider;
-                default:
-                    return ScreenReaderProviderKind.Auto;
-            }
         }
 
         private static ScreenReaderProviderKind[] BuildAutomaticProviderOrder()
@@ -525,7 +485,6 @@ namespace MyCodex.Infrastructure.Tts
             return new[]
             {
                 ScreenReaderProviderKind.BaoYiWebApi,
-                ScreenReaderProviderKind.ByCtrl,
                 ScreenReaderProviderKind.Zdsr,
                 ScreenReaderProviderKind.Nvda
             };

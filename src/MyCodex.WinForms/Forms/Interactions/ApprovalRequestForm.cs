@@ -16,7 +16,8 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _allowForSessionButton;
         private readonly Button _declineButton;
 
-        public ApprovalRequestForm(AppServerEventArgs approvalRequest)
+        /// <param name="requesterName">The subagent that asked, so a request is never mistaken for the main thread's.</param>
+        public ApprovalRequestForm(AppServerEventArgs approvalRequest, string requesterName = null)
         {
             if (approvalRequest == null)
             {
@@ -24,6 +25,7 @@ namespace MyCodex.WinForms.Forms
             }
 
             var summary = ApprovalRequestSummaryBuilder.Build(approvalRequest);
+            var questionText = SubAgentDisplayPlanner.WithRequester(requesterName, summary.QuestionText);
 
             Text = summary.WindowTitle;
             StartPosition = FormStartPosition.CenterParent;
@@ -53,8 +55,8 @@ namespace MyCodex.WinForms.Forms
             {
                 Dock = DockStyle.Fill,
                 AutoSize = true,
-                Text = summary.QuestionText,
-                AccessibleName = summary.QuestionText,
+                Text = questionText,
+                AccessibleName = questionText,
                 AccessibleRole = AccessibleRole.StaticText,
                 BackColor = UiTheme.WindowBackColor,
                 ForeColor = UiTheme.TextColor,

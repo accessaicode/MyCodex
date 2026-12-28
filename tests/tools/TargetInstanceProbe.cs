@@ -17,9 +17,12 @@ internal static class TargetInstanceProbe
 {
     private static int Main(string[] args)
     {
+        int installerExitCode;
+        if (MyCodex.Infrastructure.Updates.InstallerMaintenance.TryRun(args, out installerExitCode)) return installerExitCode;
         if (args.Length == 1 && args[0] == "--exit-for-install")
         {
             var dataRoot = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "probe-root.txt"));
+            if (File.Exists(Path.Combine(dataRoot, "legacy-inspection-failure"))) return 2;
             using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
                 return InstallationTargetExit.RunAsync(new[] { dataRoot }, timeout.Token).GetAwaiter().GetResult();
         }

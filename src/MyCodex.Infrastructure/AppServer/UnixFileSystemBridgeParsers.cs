@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using MyCodex.Application.DTOs;
@@ -31,6 +32,42 @@ namespace MyCodex.Infrastructure.AppServer
             }
 
             return result;
+        }
+
+        internal static WorkspaceGitInfoSnapshot ParseGitInfo(string output)
+        {
+            var values = ParseKeyValueOutput(output);
+            return new WorkspaceGitInfoSnapshot
+            {
+                IsGitRepository = true,
+                Branch = GetValue(values, "branch"),
+                Sha = GetValue(values, "sha"),
+                OriginUrl = GetValue(values, "origin")
+            };
+        }
+
+        internal static IReadOnlyList<WorkspaceGitInfoSnapshot> ParseWorkspaceGitInfoBatch(string output, int count)
+        {
+            // Reject incomplete or shifted replies before updating any directory's cache.
+            var records = (output ?? string.Empty).Split('\0');
+            if (records.Length != count + 1 || records[count].Length != 0)
+                throw new InvalidDataException(SharedLocalization.Text("WorkspaceService.Error.InvalidScan", "The remote workspace scan was incomplete or invalid."));
+            var results = new WorkspaceGitInfoSnapshot[count];
+            for (var index = 0; index < count; index++)
+            {
+                var item = records[index];
+                if (item == "missing") continue;
+                if (item == "plain")
+                {
+                    results[index] = new WorkspaceGitInfoSnapshot();
+                    continue;
+                }
+                if (!item.StartsWith("branch=", StringComparison.Ordinal) ||
+                    !item.Contains("\nsha=") || !item.Contains("\norigin="))
+                    throw new InvalidDataException(SharedLocalization.Text("WorkspaceService.Error.InvalidScan", "The remote workspace scan was incomplete or invalid."));
+                results[index] = ParseGitInfo(item);
+            }
+            return results;
         }
 
         public static IReadOnlyList<RuntimeFileSystemEntrySnapshot> ParseDirectoryListing(string output)

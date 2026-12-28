@@ -107,8 +107,7 @@ namespace MyCodex.Application.Tests
                 string workspacePath,
                 ApprovalMode? approvalMode,
                 string modelId,
-                string reasoningEffort,
-                AppServerThreadToolContext toolContext = null)
+                string reasoningEffort, string[] additionalDirectories = null)
             {
                 throw new NotSupportedException();
             }
@@ -120,7 +119,7 @@ namespace MyCodex.Application.Tests
                 ApprovalMode? approvalMode,
                 string modelId,
                 string reasoningEffort,
-                AppServerCollaborationMode collaborationMode = null)
+                AppServerCollaborationMode collaborationMode = null, string[] additionalDirectories = null)
             {
                 throw new NotSupportedException();
             }
@@ -182,7 +181,7 @@ namespace MyCodex.Application.Tests
 
 
 
-            public override Task CompactThreadAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId)
+            public override Task CompactThreadAsync(string threadId, string workspacePath, ApprovalMode? approvalMode)
             {
                 throw new NotSupportedException();
             }
@@ -197,7 +196,7 @@ namespace MyCodex.Application.Tests
                 return Task.CompletedTask;
             }
 
-            public override Task<AppServerReviewStartResult> StartReviewAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, AppServerReviewTarget target, bool runDetached, string reasoningEffort = null, string reviewModelId = null)
+            public override Task<AppServerReviewStartResult> StartReviewAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, AppServerReviewTarget target, bool runDetached, string reasoningEffort = null, string reviewModelId = null, string[] additionalDirectories = null)
             {
                 throw new NotSupportedException();
             }
@@ -222,7 +221,7 @@ namespace MyCodex.Application.Tests
                 throw new NotSupportedException();
             }
 
-            public override Task<AppServerThreadGoal> SetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, string objective, long? tokenBudget = null)
+            public override Task<AppServerThreadGoal> SetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string objective, long? tokenBudget = null)
             {
                 throw new NotSupportedException();
             }
@@ -232,7 +231,7 @@ namespace MyCodex.Application.Tests
                 throw new NotSupportedException();
             }
 
-            public override Task<AppServerThreadGoal> GetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId)
+            public override Task<AppServerThreadGoal> GetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode)
             {
                 throw new NotSupportedException();
             }
@@ -242,7 +241,7 @@ namespace MyCodex.Application.Tests
                 throw new NotSupportedException();
             }
 
-            public override Task ClearThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId)
+            public override Task ClearThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode)
             {
                 throw new NotSupportedException();
             }

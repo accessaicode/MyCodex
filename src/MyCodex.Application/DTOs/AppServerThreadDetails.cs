@@ -12,6 +12,9 @@ namespace MyCodex.Application.DTOs
 
         public List<AppServerEventArgs> Activities { get; } = new List<AppServerEventArgs>();
 
+        /// <summary>Activity-list events rebuilt from the history, in turn and item order.</summary>
+        public List<AppServerEventArgs> ActivityEvents { get; } = new List<AppServerEventArgs>();
+
         public int TurnCount { get; set; }
 
         public List<AppServerThreadMessage> Messages { get; }

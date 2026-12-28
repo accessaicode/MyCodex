@@ -71,8 +71,8 @@ namespace MyCodex.Application.Tests
             var sharedBuild = RepositorySource.ReadFile("tools", "build", "Build-MyCodex.ps1");
 
             Assert.That(sharedBuild, Does.Not.Contain("mimo2codex"));
-            Assert.That(sharedBuild, Does.Contain("Copy-BundledRelay -OutputDirectory $outputDirectory"));
-            Assert.That(sharedBuild, Does.Contain("prepare-relay-runtime.ps1"));
+            Assert.That(sharedBuild, Does.Contain("Remove-LegacyRelay -OutputDirectory $outputDirectory"));
+            Assert.That(sharedBuild, Does.Not.Contain("prepare-relay-runtime.ps1"));
             Assert.That(sharedBuild, Does.Not.Contain("MyCodex-relay"));
             Assert.That(sharedBuild, Does.Not.Contain("build_all.bat"));
             Assert.That(sharedBuild, Does.Contain("runtime\\relay"));
@@ -92,18 +92,30 @@ namespace MyCodex.Application.Tests
             var sharedBuild = RepositorySource.ReadFile("tools", "build", "Build-MyCodex.ps1");
             var installerBuild = RepositorySource.ReadFile("tools", "installer", "build-installer.ps1");
 
-            Assert.That(sharedBuild, Does.Contain("-AllowDevelopment | Out-Null"));
-            Assert.That(sharedBuild, Does.Not.Contain("-AllowDevelopment:($Profile"));
+            Assert.That(sharedBuild, Does.Contain("-AllowDevelopment:($Profile -eq 'Dev')"));
+            Assert.That(sharedBuild, Does.Contain("-p:MyCodexAuthPackageRoot=$AuthenticationPackageRoot"));
             Assert.That(installerBuild, Does.Contain("-AllowDevelopment:$AllowDevelopmentAuthenticationHost"));
             Assert.That(installerBuild, Does.Contain("$AllowDevelopmentAuthenticationHost -and $Configuration -ne 'Debug'"));
         }
 
         [Test]
-        public void InstallerBuild_UsesPinnedRelayPreparationWithoutSiblingRepository()
+        public void SharedBuild_FetchesPinnedWindowsBackendAndLeavesUnixPackagesOptional()
+        {
+            var sharedBuild = RepositorySource.ReadFile("tools", "build", "Build-MyCodex.ps1");
+            var installerBuild = RepositorySource.ReadFile("tools", "installer", "build-installer.ps1");
+
+            // WSL and SSH targets download the pinned Unix release on demand, so builds need only the Windows package.
+            Assert.That(sharedBuild, Does.Contain(@"tools\authentication-center\Prepare-AuthenticationHost.ps1"""));
+            Assert.That(sharedBuild, Does.Not.Contain(@"Join-Path $repoRoot 'runtime\auth-core-unix'"));
+            Assert.That(installerBuild, Does.Not.Contain(@"Join-Path $repoRoot 'runtime\auth-core-unix'"));
+        }
+
+        [Test]
+        public void InstallerBuild_HasNoEmbeddedRelayOrSiblingRepositoryDependency()
         {
             var installerBuild = RepositorySource.ReadFile("tools", "installer", "build-installer.ps1");
 
-            Assert.That(installerBuild, Does.Contain("prepare-relay-runtime.ps1"));
+            Assert.That(installerBuild, Does.Not.Contain("prepare-relay-runtime.ps1"));
             Assert.That(installerBuild, Does.Not.Contain("MyCodex-relay"));
             Assert.That(installerBuild, Does.Not.Contain("build_all.bat"));
         }
@@ -118,23 +130,19 @@ namespace MyCodex.Application.Tests
             Assert.That(packageBuild, Does.Not.Contain("EnableRemoteService"));
             Assert.That(packageBuild, Does.Not.Contain("DisableRemoteService"));
             Assert.That(packageBuild, Does.Not.Contain("MYCODEX_REMOTE_SERVICE_ENABLED"));
-            Assert.That(packageBuild, Does.Contain("Release\\MyCodex.exe is in use. Close MyCodex and retry."));
-            Assert.That(packageBuild, Does.Contain("dotnet build"));
-            Assert.That(packageBuild, Does.Contain(@"src\MyCodex.WinForms\MyCodex.WinForms.csproj"));
-            Assert.That(packageBuild, Does.Contain("-c Release"));
-            Assert.That(packageBuild, Does.Contain("powershell -NoProfile -ExecutionPolicy Bypass -File"));
-            Assert.That(packageBuild, Does.Contain(@"-SourceDir ""%ROOT%Release"" -SkipBuild"));
+            Assert.That(packageBuild, Does.Not.Contain("-SourceDir"));
+            Assert.That(packageBuild, Does.Not.Contain("dotnet build"));
+            Assert.That(packageBuild, Does.Not.Contain("-SkipBuild"));
+            Assert.That(packageBuild, Does.Contain(@"""%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"" -NoProfile -ExecutionPolicy Bypass -File"));
+            Assert.That(packageBuild, Does.Contain(@"build-installer.ps1"" -Configuration Release %*"));
             Assert.That(packageBuild, Does.Not.Contain("prepare-bundled-codex-runtime.ps1"));
             Assert.That(packageBuild, Does.Not.Contain("prepare-node-runtime.ps1"));
             Assert.That(packageBuild, Does.Not.Contain("prepare-mimo2codex-runtime.ps1"));
             Assert.That(packageBuild, Does.Contain("%*"));
 
-            var releaseLockCheckIndex = packageBuild.IndexOf("Release\\MyCodex.exe is in use", StringComparison.Ordinal);
-            var releaseBuildIndex = packageBuild.IndexOf("dotnet build", StringComparison.Ordinal);
-            var installerBuildIndex = packageBuild.IndexOf("build-installer.ps1", StringComparison.Ordinal);
-            Assert.That(releaseLockCheckIndex, Is.GreaterThanOrEqualTo(0));
-            Assert.That(releaseBuildIndex, Is.GreaterThan(releaseLockCheckIndex));
-            Assert.That(installerBuildIndex, Is.GreaterThan(releaseBuildIndex));
+            var installer = RepositorySource.ReadFile("tools", "installer", "build-installer.ps1");
+            Assert.That(installer, Does.Contain("Remove-DirectorySafely -Path $sourceDirFull -AllowedRoot $artifactRoot"));
+            Assert.That(installer, Does.Contain("Assert-AuthenticationUnixPackages -StagedRoot $sourceDirFull"));
         }
 
         [Test]
@@ -194,11 +202,14 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
-        public void MyCodexInstaller_RemovesInstalledRuntimeDirectoryBeforeCopyingPackagedRuntimes()
+        public void MyCodexInstaller_KeepsRuntimeComponentsInSeparatelySkippableStreams()
         {
             var script = RepositorySource.ReadFile("tools", "installer", "MyCodex.iss");
 
-            Assert.That(script, Does.Contain(@"Name: ""{app}\runtime\*"""));
+            Assert.That(script, Does.Not.Contain(@"Name: ""{app}\runtime\*"""));
+            foreach (var component in new[] { "browser", "browser-host", "codex", "git" })
+                Assert.That(script, Does.Match(@"(?m)^Source: ""\{#SourceDir\}\\runtime\\" + component +
+                    @"\\\*"";.*\bsolidbreak\b.*Check: InstallComponent\('" + component + @"'\)"));
             Assert.That(script, Does.Not.Contain(@"Name: ""{app}\runtime\codex\*"""));
             Assert.That(script, Does.Contain("Stop-MyCodexManagedProcesses.ps1"));
             Assert.That(script, Does.Not.Contain("runtime\\gateways"));

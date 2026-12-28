@@ -291,12 +291,12 @@ namespace MyCodex.Application.Tests
                 var runsListView = FormTestDriver.FindControlOrDefault<ListView>(form, UiLocalization.Text("AutomationsForm.Accessible.RunHistory", "Run results"));
 
                 Assert.That(automationsListView.ContextMenu, Is.Not.Null);
-                Assert.That(FindMenuItem(automationsListView.ContextMenu.MenuItems, UiLocalization.Text("AutomationsForm.Menu.EditAutomation", "Edit(&E)...")), Is.Not.Null);
+                Assert.That(FindMenuItem(automationsListView.ContextMenu.MenuItems, UiLocalization.Text("AutomationsForm.Menu.EditAutomation", "Edit(&E)")), Is.Not.Null);
                 Assert.That(FindMenuItem(automationsListView.ContextMenu.MenuItems, UiLocalization.Text("AutomationsForm.Menu.DisableAutomation", "Disable(&B)")), Is.Not.Null);
                 Assert.That(FindMenuItem(automationsListView.ContextMenu.MenuItems, UiLocalization.Text("AutomationsForm.Menu.DeleteAutomation", "Delete(&D)")), Is.Not.Null);
                 Assert.That(runsListView.ContextMenu, Is.Not.Null);
                 Assert.That(FindMenuItem(runsListView.ContextMenu.MenuItems, UiLocalization.Text("AutomationsForm.Menu.DeleteRun", "Delete result(&D)")), Is.Not.Null);
-                Assert.That(FormTestDriver.FindControlOrDefault<Button>(form, UiLocalization.Text("AutomationsForm.Menu.EditAutomation", "Edit(&E)...")), Is.Null);
+                Assert.That(FormTestDriver.FindControlOrDefault<Button>(form, UiLocalization.Text("AutomationsForm.Menu.EditAutomation", "Edit(&E)")), Is.Null);
                 Assert.That(FormTestDriver.FindControlOrDefault<Button>(form, UiLocalization.Text("AutomationsForm.Menu.DisableAutomation", "Disable(&B)")), Is.Null);
                 Assert.That(FormTestDriver.FindControlOrDefault<Button>(form, UiLocalization.Text("AutomationsForm.Menu.EnableAutomation", "Enable(&N)")), Is.Null);
                 Assert.That(FormTestDriver.FindControlOrDefault<Button>(form, UiLocalization.Text("AutomationsForm.Menu.DeleteAutomation", "Delete(&D)")), Is.Null);

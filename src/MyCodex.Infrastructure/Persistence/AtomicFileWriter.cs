@@ -9,8 +9,16 @@ namespace MyCodex.Infrastructure.Persistence
         // A unique, disk-flushed temp file swapped into place means a crash or a concurrent writer never leaves a torn file.
         public static void Write(string path, Action<Stream> write, string backupPath = null)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
-            var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            var fullPath = Path.GetFullPath(path);
+            var directory = Path.GetDirectoryName(fullPath);
+            Directory.CreateDirectory(directory);
+            var suffix = Guid.NewGuid().ToString("N") + ".tmp";
+            var temporary = fullPath + "." + suffix;
+            // A valid target path can exceed the Win32 path limit once the temporary suffix is added.
+            if (temporary.Length >= 260)
+            {
+                temporary = Path.Combine(directory, suffix);
+            }
             try
             {
                 using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))

@@ -13,7 +13,7 @@ namespace MyCodex.Application.Interfaces
             ApprovalMode? approvalMode,
             string modelId,
             string reasoningEffort,
-            AppServerThreadToolContext toolContext = null);
+            string[] additionalDirectories = null);
 
         Task SendUserMessageAsync(
             string threadId,
@@ -22,7 +22,8 @@ namespace MyCodex.Application.Interfaces
             ApprovalMode? approvalMode,
             string modelId,
             string reasoningEffort,
-            AppServerCollaborationMode collaborationMode = null);
+            AppServerCollaborationMode collaborationMode = null,
+            string[] additionalDirectories = null);
 
         Task<List<AppServerThreadSummary>> ListThreadsAsync();
 
@@ -52,10 +53,10 @@ namespace MyCodex.Application.Interfaces
 
         Task<AppServerThreadSummary> ForkThreadAsync(string threadId, string lastTurnId);
 
-        Task<AppServerThreadSummary> ForkThreadAsync(string threadId, string lastTurnId, string workspacePath, ApprovalMode? approvalMode, string modelId, string reasoningEffort);
+        Task<AppServerThreadSummary> ForkThreadAsync(string threadId, string lastTurnId, string workspacePath, ApprovalMode? approvalMode, string modelId, string reasoningEffort, string[] additionalDirectories = null);
 
 
-        Task CompactThreadAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId);
+        Task CompactThreadAsync(string threadId, string workspacePath, ApprovalMode? approvalMode);
 
         Task<AppServerTurnSteerResult> TrySteerTurnAsync(
             string threadId,
@@ -72,7 +73,7 @@ namespace MyCodex.Application.Interfaces
             AppServerGuardianDeniedActionApprovalRequest request,
             CancellationToken cancellationToken = default(CancellationToken));
 
-        Task<AppServerReviewStartResult> StartReviewAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, AppServerReviewTarget target, bool runDetached, string reasoningEffort = null, string reviewModelId = null);
+        Task<AppServerReviewStartResult> StartReviewAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, AppServerReviewTarget target, bool runDetached, string reasoningEffort = null, string reviewModelId = null, string[] additionalDirectories = null);
 
         Task UnsubscribeThreadAsync(string threadId);
 
@@ -80,11 +81,11 @@ namespace MyCodex.Application.Interfaces
 
         Task SetThreadNameAsync(string threadId, string name);
 
-        Task<AppServerThreadGoal> SetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, string objective, long? tokenBudget = null);
+        Task<AppServerThreadGoal> SetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string objective, long? tokenBudget = null);
 
-        Task<AppServerThreadGoal> GetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId);
+        Task<AppServerThreadGoal> GetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode);
 
-        Task ClearThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId);
+        Task ClearThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode);
 
         Task UpdateThreadGitMetadataAsync(string threadId, AppServerThreadGitInfoUpdate gitInfo);
     }

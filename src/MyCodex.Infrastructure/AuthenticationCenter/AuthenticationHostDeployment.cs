@@ -60,7 +60,8 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             "  [ ! -e \"$root/bin\" ] && [ ! -e \"$root/.previous\" ] || exit 18\n" +
             "  mv \"$stage/bin\" \"$root/bin\"\n" +
             "else\n" +
-            "  [ -d \"$root/bin\" ] || exit 18\n" +
+            "  [ -d \"$root/bin\" ] && [ ! -L \"$root/bin/mycodex-auth-host\" ] || exit 18\n" +
+            "  [ \"$(digest \"$root/bin/mycodex-auth-host\")\" = \"$5\" ] || exit 18\n" +
             "  for entry in \"$root/bin\"/* \"$root/bin\"/.[!.]* \"$root/bin\"/..?*; do\n" +
             "    [ -e \"$entry\" ] || continue\n" +
             "    [ -f \"$entry\" ] && [ ! -L \"$entry\" ] || exit 14\n" +
@@ -86,11 +87,13 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             "  [ -d \"$dir\" ] && [ ! -L \"$dir\" ] || exit 14\n" +
             "done\n" +
             "[ -d \"$root\" ] && [ ! -L \"$root\" ] && [ -d \"$root/bin\" ] && [ ! -L \"$root/bin\" ] || exit 14\n" +
+            "mkdir \"$root/.install-lock\" 2>/dev/null || exit 15\n" +
+            "trap 'rmdir \"$root/.install-lock\"' 0\n" +
             "[ -d \"$root/.previous\" ] && [ ! -L \"$root/.previous\" ] || exit 18\n" +
             "if [ \"$(uname -s)\" = Darwin ]; then digest() { shasum -a 256 \"$1\" | cut -c1-64; };\n" +
             "else digest() { sha256sum \"$1\" | cut -c1-64; }; fi\n" +
+            "[ ! -L \"$root/bin/mycodex-auth-host\" ] && [ \"$(digest \"$root/bin/mycodex-auth-host\")\" = \"$2\" ] || exit 16\n" +
             "if [ \"$1\" = commit ]; then\n" +
-            "  [ \"$(digest \"$root/bin/mycodex-auth-host\")\" = \"$2\" ] || exit 16\n" +
             "  rm -rf \"$root/.previous\"\n" +
             "elif [ \"$1\" = rollback ]; then\n" +
             "  failed=\"$root/.failed-$$\"\n" +
@@ -139,7 +142,7 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
         }
 
         internal static async Task InstallWslAsync(WslAppServerConfigSnapshot config,
-            AuthenticationHostRelease.Archive archive, bool update, CancellationToken token, string verifiedBase64 = null)
+            AuthenticationHostRelease.Archive archive, string previousHash, CancellationToken token, string verifiedBase64 = null)
         {
             var input = verifiedBase64 ?? await AuthenticationHostRelease.ReadVerifiedBase64Async(archive, token).ConfigureAwait(false);
             var start = new ProcessStartInfo
@@ -148,7 +151,7 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
                 Arguments = WslCommandLine.BuildHeadlessExecArguments(config.DistributionName,
                     string.IsNullOrWhiteSpace(config.ShellCommand) ? WslAppServerConfigSnapshot.DefaultShellCommand : config.ShellCommand.Trim(),
                     "-c", InstallScript, "mycodex-auth-install", archive.System, archive.Architecture,
-                    archive.Sha256, archive.ExecutableSha256, update ? "update" : "missing"),
+                    archive.Sha256, archive.ExecutableSha256, previousHash ?? "missing"),
                 UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true,
                 RedirectStandardError = true, CreateNoWindow = true,
                 StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
@@ -158,27 +161,27 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
                 StartInfo = start, StandardInput = input, CancellationToken = token,
                 TimeoutMilliseconds = 180000, TimeoutMessage = "Authentication host deployment timed out."
             }), token).ConfigureAwait(false);
-            if (result.ExitCode == 17) throw new AuthenticationCenterException(DependencyFailureCode(archive.System));
-            if (result.ExitCode == 16) throw new AuthenticationCenterException("backend_integrity_failed");
-            if (result.ExitCode == 14 || result.ExitCode == 18) throw new AuthenticationCenterException("backend_install_unsafe");
-            if (result.ExitCode == 15) throw new AuthenticationCenterException("backend_install_busy");
-            if (result.ExitCode != 0 || result.StandardOutput.Trim() != "installed")
-                throw new AuthenticationCenterException("backend_install_failed");
+            ThrowIfInstallFailed(result.ExitCode, result.StandardOutput, archive.System);
         }
 
         internal static async Task InstallRemoteAsync(RemoteMacSshConfigSnapshot config,
-            IRemoteSshCommandExecutor executor, AuthenticationHostRelease.Archive archive, bool update, CancellationToken token,
+            IRemoteSshCommandExecutor executor, AuthenticationHostRelease.Archive archive, string previousHash, CancellationToken token,
             string verifiedBase64 = null)
         {
             var input = verifiedBase64 ?? await AuthenticationHostRelease.ReadVerifiedBase64Async(archive, token).ConfigureAwait(false);
             var result = await executor.ExecuteWithInputAsync(config, InstallScript, "mycodex-auth-install", 180000,
                 token, input, archive.System, archive.Architecture, archive.Sha256, archive.ExecutableSha256,
-                update ? "update" : "missing").ConfigureAwait(false);
-            if (result.ExitCode == 17) throw new AuthenticationCenterException(DependencyFailureCode(archive.System));
-            if (result.ExitCode == 16) throw new AuthenticationCenterException("backend_integrity_failed");
-            if (result.ExitCode == 14 || result.ExitCode == 18) throw new AuthenticationCenterException("backend_install_unsafe");
-            if (result.ExitCode == 15) throw new AuthenticationCenterException("backend_install_busy");
-            if (result.ExitCode != 0 || result.StandardOutput.Trim() != "installed")
+                previousHash ?? "missing").ConfigureAwait(false);
+            ThrowIfInstallFailed(result.ExitCode, result.StandardOutput, archive.System);
+        }
+
+        private static void ThrowIfInstallFailed(int exitCode, string output, string system)
+        {
+            if (exitCode == 17) throw new AuthenticationCenterException(DependencyFailureCode(system));
+            if (exitCode == 16) throw new AuthenticationCenterException("backend_integrity_failed");
+            if (exitCode == 14 || exitCode == 18) throw new AuthenticationCenterException("backend_install_unsafe");
+            if (exitCode == 15) throw new AuthenticationCenterException("backend_install_busy");
+            if (exitCode != 0 || output.Trim() != "installed")
                 throw new AuthenticationCenterException("backend_install_failed");
         }
 

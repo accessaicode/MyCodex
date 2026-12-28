@@ -31,10 +31,13 @@ foreach ($name in @('Infrastructure', 'Application', 'Domain', 'Shared')) {
 }
 
 # Compile the complete production script without building/downloading a release payload.
-& $IsccPath /Q ('/DSourceDir=' + $source) ('/DOutputDir=' + $work) /DMaximumInstallRootLength=180 /DAuthenticationInstallTest=MyCodexExitCompileTest (Join-Path $repo 'tools\installer\MyCodex.iss')
+$inventory = Join-Path $work 'payload.sha256'
+& (Join-Path $repo 'tools\installer\Write-InstallerInventory.ps1') -SourceDir $source -Destination $inventory
+& $IsccPath /Q ('/DSourceDir=' + $source) ('/DOutputDir=' + $work) ('/DInstallerInventory=' + $inventory) /DMaximumInstallRootLength=180 /DAuthenticationInstallTest=MyCodexExitCompileTest (Join-Path $repo 'tools\installer\MyCodex.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Production installer compilation failed.' }
 
 $fixture = @"
+#define InstallerInventory
 [Setup]
 AppName=MyCodex isolated graceful exit test
 AppVersion=1
@@ -48,13 +51,18 @@ OutputBaseFilename=exit-test
 CloseApplications=no
 RestartApplications=no
 [Files]
+Source: "$inventory"; Flags: dontcopy
+Source: "$source\MyCodex.exe"; Flags: dontcopy
+Source: "$source\*.dll"; Flags: dontcopy
 Source: "$source\installed.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "$repo\tools\installer\Test-MyCodexResourceUsers.ps1"; Flags: dontcopy
+Source: "$repo\tools\installer\InstallerImageGuard.cs"; Flags: dontcopy
 Source: "$repo\tools\installer\Close-LegacyMyCodexTargets.ps1"; Flags: dontcopy
 Source: "$repo\tools\installer\LegacyTargetExit.cs"; Flags: dontcopy
 Source: "$repo\tools\installer\Stop-MyCodexManagedProcesses.ps1"; Flags: dontcopy
 [CustomMessages]
 ResourceUsersRunning=RESOURCE_BUSY
+PreviousBackup=PENDING_BACKUP %1
 ResourceInspectionFailed=INSPECTION_FAILED
 ResourceDiagnosticLocation=PROCESS_DIAGNOSTICS: %1
 ManagedProcessesStopFailed=MANAGED_STOP_FAILED
@@ -67,7 +75,14 @@ PreparingForceClose=PREPARING_FORCE_CLOSE
 #include "$repo\tools\installer\InstallationTargets.iss"
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
+  ExtractTemporaryFile('payload.sha256');
   ExtractTemporaryFile('Test-MyCodexResourceUsers.ps1');
+  ExtractTemporaryFile('InstallerImageGuard.cs');
+  ExtractTemporaryFile('MyCodex.exe');
+  ExtractTemporaryFile('Infrastructure.dll');
+  ExtractTemporaryFile('Shared.dll');
+  ExtractTemporaryFile('Domain.dll');
+  ExtractTemporaryFile('Application.dll');
   Result := PrepareInstallationTargets();
   if Result <> '' then ReleaseInstallationReservation();
 end;
@@ -75,7 +90,7 @@ procedure CurStepChanged(Step: TSetupStep);
 var Code: Integer;
 begin
   if Step = ssInstall then begin
-    Code := RunResourceGuard('');
+    Code := RunResourceGuard(' -IncludeManagedProcesses');
     if Code <> 0 then RaiseException(ResourceGuardMessage(Code));
   end;
   if Step = ssPostInstall then begin WriteInstallationExitCapability(); ReleaseInstallationReservation(); end;
@@ -109,11 +124,33 @@ try {
     # Compare the native installation mutex with the production .NET identity.
     . (Join-Path $repo 'tools\installer\Test-MyCodexResourceUsers.ps1') -InstallRoot $bin -FunctionsOnly
     $mutexName = Get-MyCodexUpdateMutexName $bin
+    # A second launch of the real GUI must not leave its recovery dialog holding application files.
+    $startup = Join-Path $work 'startup'
+    New-Item -ItemType Directory -Path $startup | Out-Null
+    Get-ChildItem -LiteralPath $BuildDirectory -File | Copy-Item -Destination $startup
+    $lock = [Threading.Mutex]::new($true, (Get-MyCodexUpdateMutexName $startup))
+    try {
+        $gui = Start-Process -FilePath (Join-Path $startup 'MyCodex.exe') -ArgumentList '--target=invalid-test-target' -PassThru -WindowStyle Hidden
+        try {
+            if (!$gui.WaitForExit(5000) -or $gui.ExitCode -ne 1) { throw 'A normal GUI launch was not rejected during installation.' }
+        } finally {
+            if (!$gui.HasExited) { $gui.Kill(); [void]$gui.WaitForExit(5000) }
+            $gui.Dispose()
+        }
+    } finally { $lock.ReleaseMutex(); $lock.Dispose() }
     $children += Start-Owner 'first'
     $children += Start-Owner 'second' (Join-Path $bin 'MyCodex.Dev.exe') 'InstallProbeDev'
     Wait-Until { (Test-Path (Join-Path $data 'first.ready')) -and (Test-Path (Join-Path $data 'second.ready')) } 'Targets did not start.'
     & $probe activate $data InstallProbeDev second forbidden-activation
     if ($LASTEXITCODE -ne 0 -or (Get-Content (Join-Path $data 'forbidden-activation.result') -Raw | ConvertFrom-Json).Success) { throw 'Cross-edition installation permission allowed ordinary activation.' }
+    # Old coordinators also returned 2 when only some targets could be reached.
+    $legacyFailure = Join-Path $data 'legacy-inspection-failure'
+    [IO.File]::WriteAllText($legacyFailure, '8.x mixed owners')
+    $installer = Start-Installer 'mixed-owners' -ForceClose
+    if (!$installer.WaitForExit(40000) -or $installer.ExitCode -eq 0 -or $children[0].HasExited -or $children[1].HasExited -or (Test-Path (Join-Path $bin 'installed.txt'))) { throw 'Ambiguous old-client failure allowed a forced exit or copying.' }
+    $mixedLog = [IO.File]::ReadAllText((Join-Path $work 'mixed-owners.log'))
+    if (!$mixedLog.Contains('Installation target exit: result=2') -or !$mixedLog.Contains('RESOURCE_BUSY') -or $mixedLog.Contains('Explicit installation force-close:')) { throw 'Old-client failure did not stop at the resource check.' }
+    Remove-Item -LiteralPath $legacyFailure
     [IO.File]::WriteAllText((Join-Path $data 'second.reject'), 'cancel saving')
     # Even a requested recovery must respect a later save/cancel refusal.
     $installer = Start-Installer 'cancel' -ForceClose
@@ -121,6 +158,7 @@ try {
     if ($installer.ExitCode -eq 0 -or (Test-Path (Join-Path $bin 'installed.txt')) -or $children[0].HasExited -or $children[1].HasExited) { throw 'Save refusal did not leave both targets running and block copying.' }
     if (!(Test-Path (Join-Path $data 'first.aborted')) -or !(Test-Path (Join-Path $data 'second.aborted'))) { throw 'Prepared targets were not unfrozen.' }
     if (![IO.File]::ReadAllText((Join-Path $work 'cancel.log')).Contains('EXIT_CANCELLED')) { throw 'Cancellation was reported as a running-process error.' }
+    if (![IO.File]::ReadAllText((Join-Path $work 'cancel.log')).Contains('action=initial result=1')) { throw 'Compiled resource guard did not run.' }
     Remove-Item -LiteralPath (Join-Path $data 'second.reject')
 
     [IO.File]::WriteAllText($capabilityPath, '1:stale-hash-after-downgrade')
@@ -157,6 +195,17 @@ try {
         if (!$mutex.WaitOne(0)) { throw 'Installation retained mutex ownership.' }
         $mutex.ReleaseMutex()
     } finally { $mutex.Dispose() }
+
+    # An owner can acknowledge exit but hang after unregistering. Never copy over its live process.
+    Remove-Item -LiteralPath (Join-Path $bin 'installed.txt')
+    [IO.File]::WriteAllText((Join-Path $data 'stuck.linger'), '60000')
+    $children += Start-Owner 'stuck'
+    Wait-Until { Test-Path (Join-Path $data 'stuck.ready') } 'Stuck target did not start.'
+    $installer = Start-Installer 'stuck' -ForceClose
+    if (!$installer.WaitForExit(40000) -or $installer.ExitCode -ne 0 -or !$children[-1].HasExited -or !(Test-Path (Join-Path $bin 'installed.txt'))) { throw 'Committed but stuck target blocked recovery.' }
+    $stuckLog = [IO.File]::ReadAllText((Join-Path $work 'stuck.log'))
+    if (!(Test-Path (Join-Path $data 'stuck.committed')) -or !$stuckLog.Contains('Installation target exit: result=4') -or
+        !$stuckLog.Contains('Explicit installation force-close: result=0')) { throw 'Stuck target bypassed normal exit or did not exercise force recovery.' }
 
     # Genuine legacy shape: no IPC records, no maintenance CLI, no capability marker.
     Remove-Item -LiteralPath $capabilityPath
@@ -195,7 +244,7 @@ try {
     if ($children[-1].HasExited -or (Test-Path (Join-Path $data 'unrelated.close-request'))) { throw 'Another installation was touched.' }
     if (@($nodeChildren | Where-Object HasExited).Count -ne 0) { throw 'Node cleanup bypassed save cancellation.' }
     Remove-Item -LiteralPath (Join-Path $data 'legacy-reject.reject')
-    $installer = Start-Installer 'legacy-success'
+    $installer = Start-Installer 'legacy-success' -ForceClose
     if (!$installer.WaitForExit(40000) -or $installer.ExitCode -ne 0 -or !(Test-Path (Join-Path $bin 'installed.txt'))) { throw 'Running old clients still block installation; inspect legacy-success.log.' }
     foreach ($marker in @('legacy-first', 'legacy-reject')) {
         if (!(Test-Path (Join-Path $data ($marker + '.saved')))) { throw 'Legacy normal save was bypassed.' }
@@ -218,7 +267,9 @@ try {
     } finally { $unreserved.Dispose() }
     Remove-Item -LiteralPath $capabilityPath
     Remove-Item -LiteralPath (Join-Path $bin 'installed.txt')
-    $installer = Start-Installer 'orphan-node'
+    $installer = Start-Installer 'orphan-declined'
+    if (!$installer.WaitForExit(40000) -or $installer.ExitCode -eq 0 -or $children[-1].HasExited -or (Test-Path (Join-Path $bin 'installed.txt'))) { throw 'Legacy Node was stopped without confirmation.' }
+    $installer = Start-Installer 'orphan-node' -ForceClose
     if (!$installer.WaitForExit(40000) -or $installer.ExitCode -ne 0 -or !$children[-1].HasExited -or !(Test-Path (Join-Path $bin 'installed.txt'))) { throw 'Orphan Node still blocked installation.' }
     # A standalone bundled runtime can survive an old client. Report the exact
     # blocker without touching it or misreporting a hidden main window.
@@ -248,6 +299,8 @@ try {
     Wait-Until { Test-Path (Join-Path $data 'force-blocked.ready') } 'Force-close fixture did not initialize.'
     $installer = Start-Installer 'force-declined'
     if (!$installer.WaitForExit(40000) -or $installer.ExitCode -eq 0 -or $blockedClient.HasExited -or (Test-Path (Join-Path $bin 'installed.txt'))) { throw 'Force-close default did not preserve the blocked client.' }
+    $declined = [IO.File]::ReadAllText((Join-Path $work 'force-declined.log'))
+    if (!$declined.Contains('RESOURCE_BUSY') -or $declined.Contains('Explicit installation force-close:')) { throw 'Declined recovery did not report the remaining file users safely.' }
     $unreservedForce = [Diagnostics.ProcessStartInfo]::new('powershell.exe')
     $unreservedForce.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $repo 'tools\installer\Stop-MyCodexManagedProcesses.ps1') + '" -InstallRoot "' + $bin + '" -ForceClients'
     $unreservedForce.UseShellExecute = $false; $unreservedForce.CreateNoWindow = $true; $unreservedForce.RedirectStandardError = $true
@@ -273,7 +326,7 @@ try {
     Write-Output 'PASS: two legacy bundled Node processes cleaned only after client save/exit; cancellation preserves them; foreign and system Node stay running.'
 } finally {
     if ($installer -and !$installer.HasExited) { $installer.Kill(); $installer.WaitForExit(5000) | Out-Null }
-    foreach ($target in @('first', 'second', 'blocked-start', 'after-install', 'legacy-first', 'legacy-reject', 'unrelated', 'runtime-residue', 'node-first', 'node-second', 'node-foreign', 'node-system', 'node-orphan', 'force-blocked')) {
+    foreach ($target in @('first', 'second', 'blocked-start', 'after-install', 'stuck', 'legacy-first', 'legacy-reject', 'unrelated', 'runtime-residue', 'node-first', 'node-second', 'node-foreign', 'node-system', 'node-orphan', 'force-blocked')) {
         [IO.File]::WriteAllText((Join-Path $data ($target + '.exit')), 'fixture cleanup')
     }
     foreach ($child in $children) {

@@ -23,7 +23,7 @@ namespace MyCodex.Application.Tests
         {
             var backend = new Backend { BrowserAvailable = browser };
             using (var form = new Form { ShowInTaskbar = false })
-            using (var control = new AuthenticationLoginControl(backend.Client(browser), null, null, code => { }, url => { }))
+            using (var control = new AuthenticationLoginControl(backend.Client(browser), null, code => { }, url => { }))
             {
                 form.Controls.Add(control);
                 form.Show();
@@ -55,7 +55,7 @@ namespace MyCodex.Application.Tests
         {
             var backend = new Backend { BrowserAvailable = true };
             var actions = new List<string>();
-            using (var control = new AuthenticationLoginControl(backend.Client(true), null, null,
+            using (var control = new AuthenticationLoginControl(backend.Client(true), null,
                 code => actions.Add("copy:" + code), url => actions.Add("open:" + url)))
             {
                 control.StartLoginAsync().GetAwaiter().GetResult();
@@ -80,7 +80,7 @@ namespace MyCodex.Application.Tests
         public void RemoteTargetsAndOlderBackendsKeepDeviceLogin(bool local, bool available)
         {
             var backend = new Backend { BrowserAvailable = available };
-            using (var control = new AuthenticationLoginControl(backend.Client(local), null, null, code => { }, url => { }))
+            using (var control = new AuthenticationLoginControl(backend.Client(local), null, code => { }, url => { }))
             {
                 control.StartLoginAsync().GetAwaiter().GetResult();
                 Assert.That(backend.Method, Is.EqualTo("device"));
@@ -109,7 +109,7 @@ namespace MyCodex.Application.Tests
             var backend = new Backend { BrowserAvailable = true, RestoreActive = true, Method = "browser",
                 VerificationUri = Backend.BrowserUri, LoginId = Guid.NewGuid().ToString() };
             var actions = 0;
-            using (var control = new AuthenticationLoginControl(backend.Client(true), null, null, code => actions++, url => actions++))
+            using (var control = new AuthenticationLoginControl(backend.Client(true), null, code => actions++, url => actions++))
             {
                 control.RestoreAsync().GetAwaiter().GetResult();
                 Assert.That(control.IsLoginActive, Is.True);
@@ -127,7 +127,7 @@ namespace MyCodex.Application.Tests
         public void LostStartReplyRetainsKnownIdForCancellationAndHidesPayloads()
         {
             var backend = new Backend { LoseStartReply = true };
-            using (var control = new AuthenticationLoginControl(backend.Client(), null, null, code => { }, url => { }))
+            using (var control = new AuthenticationLoginControl(backend.Client(), null, code => { }, url => { }))
             {
                 control.StartLoginAsync().GetAwaiter().GetResult();
                 Assert.That(Guid.TryParse(backend.LoginId, out _), Is.True);
@@ -153,7 +153,7 @@ namespace MyCodex.Application.Tests
         {
             var backend = new Backend();
             var actions = new List<string>();
-            using (var control = new AuthenticationLoginControl(backend.Client(), null, null,
+            using (var control = new AuthenticationLoginControl(backend.Client(), null,
                 code => actions.Add("copy:" + code), url => actions.Add("open:" + url)))
             {
                 Assert.That(backend.Starts, Is.Zero);
@@ -177,7 +177,7 @@ namespace MyCodex.Application.Tests
         {
             var backend = new Backend();
             var opens = 0;
-            using (var control = new AuthenticationLoginControl(backend.Client(), null, null, code => { }, url =>
+            using (var control = new AuthenticationLoginControl(backend.Client(), null, code => { }, url =>
                 { opens++; throw new Exception("secret-payload"); }))
             {
                 control.StartLoginAsync().GetAwaiter().GetResult();
@@ -196,7 +196,7 @@ namespace MyCodex.Application.Tests
         {
             var backend = new Backend();
             var opens = 0;
-            using (var control = new AuthenticationLoginControl(backend.Client(), null, "existing-id",
+            using (var control = new AuthenticationLoginControl(backend.Client(), "existing-id",
                 code => { throw new InvalidOperationException(); }, url => opens++))
             {
                 Assert.That(backend.Starts, Is.Zero);
@@ -213,7 +213,7 @@ namespace MyCodex.Application.Tests
         {
             var backend = new Backend { PendingStart = new TaskCompletionSource<IDictionary<string, object>>() };
             var actions = 0;
-            var control = new AuthenticationLoginControl(backend.Client(), null, null, code => actions++, url => actions++);
+            var control = new AuthenticationLoginControl(backend.Client(), null, code => actions++, url => actions++);
             var start = control.StartLoginAsync();
             control.Dispose();
             backend.PendingStart.SetResult(backend.Login("pending"));
@@ -228,7 +228,7 @@ namespace MyCodex.Application.Tests
         {
             var backend = new Backend { PendingStart = new TaskCompletionSource<IDictionary<string, object>>() };
             var actions = 0;
-            using (var control = new AuthenticationLoginControl(backend.Client(), null, null, code => actions++, url => actions++))
+            using (var control = new AuthenticationLoginControl(backend.Client(), null, code => actions++, url => actions++))
             {
                 var start = control.StartLoginAsync();
                 control.CancelLoginAsync().GetAwaiter().GetResult();
@@ -244,7 +244,7 @@ namespace MyCodex.Application.Tests
         public void FailedRestoreDoesNotStartAnUntrackedSecondLogin()
         {
             var backend = new Backend { FailRestore = true };
-            using (var control = new AuthenticationLoginControl(backend.Client(), null, null, code => { }, url => { }))
+            using (var control = new AuthenticationLoginControl(backend.Client(), null, code => { }, url => { }))
             {
                 control.StartLoginAsync().GetAwaiter().GetResult();
                 Assert.That(backend.Starts, Is.Zero);
@@ -255,7 +255,7 @@ namespace MyCodex.Application.Tests
         public void ReopeningDoesNotAdoptOrCancelAnotherAccountsLogin()
         {
             var backend = new Backend { RestoreActive = true, Target = "another-id", LoginId = Guid.NewGuid().ToString() };
-            using (var control = new AuthenticationLoginControl(backend.Client(), null, "existing-id", code => { }, url => { }))
+            using (var control = new AuthenticationLoginControl(backend.Client(), "existing-id", code => { }, url => { }))
             {
                 control.StartLoginAsync().GetAwaiter().GetResult();
                 Assert.That(control.IsLoginActive, Is.False);
@@ -270,7 +270,7 @@ namespace MyCodex.Application.Tests
         {
             var backend = new Backend { RestoreActive = true, LoginId = Guid.NewGuid().ToString() };
             var actions = 0;
-            using (var control = new AuthenticationLoginControl(backend.Client(), null, null, code => actions++, url => actions++))
+            using (var control = new AuthenticationLoginControl(backend.Client(), null, code => actions++, url => actions++))
             {
                 control.RestoreAsync().GetAwaiter().GetResult();
                 control.StartLoginAsync().GetAwaiter().GetResult();
@@ -290,7 +290,7 @@ namespace MyCodex.Application.Tests
             var backend = new Backend();
             var opens = 0;
             using (var form = new Form { ShowInTaskbar = false })
-            using (var control = new AuthenticationLoginControl(backend.Client(), null, null, code => { }, url => opens++))
+            using (var control = new AuthenticationLoginControl(backend.Client(), null, code => { }, url => opens++))
             {
                 form.Controls.Add(control);
                 form.Show();

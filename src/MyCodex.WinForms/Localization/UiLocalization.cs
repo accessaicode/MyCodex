@@ -34,6 +34,18 @@ namespace MyCodex.WinForms.Localization
             return fallback ?? key;
         }
 
+        public static string FormatMenuText(string template, string value)
+        {
+            // MSAA stops at the first && and misses a following mnemonic. Change only the displayed value.
+            return string.Format(template, value?.Replace('&', '＆'));
+        }
+
+        public static string WithoutMnemonic(string caption)
+        {
+            var index = caption.LastIndexOf("(&", StringComparison.Ordinal);
+            return (index >= 0 ? caption.Substring(0, index) : caption).Replace("&", string.Empty).Trim();
+        }
+
         public static string NormalizePreference(string preference)
         {
             if (string.IsNullOrWhiteSpace(preference))

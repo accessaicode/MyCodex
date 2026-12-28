@@ -1472,6 +1472,26 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void RuntimeGitService_ReadStatusSkipsNumstatForStatesWithoutFiles()
+        {
+            var runner = new FakeGitCommandRunner
+            {
+                StatusOutput = "?? new.txt\0M  staged.txt\0",
+                StagedNumstatOutput = "3\t0\tstaged.txt\0"
+            };
+            var service = new GitRepositoryService(runner, path => path.Trim(), true);
+
+            service.ReadStatusAsync("/home/user/repo").GetAwaiter().GetResult();
+
+            var numstatCommands = runner.Commands
+                .Where(arguments => arguments.Count > 0 && arguments[0] == "diff" && arguments.Contains("--numstat"))
+                .ToList();
+
+            Assert.That(numstatCommands, Has.Count.EqualTo(1));
+            Assert.That(numstatCommands[0], Does.Contain("--cached"));
+        }
+
+        [Test]
         public void ReadDiff_ForUntrackedTextFile_ReturnsNoIndexDiff()
         {
             var workspaceRoot = CreateTempDirectory();

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -13,7 +14,6 @@ using MyCodex.Application.Tests.SourceGuards;
 using MyCodex.Application.Tests.TestSupport;
 using MyCodex.Infrastructure.AppServer;
 using MyCodex.Infrastructure.BrowserUse;
-using MyCodex.Infrastructure.ComputerUse;
 using MyCodex.Infrastructure.Persistence;
 using NUnit.Framework;
 
@@ -62,7 +62,7 @@ namespace MyCodex.Application.Tests
                     }, CancellationToken.None, 10000);
                     process.StandardInput.WriteLine("{\"method\":\"initialized\",\"params\":{}}");
                     process.StandardInput.Flush();
-                    using (var manager = new ComputerUseSessionManager(codex, "fixture", root,
+                    using (var manager = new BrowserUseSessionManager(codex, root,
                         (method, parameters, token) => rpc.Send(method, parameters, token, 10000), null,
                         browserEnabled: () => false))
                     {
@@ -85,10 +85,19 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        [Test]
-        public async Task ActualDotNetSetupPreparesPluginAndBridgeInFreshHome()
+        [TestCase("fresh", BrowserExtensionBrowser.Edge)]
+        [TestCase("fresh", BrowserExtensionBrowser.Chrome)]
+        [TestCase("older", BrowserExtensionBrowser.Edge)]
+        [TestCase("stale-content", BrowserExtensionBrowser.Edge)]
+        [TestCase("bridge-old", BrowserExtensionBrowser.Edge)]
+        [TestCase("bridge-old", BrowserExtensionBrowser.Chrome)]
+        [TestCase("bridge-external", BrowserExtensionBrowser.Edge)]
+        [TestCase("bridge-external", BrowserExtensionBrowser.Chrome)]
+        [TestCase("bridge-newer", BrowserExtensionBrowser.Edge)]
+        [TestCase("bridge-newer", BrowserExtensionBrowser.Chrome)]
+        public async Task ActualDotNetSetupPreparesPluginAndBridgeInFreshHome(string cacheState, BrowserExtensionBrowser selectedBrowser)
         {
-            var root = Path.Combine(TestContext.CurrentContext.WorkDirectory, "browser-fresh-dotnet-" + Guid.NewGuid().ToString("N"));
+            var root = Path.Combine(TestContext.CurrentContext.WorkDirectory, "b" + Guid.NewGuid().ToString("N").Substring(0, 12));
             var home = Path.Combine(root, "home");
             Directory.CreateDirectory(home);
             var hostPin = new JavaScriptSerializer().Deserialize<BrowserExtensionHostBundle.Pin>(
@@ -137,17 +146,41 @@ namespace MyCodex.Application.Tests
                     var operations = new AppServerClientOperations(() => { }, () => new AppServerProtocolCapabilities
                     {
                         SupportsInstalledPluginObservation = true, SupportsMarketplaceRegistration = true,
-                        SupportsPluginManagement = true, SupportsPluginMutation = true, SupportsMcpManagement = true
-                    }, rpc.Send, (path, _) => path, path => path, path => path, (_, __, ___) => null,
+                        SupportsPluginManagement = true, SupportsPluginMutation = true, SupportsMcpManagement = true, SupportsSkills = true
+                    }, rpc.Send, (path, _) => path, path => path, path => path, (path, _, __) => path,
                         (_, __, ___) => { }, _ => { });
                     // Only transport/connection checks are replaced. The facade, request builders and response mappers are real.
                     var client = (AppServerClient)FormatterServices.GetUninitializedObject(typeof(AppServerClient));
                     FormTestDriver.SetField(client, "_operations", operations);
-                    var localAppData = Path.Combine(root, "local-app-data");
-                    var browser = Path.Combine(localAppData, "Microsoft", "Edge", "Application", "msedge.exe");
+                    var pluginRoot = Path.Combine(root, "browser-use", "plugins", "browser-use");
+                    var manifestPath = Path.Combine(pluginRoot, ".codex-plugin", "plugin.json");
+                    var skillPath = Path.Combine(pluginRoot, "skills", "browser-use", "SKILL.md");
+                    var packagedManifest = File.ReadAllBytes(manifestPath);
+                    var packagedSkill = File.ReadAllBytes(skillPath);
+                    var manifest = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(manifestPath));
+                    var expectedVersion = (string)manifest["version"];
+                    if (cacheState == "older" || cacheState == "stale-content")
+                    {
+                        var cachedVersion = cacheState == "older" ? "0.0.0" : expectedVersion;
+                        manifest["version"] = cachedVersion;
+                        File.WriteAllText(manifestPath, new JavaScriptSerializer().Serialize(manifest));
+                        File.AppendAllText(skillPath, "\nOld desktop routing fixture.\n");
+                        await client.AddMarketplaceAsync(Path.Combine(root, "browser-use"), CancellationToken.None);
+                        await client.InstallPluginAsync(Path.Combine(root, "browser-use", ".agents", "plugins", "marketplace.json"), "browser-use");
+                        File.WriteAllBytes(manifestPath, packagedManifest);
+                        File.WriteAllBytes(skillPath, packagedSkill);
+                        var oldSkill = Path.Combine(home, "plugins", "cache", BrowserUsePluginSetup.Marketplace,
+                            "browser-use", cachedVersion, "skills", "browser-use", "SKILL.md");
+                        Assert.That(File.ReadAllText(oldSkill), Does.Contain("Old desktop routing fixture."));
+                    }
+                    var localAppData = Path.Combine(root, "local");
+                    var browser = Path.Combine(localAppData, selectedBrowser == BrowserExtensionBrowser.Edge
+                        ? "Microsoft/Edge/Application/msedge.exe" : "Google/Chrome/Application/chrome.exe");
                     Directory.CreateDirectory(Path.GetDirectoryName(browser));
                     File.WriteAllText(browser, "Owned fixture; never executed.");
                     var registration = new Registration();
+                    PrepareBridgeFixture(localAppData, registration, selectedBrowser, cacheState);
+                    var beforeBridge = registration.Read(selectedBrowser);
                     var service = new WindowsBrowserExtensionSetupService(localAppData, key =>
                     {
                         foreach (var family in new[] { BrowserExtensionBrowser.Edge, BrowserExtensionBrowser.Chrome })
@@ -160,11 +193,19 @@ namespace MyCodex.Application.Tests
                         Assert.That(transition, Is.Not.Null);
                         Assert.That(await service.PrepareAsync(CancellationToken.None), Is.True);
                     }
-                    var report = await service.CheckAsync(BrowserExtensionBrowser.Edge, CancellationToken.None);
+                    var report = await service.CheckAsync(selectedBrowser, CancellationToken.None);
                     Assert.That(report.BrowserInstalled, Is.True);
-                    Assert.That(report.Bridge, Is.EqualTo(BrowserExtensionBridgeState.Registered));
+                    Assert.That(report.Bridge, Is.EqualTo(cacheState == "bridge-newer" ? BrowserExtensionBridgeState.NewerVersion : BrowserExtensionBridgeState.Registered));
+                    Assert.That(report.BridgeSource, Is.EqualTo(cacheState == "bridge-external" ? BrowserExtensionBridgeSource.OtherApplication : BrowserExtensionBridgeSource.MyCodex));
+                    if (cacheState == "bridge-external" || cacheState == "bridge-newer")
+                        Assert.That(registration.Read(selectedBrowser).Matches(beforeBridge), Is.True);
+                    if (cacheState == "bridge-old") Assert.That(registration.Read(selectedBrowser).Data, Is.Not.EqualTo(beforeBridge.Data));
                     Assert.That((await client.GetInstalledPluginsAsync()).Plugins.Any(plugin =>
-                        plugin.PluginId == BrowserUsePluginSetup.PluginId && plugin.Enabled), Is.True);
+                        plugin.PluginId == BrowserUsePluginSetup.PluginId && plugin.Enabled && plugin.LocalVersion == expectedVersion), Is.True);
+                    var cache = Path.Combine(home, "plugins", "cache", BrowserUsePluginSetup.Marketplace, "browser-use");
+                    var cachedSkills = Directory.GetFiles(cache, "SKILL.md", SearchOption.AllDirectories);
+                    Assert.That(cachedSkills, Has.Length.EqualTo(1));
+                    Assert.That(File.ReadAllBytes(cachedSkills[0]), Is.EqualTo(packagedSkill));
                     using (var transition = RuntimeOperationGate.Shared.TryEnterTransition())
                         Assert.That(await service.PrepareAsync(CancellationToken.None), Is.False);
                 }
@@ -175,6 +216,27 @@ namespace MyCodex.Application.Tests
                     await stderr;
                 }
             }
+        }
+
+        private static void PrepareBridgeFixture(string localAppData, Registration registration, BrowserExtensionBrowser browser, string state)
+        {
+            if (!state.StartsWith("bridge-", StringComparison.Ordinal)) return;
+            var bytes = new byte[] { 0, 1, 2 };
+            string hash;
+            using (var sha = SHA256.Create()) hash = BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "");
+            var pin = new BrowserExtensionHostBundle.Pin
+            {
+                bundleId = state == "bridge-newer" ? "h999" : "h1", fileName = "extension-host.exe", size = bytes.Length, sha256 = hash
+            };
+            new BrowserExtensionBridgeInstaller(localAppData, () => bytes, registration, pin).Install(browser, CancellationToken.None);
+            if (state != "bridge-external") return;
+            var manifest = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText((string)registration.Read(browser).Data));
+            var path = Path.Combine(localAppData, "other-client", "host.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            manifest["path"] = Path.Combine(Path.GetDirectoryName(path), "host.exe");
+            File.WriteAllBytes((string)manifest["path"], bytes);
+            File.WriteAllText(path, new JavaScriptSerializer().Serialize(manifest));
+            registration.Write(browser, new BrowserNativeMessagingValue { Exists = true, Data = path, Kind = Microsoft.Win32.RegistryValueKind.String });
         }
 
         private sealed class Registration : IBrowserNativeMessagingRegistration

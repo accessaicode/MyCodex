@@ -35,13 +35,13 @@ namespace MyCodex.WinForms.Forms
             }
 
             Form blockingForm;
-            if (TryGetUnsafeRuntimeTransitionBlocker(out blockingForm) ||
+            if (TryGetUnsafeRuntimeTransitionBlocker(out blockingForm) || _activeDeletion != null ||
                 (_targetWindowGroup != null && _targetWindowGroup.HasNativeModal))
             {
                 SetHighPriorityStatus(UiLocalization.Text(
                     "MainForm.RuntimeWindows.Status.Busy",
                     "Finish or close the active Git or modal operation before switching."));
-                ActivateRuntimeWindow(blockingForm);
+                if (_activeDeletion == null) ActivateRuntimeWindow(blockingForm);
                 return false;
             }
 
@@ -211,12 +211,8 @@ namespace MyCodex.WinForms.Forms
         {
             _pendingRemoteInteractions.Clear();
             _subAgentRuntimeVersion++;
-            _subAgentEventVersions.Clear();
+            _subAgentState.Reset();
             ClearGuardianApprovals();
-            _subAgentSummaries.Clear();
-            _subAgentRecentWork.Clear();
-            _subAgentStatuses.Clear();
-            _subAgentPrimedParents.Clear();
             ClearAppServerFileWindowWatches();
             ClearAllThreadBusy();
             ClearAllInFlightThreadStates();

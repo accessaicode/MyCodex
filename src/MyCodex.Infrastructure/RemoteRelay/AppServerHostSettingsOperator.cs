@@ -10,6 +10,7 @@ using MyCodex.Application.RemoteRelay;
 using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Infrastructure.RemoteRelay
 {
@@ -121,11 +122,15 @@ namespace MyCodex.Infrastructure.RemoteRelay
             {
                 if (_writeModelDefaults != null)
                 {
-                    await _writeModelDefaults(request.Defaults.ModelId.Trim(), Normalize(request.Defaults.ReasoningEffort)).ConfigureAwait(false);
+                    await _writeModelDefaults(request.Defaults.ModelId.Trim(), TextValueHelper.TrimToNull(request.Defaults.ReasoningEffort)).ConfigureAwait(false);
+                    // Options can replace the live configuration during the model RPC.
+                    appConfig = _appConfigResolver() ?? throw Failure("Application configuration is unavailable.");
+                    if (customChanged && !CustomEqual(appConfig.CustomApprovalSettings, currentCustom.EnabledPermissions, currentCustom.CommandPrefixes))
+                        throw Failure("Custom approvals changed. Reload settings and review the current permissions.");
                 }
                 else
                 {
-                    _setModelDefaults(request.Defaults.ModelId.Trim(), Normalize(request.Defaults.ReasoningEffort));
+                    _setModelDefaults(request.Defaults.ModelId.Trim(), TextValueHelper.TrimToNull(request.Defaults.ReasoningEffort));
                 }
                 _setApprovalDefault(HostSettingsPolicy.ParseApprovalMode(request.Defaults.ApprovalMode));
             }
@@ -190,7 +195,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 {
                     ModelId = model.ModelId.Trim(),
                     DisplayName = string.IsNullOrWhiteSpace(model.DisplayName) ? model.ModelId.Trim() : model.DisplayName.Trim(),
-                    DefaultReasoningEffort = Normalize(model.DefaultReasoningEffort),
+                    DefaultReasoningEffort = TextValueHelper.TrimToNull(model.DefaultReasoningEffort),
                     ReasoningEfforts = model.ReasoningEfforts
                         .Where(effort => effort != null && !string.IsNullOrWhiteSpace(effort.EffortId))
                         .Select(effort => effort.EffortId.Trim())
@@ -204,9 +209,9 @@ namespace MyCodex.Infrastructure.RemoteRelay
             source = source ?? new HostSettingsDefaults();
             return new HostSettingsDefaults
             {
-                ModelId = Normalize(source.ModelId),
-                ReasoningEffort = Normalize(source.ReasoningEffort),
-                ApprovalMode = Normalize(source.ApprovalMode)
+                ModelId = TextValueHelper.TrimToNull(source.ModelId),
+                ReasoningEffort = TextValueHelper.TrimToNull(source.ReasoningEffort),
+                ApprovalMode = TextValueHelper.TrimToNull(source.ApprovalMode)
             };
         }
 
@@ -222,9 +227,9 @@ namespace MyCodex.Infrastructure.RemoteRelay
 
         private static bool DefaultsEqual(HostSettingsDefaults left, HostSettingsDefaults right)
         {
-            return string.Equals(Normalize(left.ModelId), Normalize(right.ModelId), StringComparison.Ordinal) &&
-                string.Equals(Normalize(left.ReasoningEffort), Normalize(right.ReasoningEffort), StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(Normalize(left.ApprovalMode), Normalize(right.ApprovalMode), StringComparison.OrdinalIgnoreCase);
+            return string.Equals(TextValueHelper.TrimToNull(left.ModelId), TextValueHelper.TrimToNull(right.ModelId), StringComparison.Ordinal) &&
+                string.Equals(TextValueHelper.TrimToNull(left.ReasoningEffort), TextValueHelper.TrimToNull(right.ReasoningEffort), StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(TextValueHelper.TrimToNull(left.ApprovalMode), TextValueHelper.TrimToNull(right.ApprovalMode), StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool CustomEqual(
@@ -240,11 +245,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
 
             var currentPrefixes = HostSettingsPolicy.NormalizeCommandPrefixes(current.CommandPrefixes);
             return currentPrefixes.SequenceEqual(prefixes, StringComparer.Ordinal);
-        }
-
-        private static string Normalize(string value)
-        {
-            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
 
         private static CodingRemoteOperationException Failure(string message)

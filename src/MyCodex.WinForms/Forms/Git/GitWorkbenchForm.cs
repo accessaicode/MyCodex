@@ -16,7 +16,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class GitWorkbenchForm : Form
+    internal sealed class GitWorkbenchForm : DismissibleDialog
     {
         private const int FilesPanelMinWidth = 320;
         private const int DiffPanelMinWidth = 420;
@@ -55,7 +55,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _branchesAndCommitsButton;
         private readonly Button _stashButton;
         private readonly Button _diagnosticsButton;
-        private readonly Button _closeButton;
         private readonly ContextMenu _fileContextMenu;
         private readonly MenuItem _stageMenuItem;
         private readonly MenuItem _stageAllMenuItem;
@@ -166,7 +165,6 @@ namespace MyCodex.WinForms.Forms
             _diagnosticsButton = CreateButton(UiLocalization.Text("GitWorkbenchForm.Button.Diagnostics", "Diagnostics and Maintenance(&G)"), UiLocalization.Text("GitWorkbenchForm.Accessible.Diagnostics", "Diagnostics and maintenance"), 12);
             _refreshButton = CreateButton(UiLocalization.Text("GitWorkbenchForm.Button.Refresh", "Refresh(&R)"), UiLocalization.Text("GitWorkbenchForm.Accessible.Refresh", "Refresh"), 13);
             _initializeButton = CreateButton(UiLocalization.Text("GitWorkbenchForm.Button.Initialize", "Initialize(&I)"), UiLocalization.Text("GitWorkbenchForm.Accessible.Initialize", "Initialize"), 14);
-            _closeButton = CreateButton(UiLocalization.Text("GitWorkbenchForm.Button.Close", "Close(&E)"), UiLocalization.Text("GitWorkbenchForm.Accessible.Close", "Close"), 15);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
 
             UiTheme.ApplyButton(_initializeButton, UiGlyph.NewSession);
@@ -184,13 +182,12 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_branchesAndCommitsButton, UiGlyph.Info);
             UiTheme.ApplyButton(_stashButton, UiGlyph.Download);
             UiTheme.ApplyButton(_diagnosticsButton, UiGlyph.Info);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _fileContextMenu = new ContextMenu();
             _stageMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.Stage", "Stage(&S)"));
             _stageAllMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.StageAll", "Stage All(&A)"));
             _unstageMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.Unstage", "Unstage(&U)"));
-            _unstageAllMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.UnstageAll", "Unstage All(&L)"));
+            _unstageAllMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.UnstageAll", "Unstage All(&T)"));
             _discardMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.Discard", "Discard Unstaged Changes(&D)"));
             _deleteUntrackedMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.DeleteUntracked", "Delete Untracked File(&X)"));
             _stashSelectedMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.StashSelected", "Stash Selected File(&H)"));
@@ -208,7 +205,7 @@ namespace MyCodex.WinForms.Forms
             _createWorktreeMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.CreateWorktree", "Create(&C)"));
             _removeWorktreeMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.RemoveWorktree", "Remove(&R)"));
             _pruneWorktreesMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.PruneWorktrees", "Prune(&P)"));
-            _copyWorktreePathMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.CopyWorktreePath", "Copy Path(&C)"));
+            _copyWorktreePathMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.CopyWorktreePath", "Copy Path(&Y)"));
             _refreshWorktreesMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.RefreshWorktrees", "Refresh(&F)"));
             _worktreeContextMenu.MenuItems.Add(_switchWorktreeMenuItem);
             _worktreeContextMenu.MenuItems.Add(_integrateWorktreeBranchMenuItem);
@@ -253,7 +250,6 @@ namespace MyCodex.WinForms.Forms
             _branchesAndCommitsButton.Click += (sender, e) => OpenBranchesAndCommits();
             _stashButton.Click += (sender, e) => OpenStashManagement();
             _diagnosticsButton.Click += (sender, e) => OpenRepositoryDiagnostics();
-            _closeButton.Click += (sender, e) => Close();
             _stageMenuItem.Click += async (sender, e) => await StageSelectedAsync();
             _stageAllMenuItem.Click += async (sender, e) => await RunGitOperationAsync(() => _gitService.StageAllAsync(_workspacePath), false);
             _unstageMenuItem.Click += async (sender, e) => await UnstageSelectedAsync();
@@ -304,7 +300,6 @@ namespace MyCodex.WinForms.Forms
             Shown += OnShown;
 
             BuildLayout();
-            CancelButton = _closeButton;
             SetOperationLog(UiLocalization.Text("GitWorkbenchForm.Status.Preparing", "Preparing Git workbench..."));
             RefreshActionButtons();
         }
@@ -589,7 +584,7 @@ namespace MyCodex.WinForms.Forms
             {
                 _worktreeTreeView.Nodes.Clear();
                 var root = new TreeNode(UiLocalization.Text("GitWorkbenchForm.Value.WorktreeRoot", "Worktrees"));
-                var detailNode = new TreeNode(GitWorkbenchStatusErrorFormatter.BuildWorktreePlaceholderText(_workspacePath, statusErrorMessage));
+                var detailNode = new TreeNode(GitWorkbenchStatusErrorFormatter.BuildWorktreePlaceholderText(statusErrorMessage));
                 root.Nodes.Add(detailNode);
                 root.Expand();
                 _worktreeTreeView.Nodes.Add(root);

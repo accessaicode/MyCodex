@@ -27,6 +27,8 @@ namespace MyCodex.Infrastructure.AppServer
         internal static KeyValuePair<string, object> BuildInputRequest(AppServerThreadDetails details, object[] inputs)
         {
             ValidateIdentity(details?.ThreadId, details);
+            if (details.CanAcceptDirectInput == false)
+                throw new InvalidOperationException(MyCodex.Shared.Localization.SharedLocalization.Text("SubAgent.Error.DirectInputRejected", "This agent does not take direct messages right now. Ask its parent to pass the message on. Nothing was sent."));
             var turnId = GetActiveTurnId(details);
             if (turnId == null && !string.Equals(details.ThreadStatus?.Type, "idle", StringComparison.Ordinal))
                 throw new InvalidOperationException(MyCodex.Shared.Localization.SharedLocalization.Text("SubAgent.Error.NotLoaded", "The agent is not confirmed idle or running. Ask its parent to resume it, then refresh."));
@@ -48,7 +50,10 @@ namespace MyCodex.Infrastructure.AppServer
             var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var cursors = new HashSet<string>(StringComparer.Ordinal);
             string cursor = null;
-            do
+            // A runtime whose version is not recognized may still filter; one that rejects the filter is asked again without it,
+            // and callers keep only the parent's descendants either way.
+            var filter = true;
+            while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var parameters = new Dictionary<string, object>
@@ -58,22 +63,30 @@ namespace MyCodex.Infrastructure.AppServer
                     { "archived", archived },
                     { "sourceKinds", new[] { "subAgentThreadSpawn" } }
                 };
-                if (supportsFilters) parameters["ancestorThreadId"] = parentThreadId;
+                if (filter) parameters["ancestorThreadId"] = parentThreadId;
                 if (cursor != null) parameters["cursor"] = cursor;
-                var result = await send("thread/list", parameters, cancellationToken, 60000).ConfigureAwait(false);
+                IDictionary<string, object> result;
+                try
+                {
+                    result = await send("thread/list", parameters, cancellationToken, 60000).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (!supportsFilters && filter && cursor == null && !(ex is OperationCanceledException))
+                {
+                    filter = false;
+                    continue;
+                }
                 foreach (var item in AppServerJsonValueReader.GetArray(result, "data"))
                 {
                     var thread = AppServerThreadMapper.BuildThreadSummary(item as IDictionary<string, object>, mapPath);
                     if (!string.IsNullOrWhiteSpace(thread.ThreadId) && ids.Add(thread.ThreadId)) threads.Add(thread);
                 }
                 cursor = AppServerJsonValueReader.GetString(result, "nextCursor");
-                if (!string.IsNullOrEmpty(cursor) && !cursors.Add(cursor))
+                if (string.IsNullOrWhiteSpace(cursor)) return threads;
+                if (!cursors.Add(cursor))
                 {
                     throw new InvalidOperationException("Repeated thread list cursor.");
                 }
             }
-            while (!string.IsNullOrWhiteSpace(cursor));
-            return threads;
         }
     }
 }

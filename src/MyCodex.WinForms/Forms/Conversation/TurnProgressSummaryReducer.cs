@@ -47,6 +47,7 @@ namespace MyCodex.WinForms.Forms
             state.McpToolProgressItems.Clear();
             state.DiffText = string.Empty;
             state.ChangedFiles.Clear();
+            state.DiffRevision++;
             ReplaceSkillNames(state.SkillNames, skillNames);
             if (storePendingSkillNames)
             {
@@ -136,6 +137,7 @@ namespace MyCodex.WinForms.Forms
                         : e.Content ?? string.Empty;
                     state.ChangedFiles.Clear();
                     AddChangedFiles(state.ChangedFiles, e.ChangedFiles);
+                    state.DiffRevision++;
                     state.IsFinalized = false;
                     return true;
                 case "reasoning_started":
@@ -219,6 +221,11 @@ namespace MyCodex.WinForms.Forms
                         state.DiffText = e.DiffText;
                     }
 
+                    if (e.ChangedFiles != null || !string.IsNullOrWhiteSpace(e.DiffText))
+                    {
+                        state.DiffRevision++;
+                    }
+
                     state.IsFileChangeActive = true;
                     state.IsFinalized = false;
                     return true;
@@ -237,6 +244,7 @@ namespace MyCodex.WinForms.Forms
                     {
                         state.ChangedFiles.Clear();
                         AddChangedFiles(state.ChangedFiles, e.ChangedFiles);
+                        state.DiffRevision++;
                     }
 
                     state.IsFileChangeActive = false;

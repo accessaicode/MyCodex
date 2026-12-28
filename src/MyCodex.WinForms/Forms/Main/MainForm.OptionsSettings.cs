@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Runtime.Serialization.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using MyCodex.Application.DTOs;
@@ -20,139 +19,161 @@ namespace MyCodex.WinForms.Forms
     {
         private async Task OpenOptionsAsync()
         {
-            if (_appConfigSnapshot == null)
-            {
-                LoadAppConfig();
-            }
+            if (_appConfigSnapshot == null) LoadAppConfig();
 
-            await RefreshGlobalServerConfigAsync(false);
-            var officialSnapshot = _globalServerConfigSnapshot;
-            var permissionProfiles = await ReadPermissionProfilesForOptionsAsync(officialSnapshot).ConfigureAwait(true);
             var officeTarget = GetActiveOfficeRuntimeTarget();
-            var modeSettingsAvailable = await LoadModeSettingsForCurrentRuntimeAsync();
-            var officeDirectoryContext = CreateOfficeDirectoryOptionsContext(
-                officeTarget,
-                modeSettingsAvailable);
-            using (var form = new OptionsForm(
-                _appConfigSnapshot,
-                officialSnapshot,
-                permissionProfiles,
-                _availableModels,
-                officeDirectoryContext,
-                _activeModeSettings))
+            var context = CreateOfficeDirectoryOptionsContext(officeTarget, false);
+            context.ModeSettingsError = OptionsForm.LoadingText;
+            var previousTheme = GetConfiguredUiThemePreference();
+            var previousLanguage = GetConfiguredUiLanguagePreference();
+            var previousSessionListDisplayOrder = SessionListDisplayOrder.Normalize(_appConfigSnapshot.SessionListDisplayOrder);
+            var previousBrowserControl = _appConfigSnapshot.BrowserControlEnabled;
+            var updatedLocalOptions = false;
+            var modeSettingsAvailable = false;
+            ModeSettingsSnapshot loadedModeSettings = null;
+            IReadOnlyCollection<AppServerConfigWriteEdit> officialEdits = null;
+            AppServerConfigSnapshot officialSnapshot;
+            AppInteractionMode startupMode;
+            string officeRoot;
+            bool officeCliEnvironmentChanged;
+            bool? browserControlEnabled;
+            bool? rememberLastTarget;
+            using (var form = new OptionsForm(_appConfigSnapshot, null, null, context, _activeModeSettings, includeVoiceChat: true))
             {
-                OfficialCodexSettingsSelection officialSettings = null;
-                var updatedLocalOptions = false;
-                var previousTheme = GetConfiguredUiThemePreference();
-                var previousLanguage = GetConfiguredUiLanguagePreference();
-                var previousSessionListDisplayOrder = SessionListDisplayOrder.Normalize(_appConfigSnapshot.SessionListDisplayOrder);
-                form.SetTargetDisplayName(_fixedTarget == null
-                    ? GetCurrentRuntimeDisplayName() : TargetManagerForm.DisplayName(_fixedTarget));
+                form.SetTargetDisplayName(context.RuntimeDisplayName);
                 form.SetMainWindowHotKeyStateText(GetMainWindowHotKeyStateText());
-                form.AddVoiceChatPage(_voiceChat.CreateOptionsPage(_appServerClient.ProtocolCapabilities?.SupportsRealtimeVoice == true));
-                await AddBrowserControlOptionsAsync(form);
-                var previousBrowserControl = _appConfigSnapshot.BrowserControlEnabled;
+                form.LoadTargetSettingsWhenShown(token => Task.WhenAll(
+                    _targetCatalog == null ? Task.CompletedTask :
+                        form.LoadStartupTargetAsync(() => _targetCatalog.Load().RememberLastTarget, token),
+                    LoadOfficeAsync(token), LoadServerPagesAsync(token)));
+
+                async Task LoadOfficeAsync(CancellationToken token)
+                {
+                    var available = await LoadModeSettingsForCurrentRuntimeAsync(token);
+                    if (token.IsCancellationRequested) return;
+                    loadedModeSettings = _activeModeSettings;
+                    form.SetModeSettings(CreateOfficeDirectoryOptionsContext(officeTarget, available), loadedModeSettings);
+                }
+
+                async Task LoadServerPagesAsync(CancellationToken token)
+                {
+                    var connected = await EnsureOptionsConnectionAsync();
+                    if (token.IsCancellationRequested) return;
+                    form.EnableVoiceChat(() => _voiceChat.CreateOptionsPage(connected &&
+                        _appServerClient.ProtocolCapabilities?.SupportsRealtimeVoice == true));
+                    await Task.WhenAll(
+                        form.LoadOfficialSettingsAsync(connected ? _appServerClient : null, GetCurrentWorkspacePathOrEmpty(), token),
+                        GetBrowserControlOptions().LoadPageAsync(form, connected, previousBrowserControl, token));
+                }
+
                 form.ValidateSelection = () =>
                 {
-                    officialSettings = form.HasOfficialCodexSettings && officialSnapshot != null
-                        ? CreateOfficialCodexSettingsSelection(form.OfficialCodexSettings)
-                        : null;
-                    if (officialSettings != null &&
-                        OfficialCodexSettingsEditPlanner.BuildEdits(officialSnapshot, officialSettings).Count == 0)
-                    {
-                        officialSettings = null;
-                    }
+                    modeSettingsAvailable = form.ModeSettingsAvailable;
+                    if (!form.TryConfirmOfficialChanges(out officialEdits)) return false;
 
-                    if (officialSettings != null && !ConfirmOfficialOptionsUpdate(form))
-                    {
-                        return false;
-                    }
-
-                    string error;
-                    if (TrySaveOptionsLocalSettings(form, out updatedLocalOptions, out error))
-                    {
-                        return true;
-                    }
+                    if (TrySaveOptionsLocalSettings(form, out updatedLocalOptions, out var error)) return true;
 
                     form.SetMainWindowHotKeyStateText(GetMainWindowHotKeyStateText());
-                    MessageBox.Show(form, error, form.Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(form, error, OptionsForm.BaseTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return false;
                 };
-                if (form.ShowDialog(this) != DialogResult.OK)
-                {
-                    return;
-                }
+                if (form.ShowDialog(this) != DialogResult.OK) return;
 
-                if (updatedLocalOptions)
-                {
-                    ApplySavedOptionsAppearance(previousSessionListDisplayOrder, previousTheme, previousLanguage);
-                }
-                var updatedOfficialOptions = false;
-                var updatedModeSettings = false;
-                var officeRootChanged = false;
-                var modeSettingsSaveFailed = false;
-                if (modeSettingsAvailable)
-                {
-                    try
-                    {
-                        var modeSettingsResult = await SaveModeSettingsForCurrentRuntimeAsync(
-                            form,
-                            officeTarget);
-                        updatedModeSettings = modeSettingsResult.Item1;
-                        officeRootChanged = modeSettingsResult.Item2;
-                    }
-                    catch (Exception ex)
-                    {
-                        modeSettingsSaveFailed = true;
-                        AppendLog(ex.Message);
-                        var message = string.Format(
-                            UiLocalization.Text(
-                                "OptionsForm.ModeSettings.SaveFailed.Template",
-                                "The mode settings for the current runtime could not be saved: {0}"),
-                            ex.Message);
-                        MessageBox.Show(
-                            this,
-                            message,
-                            AppConstants.AppName,
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Warning);
-                        SetHighPriorityStatus(message);
-                    }
-                }
-                if (officialSettings != null)
-                {
-                    updatedOfficialOptions = await TryWriteOfficialCodexSettingsAsync(officialSettings);
-                }
+                // Dispose the closed dialog on the UI thread before any remote save can yield.
+                officialSnapshot = form.OfficialSnapshot;
+                startupMode = form.DefaultStartupMode;
+                officeRoot = form.OfficeRootPath;
+                officeCliEnvironmentChanged = form.OfficeCliEnvironmentChanged;
+                browserControlEnabled = form.BrowserControlEnabled;
+                rememberLastTarget = form.RememberLastTargetChange;
+            }
 
-                if (officeRootChanged)
-                {
-                    await RefreshActiveOfficeRuntimeRootAsync();
-                }
+            if (updatedLocalOptions)
+            {
+                ApplySavedOptionsAppearance(previousSessionListDisplayOrder, previousTheme, previousLanguage);
+            }
+            var updatedModeSettings = false;
+            var officeRootChanged = false;
+            var saveFailed = false;
+            void ReportSaveFailure(string message)
+            {
+                saveFailed = true;
+                MessageBox.Show(this, message, AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                SetHighPriorityStatus(message);
+            }
 
-                if (!modeSettingsSaveFailed &&
-                    (updatedLocalOptions || updatedModeSettings || updatedOfficialOptions))
+            if (rememberLastTarget.HasValue)
+            {
+                try
                 {
-                    SetStatus(UiLocalization.Text("MainForm.SessionSettings.Status.OptionsUpdated", "Options updated"));
+                    await Task.Run(() => _targetCatalog.SetRememberLastTarget(rememberLastTarget.Value, _fixedTarget.Id));
                 }
-                else if (!modeSettingsSaveFailed)
+                catch (Exception ex)
                 {
-                    SetStatus(UiLocalization.Text("MainForm.SessionSettings.Status.OptionsUnchanged", "Options unchanged"));
+                    AppendLog(ex.GetType().Name);
+                    ReportSaveFailure(UiLocalization.Text("OptionsForm.RememberLastTarget.SaveFailed",
+                        "Could not save the startup target setting. Reopen Options and try again."));
                 }
+            }
+            if (modeSettingsAvailable)
+            {
+                try
+                {
+                    var modeSettingsResult = await SaveModeSettingsForCurrentRuntimeAsync(loadedModeSettings, startupMode, officeRoot, officeTarget);
+                    updatedModeSettings = modeSettingsResult.Item1;
+                    officeRootChanged = modeSettingsResult.Item2;
+                }
+                catch (Exception ex)
+                {
+                    AppendLog(ex.Message);
+                    ReportSaveFailure(string.Format(UiLocalization.Text("OptionsForm.ModeSettings.SaveFailed.Template",
+                        "The mode settings for the current runtime could not be saved: {0}"), ex.Message));
+                }
+            }
+            var updatedOfficialOptions = officialEdits != null &&
+                await TryWriteOfficialCodexSettingsAsync(_ => officialEdits, officialSnapshot);
 
-                if (officeRootChanged && !modeSettingsSaveFailed)
-                {
-                    SetHighPriorityStatus(UiLocalization.Text(
-                        "MainForm.Status.OfficeDirectoryChangedFilesNotMoved",
-                        "Office directory changed. Existing files were not moved."));
-                }
+            if (officeRootChanged)
+            {
+                await RefreshActiveOfficeRuntimeRootAsync();
+            }
 
-                if (form.OfficeCliEnvironmentChanged)
-                {
-                    await RestartAppServerAfterOfficeCliEnvironmentChangeAsync();
-                }
-                if (form.BrowserControlEnabled.HasValue)
-                    await _browserControlOptions.ApplyAsync(form.BrowserControlEnabled.Value,
-                        previousBrowserControl != form.BrowserControlEnabled);
+            if (!saveFailed)
+            {
+                var updated = updatedLocalOptions || rememberLastTarget.HasValue || updatedModeSettings || updatedOfficialOptions;
+                SetStatus(updated
+                    ? UiLocalization.Text("MainForm.SessionSettings.Status.OptionsUpdated", "Options updated")
+                    : UiLocalization.Text("MainForm.SessionSettings.Status.OptionsUnchanged", "Options unchanged"));
+            }
+
+            if (officeRootChanged && !saveFailed)
+            {
+                SetHighPriorityStatus(UiLocalization.Text(
+                    "MainForm.Status.OfficeDirectoryChangedFilesNotMoved",
+                    "Office directory changed. Existing files were not moved."));
+            }
+
+            if (officeCliEnvironmentChanged)
+            {
+                await RestartAppServerAfterOfficeCliEnvironmentChangeAsync();
+            }
+            if (browserControlEnabled.HasValue)
+                await _browserControlOptions.ApplyAsync(browserControlEnabled.Value, previousBrowserControl != browserControlEnabled);
+        }
+
+        private async Task<bool> EnsureOptionsConnectionAsync()
+        {
+            // A second dialog may open while the connection started by the first one is recovering.
+            try
+            {
+                return await (_appServerRecovery ?? EnsureAppServerAvailableForActionAsync(
+                    UiLocalization.Text("MainForm.SessionSettings.Action.ReadOfficialConfig", "Read official config"),
+                    promptForLogin: false));
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("Options connection failed: {0}", ex.GetType().Name);
+                return false;
             }
         }
 
@@ -167,17 +188,16 @@ namespace MyCodex.WinForms.Forms
         }
 
         private async Task<Tuple<bool, bool>> SaveModeSettingsForCurrentRuntimeAsync(
-            OptionsForm form,
-            OfficeRuntimeTarget officeTarget)
+            ModeSettingsSnapshot loaded, AppInteractionMode startupMode, string officeRoot, OfficeRuntimeTarget officeTarget)
         {
             var officePathComparison = officeTarget.HostPlatform == AppServerHostPlatform.Windows
                 ? StringComparison.OrdinalIgnoreCase
                 : StringComparison.Ordinal;
             var officeRootChanged = !string.Equals(
-                NormalizeOptionalText(_activeModeSettings.OfficeRootPath),
-                NormalizeOptionalText(form.OfficeRootPath),
+                NormalizeOptionalText(loaded.OfficeRootPath),
+                NormalizeOptionalText(officeRoot),
                 officePathComparison);
-            var startupModeChanged = _activeModeSettings.DefaultStartupMode != form.DefaultStartupMode;
+            var startupModeChanged = loaded.DefaultStartupMode != startupMode;
             if (!officeRootChanged && !startupModeChanged)
             {
                 return Tuple.Create(false, false);
@@ -185,13 +205,13 @@ namespace MyCodex.WinForms.Forms
 
             if (officeRootChanged)
             {
-                await ResolveAndEnsureOfficeRootAsync(officeTarget, form.OfficeRootPath);
+                await ResolveAndEnsureOfficeRootAsync(officeTarget, officeRoot);
             }
 
             await SaveModeSettingsForCurrentRuntimeAsync(new ModeSettingsSnapshot
             {
-                DefaultStartupMode = form.DefaultStartupMode,
-                OfficeRootPath = form.OfficeRootPath
+                DefaultStartupMode = startupModeChanged ? startupMode : _activeModeSettings.DefaultStartupMode,
+                OfficeRootPath = officeRootChanged ? officeRoot : _activeModeSettings.OfficeRootPath
             });
             return Tuple.Create(true, officeRootChanged);
         }
@@ -204,13 +224,7 @@ namespace MyCodex.WinForms.Forms
             try
             {
                 // Keep the live snapshot untouched until the complete target preference write succeeds.
-                var serializer = new DataContractJsonSerializer(typeof(AppConfigSnapshot));
-                using (var stream = new MemoryStream())
-                {
-                    serializer.WriteObject(stream, previous ?? new AppConfigSnapshot());
-                    stream.Position = 0;
-                    _appConfigSnapshot = (AppConfigSnapshot)serializer.ReadObject(stream);
-                }
+                _appConfigSnapshot = OptionsSettingsComparer.CloneForEdit(previous);
 
                 var hotKeyChanged = (_appConfigSnapshot.MainWindowHotKeyEnabled != false) != form.MainWindowHotKeyEnabled ||
                     MainWindowHotKeyConfig.NormalizeModifiers(_appConfigSnapshot.MainWindowHotKeyModifiers) != form.MainWindowHotKeyModifiers ||
@@ -419,11 +433,8 @@ namespace MyCodex.WinForms.Forms
                 updated = true;
             }
 
-            if (!OptionsSettingsComparer.AreCustomApprovalSettingsEqual(_appConfigSnapshot.CustomApprovalSettings, form.CustomApprovalSettings))
-            {
-                _appConfigSnapshot.CustomApprovalSettings = OptionsSettingsComparer.CloneCustomApprovalSettings(form.CustomApprovalSettings);
-                updated = true;
-            }
+            updated |= OptionsSettingsComparer.ApplyCustomApprovalChanges(
+                _appConfigSnapshot, form.InitialCustomApprovalSettings, form.CustomApprovalSettings);
 
             if (form.VoiceChat != null && !VoiceChatPreferences.AreEquivalent(_appConfigSnapshot.VoiceChat, form.VoiceChat))
             {

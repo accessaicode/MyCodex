@@ -43,6 +43,9 @@ namespace MyCodex.WinForms.Forms
 
         public string DiffText { get; set; }
 
+        // Bumped whenever DiffText or ChangedFiles change, so per-diff work runs once per change.
+        public int DiffRevision { get; set; }
+
         public List<McpToolProgressEntry> McpToolProgressItems { get; private set; }
 
         public List<string> ChangedFiles { get; private set; }

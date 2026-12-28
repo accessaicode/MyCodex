@@ -1,4 +1,7 @@
 using System;
+using System.Threading.Tasks;
+using MyCodex.Application.Interfaces;
+using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
 using MyCodex.WinForms.Controls;
@@ -90,7 +93,39 @@ namespace MyCodex.WinForms.Forms
         {
             _threadSyncSummary = summary;
             RefreshHeader();
-            PersistState();
+            _backgroundStateSave.Request();
+        }
+
+        private async Task SaveBackgroundStateAsync()
+        {
+            if (!await WaitForTargetExitDecisionAsync() || _isPersistenceRecoveryPending) return;
+            if (_targetEditBusy || _isRuntimeWindowTransitionInProgress)
+            {
+                _backgroundStateSave.Request();
+                return;
+            }
+            if (_targetReconnectPending) return;
+            if (!(_appStateStore is IRuntimeConfigAppStateStore store))
+            {
+                PersistState();
+                return;
+            }
+
+            var stage = "build-snapshot";
+            try
+            {
+                var loaded = _appStateSnapshot;
+                var snapshot = CaptureStateSnapshot();
+                stage = "save-state";
+                var latest = await store.SaveAsync(snapshot, GetConfiguredRuntimeConfigSnapshot());
+                if (latest == null || !await WaitForTargetExitDecisionAsync() || !ReferenceEquals(loaded, _appStateSnapshot) ||
+                    _targetEditBusy || _targetReconnectPending || _isRuntimeWindowTransitionInProgress) return;
+                if (PersistedSessionService.TryMergeRemoteActivity(loaded, latest))
+                    _backgroundStateSave.Request();
+                else
+                    ReloadLocalStateForCurrentRuntimeProfile(true, latest);
+            }
+            catch (Exception ex) { ReportStateSaveFailure(stage, ex); }
         }
 
         private void RefreshWindowTitle()
@@ -225,8 +260,6 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            _computerUseStatusThread = null;
-            _computerUseStatusText = null;
             _statusLabel.Text = normalizedText;
             _currentStatusPriority = priority;
             _lastStatusUpdatedAtUtc = now;

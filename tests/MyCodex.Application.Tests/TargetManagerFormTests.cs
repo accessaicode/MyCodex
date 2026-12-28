@@ -49,7 +49,6 @@ namespace MyCodex.Application.Tests
             {
                 var targets = FormTestDriver.Field<ListView>(form, "_targets");
                 var edit = FormTestDriver.Field<Button>(form, "_edit");
-                var close = FormTestDriver.Field<Button>(form, "_close");
                 var refresh = FormTestDriver.Field<Button>(form, "_refresh");
                 Assert.That(form.FormBorderStyle, Is.EqualTo(FormBorderStyle.Sizable));
                 Assert.That(form.MinimumSize.Width, Is.GreaterThanOrEqualTo(680));
@@ -58,16 +57,17 @@ namespace MyCodex.Application.Tests
                 Assert.That(targets.MultiSelect, Is.False);
                 Assert.That(targets.AccessibleName, Is.EqualTo(UiLocalization.Text("TargetManagerForm.Accessible.Targets", "Targets")));
                 Assert.That(form.Controls.OfType<TextBox>(), Is.Empty);
-                Assert.That(edit.Parent.Controls.OfType<Button>().ToArray(), Has.Length.EqualTo(6));
+                Assert.That(edit.Parent.Controls.OfType<Button>().ToArray(), Has.Length.EqualTo(5));
                 Assert.That(edit.Parent.TabIndex, Is.GreaterThan(targets.TabIndex));
                 Assert.That(edit.Parent.TabStop, Is.False);
                 Assert.That(FormTestDriver.Field<Label>(form, "_status").TabStop, Is.False);
                 Assert.That(refresh.TabStop, Is.False);
                 Assert.That(form.AcceptButton, Is.Null);
                 Assert.That(form.ActiveControl, Is.SameAs(targets));
-                Assert.That(form.CancelButton, Is.SameAs(close));
+                Assert.That(form.CancelButton, Is.Null);
+                Assert.That(form.ControlBox, Is.True);
                 var previousIndex = -1;
-                foreach (var name in new[] { "_refresh", "_addWsl", "_addSsh", "_edit", "_remove", "_close" })
+                foreach (var name in new[] { "_refresh", "_addWsl", "_addSsh", "_edit", "_remove" })
                 {
                     var button = FormTestDriver.Field<Button>(form, name);
                     Assert.That(button.AccessibleName, Is.Not.Empty, name);
@@ -115,7 +115,7 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
-        public void ShowingManagerKeepsNativeFocusOnListDuringAndAfterInitialLoad()
+        public void ManagerKeepsListFocusDuringLoadAndEscapeDismissesOnlyWhenIdle()
         {
             using (var form = new TargetManagerForm(_catalog, _channel, "MyCodex Test", currentTargetId: "windows"))
             using (var closer = new System.Windows.Forms.Timer { Interval = 20 })
@@ -126,25 +126,46 @@ namespace MyCodex.Application.Tests
                 var targets = FormTestDriver.Field<ListView>(form, "_targets");
                 var initiallyFocused = false;
                 var loadedFocused = false;
+                Exception failure = null;
                 string selectedId = null;
                 var timeout = Stopwatch.StartNew();
                 form.Shown += (sender, args) => initiallyFocused = targets.Focused && targets.Enabled;
                 closer.Tick += (sender, args) =>
                 {
-                    if (FormTestDriver.Field<bool>(form, "_busy"))
+                    try
                     {
-                        if (timeout.Elapsed > TimeSpan.FromSeconds(5)) form.Dispose();
-                        return;
+                        if (FormTestDriver.Field<bool>(form, "_busy"))
+                        {
+                            Assert.That(timeout.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)));
+                            return;
+                        }
+
+                        closer.Stop();
+                        loadedFocused = targets.Focused;
+                        if (targets.SelectedItems.Count == 1)
+                            selectedId = ((TargetProfileSnapshot)targets.SelectedItems[0].Tag).Id;
+
+                        FormTestDriver.Invoke(form, "SetBusy", true);
+                        FormTestDriver.PreprocessPlainKey(targets, Keys.Escape);
+                        Assert.That(form.DialogResult, Is.EqualTo(DialogResult.None));
+                        Assert.That(form.Visible, Is.True);
+
+                        FormTestDriver.Invoke(form, "SetBusy", false);
+                        Assert.That(FormTestDriver.PreprocessPlainKey(targets, Keys.Escape), Is.EqualTo(PreProcessControlState.MessageProcessed));
+                        Assert.That(form.DialogResult, Is.EqualTo(DialogResult.Cancel));
                     }
-                    loadedFocused = targets.Focused;
-                    if (targets.SelectedItems.Count == 1)
-                        selectedId = ((TargetProfileSnapshot)targets.SelectedItems[0].Tag).Id;
-                    form.Close();
+                    catch (Exception ex)
+                    {
+                        failure = ex;
+                        closer.Stop();
+                        form.Dispose();
+                    }
                 };
                 closer.Start();
-                form.ShowDialog();
-                closer.Stop();
+                var result = form.ShowDialog();
 
+                Assert.That(failure, Is.Null);
+                Assert.That(result, Is.EqualTo(DialogResult.Cancel));
                 Assert.That(initiallyFocused, Is.True);
                 Assert.That(loadedFocused, Is.True);
                 Assert.That(selectedId, Is.EqualTo("windows"));

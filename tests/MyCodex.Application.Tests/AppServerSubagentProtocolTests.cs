@@ -1,7 +1,10 @@
 using System.Collections.Generic;
 using MyCodex.Application.DTOs;
+using MyCodex.Application.Services;
 using MyCodex.Domain.Enums;
 using MyCodex.Infrastructure.AppServer;
+using MyCodex.Shared.Localization;
+using MyCodex.WinForms.Forms;
 using NUnit.Framework;
 
 namespace MyCodex.Application.Tests
@@ -137,6 +140,16 @@ namespace MyCodex.Application.Tests
             Assert.That(details.Activities[1].TurnId, Is.EqualTo("two"));
         }
 
+        [Test]
+        public void Identity_MarksGuardianReviewerAsOtherKind()
+        {
+            var source = new Dictionary<string, object> { { "subAgent", new Dictionary<string, object> { { "other", "guardian" } } } };
+            var wire = new Dictionary<string, object> { { "id", "a" }, { "parentThreadId", "parent" }, { "threadSource", "guardian_review" }, { "source", source } };
+            var details = AppServerThreadMapper.BuildThreadDetails(wire, null);
+            Assert.That(details.SubAgentSourceKind, Is.EqualTo("other"));
+            Assert.That(LocalSubAgentThreadSyncPlanner.IsUserSubAgent(details), Is.False);
+        }
+
         [TestCase("review")]
         [TestCase("compact")]
         [TestCase("futureKind")]
@@ -175,6 +188,58 @@ namespace MyCodex.Application.Tests
             Assert.That(wait.Collaboration.AgentsStates, Is.Empty);
             Assert.That(wait.ThreadStatus, Is.Null);
         }
+
+        [Test]
+        public void Collaboration_ReadsAsALocalizedActionWithItsResult()
+        {
+            var wait = Collab("{\"tool\":\"wait\",\"status\":\"completed\",\"receiverThreadIds\":[\"a\",\"b\"],\"agentsStates\":{\"a\":{\"status\":\"completed\"},\"b\":{\"status\":\"completed\"},\"c\":{\"status\":\"running\"}}}");
+            Assert.That(wait, Is.EqualTo(Detail(Text("Wait.Template", "Wait for subagents ({0})", 3),
+                State("Completed", "completed", 2) + Text("StateSeparator", ", ") + State("Running", "running", 1))));
+
+            var spawn = Collab("{\"tool\":\"spawnAgent\",\"status\":\"inProgress\",\"prompt\":\"Audit the network\",\"model\":\"gpt-5.5\",\"reasoningEffort\":\"high\"}");
+            Assert.That(spawn, Is.EqualTo(string.Format(Text("Status.Template", "{0} ({1})"),
+                Detail(string.Format(SharedLocalization.Text("AppServerClient.SubAgent.Settings.Template", "{0} ({1})"),
+                    Text("Spawn", "Spawn a subagent"), "gpt-5.5, high"), "Audit the network"),
+                Text("Status.InProgress", "in progress"))));
+
+            Assert.That(Collab("{\"tool\":\"followupTask\",\"status\":\"failed\",\"receiverThreadIds\":[\"a\"],\"prompt\":\"Retry\"}"), Is.EqualTo(
+                string.Format(Text("Status.Template", "{0} ({1})"), Detail(Text("SendInput.Template", "Message subagents ({0})", 1), "Retry"),
+                    Text("Status.Failed", "failed"))));
+            Assert.That(Collab("{\"tool\":\"closeAgent\",\"status\":\"completed\",\"receiverThreadIds\":[\"a\"]}"),
+                Is.EqualTo(Text("Close.Template", "Close subagents ({0})", 1)));
+            Assert.That(Collab("{\"tool\":\"futureTool\",\"status\":\"completed\"}"),
+                Is.EqualTo(Text("Other.Template", "Subagent tool {0}", "futureTool")));
+        }
+
+        [Test]
+        public void Collaboration_UpdatesOneActivityEntryFromStartToEndAndIsSummaryOnly()
+        {
+            var timeline = new ActivityTimelineState();
+            var started = AppServerAgentActivityMapper.Map(Json("{\"type\":\"collabAgentToolCall\",\"id\":\"call\",\"tool\":\"wait\",\"status\":\"inProgress\",\"receiverThreadIds\":[\"a\"]}"), "parent", "turn");
+            var completed = AppServerAgentActivityMapper.Map(Json("{\"type\":\"collabAgentToolCall\",\"id\":\"call\",\"tool\":\"wait\",\"status\":\"completed\",\"receiverThreadIds\":[\"a\"],\"agentsStates\":{\"a\":{\"status\":\"completed\"}}}"), "parent", "turn");
+            Assert.That(AppServerEventRouting.Resolve(started), Is.EqualTo(AppServerEventRoute.SummaryOnly));
+            Assert.That(timeline.ApplyEvent(started), Is.True);
+            Assert.That(timeline.ApplyEvent(completed), Is.True);
+            var items = timeline.BuildDisplayItems(string.Empty);
+            Assert.That(items, Has.Length.EqualTo(1));
+            Assert.That(items[0], Does.EndWith(completed.Content));
+        }
+
+        private static string Collab(string fields)
+        {
+            return AppServerAgentActivityMapper.Map(Json("{\"type\":\"collabAgentToolCall\",\"id\":\"call\"," + fields.Substring(1)), "parent", "turn").Content;
+        }
+
+        private static string Text(string key, string fallback, params object[] values)
+        {
+            var text = SharedLocalization.Text("AppServerClient.Collab." + key, fallback);
+            return values.Length == 0 ? text : string.Format(text, values);
+        }
+
+        private static string Detail(string text, string detail) => string.Format(Text("Detail.Template", "{0}: {1}"), text, detail);
+
+        private static string State(string key, string fallback, int count) =>
+            string.Format(Text("StateCount.Template", "{1} {0}"), Text("State." + key, fallback), count);
 
         private static IDictionary<string, object> Json(string json)
         {

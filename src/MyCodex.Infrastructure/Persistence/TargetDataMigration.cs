@@ -80,6 +80,8 @@ namespace MyCodex.Infrastructure.Persistence
                 var oldSshScope = config.RemoteUnixSshProfiles.Count == 0 && !string.IsNullOrWhiteSpace(config.RemoteMacSsh.HostName)
                     ? new RuntimeProfileService().GetCurrentRuntimeProfileId(new AppConfigSnapshot { CodexRuntimeSource = "RemoteUnixSsh", RemoteMacSsh = config.RemoteMacSsh }) : null;
                 config = JsonAppConfigStore.NormalizeSnapshot(config);
+                var cloudMarker = ResolveLegacyConfigFile("cloud-v2-remote-account");
+                RejectReparsePoint(cloudMarker);
                 var remote = ReadOrDefault<RemoteServiceConfigSnapshot>(_legacyPaths.GetRemoteServiceConfigFilePath());
                 if (File.Exists(_legacyPaths.GetRemoteServiceConfigFilePath()) || File.Exists(_legacyPaths.GetRemoteServiceConfigFilePath() + ".bak"))
                 {
@@ -107,6 +109,7 @@ namespace MyCodex.Infrastructure.Persistence
                 foreach (var target in catalog.Targets)
                 {
                     var inherits = target.Id == catalog.LastOpenedTargetId;
+                    target.AllowRemoteControl = !inherits || !File.Exists(cloudMarker) || new FileInfo(cloudMarker).Length > 0;
                     var paths = new AppConfigService(Path.Combine(staging, target.Id),
                         _legacyPaths.GetInstallationDirectory(), "MyCodex", root);
                     paths.EnsureConfigDirectory();
@@ -125,6 +128,17 @@ namespace MyCodex.Infrastructure.Persistence
                         CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
                     };
                     Write(paths.GetRemoteServiceConfigFilePath(), identity);
+                    if (inherits)
+                    {
+                        var cloudBindings = ResolveLegacyConfigFile("cloud-v2-bindings.json");
+                        RejectReparsePoint(cloudBindings);
+                        if (File.Exists(cloudBindings))
+                        {
+                            var destination = Path.Combine(paths.GetConfigDirectory(), "cloud-v2-bindings.json");
+                            File.Copy(cloudBindings, destination);
+                            new JsonRemoteBindingStore(destination).ListActive(remote.TenantId, remote.HostId);
+                        }
+                    }
                     if (inherits && File.Exists(_legacyPaths.GetRemoteBindingsFilePath()))
                     {
                         File.Copy(_legacyPaths.GetRemoteBindingsFilePath(), paths.GetRemoteBindingsFilePath());
@@ -157,7 +171,7 @@ namespace MyCodex.Infrastructure.Persistence
                 WriteAtomic(sharedPath, RemoteServiceConfigProjection.SplitShared(remote));
                 Checkpoint("shared");
                 File.Delete(preparedSharedPath);
-                Directory.Move(staging, targetsDirectory);
+                TargetCatalogStore.PublishStagedDirectory(staging, targetsDirectory, RejectReparsePoint, _checkpoint);
                 return catalog;
             }
         }

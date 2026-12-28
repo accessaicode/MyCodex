@@ -48,8 +48,8 @@ namespace MyCodex.WinForms
                     _channelId, selection.Target.Id, _sharedRoot)).ConfigureAwait(false);
                 if (reservation == null)
                 {
-                    var activation = await Task.Run(() => TargetInstanceCoordinator.Send(_channelId, selection.Target.Id, _sharedRoot,
-                        new TargetInstanceRequest { Operation = TargetInstanceOperation.Activate, WorkspacePath = selection.WorkspacePath }, 3000)).ConfigureAwait(false);
+                    var activation = await Task.Run(() => ActivateExisting(_channelId, selection.Target.Id,
+                        _sharedRoot, selection.WorkspacePath)).ConfigureAwait(false);
                     if (activation.Success) await RememberOpenedAsync(selection.Target.Id).ConfigureAwait(false);
                     return activation;
                 }
@@ -63,22 +63,33 @@ namespace MyCodex.WinForms
 
             try
             {
-                var arguments = new List<string> { "--channel", _channelId, "--target", selection.Target.Id };
-                if (!string.IsNullOrWhiteSpace(selection.WorkspacePath)) arguments.AddRange(new[] { "--workspace", selection.WorkspacePath });
-                await Task.Run(() => _startProcess(arguments.ToArray())).ConfigureAwait(false);
+                await Task.Run(() => StartTargetProcess(selection.Target.Id, selection.WorkspacePath)).ConfigureAwait(false);
             }
             catch
             {
                 return TargetInstanceReply.Failure("The selected target could not be started. Its saved data was kept.");
             }
 
-            var elapsed = Stopwatch.StartNew();
-            while (elapsed.ElapsedMilliseconds < _startupWaitMilliseconds)
+            var silence = Stopwatch.StartNew();
+            var initialization = Stopwatch.StartNew();
+            TargetInstanceRecord owner = null;
+            while (silence.ElapsedMilliseconds < _startupWaitMilliseconds)
             {
-                var reply = await Task.Run(() => TargetInstanceCoordinator.Send(_channelId, selection.Target.Id, _sharedRoot,
-                    new TargetInstanceRequest { Operation = TargetInstanceOperation.Status }, 500)).ConfigureAwait(false);
-                if (reply.Success && selection.Target.Kind == "Windows" && reply.Status?.IsPreparingBundledRuntime == true)
-                    elapsed.Restart();
+                var request = new TargetInstanceRequest { Operation = TargetInstanceOperation.Status };
+                var reply = await Task.Run(() => owner == null
+                    ? TargetInstanceCoordinator.Send(_channelId, selection.Target.Id, _sharedRoot, request, 500)
+                    : TargetInstanceCoordinator.SendToInstance(owner, _sharedRoot, request, 500)).ConfigureAwait(false);
+                if (reply.Success && reply.Status?.Lifecycle == TargetInstanceLifecycle.Starting)
+                {
+                    // A verified owner can be loading remote workspaces long after the window appears.
+                    // Keep waiting for Running, but never mistake a different owner for this launch.
+                    owner = reply.Instance;
+                    silence.Restart();
+                    if (selection.Target.Kind == "Windows" && reply.Status.IsPreparingBundledRuntime)
+                        initialization.Restart();
+                    else if (initialization.Elapsed >= TimeSpan.FromMinutes(2))
+                        return new TargetInstanceReply { Instance = owner, Status = reply.Status, Error = ActivationMessage(reply) };
+                }
                 if (reply.Success && reply.Status != null && reply.Status.Lifecycle == TargetInstanceLifecycle.Running)
                 {
                     try { await RememberOpenedAsync(selection.Target.Id).ConfigureAwait(false); }
@@ -90,9 +101,47 @@ namespace MyCodex.WinForms
                     // Keep cancellation distinct from success so callers cannot hand work to it.
                     throw new OperationCanceledException("The newly opened target was closed during startup.");
                 if (!reply.Success && reply.Instance != null) return reply;
-                await Task.Delay(100).ConfigureAwait(false);
+                await Task.Delay(initialization.ElapsedMilliseconds < 3000 ? 100 : 500).ConfigureAwait(false);
             }
             return TargetInstanceReply.Failure("The selected target has not confirmed startup. Check its window before trying again.");
+        }
+
+        internal static TargetInstanceReply ActivateExisting(string channel, string targetId, string root, string workspacePath)
+        {
+            var request = new TargetInstanceRequest { Operation = TargetInstanceOperation.Activate, WorkspacePath = workspacePath };
+            var reply = TargetInstanceCoordinator.Send(channel, targetId, root, request);
+            // Only Starting explicitly rejects before dispatch. Never replay on a timeout or after ownership changes.
+            if (reply.Success || reply.Instance == null || reply.Status?.Lifecycle != TargetInstanceLifecycle.Starting) return reply;
+            var owner = reply.Instance;
+            var elapsed = Stopwatch.StartNew();
+            while (elapsed.Elapsed < TimeSpan.FromMinutes(2))
+            {
+                // A window that is loading needs no second activation, but one started for a phone stays in the tray.
+                if (string.IsNullOrEmpty(workspacePath) && HasWindow(owner.ProcessId)) return reply;
+                System.Threading.Thread.Sleep(250);
+                var status = TargetInstanceCoordinator.SendToInstance(owner, root,
+                    new TargetInstanceRequest { Operation = TargetInstanceOperation.Status });
+                if (!status.Success) return status;
+                if (status.Status?.Lifecycle == TargetInstanceLifecycle.Running)
+                    return TargetInstanceCoordinator.SendToInstance(owner, root, request);
+                if (status.Status?.Lifecycle != TargetInstanceLifecycle.Starting) break;
+            }
+            return reply;
+        }
+
+        internal static bool HasWindow(int processId)
+        {
+            try { using (var process = Process.GetProcessById(processId)) return process.MainWindowHandle != IntPtr.Zero; }
+            catch (Exception e) when (e is ArgumentException || e is InvalidOperationException) { return false; }
+        }
+
+        internal static string ActivationMessage(TargetInstanceReply reply)
+        {
+            if (reply.Status?.Lifecycle == TargetInstanceLifecycle.Starting)
+                return UiLocalization.Text("Program.Target.Starting", "The target is still starting. Check its window for progress.");
+            if (reply.Status?.Lifecycle == TargetInstanceLifecycle.Closing)
+                return UiLocalization.Text("TargetManagerForm.Error.Closing", "This target is closing or starting. Please retry later.");
+            return UiLocalization.Text("Program.Target.ActivationFailed", "The target did not confirm activation. It may be starting or closing; retry later or review its settings in the target manager.");
         }
 
         public async Task<TargetInstanceReply> SaveAsync(string targetId, TargetRuntimeSettings settings)
@@ -136,6 +185,25 @@ namespace MyCodex.WinForms
             var selection = TargetStartupPlanner.Resolve(_catalog.Load(), targetId, workspacePath);
             _catalog.GetPaths(selection.Target.Id);
             return selection;
+        }
+
+        internal void WakeForRemoteAccess(string targetId)
+        {
+            if (!_catalog.IsRemoteControlAllowed(targetId)) return;
+            using (var reservation = TargetInstanceCoordinator.TryReserveOfflineEdit(_channelId, targetId, _sharedRoot))
+            {
+                if (reservation == null) return;
+            }
+            // The relay reports readiness. Waiting for the window here would stall the computer heartbeat.
+            StartTargetProcess(targetId, null, StartupCommandLineOptions.InTrayArgument);
+        }
+
+        private void StartTargetProcess(string targetId, string workspacePath, string option = null)
+        {
+            var arguments = new List<string> { "--channel", _channelId, "--target", targetId };
+            if (!string.IsNullOrWhiteSpace(workspacePath)) arguments.AddRange(new[] { "--workspace", workspacePath });
+            if (option != null) arguments.Add(option);
+            _startProcess(arguments.ToArray());
         }
 
         private Task RememberOpenedAsync(string id)

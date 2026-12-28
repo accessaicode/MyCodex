@@ -161,7 +161,7 @@ namespace MyCodex.Application.Tests
             public string RequestModel { get; private set; }
             public string RequestEffort { get; private set; }
 
-            public override Task<AppServerThreadSummary> ForkThreadAsync(string threadId, string lastTurnId, string workspacePath, ApprovalMode? approvalMode, string modelId, string reasoningEffort)
+            public override Task<AppServerThreadSummary> ForkThreadAsync(string threadId, string lastTurnId, string workspacePath, ApprovalMode? approvalMode, string modelId, string reasoningEffort, string[] additionalDirectories = null)
             {
                 RequestModel = modelId;
                 RequestEffort = reasoningEffort;

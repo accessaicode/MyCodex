@@ -73,6 +73,11 @@ namespace MyCodex.Application.Services
                 .OrderBy(value => value, StringComparer.Ordinal));
         }
 
+        public bool WasHandled(string signature)
+        {
+            return _handledSignatures.Contains(signature);
+        }
+
         public HookReviewPromptDecision Decide(string signature, bool canShowDialog)
         {
             if (string.IsNullOrEmpty(signature))

@@ -31,21 +31,21 @@ namespace MyCodex.Application.Tests
                     { "excludeTurns", true }, { "approvalPolicy", "never" },
                     { "config", new Dictionary<string, object> { { "model_reasoning_effort", "high" } } }
                 };
-                var operation = InvokeComputerUseRequest(client, "thread/resume", parameters, CancellationToken.None);
+                var operation = InvokeBrowserUseRequest(client, "thread/resume", parameters, CancellationToken.None);
                 var read = ReadLastWrittenMessage(await WaitForWrittenLineCountAsync(stream, 1));
                 Assert.That(read["method"], Is.EqualTo("config/read"));
-                Assert.That(AppServerJsonValue.GetDictionary(read, "params")["cwd"], Is.EqualTo(workspace));
+                Assert.That(AppServerJsonValueReader.GetDictionary(read, "params")["cwd"], Is.EqualTo(workspace));
                 Assert.That(RuntimeOperationGate.Shared.TryEnterTransition(), Is.Null);
                 CompleteRequest(client, Convert.ToString(read["id"], CultureInfo.InvariantCulture),
                     new Dictionary<string, object> { { "config", new Dictionary<string, object> { { "model_provider", "current-provider" } } } });
                 var resume = ReadLastWrittenMessage(await WaitForWrittenLineCountAsync(stream, 2));
                 Assert.That(resume["method"], Is.EqualTo("thread/resume"));
-                var sent = AppServerJsonValue.GetDictionary(resume, "params");
+                var sent = AppServerJsonValueReader.GetDictionary(resume, "params");
                 Assert.That(sent["modelProvider"], Is.EqualTo("current-provider"));
                 Assert.That(sent["threadId"], Is.EqualTo("original-thread"));
                 Assert.That(sent["excludeTurns"], Is.True);
                 Assert.That(sent["approvalPolicy"], Is.EqualTo("never"));
-                Assert.That(AppServerJsonValue.GetDictionary(sent, "config")["model_reasoning_effort"], Is.EqualTo("high"));
+                Assert.That(AppServerJsonValueReader.GetDictionary(sent, "config")["model_reasoning_effort"], Is.EqualTo("high"));
                 Assert.That(parameters.ContainsKey("modelProvider"), Is.False);
                 CompleteRequest(client, Convert.ToString(resume["id"], CultureInfo.InvariantCulture),
                     new Dictionary<string, object> { { "thread", new Dictionary<string, object> { { "id", "original-thread" } } } });
@@ -70,7 +70,7 @@ namespace MyCodex.Application.Tests
             using (var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true))
             {
                 FormTestDriver.SetField(client, "_inputWriter", writer);
-                var operation = InvokeComputerUseRequest(client, "thread/resume", new Dictionary<string, object>
+                var operation = InvokeBrowserUseRequest(client, "thread/resume", new Dictionary<string, object>
                 {
                     { "threadId", "original" }, { "cwd", "/work" }
                 }, CancellationToken.None);

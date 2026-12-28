@@ -49,6 +49,14 @@ namespace MyCodex.Application.DTOs
 
         public List<AppServerConfigLayer> Layers { get; }
 
+        /// <summary>The native path the runtime asks the user to trust for this workspace.</summary>
+        public string UntrustedProjectPath { get; set; }
+        /// <summary>Exact native folder offered by an explicit open/create action before it has project-local configuration.</summary>
+        public string NewProjectPath { get; set; }
+        public string ProjectToTrust => UntrustedProjectPath ?? NewProjectPath;
+        public bool TrustMatchesRequestedWorkspace { get; set; }
+        public bool ProjectExplicitlyUntrusted { get; set; }
+
         // Names only, extracted from the selected provider; never retain credential values.
         public List<AppServerCredentialEnvironmentReference> CredentialEnvironmentReferences { get; }
         public string CredentialReferenceScope { get; set; }

@@ -30,7 +30,6 @@ namespace MyCodex.WinForms.Forms
         private Label _statusLabel;
         private Button _reloadButton;
         private Button _saveButton;
-        private Button _closeButton;
         private bool _canEdit;
         private bool _isDirty;
         private bool _hasExternalChange;
@@ -594,18 +593,6 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_saveButton, UiGlyph.Ok);
             _saveButton.Click += async (sender, e) => await SaveAsync();
 
-            _closeButton = new Button
-            {
-                Text = UiLocalization.Text("AppServerFilePreviewForm.Button.Close", "Close(&C)"),
-                AccessibleName = UiLocalization.Text("AppServerFilePreviewForm.Accessible.Close", "Close"),
-                Width = 112,
-                Height = 32,
-                UseMnemonic = true,
-                TabIndex = 3
-            };
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
-            _closeButton.Click += (sender, e) => Close();
-
             BuildLayout();
             RefreshPreviewState();
         }
@@ -700,13 +687,13 @@ namespace MyCodex.WinForms.Forms
             {
                 Dock = DockStyle.Right,
                 FlowDirection = FlowDirection.LeftToRight,
-                Width = 364,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 WrapContents = false,
                 BackColor = UiTheme.WindowBackColor
             };
             buttonPanel.Controls.Add(_reloadButton);
             buttonPanel.Controls.Add(_saveButton);
-            buttonPanel.Controls.Add(_closeButton);
 
             root.Controls.Add(_editor, 0, 0);
             root.Controls.Add(_statusLabel, 0, 1);

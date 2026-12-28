@@ -14,7 +14,6 @@ using MyCodex.Application.DTOs;
 using MyCodex.Application.CodingRemote;
 using MyCodex.Application.Capabilities;
 using MyCodex.Application.Interfaces;
-using MyCodex.Application.InternalTools;
 using MyCodex.Application.RemoteRelay;
 using MyCodex.Application.Services;
 using MyCodex.Domain.Enums;
@@ -31,7 +30,6 @@ using MyCodex.Shared.Helpers;
 using MyCodex.WinForms;
 using MyCodex.WinForms.Controls;
 using MyCodex.WinForms.Localization;
-using MyCodex.WinForms.RemoteHost;
 using MyCodex.WinForms.Skills;
 using MyCodex.WinForms.Theming;
 
@@ -74,7 +72,6 @@ namespace MyCodex.WinForms.Forms
         private readonly CodexRuntimeManager _codexRuntimeManager;
         private readonly IGitHostingProviderService _gitHostingProviderService;
         private readonly IPluginMarketCatalogClient _pluginMarketCatalogClient;
-        private readonly IInternalToolRegistry _internalToolRegistry;
         private readonly IAutomationStore _automationStore;
         private readonly IAutomationService _automationService;
         private readonly IAutomationRunner _automationRunner;
@@ -97,7 +94,7 @@ namespace MyCodex.WinForms.Forms
         private readonly List<WorkspaceInfo> _recentWorkspaces;
         private readonly List<ChatSession> _sessions;
         private readonly List<ChatSession> _inactiveRuntimeSessions;
-        private readonly List<ChatHistoryItem> _allChatHistoryItems;
+        private List<ChatHistoryItem> _allChatHistoryItems;
         private readonly List<CommandTask> _commandTasks;
         private readonly List<RuntimeFileBrowserForm> _runtimeFileBrowserForms;
         private readonly AppServerFileWindowManager _appServerFileWindowManager;
@@ -110,17 +107,12 @@ namespace MyCodex.WinForms.Forms
         private readonly AutomaticThreadSyncRunCoordinator _automaticThreadSyncRunCoordinator;
         private readonly AutomaticThreadSyncFollowUpTracker _automaticThreadSyncFollowUpTracker;
         private readonly List<FileSystemWatcher> _localThreadSessionWatchers;
-        private readonly IRelayHostRealtimeClient _remoteHostRealtimeClient;
-        private readonly RemoteHostServiceController _remoteHostServiceController;
-        private readonly IEmbeddedRelayService _embeddedRelayService;
-        private readonly IRemoteIdentityStore _remoteIdentityStore;
-        private readonly IRemoteBindingStore _remoteBindingStore;
+        private readonly OfficialRelayHost _remoteHostServiceController;
         private RemoteAppServerEventForwarder _remoteAppServerEventForwarder;
         private readonly RemoteInteractionDialogRegistry _remoteInteractionDialogs;
         private readonly Dictionary<string, TurnProgressSummaryState> _threadTurnSummaryStates;
         private readonly Dictionary<string, ActivityTimelineState> _threadActivityTimelineStates;
         private readonly Dictionary<string, List<Action<IReadOnlyList<string>>>> _automationRunActivitySubscribers;
-        private readonly Dictionary<string, ReasoningSummaryMessageState> _reasoningSummaryMessageStates;
         private readonly Dictionary<string, PendingExecutablePlan> _pendingExecutablePlans;
         private readonly Dictionary<string, PendingRemotePlanExecutionPrompt> _pendingRemotePlanExecutionPrompts;
         private readonly Dictionary<string, PendingInvalidEncryptedContentRetryContext> _pendingInvalidEncryptedContentRetries;
@@ -146,7 +138,7 @@ namespace MyCodex.WinForms.Forms
         private readonly ActivityDisplayRefreshState _activityDisplayRefreshState;
         private readonly ListView _workspaceList;
         private readonly ListView _sessionList;
-        private readonly ChatHistoryListBox _chatHistoryListBox;
+        private ChatHistoryListBox _chatHistoryListBox;
         private readonly ListBox _pendingAttachmentListBox;
         private readonly AttachmentComposerTextBox _inputBox;
         private readonly ActivityVirtualBrowseControl _activityBrowseControl;
@@ -261,6 +253,7 @@ namespace MyCodex.WinForms.Forms
         private readonly Timer _localSubAgentThreadSyncTimer;
         private readonly Timer _rateLimitAutoResetTimer;
         private readonly Timer _logFlushTimer;
+        private readonly DeferredAction _backgroundStateSave;
         private SplitContainer _mainSplitContainer;
         private SplitContainer _contentSplitContainer;
         private bool _isMainSplitterMoving;
@@ -292,7 +285,7 @@ namespace MyCodex.WinForms.Forms
         private bool _isRefreshingAuthenticationState;
         private bool _isRefreshingSessionList;
         private bool _isLoadingModels;
-        private bool _isRecoveringAppServerConnection;
+        private Task<bool> _appServerRecovery;
         private bool _isExitRequested;
         private ManualBrowseContext _mainManualBrowseContext;
         private bool _hasCompletedThreadImportPrompt;
@@ -350,7 +343,6 @@ namespace MyCodex.WinForms.Forms
             IPluginMarketCatalogClient pluginMarketCatalogClient = null,
             IGitHostingProviderService gitHostingProviderService = null,
             string appDisplayName = null,
-            IInternalToolRegistry internalToolRegistry = null,
             IAutomationStore automationStore = null,
             IAutomationService automationService = null,
             AutomationRuntimeHost automationRuntimeHost = null,
@@ -363,7 +355,6 @@ namespace MyCodex.WinForms.Forms
             _screenReaderService = screenReaderService ?? throw new ArgumentNullException(nameof(screenReaderService));
             _codexRuntimeManager = codexRuntimeManager ?? throw new ArgumentNullException(nameof(codexRuntimeManager));
             _pluginMarketCatalogClient = pluginMarketCatalogClient ?? new PluginMarketCatalogClient();
-            _internalToolRegistry = internalToolRegistry ?? new InternalToolRegistry(null);
             _automationStore = automationStore;
             _automationService = automationService;
             _automationRunner = automationRunner;
@@ -404,7 +395,6 @@ namespace MyCodex.WinForms.Forms
             _threadTurnSummaryStates = new Dictionary<string, TurnProgressSummaryState>(StringComparer.OrdinalIgnoreCase);
             _threadActivityTimelineStates = new Dictionary<string, ActivityTimelineState>(StringComparer.OrdinalIgnoreCase);
             _automationRunActivitySubscribers = new Dictionary<string, List<Action<IReadOnlyList<string>>>>(StringComparer.OrdinalIgnoreCase);
-            _reasoningSummaryMessageStates = new Dictionary<string, ReasoningSummaryMessageState>(StringComparer.OrdinalIgnoreCase);
             _pendingExecutablePlans = new Dictionary<string, PendingExecutablePlan>(StringComparer.OrdinalIgnoreCase);
             _pendingRemotePlanExecutionPrompts = new Dictionary<string, PendingRemotePlanExecutionPrompt>(StringComparer.OrdinalIgnoreCase);
             _pendingInvalidEncryptedContentRetries = new Dictionary<string, PendingInvalidEncryptedContentRetryContext>(StringComparer.OrdinalIgnoreCase);
@@ -453,16 +443,7 @@ namespace MyCodex.WinForms.Forms
                 AutomaticThreadSyncFollowUpFirstDelayMilliseconds,
                 AutomaticThreadSyncFollowUpRetryDelayMilliseconds);
             _localThreadSessionWatchers = new List<FileSystemWatcher>();
-            _remoteIdentityStore = new CngRemoteIdentityStore();
-            _remoteBindingStore = new JsonRemoteBindingStore(_appConfigService.GetRemoteBindingsFilePath());
-            _remoteHostRealtimeClient = CreateRemoteHostRealtimeClient();
-            var remoteServiceConfigStore = new JsonRemoteServiceConfigStore(_appConfigService);
-            _embeddedRelayService = new SharedEmbeddedRelayService(_appConfigService);
-            _remoteHostServiceController = new RemoteHostServiceController(
-                remoteServiceConfigStore,
-                _remoteHostRealtimeClient,
-                _embeddedRelayService,
-                snapshot => PrepareOwnedRemoteDisplayName(remoteServiceConfigStore, snapshot));
+            _remoteHostServiceController = CreateRemoteHostRealtimeClient();
 
             _appServerClient.EventReceived += AppServerClientOnEventReceived;
             InitializeSessionHistoryRepair();
@@ -489,7 +470,7 @@ namespace MyCodex.WinForms.Forms
                 8,
                 OnCommandMenuButtonClick);
             _diffWorkbenchButton = CreateActionButton(
-                UiLocalization.Text("MainForm.Button.DiffWorkbench", "Git Workbench(&H)"),
+                UiLocalization.Text("MainForm.Button.DiffWorkbench", "Git Workbench(&B)"),
                 UiLocalization.Text("MainForm.Accessible.DiffWorkbench", "Git Workbench"),
                 9,
                 OnDiffWorkbenchButtonClick);
@@ -504,7 +485,7 @@ namespace MyCodex.WinForms.Forms
                 4,
                 OnSendButtonClick);
             _stopButton = CreateActionButton(
-                UiLocalization.Text("MainForm.Button.Stop", "&Stop"),
+                UiLocalization.Text("MainForm.Button.Stop", "Stop(&Q)"),
                 UiLocalization.Text("MainForm.Accessible.Stop", "Stop"),
                 5,
                 OnStopButtonClick);
@@ -538,30 +519,30 @@ namespace MyCodex.WinForms.Forms
             _helpMenuItem = new MenuItem(UiLocalization.Text("MainMenu.Help", "&Help"));
             _openWorkspaceFileMenuItem = new MenuItem(UiLocalization.Text("MainMenu.OpenWorkspace", "&Open Workspace...")) { Shortcut = Shortcut.CtrlO };
             _openWslWorkspaceFileMenuItem = new MenuItem(UiLocalization.Text("MainMenu.OpenWslWorkspace", "Open &WSL Workspace..."));
-            _openGlobalFileBrowserMenuItem = new MenuItem(UiLocalization.Text("MainMenu.OpenGlobalFileBrowser", "Open Global File Browser(&E)..."));
+            _openGlobalFileBrowserMenuItem = new MenuItem(UiLocalization.Text("MainMenu.OpenGlobalFileBrowser", "Open Global File Browser(&E)"));
             _newSessionFileMenuItem = new MenuItem(UiLocalization.Text("MainMenu.NewSession", "&New Session")) { Shortcut = Shortcut.CtrlN };
             _automationsMenuItem = new MenuItem(UiLocalization.Text("MainMenu.Automations", "Automations(&A)"));
             _targetReloadMenuItem = new MenuItem(UiLocalization.Text("MainMenu.TargetReload", "Reload Target(&R)"));
             _exitMenuItem = new MenuItem(UiLocalization.Text("MainMenu.Exit", "E&xit"));
             _gitWorkbenchMenuItem = new MenuItem(UiLocalization.Text("MainMenu.GitWorkbench", "Git &Workbench..."));
             _gitCloneMenuItem = new MenuItem(UiLocalization.Text("MainMenu.GitClone", "&Clone Repository..."));
-            _gitRemoteRepositoriesMenuItem = new MenuItem(UiLocalization.Text("MainMenu.GitRemoteRepositories", "Remote Repositories(&P)..."));
-            _gitMarketMenuItem = new MenuItem(UiLocalization.Text("MainMenu.GitMarket", "GitHub Store(&M)..."));
+            _gitRemoteRepositoriesMenuItem = new MenuItem(UiLocalization.Text("MainMenu.GitRemoteRepositories", "Remote Repositories(&P)"));
+            _gitMarketMenuItem = new MenuItem(UiLocalization.Text("MainMenu.GitMarket", "GitHub Store(&M)"));
             _gitEnvironmentMenuItem = new MenuItem(UiLocalization.Text("MainMenu.GitEnvironment", "Git &Environment..."));
-            _gitRemoteCredentialsMenuItem = new MenuItem(UiLocalization.Text("MainMenu.GitRemoteCredentials", "Remote Credentials(&R)..."));
-            _userCenterMenuItem = new MenuItem(UiLocalization.Text("MainMenu.UserCenter", "&User Center"));
-            _userManualMenuItem = new MenuItem(UiLocalization.Text("MainMenu.UserManual", "&User Manual"));
+            _gitRemoteCredentialsMenuItem = new MenuItem(UiLocalization.Text("MainMenu.GitRemoteCredentials", "Remote Credentials(&R)"));
+            _userCenterMenuItem = new MenuItem(UiLocalization.Text("MainMenu.UserCenter", "Quota and &Usage"));
+            _userManualMenuItem = new MenuItem(UiLocalization.Text("MainMenu.UserManual", "User &Manual"));
             _officialWebsiteMenuItem = new MenuItem(UiLocalization.Text("MainMenu.OfficialWebsite", "Visit &Website"));
             _checkUpdatesMenuItem = new MenuItem(UiLocalization.Text("MainMenu.CheckUpdates", "Check for &Updates..."));
             _openLogDirectoryMenuItem = new MenuItem(UiLocalization.Text("MainMenu.OpenLogDirectory", "Open &Log Directory"));
-            _donateMenuItem = new MenuItem(UiLocalization.Text("MainMenu.DonateSupport", "Support the Project(&D)..."));
+            _donateMenuItem = new MenuItem(UiLocalization.Text("MainMenu.DonateSupport", "Support the Project(&D)"));
             _aboutMenuItem = new MenuItem(UiLocalization.Text("MainMenu.About", "A&bout..."));
             _planModeMenuItem = new MenuItem(UiLocalization.Text("MainMenu.PlanMode", "&Plan Mode"));
             _goalMenuItem = new MenuItem(UiLocalization.Text("MainForm.Context.Goal", "Goal(&G)"));
             _fileImportSyncMenuItem = new MenuItem(UiLocalization.Text("MainForm.ImportSync.Menu", "Import && Sync(&I)"));
             _fileSyncThreadsMenuItem = new MenuItem(UiLocalization.Text("MainForm.ImportSync.SyncThreadHistory", "S&ync Thread History..."));
-            _fileImportOtherSessionsMenuItem = new MenuItem(UiLocalization.Text("MainForm.ImportSync.ImportOtherSessions", "Import Other Sessions(&O)..."));
-            _fileExternalAgentConfigImportMenuItem = new MenuItem(UiLocalization.Text("MainForm.ImportSync.ExternalAgentConfigImport", "Import External Agent Config(&C)..."));
+            _fileImportOtherSessionsMenuItem = new MenuItem(UiLocalization.Text("MainForm.ImportSync.ImportOtherSessions", "Import Other Sessions(&O)"));
+            _fileExternalAgentConfigImportMenuItem = new MenuItem(UiLocalization.Text("MainForm.ImportSync.ExternalAgentConfigImport", "Import External Agent Config(&C)"));
             _workspaceNameValueLabel = CreateInfoValueLabel();
             _workspacePathValueLabel = CreateInfoValueLabel();
             _branchValueLabel = CreateInfoValueLabel();
@@ -594,16 +575,16 @@ namespace MyCodex.WinForms.Forms
             _forkMenuItem = new MenuItem(UiLocalization.Text("MainForm.Context.Fork", "Fork(&F)"));
             _forkFullMenuItem = new MenuItem(UiLocalization.Text("MainForm.Context.ForkFull", "Full Fork..."));
             _forkFromHereMenuItem = new MenuItem(UiLocalization.Text("MainForm.Context.ForkFromHere", "Fork from this turn..."));
-            _findChatMessageContextMenuItem = new MenuItem(UiLocalization.Text("MainForm.Context.FindCurrentMessage", "Find Current Message(&H)..."));
+            _findChatMessageContextMenuItem = new MenuItem(UiLocalization.Text("MainForm.Context.FindCurrentMessage", "Find Current Message(&H)"));
             _compactChatHistoryMenuItem = new MenuItem(UiLocalization.Text("MainForm.Context.CompactContext", "Compact Context(&M)"));
-            _reviewChatHistoryMenuItem = new MenuItem(UiLocalization.Text("MainForm.Context.ReviewUncommittedCode", "Review(&V)..."));
+            _reviewChatHistoryMenuItem = new MenuItem(UiLocalization.Text("MainForm.Context.ReviewUncommittedCode", "Review(&V)"));
             _workspaceRemoveMenuItem = new MenuItem(UiLocalization.Text("MainForm.Workspace.Delete", "Delete(&D)")) { Shortcut = Shortcut.Del };
             _workspaceImportSyncMenuItem = new MenuItem(UiLocalization.Text("MainForm.ImportSync.Menu", "Import && Sync(&I)"));
             _workspaceSyncThreadsMenuItem = new MenuItem(UiLocalization.Text("MainForm.ImportSync.SyncThreadHistory", "S&ync Thread History..."));
-            _workspaceImportOtherSessionsMenuItem = new MenuItem(UiLocalization.Text("MainForm.ImportSync.ImportOtherSessions", "Import Other Sessions(&O)..."));
-            _workspaceExternalAgentConfigImportMenuItem = new MenuItem(UiLocalization.Text("MainForm.ImportSync.ExternalAgentConfigImport", "Import External Agent Config(&C)..."));
+            _workspaceImportOtherSessionsMenuItem = new MenuItem(UiLocalization.Text("MainForm.ImportSync.ImportOtherSessions", "Import Other Sessions(&O)"));
+            _workspaceExternalAgentConfigImportMenuItem = new MenuItem(UiLocalization.Text("MainForm.ImportSync.ExternalAgentConfigImport", "Import External Agent Config(&C)"));
             _workspaceArchiveMenuItem = new MenuItem(UiLocalization.Text("MainForm.Workspace.Archive", "Archive(&A)"));
-            _workspaceRestoreArchivedMenuItem = new MenuItem(UiLocalization.Text("MainForm.Workspace.RestoreArchivedThreads", "Restore Archived Threads(&R)..."));
+            _workspaceRestoreArchivedMenuItem = new MenuItem(UiLocalization.Text("MainForm.Workspace.RestoreArchivedThreads", "Restore Archived Threads(&R)"));
             _workspaceShowUnavailableMenuItem = new MenuItem(UiLocalization.Text("MainForm.Workspace.ShowHistoricalRepo", "Show Historical Repositories(&H)"));
             _sessionRemoveMenuItem = new MenuItem(UiLocalization.Text("MainForm.Session.Delete", "Delete(&D)")) { Shortcut = Shortcut.Del };
             _sessionArchiveMenuItem = new MenuItem(UiLocalization.Text("MainForm.Session.Archive", "Archive(&A)"));
@@ -632,14 +613,15 @@ namespace MyCodex.WinForms.Forms
             {
                 Interval = LogFlushIntervalMilliseconds
             };
-            _selectImageAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.Image", "Image(&I)..."));
-            _selectFileAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.File", "File(&F)..."));
-            _selectFolderAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.Folder", "Folder(&D)..."));
-            _selectSkillAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.Skill", "Skill(&K)..."));
-            _selectPluginAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.Plugin", "Plugin(&P)..."));
+            _backgroundStateSave = new DeferredAction(2000, SaveBackgroundStateAsync);
+            _selectImageAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.Image", "Image(&I)"));
+            _selectFileAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.File", "File(&F)"));
+            _selectFolderAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.Folder", "Folder(&D)"));
+            _selectSkillAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.Skill", "Skill(&K)"));
+            _selectPluginAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.Plugin", "Plugin(&P)"));
             _removeSelectedAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.RemoveSelected", "Remove Selected(&R)")) { Shortcut = Shortcut.Del };
             _clearAttachmentsMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.ClearItems", "Clear Items(&C)"));
-            _activitySettingsMenuItem = new MenuItem(UiLocalization.Text("MainForm.Activity.Settings", "Message Settings(&S)..."));
+            _activitySettingsMenuItem = new MenuItem(UiLocalization.Text("MainForm.Activity.Settings", "Message Settings(&S)"));
             _clearActivityMenuItem = new MenuItem(UiLocalization.Text("MainForm.Activity.ClearAll", "Clear All Activity(&C)"));
             _showActivityLogMenuItem = new MenuItem(UiLocalization.Text("MainForm.Log.ShowActivityLog", "Show Log(&S)"));
             _clearLogMenuItem = new MenuItem(UiLocalization.Text("MainForm.Log.Clear", "Clear Log(&L)"));
@@ -647,17 +629,17 @@ namespace MyCodex.WinForms.Forms
             _hideMainWindowTrayMenuItem = new MenuItem(UiLocalization.Text("MainForm.Tray.HideMainWindow", "Hide Main Window(&H)"));
             _exitTrayMenuItem = new MenuItem(UiLocalization.Text("MainForm.Tray.Exit", "Exit(&X)"));
             _workspaceNewMenuItem = new MenuItem(UiLocalization.Text("MainForm.Workspace.New", "New Workspace(&N)")) { Shortcut = Shortcut.CtrlO };
-            _workspaceOpenWslMenuItem = new MenuItem(UiLocalization.Text("MainForm.Workspace.OpenWsl", "Open WSL Workspace(&W)..."));
-            _workspaceAppServerFilesMenuItem = new MenuItem(UiLocalization.Text("MainForm.Workspace.AppServerFiles", "File Browser(&F)...")) { Shortcut = Shortcut.CtrlE };
-            _workspaceProjectInstructionsMenuItem = new MenuItem(UiLocalization.Text("MainForm.Workspace.ProjectInstructions", "Project Instructions(&I)..."));
-            _workspaceCreateAutomationMenuItem = new MenuItem(UiLocalization.Text("MainForm.Workspace.CreateAutomation", "Create Project Automation(&A)..."));
+            _workspaceOpenWslMenuItem = new MenuItem(UiLocalization.Text("MainForm.Workspace.OpenWsl", "Open WSL Workspace(&W)"));
+            _workspaceAppServerFilesMenuItem = new MenuItem(UiLocalization.Text("MainForm.Workspace.AppServerFiles", "File Browser(&F)")) { Shortcut = Shortcut.CtrlE };
+            _workspaceProjectInstructionsMenuItem = new MenuItem(UiLocalization.Text("MainForm.Workspace.ProjectInstructions", "Project Instructions(&P)"));
+            _workspaceCreateAutomationMenuItem = new MenuItem(UiLocalization.Text("MainForm.Workspace.CreateAutomation", "Create Project Automation(&T)"));
             _sessionNewMenuItem = new MenuItem(UiLocalization.Text("MainForm.Session.New", "New Session(&N)")) { Shortcut = Shortcut.CtrlN };
-            _sessionRenameMenuItem = new MenuItem(UiLocalization.Text("MainForm.Session.Rename", "Rename Title(&E)...")) { Shortcut = Shortcut.F2 };
-            _sessionStatisticsMenuItem = new MenuItem(UiLocalization.Text("MainForm.Session.Statistics", "Statistics(&S)..."));
+            _sessionRenameMenuItem = new MenuItem(UiLocalization.Text("MainForm.Session.Rename", "Rename Title(&E)")) { Shortcut = Shortcut.F2 };
+            _sessionStatisticsMenuItem = new MenuItem(UiLocalization.Text("MainForm.Session.Statistics", "Statistics(&S)"));
             _sessionSubAgentsMenuItem = new MenuItem(UiLocalization.Text("MainForm.Session.SubAgents", "View Suba&gents..."));
-            _sessionCreateAutomationMenuItem = new MenuItem(UiLocalization.Text("MainForm.SessionMenu.CreateAutomation", "Create Automation(&A)"));
+            _sessionCreateAutomationMenuItem = new MenuItem(UiLocalization.Text("MainForm.SessionMenu.CreateAutomation", "Create Automation(&T)"));
             _sessionAdvancedSeparatorMenuItem = new MenuItem("-");
-            _goalSetMenuItem = new MenuItem(UiLocalization.Text("MainForm.Goal.Set", "Set Goal(&S)..."));
+            _goalSetMenuItem = new MenuItem(UiLocalization.Text("MainForm.Goal.Set", "Set Goal(&S)"));
             _goalViewMenuItem = new MenuItem(UiLocalization.Text("MainForm.Goal.View", "View Goal(&V)"));
             _goalClearMenuItem = new MenuItem(UiLocalization.Text("MainForm.Goal.Clear", "Clear Goal(&C)"));
 
@@ -703,7 +685,8 @@ namespace MyCodex.WinForms.Forms
                     return;
                 }
 
-                if (!await EnsureBundledRuntimeUpdatedAsync()) return;
+                _ = _computerDirectory?.RunAsync(_targetShutdownCancellation.Token);
+                if (Visible && !await EnsureBundledRuntimeUpdatedAsync()) return; // Nobody can answer this offer in the tray; the next normal start asks.
                 var modeSettingsAvailable = await LoadModeSettingsForCurrentRuntimeAsync();
                 if (!await WaitForTargetExitDecisionAsync()) return;
                 if (modeSettingsAvailable)
@@ -717,8 +700,8 @@ namespace MyCodex.WinForms.Forms
                 if (!await WaitForTargetExitDecisionAsync()) return;
                 await StartRemoteHostServiceAsync();
                 if (!await WaitForTargetExitDecisionAsync()) return;
-                // Automatic updates may coordinate exit while their modal prompt is open.
                 CompleteTargetStartup();
+                _ = EnsureMyCodexOfficialMarketplaceRegisteredAsync();
                 await RunAutomaticUpdateCheckAsync();
                 if (!await WaitForTargetExitDecisionAsync()) return;
                 ScheduleOfficeCliOnboardingPromptIfNeeded();
@@ -772,6 +755,7 @@ namespace MyCodex.WinForms.Forms
             _localSubAgentThreadSyncTimer.Dispose();
             _logFlushTimer.Stop();
             _logFlushTimer.Dispose();
+            _backgroundStateSave.Dispose();
         }
 
         private void DisposeAutomationRuntimeHostOnExit()
@@ -1000,6 +984,7 @@ namespace MyCodex.WinForms.Forms
             _workspaceContextMenu.MenuItems.Add(_workspaceNewMenuItem);
             _workspaceContextMenu.MenuItems.Add(_workspaceOpenWslMenuItem);
             _workspaceContextMenu.MenuItems.Add(_workspaceAppServerFilesMenuItem);
+            var directories = _workspaceContextMenu.MenuItems.Add(string.Empty, (sender, args) => EditWorkspaceDirectories());
             _workspaceContextMenu.MenuItems.Add(_workspaceProjectInstructionsMenuItem);
             _workspaceContextMenu.MenuItems.Add(_workspaceCreateAutomationMenuItem);
             _workspaceContextMenu.MenuItems.Add("-");
@@ -1009,7 +994,7 @@ namespace MyCodex.WinForms.Forms
             _workspaceContextMenu.MenuItems.Add("-");
             _workspaceContextMenu.MenuItems.Add(_workspaceRemoveMenuItem);
             _workspaceContextMenu.MenuItems.Add(_workspaceArchiveMenuItem);
-            _workspaceContextMenu.Popup += WorkspaceContextMenu_Popup;
+            _workspaceContextMenu.Popup += (sender, args) => UpdateWorkspaceContextMenu(directories);
 
             _sessionNewMenuItem.Click += OnNewSessionButtonClick;
             _sessionRenameMenuItem.Click += OnSessionRenameMenuItemClick;
@@ -1253,22 +1238,25 @@ namespace MyCodex.WinForms.Forms
             RefreshActivityDisplay();
         }
 
-        private void LoadPersistedState(bool preserveCurrentInteractionMode)
+        private void LoadPersistedState(bool preserveCurrentInteractionMode) =>
+            RestorePersistedState(preserveCurrentInteractionMode, null);
+
+        private void RestorePersistedState(bool preserveCurrentInteractionMode, AppStateSnapshot snapshot)
         {
             var preservedInteractionMode = _currentInteractionMode;
+            var previousWorkspaces = _recentWorkspaces.ToArray();
             _recentWorkspaces.Clear();
             _sessions.Clear();
             _inactiveRuntimeSessions.Clear();
             _currentWorkspace = null;
             _currentSession = null;
 
-            AppStateSnapshot snapshot;
             try
             {
-                var runtimeConfigStore = _appStateStore as IRuntimeConfigAppStateStore;
-                snapshot = runtimeConfigStore != null
-                    ? runtimeConfigStore.Load(GetConfiguredRuntimeConfigSnapshot())
-                    : _appStateStore.Load();
+                if (snapshot == null)
+                    snapshot = _appStateStore is IRuntimeConfigAppStateStore runtimeConfigStore
+                        ? runtimeConfigStore.Load(GetConfiguredRuntimeConfigSnapshot())
+                        : _appStateStore.Load();
             }
             catch (Exception ex)
             {
@@ -1324,7 +1312,7 @@ namespace MyCodex.WinForms.Forms
                 : (_runtimeProfileService.IsSameRuntimeProfile(activeRuntimeProfileId, RuntimeProfileService.WindowsRuntimeProfileId)
                     ? snapshot.RecentWorkspaces
                     : null);
-            AddActiveRuntimeWorkspaces(activeCodingWorkspaces, activeOfficeState.RecentWorkspaces);
+            AddActiveRuntimeWorkspaces(activeCodingWorkspaces, activeOfficeState.RecentWorkspaces, previousWorkspaces);
             var activeCurrentWorkspaceId = _currentInteractionMode == AppInteractionMode.Office
                 ? _currentOfficeWorkspaceId
                 : _currentCodingWorkspaceId;
@@ -1358,8 +1346,10 @@ namespace MyCodex.WinForms.Forms
                         activeRuntimeProfileId,
                         activeOfficeTarget.RuntimeScopeId))
                     {
-                        if (!HasWorkspace(session.WorkspaceId))
+                        if (FindWorkspaceById(session.WorkspaceId) == null) continue;
+                        if (_subAgentState.DeletedThreads.Contains(session.ThreadId))
                         {
+                            _backgroundStateSave.Request();
                             continue;
                         }
 
@@ -1387,20 +1377,9 @@ namespace MyCodex.WinForms.Forms
             {
                 _currentSession = null;
             }
-            if (_currentSession != null)
-            {
-                _currentWorkspace = FindWorkspaceById(_currentSession.WorkspaceId);
-            }
-
-            if (_currentWorkspace == null)
-            {
-                _currentWorkspace = FindWorkspaceById(activeCurrentWorkspaceId);
-            }
-
-            if (_currentWorkspace == null && _recentWorkspaces.Count > 0)
-            {
-                _currentWorkspace = _recentWorkspaces[0];
-            }
+            _currentWorkspace = FindWorkspaceById(_currentSession?.WorkspaceId)
+                ?? FindWorkspaceById(activeCurrentWorkspaceId)
+                ?? _recentWorkspaces.FirstOrDefault();
 
             EnsureCurrentWorkspaceMatchesVisibilityFilter();
 
@@ -1417,14 +1396,14 @@ namespace MyCodex.WinForms.Forms
             ApplyModeVisibility();
         }
 
-        private void ReloadLocalStateForCurrentRuntimeProfile(bool saveCurrentComposeState = true)
+        private void ReloadLocalStateForCurrentRuntimeProfile(bool saveCurrentComposeState = true, AppStateSnapshot snapshot = null)
         {
             if (saveCurrentComposeState)
             {
                 SaveCurrentComposeState();
             }
 
-            LoadPersistedState(true);
+            RestorePersistedState(true, snapshot);
             ApplyComposeState(_currentSession);
             RefreshWorkspaceView();
             RefreshSessionList();
@@ -1780,7 +1759,7 @@ namespace MyCodex.WinForms.Forms
             var isWindowsTarget = IsCurrentExecutionTargetWindows();
             var isOfficeMode = _currentInteractionMode == AppInteractionMode.Office;
             _openWorkspaceFileMenuItem.Text = isOfficeMode
-                ? UiLocalization.Text("MainForm.File.OpenOfficeDirectory", "Open Office Directory(&O)...")
+                ? UiLocalization.Text("MainForm.File.OpenOfficeDirectory", "Open Office Directory(&O)")
                 : UiLocalization.Text("MainMenu.OpenWorkspace", "&Open Workspace...");
             _openWorkspaceFileMenuItem.Enabled = !isOfficeMode ||
                 (!string.IsNullOrWhiteSpace(_resolvedOfficeRootPath) &&
@@ -1801,7 +1780,7 @@ namespace MyCodex.WinForms.Forms
                  _fileImportOtherSessionsMenuItem.Enabled ||
                  _fileExternalAgentConfigImportMenuItem.Enabled);
             _targetReloadMenuItem.Visible = isWindowsTarget;
-            _targetReloadMenuItem.Enabled = isWindowsTarget;
+            _targetReloadMenuItem.Enabled = isWindowsTarget && _activeDeletion == null;
         }
 
         private void OpenSubAgentWorkbench(ChatSession parentSession, IReadOnlyList<ChatSession> subAgents)
@@ -1852,16 +1831,17 @@ namespace MyCodex.WinForms.Forms
                     SessionThreadService.IsMissingThreadRolloutError,
                     IsAppServerConnectivityFailure),
                 WorkbenchCallbacks = CreateSubAgentWorkbenchCallbacks(),
-                SendAsync = (session, request) => SendSubAgentInputAsync(session, workspace, request),
+                SendAsync = (session, request) => SendSubAgentInputAsync(session, request),
                 StopAsync = StopSubAgentAsync,
                 CanStop = session => session != null && CanInterruptThread(session.ThreadId),
                 IsWorking = session => session != null && IsThreadBusy(session.ThreadId),
                 DeleteAsync = DeleteSubAgentsAsync,
+                IsDeletionPending = IsSubAgentDeletionPending,
                 PersistState = PersistState,
                 RefreshAsync = () => RefreshSubAgentParentAsync(parentSession),
-                GetSummary = threadId => _subAgentSummaries.TryGetValue(threadId, out var summary) ? summary : null,
-                GetRecentWork = threadId => _subAgentRecentWork.TryGetValue(threadId, out var work) ? work : null,
-                GetAgentStatus = threadId => _subAgentStatuses.TryGetValue(threadId, out var agentStatus) ? agentStatus : null
+                GetSummary = _subAgentState.GetSummary,
+                GetRecentWork = _subAgentState.GetRecentWork,
+                GetAgentStatus = _subAgentState.GetStatus
             };
         }
 
@@ -1879,8 +1859,7 @@ namespace MyCodex.WinForms.Forms
                 ReadImageBytes = GetImageAttachmentBytes,
                 ValidateAttachmentsAsync = ValidateSubAgentWorkbenchAttachmentsAsync,
                 OpenMessageDetail = OpenChatMessageDetail,
-                CanSend = () => true,
-                CanStop = () => false,
+                BeginSend = _backendUpdate.BeginSend,
                 GetSendMessageShortcutMode = GetConfiguredSendMessageShortcutMode,
                 DeleteTemporaryAttachment = DeleteTemporaryAttachmentFile
             };
@@ -1902,35 +1881,6 @@ namespace MyCodex.WinForms.Forms
             var client = _appServerClient as IAppServerSubAgentClient;
             if (client == null) throw new NotSupportedException();
             await client.InterruptSubAgentTurnAsync(threadId, System.Threading.CancellationToken.None);
-        }
-
-        private static List<ChatSession> NormalizeSubAgentDeletionTargets(IEnumerable<ChatSession> sessions)
-        {
-            if (sessions == null)
-            {
-                return new List<ChatSession>();
-            }
-
-            return sessions
-                .Where(session => session != null && SessionListProjection.IsSubAgent(session))
-                .GroupBy(BuildSubAgentDeletionIdentityKey, StringComparer.OrdinalIgnoreCase)
-                .Select(group => group.First())
-                .ToList();
-        }
-
-        private static string BuildSubAgentDeletionIdentityKey(ChatSession session)
-        {
-            if (session == null)
-            {
-                return string.Empty;
-            }
-
-            if (!string.IsNullOrWhiteSpace(session.Id))
-            {
-                return "id:" + session.Id;
-            }
-
-            return "thread:" + (session.ThreadId ?? string.Empty);
         }
 
         private void TraceSendDiagnostic(string stage, string details)
@@ -2114,11 +2064,6 @@ namespace MyCodex.WinForms.Forms
             };
         }
 
-        private static string BuildOfficeDeveloperInstructions()
-        {
-            return OfficeDeveloperInstructionComposer.Compose();
-        }
-
         private static string BuildOfficeDeveloperInstructions(
             string officeRootPath,
             string officeWorkspacePath)
@@ -2170,25 +2115,21 @@ namespace MyCodex.WinForms.Forms
 
         private async void OnUserCenterMenuItemClick(object sender, EventArgs e)
         {
-            if (!UserCenterForm.IsChatGptAuthActive(_authenticationState))
+            if (!IsConnectedStatus() && UserCenterForm.IsKnownApiProvider(_authenticationState))
             {
                 ShowProviderUsage();
                 return;
             }
-
-            if (!await EnsureAppServerAvailableForActionAsync(UiLocalization.Text("MainForm.Action.OpenUserCenter", "Open user center")))
+            if (!await EnsureAppServerAvailableForActionAsync(UiLocalization.Text("MainForm.Action.OpenUserCenter", "Open Quota and Usage"))) return;
+            var state = await UserCenterForm.TryReadAuthenticationStateAsync(_appServerClient);
+            if (!await WaitForTargetExitDecisionAsync()) return;
+            _authenticationState = state;
+            if (UserCenterForm.IsKnownApiProvider(_authenticationState))
             {
+                ShowProviderUsage();
                 return;
             }
-
-            using (var form = new UserCenterForm(
-                       _appServerClient,
-                       _authenticationState,
-                       _screenReaderService))
-            {
-                form.ShowDialog(this);
-            }
-
+            using (var form = new UserCenterForm(_appServerClient, _authenticationState, _screenReaderService)) form.ShowDialog(this);
             RefreshHeader();
             RefreshInputState();
         }
@@ -2676,72 +2617,67 @@ namespace MyCodex.WinForms.Forms
             _commandMenuButton.Enabled = true;
         }
 
-        private void PersistState()
-        {
-            TryPersistState();
-        }
+        private void PersistState() => TryPersistState();
 
         private bool TryPersistState()
         {
-            if (IsTargetStopping || _isPersistenceRecoveryPending)
-            {
-                return false;
-            }
-
-            var saveStage = "build-snapshot";
+            if (IsTargetStopping || _isPersistenceRecoveryPending) return false;
+            var stage = "build-snapshot";
             try
             {
-                var currentRuntimeProfileId = GetConfiguredRuntimeProfileId();
-                var activeOfficeTarget = GetActiveOfficeRuntimeTarget();
-                var persistedSessions = BuildPersistedSessions(currentRuntimeProfileId);
-                CaptureCurrentModeSelection();
-                var snapshot = new AppStateSnapshot
-                {
-                    RecentWorkspaces = new List<WorkspaceInfo>(_recentWorkspaces),
-                    Sessions = persistedSessions,
-                    RuntimeProfiles = BuildRuntimeProfileStates(currentRuntimeProfileId),
-                    OfficeRuntimeStates = BuildOfficeRuntimeStates(activeOfficeTarget.RuntimeScopeId),
-                    HasCompletedThreadImportPrompt = _hasCompletedThreadImportPrompt,
-                    HasCompletedStartupModeOnboarding = _appStateSnapshot != null && _appStateSnapshot.HasCompletedStartupModeOnboarding,
-                    HasCompletedOfficeCliOnboarding = _appStateSnapshot != null && _appStateSnapshot.HasCompletedOfficeCliOnboarding,
-                    ThreadSyncSummary = _threadSyncSummary,
-                    CurrentInteractionMode = _currentInteractionMode,
-                    CurrentCodingWorkspaceId = _currentCodingWorkspaceId,
-                    CurrentCodingSessionId = _currentCodingSessionId,
-                    CurrentOfficeWorkspaceId = _currentOfficeWorkspaceId,
-                    CurrentOfficeSessionId = _currentOfficeSessionId,
-                    CurrentWorkspaceId = _currentWorkspace != null ? _currentWorkspace.Id : null,
-                    CurrentSessionId = _currentSession != null ? _currentSession.Id : null,
-                    MainSplitterDistance = _appStateSnapshot?.MainSplitterDistance,
-                    ContentSplitterDistance = _appStateSnapshot?.ContentSplitterDistance
-                };
-                saveStage = "save-state";
-                var runtimeConfigStore = _appStateStore as IRuntimeConfigAppStateStore;
-                if (runtimeConfigStore != null)
-                {
+                var snapshot = CaptureStateSnapshot();
+                stage = "save-state";
+                if (_appStateStore is IRuntimeConfigAppStateStore runtimeConfigStore)
                     runtimeConfigStore.Save(snapshot, GetConfiguredRuntimeConfigSnapshot());
-                }
                 else
-                {
                     _appStateStore.Save(snapshot);
-                }
-
                 _appStateSnapshot = snapshot;
+                _backgroundStateSave.Cancel();
                 return true;
-            }
-            catch (PersistenceRecoveryRequiredException ex)
-            {
-                TraceTargetStateError(saveStage, ex);
-                AppendLog(UiLocalization.Text("MainForm.Log.SaveStateFailedPrefix", "Save state failed: ") + ex.Message);
-                MarkPersistenceRecoveryPending(ex);
             }
             catch (Exception ex)
             {
-                TraceTargetStateError(saveStage, ex);
-                AppendLog(UiLocalization.Text("MainForm.Log.SaveStateFailedPrefix", "Save state failed: ") + ex.Message);
-                SetHighPriorityStatus(UiLocalization.Text("MainForm.Status.SaveStateFailedPrefix", "Save state failed: ") + ex.Message);
+                ReportStateSaveFailure(stage, ex);
+                return false;
             }
-            return false;
+        }
+
+        private AppStateSnapshot CaptureStateSnapshot()
+        {
+            var currentRuntimeProfileId = GetConfiguredRuntimeProfileId();
+            var activeOfficeTarget = GetActiveOfficeRuntimeTarget();
+            CaptureCurrentModeSelection();
+            return new AppStateSnapshot
+            {
+                StoreRevision = _appStateSnapshot?.StoreRevision ?? 0,
+                RecentWorkspaces = new List<WorkspaceInfo>(_recentWorkspaces),
+                Sessions = BuildPersistedSessions(currentRuntimeProfileId),
+                RuntimeProfiles = BuildRuntimeProfileStates(currentRuntimeProfileId),
+                OfficeRuntimeStates = BuildOfficeRuntimeStates(activeOfficeTarget.RuntimeScopeId),
+                HasCompletedThreadImportPrompt = _hasCompletedThreadImportPrompt,
+                HasCompletedStartupModeOnboarding = _appStateSnapshot?.HasCompletedStartupModeOnboarding == true,
+                HasCompletedOfficeCliOnboarding = _appStateSnapshot?.HasCompletedOfficeCliOnboarding == true,
+                ThreadSyncSummary = _threadSyncSummary,
+                CurrentInteractionMode = _currentInteractionMode,
+                CurrentCodingWorkspaceId = _currentCodingWorkspaceId,
+                CurrentCodingSessionId = _currentCodingSessionId,
+                CurrentOfficeWorkspaceId = _currentOfficeWorkspaceId,
+                CurrentOfficeSessionId = _currentOfficeSessionId,
+                CurrentWorkspaceId = _currentWorkspace?.Id,
+                CurrentSessionId = _currentSession?.Id,
+                MainSplitterDistance = _appStateSnapshot?.MainSplitterDistance,
+                ContentSplitterDistance = _appStateSnapshot?.ContentSplitterDistance
+            };
+        }
+
+        private void ReportStateSaveFailure(string stage, Exception ex)
+        {
+            TraceTargetStateError(stage, ex);
+            if (IsDisposed || Disposing) return;
+            var message = UiLocalization.Text("MainForm.Log.SaveStateFailedPrefix", "Save state failed: ") + ex.Message;
+            AppendLog(message);
+            if (ex is PersistenceRecoveryRequiredException recovery) MarkPersistenceRecoveryPending(recovery);
+            else SetHighPriorityStatus(UiLocalization.Text("MainForm.Status.SaveStateFailedPrefix", "Save state failed: ") + ex.Message);
         }
 
         private bool IsAvailableModelsScopeCurrent()
@@ -2814,39 +2750,10 @@ namespace MyCodex.WinForms.Forms
             return new RuntimeProfileStateSnapshot
             {
                 RuntimeProfileId = profile.RuntimeProfileId,
-                RecentWorkspaces = CloneWorkspaces(profile.RecentWorkspaces),
+                RecentWorkspaces = WorkspaceService.CloneWorkspaces(profile.RecentWorkspaces),
                 CurrentWorkspaceId = profile.CurrentWorkspaceId,
                 CurrentSessionId = profile.CurrentSessionId
             };
-        }
-
-        private static List<WorkspaceInfo> CloneWorkspaces(IEnumerable<WorkspaceInfo> workspaces)
-        {
-            var result = new List<WorkspaceInfo>();
-            if (workspaces == null)
-            {
-                return result;
-            }
-
-            foreach (var workspace in workspaces)
-            {
-                if (workspace == null)
-                {
-                    continue;
-                }
-
-                result.Add(new WorkspaceInfo
-                {
-                    Id = workspace.Id,
-                    Name = workspace.Name,
-                    RootPath = workspace.RootPath,
-                    GitBranch = workspace.GitBranch,
-                    Kind = workspace.Kind,
-                    LastOpenedAt = workspace.LastOpenedAt
-                });
-            }
-
-            return result;
         }
 
         private List<ChatSession> BuildPersistedSessions(string currentRuntimeProfileId)
@@ -2887,7 +2794,7 @@ namespace MyCodex.WinForms.Forms
             _chatHistoryListBox.Enabled = plan.ChatHistoryEnabled;
             _inputBox.Enabled = plan.InputEnabled;
             _attachmentButton.Enabled = plan.AttachmentButtonEnabled;
-            _sendButton.Enabled = plan.SendButtonEnabled;
+            _sendButton.Enabled = plan.SendButtonEnabled && !_isRuntimeWindowTransitionInProgress;
             _stopButton.Enabled = plan.CanStop;
             _pendingAttachmentListBox.Enabled = plan.PendingAttachmentListEnabled;
             RefreshPendingAttachmentState(workspaceAvailable);
@@ -2991,7 +2898,6 @@ namespace MyCodex.WinForms.Forms
             ClearThreadCompactionState(threadId);
             ClearThreadBusy(threadId);
             ClearLocalDesktopRealtimeTurn(threadId);
-            ClearReasoningSummaryMessageStates(threadId);
         }
 
         private static bool ShouldRecoverMissingThreadAsDraft(ChatSession session)
@@ -3015,12 +2921,7 @@ namespace MyCodex.WinForms.Forms
         private void ClearChatHistoryItems()
         {
             _allChatHistoryItems.Clear();
-            ClearVisibleChatHistoryItems();
-        }
-
-        private void ClearVisibleChatHistoryItems()
-        {
-            _chatHistoryListBox.Items.Clear();
+            _chatHistoryListBox.ClearHistory();
         }
 
         private ChatHistoryItem AddChatHistoryItem(string sender, string message)
@@ -3040,10 +2941,7 @@ namespace MyCodex.WinForms.Forms
             }
 
             _chatHistoryListBox.Items.Add(item);
-            if (_chatHistoryListBox.Items.Count > 0)
-            {
-                _chatHistoryListBox.TopIndex = _chatHistoryListBox.Items.Count - 1;
-            }
+            _chatHistoryListBox.ScrollToEndIfNeeded();
 
             return item;
         }

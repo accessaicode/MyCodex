@@ -8,23 +8,24 @@ MyCodex 是独立的第三方项目，与 OpenAI 没有隶属或背书关系。
 
 - **多种执行目标**：本机 Windows（内置、系统或自定义 Codex 运行时）、WSL、通过 SSH 连接的远程 macOS 和 Linux。每个目标独立运行，配置和会话互不影响。
 - **编码与 Office 两种模式**：同一窗口里分别处理代码项目和文档类工作。
-- **认证中心**：管理 ChatGPT 账号和第三方 API 提供商，支持把多个提供商聚合成一个模型列表。由 [MyCodex-auth-host](https://github.com/jintonglu6688/MyCodex-auth-host)（基于 CC Switch）提供。
+- **认证中心**：管理 ChatGPT 账号和第三方 API 提供商，支持把多个提供商聚合成一个模型列表。由 [MyCodex-auth-host](https://github.com/accessaicode/MyCodex-auth-host)（基于 CC Switch）提供。
 - **插件、技能与 MCP**：浏览和安装插件市场中的扩展。
 - **Git 与 GitHub**：查看改动、提交、推送和处理拉取请求。
-- **手机远程**：通过 [MyCodex Relay](https://github.com/jintonglu6688/MyCodex-relay) 和 [Android 客户端](https://github.com/jintonglu6688/MyCodex-android) 在手机上继续对话。
+- **手机远程**：手机和电脑登录同一 MyCodex 账号，一端发出邀请，另一端同意后，即可用手机操作电脑上已开放的 Windows、WSL 和 SSH 目标。
 - **无障碍**：支持 NVDA、争渡、保益悦听等读屏软件朗读，所有功能都可以用键盘完成。
 - **在线更新**：程序和内置运行时可以自动更新。
 
 使用说明见 [`help/用户手册.html`](help/用户手册.html)（英文版 [`help/UserManual.en.html`](help/UserManual.en.html)）。
 
+电脑端本地功能免费开源。手机连接和多台电脑间的凭据云同步需要会员。云服务和中继由 MyCodex 统一提供，服务端代码不在本仓库中。
+
 ## 相关仓库
 
 | 仓库 | 说明 |
 |---|---|
-| [MyCodex](https://github.com/jintonglu6688/MyCodex) | Windows 桌面客户端（本仓库） |
-| [MyCodex-auth-host](https://github.com/jintonglu6688/MyCodex-auth-host) | 认证后端，CC Switch 分支 |
-| [MyCodex-relay](https://github.com/jintonglu6688/MyCodex-relay) | 手机远程连接用的中继服务 |
-| [MyCodex-android](https://github.com/jintonglu6688/MyCodex-android) | Android 远程客户端 |
+| [MyCodex](https://github.com/accessaicode/MyCodex) | Windows 桌面客户端（本仓库） |
+| [MyCodex-auth-host](https://github.com/accessaicode/MyCodex-auth-host) | 认证后端，CC Switch 分支 |
+| [MyCodex-android](https://github.com/accessaicode/MyCodex-android) | Android 远程客户端 |
 
 ## 构建
 
@@ -43,7 +44,7 @@ dotnet build src\MyCodex.WinForms\MyCodex.WinForms.csproj -c Debug -p:Platform=x
 dotnet test tests\MyCodex.Application.Tests\MyCodex.Application.Tests.csproj -c Debug -p:Platform=x64 --no-restore -v:minimal
 ```
 
-直接构建不会准备认证后端和内置 Codex 运行时。完整开发版用 `build-dev.bat`，它会下载并校验固定版本的认证后端、Codex 运行时和 Relay。安装包用 `package.bat`，需要 Inno Setup 6。
+完整开发版用 `build-dev.bat`，它会准备并校验认证后端和内置 Codex 运行时。安装包用 `package.bat`，需要 Inno Setup 6。
 
 更多约定见 [`AGENTS.md`](AGENTS.md) 和 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 

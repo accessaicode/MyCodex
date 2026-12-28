@@ -33,9 +33,9 @@ namespace MyCodex.WinForms.Forms
             var previousSource = _appConfigSnapshot.CodexRuntimeSource;
             var previousCustomExecutablePath = _appConfigSnapshot.CodexCustomExecutablePath;
             var previousWindowsShellPreference = _appConfigSnapshot.WindowsShellPreference;
-            var previousWslConfig = CloneWslAppServerConfig(_appConfigSnapshot.WslAppServer);
-            var previousRemoteMacConfig = CloneRemoteMacSshConfig(_appConfigSnapshot.RemoteMacSsh);
-            var previousRemoteProfiles = CloneRemoteUnixProfiles(_appConfigSnapshot.RemoteUnixSshProfiles);
+            var previousWslConfig = RuntimeProfileService.CloneWslAppServerConfig(_appConfigSnapshot.WslAppServer);
+            var previousRemoteMacConfig = RuntimeProfileService.CloneRemoteMacSshConfig(_appConfigSnapshot.RemoteMacSsh);
+            var previousRemoteProfiles = RuntimeProfileService.CloneRemoteUnixProfiles(_appConfigSnapshot.RemoteUnixSshProfiles);
             var previousSelectedRemoteProfileId = _appConfigSnapshot.SelectedRemoteUnixSshProfileId;
             var previousRuntimeProfileId = _runtimeProfileService.GetCurrentRuntimeProfileId(_appConfigSnapshot);
 
@@ -154,10 +154,7 @@ namespace MyCodex.WinForms.Forms
 
                     if (runtimeTargetChanged)
                     {
-                        Func<Task> switchTarget = () => SwitchRuntimeTargetAfterSaveAsync(
-                            selectedMode,
-                            form.UpdatedBundledRuntimeVersion,
-                            form.UpdatedBundledRuntimeTargetTriple);
+                        Func<Task> switchTarget = () => SwitchRuntimeTargetAfterSaveAsync(selectedMode);
                         if (shouldShowRemoteSwitchWait)
                         {
                             await RunRemoteRuntimeSwitchOperationAsync(switchTarget);
@@ -221,17 +218,11 @@ namespace MyCodex.WinForms.Forms
 
                     if (shouldShowRemoteSwitchWait)
                     {
-                        await RunRemoteRuntimeSwitchOperationAsync(() => RestartCurrentRuntimeAfterSaveAsync(
-                            selectedMode,
-                            form.UpdatedBundledRuntimeVersion,
-                            form.UpdatedBundledRuntimeTargetTriple));
+                        await RunRemoteRuntimeSwitchOperationAsync(() => RestartCurrentRuntimeAfterSaveAsync(selectedMode));
                     }
                     else
                     {
-                        await RestartCurrentRuntimeAfterSaveAsync(
-                            selectedMode,
-                            form.UpdatedBundledRuntimeVersion,
-                            form.UpdatedBundledRuntimeTargetTriple);
+                        await RestartCurrentRuntimeAfterSaveAsync(selectedMode);
                     }
                 }
                 finally
@@ -254,10 +245,7 @@ namespace MyCodex.WinForms.Forms
                 MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
 
-        private async Task SwitchRuntimeTargetAfterSaveAsync(
-            MyCodex.Domain.Enums.AppInteractionMode selectedMode,
-            string updatedBundledRuntimeVersion,
-            string updatedBundledRuntimeTargetTriple)
+        private async Task SwitchRuntimeTargetAfterSaveAsync(MyCodex.Domain.Enums.AppInteractionMode selectedMode)
         {
             var reason = UiLocalization.Text(
                 "MainForm.SessionSettings.Status.RuntimeTargetChangedActivityStopped",
@@ -265,15 +253,10 @@ namespace MyCodex.WinForms.Forms
             await StopAndRestartRuntimeAfterSaveAsync(
                 selectedMode,
                 reason,
-                true,
-                updatedBundledRuntimeVersion,
-                updatedBundledRuntimeTargetTriple);
+                true);
         }
 
-        private async Task RestartCurrentRuntimeAfterSaveAsync(
-            MyCodex.Domain.Enums.AppInteractionMode selectedMode,
-            string updatedBundledRuntimeVersion,
-            string updatedBundledRuntimeTargetTriple)
+        private async Task RestartCurrentRuntimeAfterSaveAsync(MyCodex.Domain.Enums.AppInteractionMode selectedMode)
         {
             var reason = UiLocalization.Text(
                 "MainForm.SessionSettings.Status.RuntimeRestartedActivityStopped",
@@ -281,17 +264,13 @@ namespace MyCodex.WinForms.Forms
             await StopAndRestartRuntimeAfterSaveAsync(
                 selectedMode,
                 reason,
-                false,
-                updatedBundledRuntimeVersion,
-                updatedBundledRuntimeTargetTriple);
+                false);
         }
 
         private async Task StopAndRestartRuntimeAfterSaveAsync(
             MyCodex.Domain.Enums.AppInteractionMode selectedMode,
             string reason,
-            bool useTargetDefaultMode,
-            string updatedBundledRuntimeVersion,
-            string updatedBundledRuntimeTargetTriple)
+            bool useTargetDefaultMode)
         {
             _isRuntimeWindowTransitionInProgress = true;
             try
@@ -299,9 +278,7 @@ namespace MyCodex.WinForms.Forms
                 await StopCurrentRuntimeActivityAsync(reason);
                 await RestartAppServerForRuntimeSettingsAsync(
                     selectedMode,
-                    useTargetDefaultMode,
-                    updatedBundledRuntimeVersion,
-                    updatedBundledRuntimeTargetTriple);
+                    useTargetDefaultMode);
             }
             finally
             {
@@ -348,10 +325,9 @@ namespace MyCodex.WinForms.Forms
 
         private async Task RestartAppServerForRuntimeSettingsAsync(
             MyCodex.Domain.Enums.AppInteractionMode selectedMode,
-            bool useTargetDefaultMode,
-            string updatedBundledRuntimeVersion = null,
-            string updatedBundledRuntimeTargetTriple = null)
+            bool useTargetDefaultMode)
         {
+            _marketplaceBootstrap?.Cancel();
             _authenticationCaptureCancellation?.Cancel();
             _connectionStatus = GetConnectionStatusReconnectingText();
             RefreshHeader();
@@ -377,13 +353,13 @@ namespace MyCodex.WinForms.Forms
                 _ = CaptureGlobalAuthenticationAfterConnectAsync();
                 await ReloadLocalStateForCurrentRuntimeProfileAsync(true);
                 await RefreshActiveOfficeRuntimeRootAsync();
-                await EnsureMyCodexOfficialMarketplaceRegisteredAsync();
                 await RefreshAuthenticationStateAsync(false, false);
                 await LoadAvailableModelsAsync(false, false);
                 await RefreshOfficialConfigStateAfterConnectAsync();
                 await RunAutomaticThreadSyncAsync();
                 SelectInteractionModeTab(nextMode);
                 _automationRuntimeHost?.Start();
+                _ = EnsureMyCodexOfficialMarketplaceRegisteredAsync();
                 SetStatus(UiLocalization.Text("MainForm.SessionSettings.Status.AppServerRestarted", "App Server restarted"));
             }
             catch (Exception ex)
@@ -530,17 +506,6 @@ namespace MyCodex.WinForms.Forms
                 string.Equals(left.ShellCommand, right.ShellCommand, StringComparison.Ordinal);
         }
 
-        private static WslAppServerConfigSnapshot CloneWslAppServerConfig(WslAppServerConfigSnapshot config)
-        {
-            config = config ?? new WslAppServerConfigSnapshot();
-            return new WslAppServerConfigSnapshot
-            {
-                DistributionName = config.DistributionName,
-                CodexCommand = config.CodexCommand,
-                ShellCommand = config.ShellCommand
-            };
-        }
-
         private static bool AreRemoteMacSshConfigsEqual(RemoteMacSshConfigSnapshot left, RemoteMacSshConfigSnapshot right)
         {
             left = left ?? new RemoteMacSshConfigSnapshot();
@@ -556,51 +521,6 @@ namespace MyCodex.WinForms.Forms
                 string.Equals(left.PlinkExecutablePath, right.PlinkExecutablePath, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(left.ShellCommand, right.ShellCommand, StringComparison.Ordinal) &&
                 string.Equals(left.CodexCommand, right.CodexCommand, StringComparison.Ordinal);
-        }
-
-        private static RemoteMacSshConfigSnapshot CloneRemoteMacSshConfig(RemoteMacSshConfigSnapshot config)
-        {
-            config = config ?? new RemoteMacSshConfigSnapshot();
-            return new RemoteMacSshConfigSnapshot
-            {
-                HostName = config.HostName,
-                Port = config.Port,
-                UserName = config.UserName,
-                AuthenticationMode = config.AuthenticationMode,
-                PrivateKeyPath = config.PrivateKeyPath,
-                ProtectedPassword = config.ProtectedPassword,
-                HostKeyFingerprint = config.HostKeyFingerprint,
-                PlinkExecutablePath = config.PlinkExecutablePath,
-                ShellCommand = config.ShellCommand,
-                CodexCommand = config.CodexCommand
-            };
-        }
-
-        private static List<RemoteUnixSshProfileConfigSnapshot> CloneRemoteUnixProfiles(IList<RemoteUnixSshProfileConfigSnapshot> profiles)
-        {
-            var result = new List<RemoteUnixSshProfileConfigSnapshot>();
-            if (profiles == null)
-            {
-                return result;
-            }
-
-            for (var i = 0; i < profiles.Count; i++)
-            {
-                var profile = profiles[i];
-                if (profile == null)
-                {
-                    continue;
-                }
-
-                result.Add(new RemoteUnixSshProfileConfigSnapshot
-                {
-                    Id = profile.Id,
-                    Name = profile.Name,
-                    Ssh = CloneRemoteMacSshConfig(profile.Ssh)
-                });
-            }
-
-            return result;
         }
 
         private static RemoteMacSshConfigSnapshot GetSelectedRemoteUnixConfig(

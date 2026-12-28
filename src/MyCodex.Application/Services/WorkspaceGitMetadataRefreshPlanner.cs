@@ -6,6 +6,32 @@ namespace MyCodex.Application.Services
 {
     public static class WorkspaceGitMetadataRefreshPlanner
     {
+        public static IEnumerable<string[]> PlanUnixBatches(IEnumerable<string> workspacePaths, WorkspaceService workspaceService)
+        {
+            var paths = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var path in workspacePaths)
+            {
+                if (string.IsNullOrWhiteSpace(path)) continue;
+                string normalized;
+                try { normalized = workspaceService.NormalizeWorkspacePath(path); }
+                catch { continue; }
+                if (WorkspacePathUtilities.LooksLikeUnixAbsolutePath(normalized) && seen.Add(normalized))
+                    paths.Add(normalized);
+            }
+
+            for (var start = 0; start < paths.Count;)
+            {
+                // Bound both the remote work per request and the quoted Windows command line.
+                var end = start + 1;
+                var length = paths[start].Length;
+                while (end < paths.Count && end - start < 16 && length + paths[end].Length <= 4096)
+                    length += paths[end++].Length;
+                yield return  paths.GetRange(start, end - start).ToArray();
+                start = end;
+            }
+        }
+
         public static bool Apply(IList<WorkspaceInfo> recentWorkspaces, WorkspaceInfo currentWorkspace, WorkspaceInfo refreshedWorkspace)
         {
             if (refreshedWorkspace == null || string.IsNullOrWhiteSpace(refreshedWorkspace.Id))

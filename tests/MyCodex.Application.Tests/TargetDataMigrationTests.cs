@@ -34,6 +34,22 @@ namespace MyCodex.Application.Tests
                 _legacy.GetInstallationDirectory(), "MyCodex", _root);
         }
 
+        [TestCase("", false)]
+        [TestCase("previous-account", true)]
+        public void MigratedTargetPreservesExplicitOptOutAcrossRename(string marker, bool expected)
+        {
+            Directory.CreateDirectory(_legacy.GetConfigDirectory());
+            File.WriteAllText(Path.Combine(_legacy.GetConfigDirectory(), "cloud-v2-remote-account"), marker);
+            new TargetDataMigration(_legacy).Run();
+            var catalog = new TargetCatalogStore(_legacy);
+            var draft = catalog.LoadRuntimeSettings("windows");
+            Assert.That(draft.AllowRemoteControl, Is.EqualTo(expected));
+            draft.Name = "Renamed";
+            catalog.SaveRuntimeSettings("windows", draft);
+            Assert.That(catalog.GetTarget("windows").AllowRemoteControl, Is.EqualTo(expected));
+            Assert.That(catalog.IsRemoteControlAllowed("windows"), Is.EqualTo(expected));
+        }
+
         [TestCase("Bundled")]
         [TestCase("System")]
         [TestCase("Custom")]
@@ -47,9 +63,11 @@ namespace MyCodex.Application.Tests
             Write(_legacy.GetConfigFilePath(), config);
             Write(_legacy.GetRemoteServiceConfigFilePath(), remote);
             var bindingStore = new JsonRemoteBindingStore(_legacy.GetRemoteBindingsFilePath());
-            bindingStore.SavePending(new MyCodex.Application.RemoteRelay.RemoteDeviceBinding
+            bindingStore.ApproveCloudGrant(remote.TenantId, remote.HostId, new OfficialCloudClient.Grant
             {
-                TenantId = remote.TenantId, HostId = remote.HostId, DeviceId = "phone", ClaimId = "claim-1"
+                RequestId = "claim-1",
+                BindingVersion = 1,
+                Device = new OfficialCloudClient.Device { Id = "phone", Role = "controller" }
             });
             var bindingBytes = File.ReadAllBytes(_legacy.GetRemoteBindingsFilePath());
             var configBytes = File.ReadAllBytes(_legacy.GetConfigFilePath());
@@ -129,6 +147,65 @@ namespace MyCodex.Application.Tests
             Assert.That(pending.Definitions.All(d => !d.Enabled && d.NextRunAt == null), Is.True);
             Assert.That(Read<ModeSettingsSnapshot>(Paths("windows").GetModeSettingsFilePath()).OfficeRootPath, Is.EqualTo(@"D:\Documents\Office"));
             Assert.That(Directory.Exists(Path.Combine(_root, "remote-unix")), Is.False);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PublishWhileCatalogIsOpen_RetriesOnlyTheRenameAndPreservesData(bool keepOpen)
+        {
+            var staging = Path.Combine(_root, ".target-migration-staging");
+            var targets = Path.Combine(_root, "targets");
+            var published = Path.Combine(targets, "catalog.json");
+            var preparations = 0;
+            var retries = 0;
+            FileStream reader = null;
+            var migration = new TargetDataMigration(_legacy, phase =>
+            {
+                if (phase == "shared")
+                {
+                    preparations++;
+                    reader = File.OpenRead(Path.Combine(staging, "catalog.json"));
+                }
+                if (phase == "publish-retry")
+                {
+                    retries++;
+                    if (!keepOpen) reader.Dispose();
+                }
+            });
+            try
+            {
+                if (keepOpen)
+                {
+                    var error = Assert.Throws<IOException>(() => migration.Run());
+                    Assert.That(error.HResult & 0xffff, Is.AnyOf(5, 32, 33));
+                    Assert.That(Directory.Exists(targets), Is.False);
+                    Assert.That(File.Exists(Path.Combine(staging, "catalog.json")), Is.True);
+                }
+                else migration.Run();
+            }
+            finally { reader?.Dispose(); }
+
+            Assert.That(preparations, Is.EqualTo(1));
+            Assert.That(retries, Is.InRange(1, 5));
+            if (keepOpen) new TargetDataMigration(_legacy).Run();
+            Assert.That(Read<TargetCatalogSnapshot>(published).LastOpenedTargetId, Is.EqualTo("windows"));
+        }
+
+        [Test]
+        public void PublishConflict_DoesNotRetryOrOverwriteAnExistingDirectory()
+        {
+            var targets = Path.Combine(_root, "targets");
+            var existing = Path.Combine(targets, "catalog.json");
+            var migration = new TargetDataMigration(_legacy, phase =>
+            {
+                if (phase == "publish-retry") Assert.Fail("A conflicting directory cannot be retried.");
+                if (phase != "shared") return;
+                Directory.CreateDirectory(targets);
+                File.WriteAllText(existing, "existing data");
+            });
+
+            Assert.Throws<IOException>(() => migration.Run());
+            Assert.That(File.ReadAllText(existing), Is.EqualTo("existing data"));
         }
 
         [TestCase("backup")]
@@ -318,6 +395,9 @@ namespace MyCodex.Application.Tests
             Write(_legacy.GetConfigFilePath(), CreateConfig("Wsl"));
             var catalog = new TargetDataMigration(_legacy).Run();
             Assert.That(catalog.LastOpenedTargetId, Is.Not.EqualTo("windows"));
+            var first = TargetMigrationStartup.Resolve(_legacy, "MyCodex");
+            Assert.That(first.GetAppDataDirectory(), Is.EqualTo(Paths("windows").GetAppDataDirectory()));
+            new TargetCatalogStore(_legacy).SetRememberLastTarget(true, catalog.LastOpenedTargetId);
             var inactiveConfig = Paths("windows").GetConfigFilePath();
             File.WriteAllText(inactiveConfig, "invalid inactive target configuration");
 

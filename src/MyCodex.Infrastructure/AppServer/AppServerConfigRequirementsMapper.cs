@@ -54,7 +54,7 @@ namespace MyCodex.Infrastructure.AppServer
         private static List<string> BuildApprovalPolicies(IDictionary<string, object> requirements)
         {
             var result = new List<string>();
-            foreach (var item in GetArray(requirements, "allowedApprovalPolicies"))
+            foreach (var item in AppServerJsonValueReader.GetArray(requirements, "allowedApprovalPolicies"))
             {
                 var text = item as string;
                 if (!string.IsNullOrWhiteSpace(text))
@@ -84,22 +84,10 @@ namespace MyCodex.Infrastructure.AppServer
             return result;
         }
 
-        private static IEnumerable<object> GetArray(IDictionary<string, object> source, string key)
-        {
-            object value;
-            if (source == null || !source.TryGetValue(key, out value) || value == null || value is string)
-            {
-                return Enumerable.Empty<object>();
-            }
-
-            var array = value as IEnumerable<object>;
-            return array ?? Enumerable.Empty<object>();
-        }
-
         private static List<string> BuildStringList(IDictionary<string, object> source, string key)
         {
             var result = new List<string>();
-            foreach (var item in GetArray(source, key))
+            foreach (var item in AppServerJsonValueReader.GetArray(source, key))
             {
                 var text = item == null ? null : Convert.ToString(item);
                 if (!string.IsNullOrWhiteSpace(text))

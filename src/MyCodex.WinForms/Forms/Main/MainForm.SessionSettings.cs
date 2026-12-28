@@ -34,7 +34,6 @@ namespace MyCodex.WinForms.Forms
         private MenuItem _pluginManagementMenuItem;
         private MenuItem _hooksManagementMenuItem;
         private HookReviewPromptCoordinator _hookReviewPrompt;
-        private MenuItem _remoteServiceMenuItem;
         private WslAppServerSettingsForm _appServerRuntimeSettingsForm;
         private MenuItem _sessionModelMenuItem;
         private MenuItem _sessionPermissionMenuItem;
@@ -44,19 +43,18 @@ namespace MyCodex.WinForms.Forms
 
         private void ConfigureSessionSettingsUi()
         {
-            _settingsMenuItem = new MenuItem(UiLocalization.Text("Menu.Settings", "&Settings"));
+            _settingsMenuItem = new MenuItem(UiLocalization.Text("Menu.Settings", "Se&ttings"));
             _defaultModelMenuItem = new MenuItem();
             _defaultPermissionMenuItem = new MenuItem();
             _optionsMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.Options", "&Options..."));
             _appServerRuntimeSettingsMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.AppServerRuntime", "App Server Runtime..."));
             _extensionsMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.Extensions", "E&xtensions"));
-            _mcpManagementMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.McpManagement", "MCP Management..."));
-            _skillsManagementMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.SkillsManagement", "Skills Management..."));
-            _pluginManagementMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.PluginManagement", "Plugin Management..."));
-            _hooksManagementMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.HooksManagement", "Hooks Management..."));
-            _remoteServiceMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.RemoteService", "Phone Connection(&R)..."));
-            _sessionModelMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.SessionModel", "Model"));
-            _sessionPermissionMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.SessionPermission", "Permission"));
+            _mcpManagementMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.McpManagement", "&MCP Management..."));
+            _skillsManagementMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.SkillsManagement", "S&kills Management..."));
+            _pluginManagementMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.PluginManagement", "&Plugin Management..."));
+            _hooksManagementMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.HooksManagement", "&Hooks Management..."));
+            _sessionModelMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.SessionModel", "&Model"));
+            _sessionPermissionMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.SessionPermission", "&Permission"));
             _sessionResetSettingsMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.SessionReset", "&Reset to Defaults"));
 
             _defaultModelMenuItem.Click += DefaultModelMenuItem_Click;
@@ -70,7 +68,6 @@ namespace MyCodex.WinForms.Forms
             _hookReviewPrompt = new HookReviewPromptCoordinator(this, () => new HookManagementService(_appServerClient, _appServerClient, _appServerClient),
                 () => IsCurrentWorkspaceAvailable() ? _currentWorkspace?.RootPath : null, () => _currentSession?.ThreadId, NotifyInteractionRequest);
             Activated += (sender, e) => _ = _hookReviewPrompt.CheckAsync(false);
-            _remoteServiceMenuItem.Click += RemoteServiceMenuItem_Click;
             _sessionModelMenuItem.Click += SessionModelMenuItem_Click;
             _sessionPermissionMenuItem.Click += SessionPermissionMenuItem_Click;
             _sessionResetSettingsMenuItem.Click += SessionResetSettingsMenuItem_Click;
@@ -108,7 +105,6 @@ namespace MyCodex.WinForms.Forms
             _extensionsMenuItem.MenuItems.Add(_mcpManagementMenuItem);
             _extensionsMenuItem.MenuItems.Add(_hooksManagementMenuItem);
             _settingsMenuItem.MenuItems.Add(_extensionsMenuItem);
-            _settingsMenuItem.MenuItems.Add(_remoteServiceMenuItem);
 
             _mainMenu.MenuItems.Clear();
             _mainMenu.MenuItems.AddRange(new[]
@@ -121,7 +117,7 @@ namespace MyCodex.WinForms.Forms
         {
             if (_settingsMenuItem != null)
             {
-                _settingsMenuItem.Text = UiLocalization.Text("Menu.Settings", "&Settings");
+                _settingsMenuItem.Text = UiLocalization.Text("Menu.Settings", "Se&ttings");
             }
 
             if (_extensionsMenuItem != null)
@@ -141,27 +137,22 @@ namespace MyCodex.WinForms.Forms
 
             if (_mcpManagementMenuItem != null)
             {
-                _mcpManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.McpManagement", "MCP Management...");
+                _mcpManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.McpManagement", "&MCP Management...");
             }
 
             if (_skillsManagementMenuItem != null)
             {
-                _skillsManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.SkillsManagement", "Skills Management...");
+                _skillsManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.SkillsManagement", "S&kills Management...");
             }
 
             if (_pluginManagementMenuItem != null)
             {
-                _pluginManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.PluginManagement", "Plugin Management...");
+                _pluginManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.PluginManagement", "&Plugin Management...");
             }
 
             if (_hooksManagementMenuItem != null)
             {
-                _hooksManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.HooksManagement", "Hooks Management...");
-            }
-
-            if (_remoteServiceMenuItem != null)
-            {
-                _remoteServiceMenuItem.Text = UiLocalization.Text("Settings.Menu.RemoteService", "Phone Connection(&R)...");
+                _hooksManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.HooksManagement", "&Hooks Management...");
             }
 
             if (_sessionResetSettingsMenuItem != null)
@@ -171,12 +162,12 @@ namespace MyCodex.WinForms.Forms
 
             if (_sessionModelMenuItem != null)
             {
-                _sessionModelMenuItem.Text = UiLocalization.Text("Settings.Menu.SessionModel", "Model");
+                _sessionModelMenuItem.Text = UiLocalization.Text("Settings.Menu.SessionModel", "&Model");
             }
 
             if (_sessionPermissionMenuItem != null)
             {
-                _sessionPermissionMenuItem.Text = UiLocalization.Text("Settings.Menu.SessionPermission", "Permission");
+                _sessionPermissionMenuItem.Text = UiLocalization.Text("Settings.Menu.SessionPermission", "&Permission");
             }
             ApplyTargetMenuText();
         }
@@ -194,11 +185,9 @@ namespace MyCodex.WinForms.Forms
         private void SettingsMenuItem_Popup(object sender, EventArgs e)
         {
             var state = MainFormAuthenticationStatePlanner.BuildSettingsMenuState(
-                _currentInteractionMode == AppInteractionMode.Office,
                 IsCurrentWorkspaceAvailable());
             _appServerRuntimeSettingsMenuItem.Enabled = state.AppServerRuntimeSettingsEnabled;
             _appServerRuntimeSettingsMenuItem.Visible = state.AppServerRuntimeSettingsVisible;
-            _optionsMenuItem.Enabled = state.OptionsEnabled;
             _mcpManagementMenuItem.Enabled = state.McpManagementEnabled;
             _skillsManagementMenuItem.Enabled = state.SkillsManagementEnabled;
             _pluginManagementMenuItem.Enabled = state.PluginManagementEnabled;
@@ -216,9 +205,16 @@ namespace MyCodex.WinForms.Forms
             await OpenPermissionSettingsAsync(null, true);
         }
 
+        private bool IsOptionsBusy => _optionsMenuItem?.Enabled == false;
+
         private async void OptionsMenuItem_Click(object sender, EventArgs e)
         {
-            await OpenOptionsAsync();
+            // The dialog can close before a remote mode or config write has finished.
+            if (IsOptionsBusy) return;
+            _optionsMenuItem.Enabled = false;
+            try { await OpenOptionsAsync(); }
+            finally { if (!IsDisposed) _optionsMenuItem.Enabled = true; }
+            if (_fastModePrompt == FastModePrompt.Deferred) await PromptForStartupFastModeIfNeededAsync();
         }
 
         private async void AppServerRuntimeSettingsMenuItem_Click(object sender, EventArgs e)
@@ -228,7 +224,7 @@ namespace MyCodex.WinForms.Forms
 
         private async void ExternalAgentConfigImportMenuItem_Click(object sender, EventArgs e)
         {
-            if (!await EnsureAppServerAvailableForActionAsync(UiLocalization.Text("MainForm.ImportSync.ExternalAgentConfigImport", "Import External Agent Config(&C)...")))
+            if (!await EnsureAppServerAvailableForActionAsync(UiLocalization.Text("MainForm.ImportSync.ExternalAgentConfigImport", "Import External Agent Config(&C)")))
             {
                 return;
             }
@@ -268,7 +264,7 @@ namespace MyCodex.WinForms.Forms
                 string.Equals(runtimeSource, CodexRuntimeSources.Wsl, StringComparison.OrdinalIgnoreCase) ? GetCurrentWslConfig() : null,
                 CodexRuntimeSources.IsRemoteUnixSsh(runtimeSource) ? GetCurrentRemoteMacConfig() : null);
             var nativeMcp = nativeClient == null ? null : new AuthenticationMcpCoordinator(
-                nativeClient, _appServerClient, AcquireAuthenticationTransition);
+                nativeClient, _appServerClient, () => RuntimeOperationGate.Shared.EnterOperation());
             using (var form = new McpManagementForm(
                 _appServerClient,
                 _screenReaderService,
@@ -328,46 +324,10 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            _hookReviewPrompt.OpenManagement();
+            await _hookReviewPrompt.OpenManagementAsync();
         }
 
-        private void RemoteServiceMenuItem_Click(object sender, EventArgs e)
-        {
-            SetStatus(UiLocalization.Text("MainForm.SessionSettings.Action.OpenRemoteService", "Open Phone Connection"));
-            OpenRemoteServiceManagement();
-        }
-
-        private void OpenRemoteServiceManagement()
-        {
-            var configStore = new JsonRemoteServiceConfigStore(_appConfigService);
-            PrepareOwnedRemoteDisplayName(configStore, configStore.Load());
-            var relayClient = new RelayHostClient();
-            var pairingWorkflow = new SecureRemotePairingWorkflow(
-                relayClient,
-                _remoteIdentityStore,
-                _remoteBindingStore);
-            using (var form = new RemoteServiceManagementForm(
-                configStore,
-                relayClient,
-                _screenReaderService,
-                _remoteHostRealtimeClient,
-                false,
-                _embeddedRelayService,
-                _remoteIdentityStore,
-                pairingWorkflow,
-                _remoteBindingStore,
-                new EmbeddedRelayFirewallService(),
-                cancellationToken => _remoteHostServiceController.ApplyConfiguredModeAsync(cancellationToken),
-                targetOnly: true, showConnectionSettings: ShowSharedRemoteServiceSettings))
-            {
-                form.ShowDialog(this);
-            }
-
-            SetStatus(UiLocalization.Text("MainForm.Status.RemoteServiceOpened", "Phone Connection opened."));
-            this.BeginInvokeSafe(async () => await RestartRemoteHostServiceAsync().ConfigureAwait(true));
-        }
-
-        private IRelayHostRealtimeClient CreateRemoteHostRealtimeClient()
+        private OfficialRelayHost CreateRemoteHostRealtimeClient()
         {
             var snapshotCache = new RemoteConversationSnapshotCache();
             var messageReader = new AppServerCodingRemoteThreadMessageReader(_appStateStore, _appServerClient, AppInteractionMode.Coding, snapshotCache);
@@ -380,7 +340,6 @@ namespace MyCodex.WinForms.Forms
                 GetEffectiveModelId,
                 GetEffectiveReasoningEffort,
                 BuildCollaborationModeForSend,
-                BuildThreadToolContext,
                 mutationSink,
                 AppInteractionMode.Coding,
                 TryDispatchRemoteActiveTurnMessageAsync);
@@ -391,7 +350,6 @@ namespace MyCodex.WinForms.Forms
                 GetEffectiveModelId,
                 GetEffectiveReasoningEffort,
                 BuildCollaborationModeForSend,
-                BuildThreadToolContext,
                 mutationSink,
                 AppInteractionMode.Office,
                 TryDispatchRemoteActiveTurnMessageAsync);
@@ -447,6 +405,7 @@ namespace MyCodex.WinForms.Forms
                 officeAttachmentCatalogOperator,
                 modeSettingsLoader: config => _modeSettingsStore.LoadForCurrentRuntimeAsync(config));
             var planExecutionResponder = new WinFormsCodingRemotePlanExecutionResponder(RespondRemotePlanExecutionAsync);
+            var goalEvents = new RemoteGoalEventState();
             var dispatcher = new RemoteCommandDispatcher(
                 codingRemoteService,
                 officeRemoteService,
@@ -455,22 +414,31 @@ namespace MyCodex.WinForms.Forms
                 planExecutionResponder,
                 BuildHostSettingsOperator(),
                 _appServerClient,
-                pendingInteractions: _pendingRemoteInteractions.ListPending,
-                asyncInputResponder: new WinFormsCodingRemoteAsyncInputResponder(this, _asyncInputRequests, SendAsyncInputResponseAsync, CompleteAsyncInputRequest));
+                pendingInteractions: _pendingRemoteInteractions.ListPending, providerUsageClient: CreateCurrentAuthenticationCenterClient, authenticationProviders: CreateRemoteAuthenticationProviders(),
+                asyncInputResponder: new WinFormsCodingRemoteAsyncInputResponder(this, _asyncInputRequests, SendAsyncInputResponseAsync, CompleteAsyncInputRequest),
+                sessionInsights: new WinFormsRemoteSessionInsights(this, new RemoteSessionInsights(
+                    _appServerClient, FindSessionById, session => FindWorkspaceById(session.WorkspaceId),
+                    CanManageSessionGoal, EnsureSessionThreadCreatedAsync, GetEffectiveApprovalMode,
+                    GetEffectiveModelId, GetEffectiveReasoningEffort,
+                    (session, goal) =>
+                    {
+                        if (goal == null) ClearThreadGoalFromSession(session);
+                        else ApplyThreadGoalToSession(session, BuildEffectiveThreadGoalForSession(session, goal));
+                    },
+                    (request, office, token) => (office ? officeRemoteService : codingRemoteService).SendMessageAsync(request, token), goalEvents)));
             _remoteCommandDispatcher = dispatcher;
-            var realtimeClient = new RelayHostRealtimeClient(
-                dispatcher,
-                new SecureRelayAuthenticator(
-                    new HttpRelayTransport(),
-                    _remoteIdentityStore),
-                _remoteBindingStore,
-                snapshotCache);
+            var settings = new JsonRemoteServiceConfigStore(_appConfigService);
+            var cloud = OfficialCloudOrigin.CreateClient(_appConfigService);
+            var realtimeClient = new OfficialRelayHost(cloud, settings, _appConfigService.GetConfigDirectory(), dispatcher, snapshotCache,
+                () => _targetCatalog != null && _fixedTarget != null ? (bool?)_targetCatalog.IsRemoteControlAllowed(_fixedTarget.Id) : null,
+                () => _targetCatalog != null && _fixedTarget != null ? _targetCatalog.GetTarget(_fixedTarget.Id).Name : null);
             _remoteAppServerEventForwarder = new RemoteAppServerEventForwarder(
                 FindSessionByThreadId,
                 realtimeClient,
                 WinFormsCodingRemoteEventMapper.TryMap,
                 snapshotCache,
-                pendingInteractions: _pendingRemoteInteractions);
+                pendingInteractions: _pendingRemoteInteractions,
+                goalEvents: goalEvents);
             return realtimeClient;
         }
 
@@ -483,28 +451,11 @@ namespace MyCodex.WinForms.Forms
 
             try
             {
-                await _remoteHostServiceController.StartIfConfiguredAsync(_targetShutdownCancellation.Token).ConfigureAwait(true);
+                await _remoteHostServiceController.RefreshConfigurationAsync(_targetShutdownCancellation.Token).ConfigureAwait(true);
             }
             catch (Exception ex)
             {
                 AppendLog("Remote host channel start failed: " + RelaySecretRedactor.Redact(ex.Message));
-            }
-        }
-
-        private async Task RestartRemoteHostServiceAsync()
-        {
-            if (_remoteHostServiceController == null)
-            {
-                return;
-            }
-
-            try
-            {
-                await _remoteHostServiceController.RestartIfConfiguredAsync(System.Threading.CancellationToken.None).ConfigureAwait(true);
-            }
-            catch (Exception ex)
-            {
-                AppendLog("Remote host channel restart failed: " + RelaySecretRedactor.Redact(ex.Message));
             }
         }
 
@@ -589,7 +540,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (!await EnsureAppServerAvailableForActionAsync(UiLocalization.Text("MainForm.Workspace.AppServerFiles", "File Browser(&F)...")))
+            if (!await EnsureAppServerAvailableForActionAsync(UiLocalization.Text("MainForm.Workspace.AppServerFiles", "File Browser(&F)")))
             {
                 return;
             }
@@ -678,32 +629,12 @@ namespace MyCodex.WinForms.Forms
 
 
 
-        private async Task<AppServerPermissionProfileListResult> ReadPermissionProfilesForOptionsAsync(AppServerConfigSnapshot officialSnapshot)
-        {
-            if (officialSnapshot == null || _appServerClient == null)
-            {
-                return null;
-            }
-
-            try
-            {
-                return await _appServerClient.ListPermissionProfilesAsync(
-                    GetCurrentWorkspacePathOrEmpty(),
-                    100,
-                    null)
-                    .ConfigureAwait(true);
-            }
-            catch (Exception ex)
-            {
-                Trace.TraceWarning("Failed to read App Server permission profiles: {0}", ex.Message);
-                return new AppServerPermissionProfileListResult();
-            }
-        }
-
         private async Task RestartAppServerAfterOfficeCliEnvironmentChangeAsync()
         {
             try
             {
+                // A provider switch from the phone may be reconnecting; restarting now would fail it.
+                while (RuntimeOperationGate.Shared.HasTransition) await Task.Delay(200);
                 if (!await EnsurePendingBundledRuntimeUpdateAsync()) return;
                 SetStatus(UiLocalization.Text("MainForm.SessionSettings.Status.OfficeCliRestarting", "Restarting Codex App Server for OfficeCLI changes..."));
                 await _appServerClient.RestartAsync();
@@ -904,16 +835,16 @@ namespace MyCodex.WinForms.Forms
         {
             var session = GetSelectedSessionForSettings();
             var text = MainFormAuthenticationStatePlanner.BuildSessionSettingsMenuText(
-                UiLocalization.Text("MainForm.SessionSettings.Menu.DefaultModel.Template", "Default Model: {0}"),
+                UiLocalization.Text("MainForm.SessionSettings.Menu.DefaultModel.Template", "Default &Model: {0}"),
                 BuildDefaultModelSummaryText(),
-                UiLocalization.Text("MainForm.SessionSettings.Menu.DefaultPermission.Template", "Default Permission: {0}"),
+                UiLocalization.Text("MainForm.SessionSettings.Menu.DefaultPermission.Template", "Default &Permission: {0}"),
                 BuildDefaultPermissionSummaryText(),
                 session != null,
-                UiLocalization.Text("Settings.Menu.SessionModel", "Model"),
-                UiLocalization.Text("MainForm.SessionSettings.Menu.SessionModel.Template", "Model: {0}"),
+                UiLocalization.Text("Settings.Menu.SessionModel", "&Model"),
+                UiLocalization.Text("MainForm.SessionSettings.Menu.SessionModel.Template", "&Model: {0}"),
                 session != null ? BuildSessionModelMenuSummary(session) : null,
-                UiLocalization.Text("Settings.Menu.SessionPermission", "Permission"),
-                UiLocalization.Text("MainForm.SessionSettings.Menu.SessionPermission.Template", "Permission: {0}"),
+                UiLocalization.Text("Settings.Menu.SessionPermission", "&Permission"),
+                UiLocalization.Text("MainForm.SessionSettings.Menu.SessionPermission.Template", "&Permission: {0}"),
                 session != null ? BuildSessionPermissionMenuSummary(session) : null);
 
             if (_defaultModelMenuItem != null)

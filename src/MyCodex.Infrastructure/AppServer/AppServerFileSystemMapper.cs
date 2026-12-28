@@ -10,7 +10,7 @@ namespace MyCodex.Infrastructure.AppServer
     {
         internal static List<AppServerFileSystemEntry> BuildDirectoryEntries(IDictionary<string, object> result)
         {
-            return GetArray(result, "entries")
+            return AppServerJsonValueReader.GetArray(result, "entries")
                 .Select(item => BuildEntry(item as IDictionary<string, object>))
                 .Where(item => item != null)
                 .ToList();
@@ -49,7 +49,7 @@ namespace MyCodex.Infrastructure.AppServer
             return new AppServerFileSystemChangedEvent
             {
                 WatchId = AppServerJsonValueReader.GetString(parameters, "watchId"),
-                ChangedPaths = GetArray(parameters, "changedPaths")
+                ChangedPaths = AppServerJsonValueReader.GetArray(parameters, "changedPaths")
                     .Select(item => item == null ? null : Convert.ToString(item))
                     .Where(item => !string.IsNullOrWhiteSpace(item))
                     .ToList()
@@ -69,18 +69,6 @@ namespace MyCodex.Infrastructure.AppServer
                 IsDirectory = JsonValueReader.GetBool(source, "isDirectory"),
                 IsFile = JsonValueReader.GetBool(source, "isFile")
             };
-        }
-
-        private static IEnumerable<object> GetArray(IDictionary<string, object> source, string key)
-        {
-            object value;
-            if (source == null || !source.TryGetValue(key, out value) || value == null || value is string)
-            {
-                return Enumerable.Empty<object>();
-            }
-
-            var array = value as IEnumerable<object>;
-            return array ?? Enumerable.Empty<object>();
         }
     }
 }

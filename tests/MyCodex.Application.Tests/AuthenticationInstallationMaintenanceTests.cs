@@ -38,7 +38,7 @@ namespace MyCodex.Application.Tests
             using (var sha = SHA256.Create()) hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(_store.Executable))).Replace("-", "");
             _manifest = new Dictionary<string, object>
             {
-                { "schemaVersion", 1 }, { "hostVersion", "0.5.0" }, { "protocolVersion", 3 },
+                { "schemaVersion", 1 }, { "hostVersion", "0.6.2" }, { "protocolVersion", 3 },
                 { "upstreamRevision", "768eec9ca94db629f086e8c01ca91e2f63bb273d" },
                 { "sourceRevision", new string('a', 40) }, { "sourceDirty", false },
                 { "target", "x86_64-pc-windows-msvc" }, { "executable", "mycodex-auth-host.exe" }, { "sha256", hash }
@@ -177,6 +177,25 @@ namespace MyCodex.Application.Tests
             Assert.That(_operations.Last(), Does.StartWith("resume-old "));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task CancellationRestoresTheBackupOnlyForAnUnfinishedInstallation(bool completed)
+        {
+            Assert.That(await Run("Prepare"), Is.Zero);
+            if (completed)
+            {
+                BeginCopy();
+                Assert.That(await Run("Finalize"), Is.Zero);
+            }
+            Directory.Delete(_store.PackageDirectory, true);
+            Assert.That(await Run("Prepare"), Is.Zero);
+            Assert.That(await Run("Resume"), Is.Zero);
+            Assert.That(await Run("Resume"), Is.Zero, "A repeated recovery must leave the completed installation alone.");
+            Assert.That(Directory.Exists(_store.PackageDirectory), Is.EqualTo(!completed));
+            Assert.That(_store.Read().completed, Is.True);
+            Assert.That(_store.Read().expectedPackage != null, Is.EqualTo(completed));
+        }
+
         [Test]
         public async Task RegisteredAndStoppedCopiesOfSameTargetRestartOnce()
         {
@@ -248,23 +267,56 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        [Test]
-        public async Task ActiveRequestsBlockUninstallWithoutRemovingRegistration()
+        [TestCase("Uninstall")]
+        [TestCase("PrepareUninstall")]
+        public async Task ActiveRequestsBlockUninstallWithoutRemovingRegistration(string action)
         {
             _registered.Add(TargetFor("registered"));
             _failStop = true;
-            Assert.That(await Run("Uninstall"), Is.EqualTo(1));
+            Assert.That(await Run(action), Is.EqualTo(1));
+            Assert.That(await Run("FinalizeUninstall"), Is.EqualTo(1));
             Assert.That(_operations, Does.Not.Contain("clear-registration"));
             Assert.That(_store.Read().completed, Is.False);
         }
 
-        [Test]
-        public async Task SuccessfulUninstallRemovesOnlyItsRegistrationAfterStops()
+        [TestCase("Uninstall")]
+        [TestCase("PrepareUninstall")]
+        public async Task SuccessfulUninstallRemovesOnlyItsRegistrationAfterStops(string action)
         {
             _registered.Add(TargetFor("registered"));
-            Assert.That(await Run("Uninstall"), Is.Zero);
+            Assert.That(await Run(action), Is.Zero);
+            if (action == "PrepareUninstall")
+            {
+                Assert.That(_operations, Does.Not.Contain("clear-registration"));
+                Assert.That(_store.Read().completed, Is.False);
+                Assert.That(await Run("FinalizeUninstall"), Is.Zero);
+            }
             Assert.That(_operations.Last(), Is.EqualTo("clear-registration"));
             Assert.That(_store.Read().completed, Is.True);
+        }
+
+        [Test]
+        public async Task AbortedUninstallResumesRegisteredTargetsWithoutClearingRegistration()
+        {
+            var target = TargetFor("registered");
+            _registered.Add(target);
+            Assert.That(await Run("PrepareUninstall"), Is.Zero);
+            Assert.That(await Run("Resume"), Is.Zero);
+            Assert.That(await Run("FinalizeUninstall"), Is.EqualTo(1));
+            Assert.That(_operations, Is.EqualTo(new[] { "uninstall " + target.home, "resume-old " + target.home }));
+        }
+
+        [Test]
+        public async Task FailedRegistrationCleanupCanStillResumeTheStoppedBackend()
+        {
+            var target = TargetFor("registered");
+            _registered.Add(target);
+            Assert.That(await Run("PrepareUninstall"), Is.Zero);
+            var maintenance = new AuthenticationInstallationMaintenance(_store.Root, _store.Path,
+                clearRegistrations: () => throw new UnauthorizedAccessException());
+            Assert.That(await maintenance.RunAsync("FinalizeUninstall", CancellationToken.None), Is.EqualTo(1));
+            Assert.That(await Run("Resume"), Is.Zero);
+            Assert.That(_operations.Last(), Is.EqualTo("resume-old " + target.home));
         }
 
         [Test]

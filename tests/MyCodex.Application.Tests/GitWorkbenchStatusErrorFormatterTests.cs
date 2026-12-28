@@ -30,7 +30,7 @@ namespace MyCodex.Application.Tests
         {
             var message = "fatal: detected dubious ownership in repository at 'E:/BoyCloudDrive'";
 
-            var text = GitWorkbenchStatusErrorFormatter.BuildWorktreePlaceholderText(@"E:\BoyCloudDrive", message);
+            var text = GitWorkbenchStatusErrorFormatter.BuildWorktreePlaceholderText(message);
 
             Assert.That(text, Does.Contain("safe.directory").Or.Contain("Git"));
         }

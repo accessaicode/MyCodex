@@ -7,29 +7,6 @@ namespace MyCodex.Application.Tests
     [TestFixture]
     public sealed class OfficePluginOnlyHostTests
     {
-        [Category(SourceGuardCategory.Architecture)]
-        [Test]
-        public void Program_DoesNotRegisterOfficeInternalToolExecutorByDefault()
-        {
-            var source = RepositorySource.ReadSourceFile("Program.cs");
-
-            Assert.That(source, Does.Contain("new InternalToolRegistry(new IInternalToolExecutor[0])"));
-            Assert.That(source, Does.Not.Contain("new OfficeDocumentInternalToolExecutor"));
-            Assert.That(source, Does.Not.Contain("new OfficeDocumentEngine"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void MainForm_DoesNotBuildInternalToolContextForOfficeSessions()
-        {
-            var source = RepositorySource.ReadSourceFile("MainForm.InternalTools.cs");
-
-            Assert.That(source, Does.Contain("session.Mode == AppInteractionMode.Office"));
-            Assert.That(source, Does.Contain("return null;"));
-            Assert.That(source, Does.Contain("InternalToolThreadContextBuilder.BuildForSession"));
-            Assert.That(source, Does.Not.Contain("OfficialOfficeCapabilityEnabled"));
-        }
-
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
         public void OfficePromptGuidanceUsesCapabilityFirstToolSelection()

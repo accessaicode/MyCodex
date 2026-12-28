@@ -57,8 +57,7 @@ namespace MyCodex.Infrastructure.AppServer
             ValidateSessionPathRequired(sessionPath);
             var appConfig = _loadConfig();
             var codexHomePaths = LocalSessionCatalog.ResolveLocalCodexHomePathsForThreadScan(
-                _getHostPlatform(),
-                appConfig);
+                _getHostPlatform());
             return DeleteThreadFileAsync(sessionPath, codexHomePaths, appConfig);
         }
 

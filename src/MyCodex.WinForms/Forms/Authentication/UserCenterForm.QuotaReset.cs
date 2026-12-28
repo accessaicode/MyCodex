@@ -74,7 +74,7 @@ namespace MyCodex.WinForms.Forms
             }
             catch (Exception ex)
             {
-                Trace.TraceWarning("Failed to refresh user center rate limits after reset: {0}", ex.Message);
+                Trace.TraceWarning("Failed to refresh account rate limits after reset: {0}", ex.Message);
                 _rateLimitsSnapshot = new AppServerRateLimitsSnapshot();
             }
 
@@ -84,7 +84,7 @@ namespace MyCodex.WinForms.Forms
             }
             catch (Exception ex)
             {
-                Trace.TraceWarning("Failed to refresh user center token usage after reset: {0}", ex.Message);
+                Trace.TraceWarning("Failed to refresh account token usage after reset: {0}", ex.Message);
                 _tokenUsageSnapshot = null;
             }
         }

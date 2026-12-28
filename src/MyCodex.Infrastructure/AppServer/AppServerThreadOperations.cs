@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MyCodex.Application.DTOs;
+using MyCodex.Application.Services;
 using MyCodex.Domain.Enums;
 using MyCodex.Shared.Localization;
 
@@ -154,6 +155,36 @@ namespace MyCodex.Infrastructure.AppServer
             return details;
         }
 
+        internal async Task<AppServerThreadDetails> ReadSubAgentForDeletionAsync(string threadId)
+        {
+            _ensureConnected();
+            EnsureThreadId(threadId);
+            IDictionary<string, object> response;
+            try
+            {
+                response = await SendRequestAsync("thread/read", new Dictionary<string, object>
+                {
+                    { "threadId", threadId }, { "includeTurns", false }
+                }).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException ex) when (ex.Message.IndexOf("includeTurns", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return await ReadThreadAsync(threadId, CancellationToken.None).ConfigureAwait(false);
+            }
+
+            var thread = AppServerThreadMapper.BuildThreadDetails(
+                AppServerJsonValueReader.GetDictionary(response, "thread"), _mapServerPathToClient);
+            // An explicit conflict or busy status must reach the same safety checks as a complete read.
+            if (thread.ParentThreadIdConflict ||
+                (!string.IsNullOrEmpty(thread.ThreadId) && !string.Equals(thread.ThreadId, threadId, StringComparison.Ordinal)) ||
+                (thread.ThreadStatus != null && !SessionPermanentDeletionPlanner.IsSafeToDelete(thread)))
+                return thread;
+            if (string.IsNullOrWhiteSpace(thread.ThreadId) || string.IsNullOrWhiteSpace(thread.ParentThreadId) ||
+                thread.ThreadStatus == null)
+                return await ReadThreadAsync(threadId, CancellationToken.None).ConfigureAwait(false);
+            return thread;
+        }
+
         internal async Task<bool> ConfirmThreadMissingAsync(string threadId, string sessionPath,
             Func<string, Task<AppServerFileSystemMetadata>> getMetadata)
         {
@@ -172,7 +203,7 @@ namespace MyCodex.Infrastructure.AppServer
                 do
                 {
                     var parameters = loaded ? new Dictionary<string, object>() : BuildThreadListParameters(catalog.Archived, null, cursor);
-                    AddOptionalString(parameters, "cursor", cursor);
+                    AppServerJsonValue.AddOptionalString(parameters, "cursor", cursor);
                     var result = await SendRequestAsync(catalog.Method, parameters).ConfigureAwait(false);
                     if (!(AppServerJsonValueReader.GetValue(result, "data") is IList)) return false;
                     foreach (var entry in AppServerJsonValueReader.GetArray(result, "data"))
@@ -261,7 +292,7 @@ namespace MyCodex.Infrastructure.AppServer
             return ForkThreadAsync(threadId, lastTurnId, null, null, null, null);
         }
 
-        public async Task<AppServerThreadSummary> ForkThreadAsync(string threadId, string lastTurnId, string workspacePath, ApprovalMode? approvalMode, string modelId, string reasoningEffort)
+        public async Task<AppServerThreadSummary> ForkThreadAsync(string threadId, string lastTurnId, string workspacePath, ApprovalMode? approvalMode, string modelId, string reasoningEffort, string[] additionalDirectories = null)
         {
             _ensureConnected();
             EnsureThreadId(threadId);
@@ -275,13 +306,14 @@ namespace MyCodex.Infrastructure.AppServer
             {
                 { "threadId", threadId }
             };
-            AddOptionalString(parameters, "lastTurnId", lastTurnId);
+            AppServerJsonValue.AddOptionalString(parameters, "lastTurnId", lastTurnId);
             if (_getProtocolCapabilities()?.SupportsThreadHistoryPagination == true)
                 parameters["excludeTurns"] = true;
             if (!string.IsNullOrWhiteSpace(workspacePath))
             {
                 var overrides = AppServerThreadStartParameterBuilder.Build(
                     _mapRequiredClientPathToServer(workspacePath, "workspace"), approvalMode, modelId, null);
+                AppServerThreadStartParameterBuilder.ApplyRoots(overrides, additionalDirectories, _mapRequiredClientPathToServer);
                 overrides.Remove("experimentalRawEvents");
                 overrides.Remove("persistExtendedHistory");
                 foreach (var entry in overrides)
@@ -289,7 +321,7 @@ namespace MyCodex.Infrastructure.AppServer
                     parameters[entry.Key] = entry.Value;
                 }
             }
-            AddOptionalString(parameters, "model", modelId);
+            AppServerJsonValue.AddOptionalString(parameters, "model", modelId);
             if (!string.IsNullOrWhiteSpace(reasoningEffort))
             {
                 object configValue;
@@ -312,7 +344,7 @@ namespace MyCodex.Infrastructure.AppServer
             return summary;
         }
 
-        public async Task CompactThreadAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId)
+        public async Task CompactThreadAsync(string threadId, string workspacePath, ApprovalMode? approvalMode)
         {
             _ensureConnected();
             EnsureThreadId(threadId);
@@ -394,7 +426,6 @@ namespace MyCodex.Infrastructure.AppServer
             string threadId,
             string workspacePath,
             ApprovalMode? approvalMode,
-            string modelId,
             string objective,
             long? tokenBudget = null)
         {
@@ -426,8 +457,7 @@ namespace MyCodex.Infrastructure.AppServer
         public async Task<AppServerThreadGoal> GetThreadGoalAsync(
             string threadId,
             string workspacePath,
-            ApprovalMode? approvalMode,
-            string modelId)
+            ApprovalMode? approvalMode)
         {
             _ensureConnected();
             EnsureSupported(capabilities => capabilities.SupportsExperimentalApi, "Thread goals");
@@ -445,8 +475,7 @@ namespace MyCodex.Infrastructure.AppServer
         public async Task ClearThreadGoalAsync(
             string threadId,
             string workspacePath,
-            ApprovalMode? approvalMode,
-            string modelId)
+            ApprovalMode? approvalMode)
         {
             _ensureConnected();
             EnsureSupported(capabilities => capabilities.SupportsExperimentalApi, "Thread goals");
@@ -514,7 +543,7 @@ namespace MyCodex.Infrastructure.AppServer
                     "subAgentReview", "subAgentCompact", "subAgentThreadSpawn", "subAgentOther", "unknown" } }
             };
 
-            AddOptionalString(parameters, "cwd", mappedWorkspacePath);
+            AppServerJsonValue.AddOptionalString(parameters, "cwd", mappedWorkspacePath);
 
             if (!string.IsNullOrWhiteSpace(cursor))
             {
@@ -665,7 +694,7 @@ namespace MyCodex.Infrastructure.AppServer
                     Trace.TraceWarning(
                         "Failed to enrich conversation summary for thread {0}: {1}",
                         summary.ThreadId ?? "(unknown)",
-                        AbbreviateForLog(ex.Message, 500));
+                        AppServerEventDiagnostics.AbbreviateForLog(ex.Message, 500));
                 }
             }
         }
@@ -737,26 +766,6 @@ namespace MyCodex.Infrastructure.AppServer
             }
 
             parameters[key] = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-        }
-
-        private static void AddOptionalString(IDictionary<string, object> target, string key, string value)
-        {
-            if (target == null || string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(value))
-            {
-                return;
-            }
-
-            target[key] = value;
-        }
-
-        private static string AbbreviateForLog(string text, int maxLength)
-        {
-            if (string.IsNullOrEmpty(text) || maxLength <= 0 || text.Length <= maxLength)
-            {
-                return text;
-            }
-
-            return text.Substring(0, maxLength) + "...";
         }
     }
 }

@@ -13,7 +13,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    public class ThreadAssociationForm : Form
+    public class ThreadAssociationForm : DismissibleDialog
     {
         private readonly IAppServerConnectionClient _connectionClient;
         private readonly IAppServerThreadClient _threadClient;
@@ -27,10 +27,11 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _selectAllButton;
         private readonly Button _clearSelectionButton;
         private readonly Button _associateButton;
-        private readonly Button _cancelButton;
         private List<ThreadAssociationCandidate> _candidates = new List<ThreadAssociationCandidate>();
         private bool _isLoading;
         private bool _isBinding;
+
+        protected override bool CanCloseOnEscape => !_isLoading;
 
         public ThreadAssociationForm(
             IAppServerClient appServerClient,
@@ -88,31 +89,24 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("ThreadAssociationForm.Button.Associate", "Import(&S)"),
                 UiLocalization.Text("ThreadAssociationForm.Accessible.Associate", "Import"),
                 112);
-            _cancelButton = UiControlFactory.CreateCompactButton(
-                UiLocalization.Text("ThreadAssociationForm.Button.Close", "Close(&C)"),
-                UiLocalization.Text("ThreadAssociationForm.Accessible.Close", "Close"),
-                96);
 
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
             UiTheme.ApplyButton(_selectAllButton, UiGlyph.Ok);
             UiTheme.ApplyButton(_clearSelectionButton, UiGlyph.Cancel);
             UiTheme.ApplyButton(_associateButton, UiGlyph.Download);
-            UiTheme.ApplyButton(_cancelButton, UiGlyph.Cancel);
 
             _filterComboBox.SelectedIndexChanged += FilterComboBox_SelectedIndexChanged;
             _refreshButton.Click += RefreshButton_Click;
             _selectAllButton.Click += SelectAllButton_Click;
             _clearSelectionButton.Click += ClearSelectionButton_Click;
             _associateButton.Click += AssociateButton_Click;
-            _cancelButton.Click += CancelButton_Click;
             _threadListView.ItemChecked += ThreadListView_ItemChecked;
             _threadListView.KeyDown += ThreadListView_KeyDown;
             KeyDown += ThreadAssociationForm_KeyDown;
 
             BuildLayout();
             Shown += OnShown;
-            CancelButton = _cancelButton;
         }
 
         public List<AppServerThreadSummary> GetSelectedThreads()
@@ -312,7 +306,7 @@ namespace MyCodex.WinForms.Forms
             var buttonsPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Right,
-                Width = 620,
+                AutoSize = true,
                 FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = false,
                 BackColor = UiTheme.WindowBackColor,
@@ -322,7 +316,6 @@ namespace MyCodex.WinForms.Forms
             buttonsPanel.Controls.Add(_selectAllButton);
             buttonsPanel.Controls.Add(_clearSelectionButton);
             buttonsPanel.Controls.Add(_associateButton);
-            buttonsPanel.Controls.Add(_cancelButton);
 
             footerPanel.Controls.Add(buttonsPanel);
             footerPanel.Controls.Add(_statusLabel);
@@ -366,12 +359,6 @@ namespace MyCodex.WinForms.Forms
             Close();
         }
 
-        private void CancelButton_Click(object sender, EventArgs e)
-        {
-            DialogResult = DialogResult.Cancel;
-            Close();
-        }
-
         private void FilterComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (_candidates != null)
@@ -409,14 +396,6 @@ namespace MyCodex.WinForms.Forms
 
         private async void ThreadAssociationForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.Escape)
-            {
-                e.Handled = true;
-                e.SuppressKeyPress = true;
-                CancelButton_Click(_cancelButton, EventArgs.Empty);
-                return;
-            }
-
             if (e.KeyCode == Keys.F5)
             {
                 e.Handled = true;
@@ -453,7 +432,6 @@ namespace MyCodex.WinForms.Forms
             _selectAllButton.Enabled = enabled;
             _clearSelectionButton.Enabled = enabled;
             _associateButton.Enabled = enabled && GetSelectedThreads().Count > 0;
-            _cancelButton.Enabled = enabled;
         }
 
         private void FocusThreadList()

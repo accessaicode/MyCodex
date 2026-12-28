@@ -29,26 +29,17 @@ namespace MyCodex.WinForms.Forms
         private bool _serviceTierSelectionChanged;
 
         public OfficialCodexSettingsForm(AppServerConfigSnapshot snapshot)
-            : this(snapshot, null, null, true)
+            : this(snapshot, null, true)
         {
         }
 
         internal OfficialCodexSettingsForm(AppServerConfigSnapshot snapshot, bool showDialogButtons)
-            : this(snapshot, null, null, showDialogButtons)
+            : this(snapshot, null, showDialogButtons)
         {
         }
 
         internal OfficialCodexSettingsForm(
             AppServerConfigSnapshot snapshot,
-            IEnumerable<AppServerPermissionProfileSummary> permissionProfiles,
-            bool showDialogButtons)
-            : this(snapshot, null, permissionProfiles, showDialogButtons)
-        {
-        }
-
-        internal OfficialCodexSettingsForm(
-            AppServerConfigSnapshot snapshot,
-            IEnumerable<AppServerModelOption> availableModels,
             IEnumerable<AppServerPermissionProfileSummary> permissionProfiles,
             bool showDialogButtons)
         {

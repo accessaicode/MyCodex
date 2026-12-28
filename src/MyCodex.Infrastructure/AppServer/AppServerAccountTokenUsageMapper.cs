@@ -10,7 +10,7 @@ namespace MyCodex.Infrastructure.AppServer
         internal static AppServerAccountTokenUsageSnapshot BuildSnapshot(IDictionary<string, object> result)
         {
             var snapshot = new AppServerAccountTokenUsageSnapshot();
-            var summary = AppServerJsonValue.GetDictionary(result, "summary");
+            var summary = AppServerJsonValueReader.GetDictionary(result, "summary");
             snapshot.LifetimeTokens = GetNullableLong(summary, "lifetimeTokens");
             snapshot.PeakDailyTokens = GetNullableLong(summary, "peakDailyTokens");
             snapshot.LongestRunningTurnSeconds = GetNullableLong(summary, "longestRunningTurnSec");
@@ -25,7 +25,7 @@ namespace MyCodex.Infrastructure.AppServer
                     continue;
                 }
 
-                var startDate = AppServerJsonValue.GetString(bucket, "startDate");
+                var startDate = AppServerJsonValueReader.GetString(bucket, "startDate");
                 var tokens = GetNullableLong(bucket, "tokens");
                 if (string.IsNullOrWhiteSpace(startDate) || !tokens.HasValue)
                 {

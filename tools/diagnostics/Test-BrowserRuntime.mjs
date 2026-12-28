@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createBrowserAccessHost } from '../../src/MyCodex.Infrastructure/ComputerUse/Host/browser-access-host.mjs';
-import { createComputerUseHost } from '../../src/MyCodex.Infrastructure/ComputerUse/Host/computer-use-host.mjs';
+import { createBrowserAccessHost } from '../../src/MyCodex.Infrastructure/BrowserUse/Host/browser-access-host.mjs';
 
 assert.equal(process.platform, 'win32', 'This integration check requires Windows named pipes.');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -21,6 +21,8 @@ assert.equal(createHash('sha256').update(readFileSync(path.join(runtime, 'bundle
     pin.manifestSha256.toLowerCase(), 'Runtime bundle does not match its reviewed pin.');
 const node = path.join(runtime, 'bin/node.exe');
 const modules = path.join(runtime, 'bin/node_modules');
+for (const packageName of ['sky', 'cua'])
+    assert.equal(existsSync(path.join(modules, `@oai/${packageName}/bin`)), false, 'Desktop binaries must not ship in the browser bundle.');
 const launcher = path.join(modules, '@oai/cua-repl/bin/cua-repl.mjs');
 const service = path.join(modules, '@oai/browser-desktop/scripts/browser-service.mjs');
 // The bundled runtime follows the latest stable Codex release, so its version folder is passed in.
@@ -185,58 +187,7 @@ async function verifyToolRouting(browser) {
     const wrongTool = await browser.probeSky(turn);
     assert.equal(wrongTool.isError, true);
     assert.ok(wrongTool.content.some(item => item.text?.includes('Trusted RPC service is not configured: sky')));
-    const pin = JSON.parse(readFileSync(path.join(root, 'tools/runtime/computer-use-bundle.json'), 'utf8'));
-    const bundle = path.join(root, 'runtime/cua', pin.bundleId);
-    assert.equal(createHash('sha256').update(readFileSync(path.join(bundle, 'bundle.json'))).digest('hex'), pin.manifestSha256.toLowerCase());
-    const nativeRoot = path.join(bundle, 'cua_node');
-    const home = path.join(temporary, 'native-home');
-    mkdirSync(home, { recursive: true });
-    let nativeCalls = 0;
-    let nativeHost;
-    nativeHost = createComputerUseHost({
-        emit: event => {
-            if (event.event === 'acquire') void nativeHost.control({ command: 'acquireResult', requestId: event.id, granted: true });
-        },
-        createTransport: () => ({
-            async request(method) {
-                assert.equal(method, 'list_windows', 'The fixture permits no real window observations or input.');
-                nativeCalls++;
-                return [];
-            },
-            async close() {}
-        })
-    });
-    const slot = await nativeHost.control({ command: 'allocate', helperHome: home });
-    const env = {
-        SystemRoot: process.env.SystemRoot, WINDIR: process.env.WINDIR,
-        PATH: `${path.join(nativeRoot, 'bin')};${path.join(process.env.SystemRoot, 'System32')}`,
-        TEMP: home, TMP: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home,
-        CODEX_HOME: home, CODEX_CLI_PATH: codex,
-        NODE_REPL_NODE_PATH: path.join(nativeRoot, 'bin/node.exe'),
-        NODE_REPL_NODE_MODULE_DIRS: path.join(nativeRoot, 'bin/node_modules'),
-        NODE_REPL_TRUSTED_CODE_PATHS: `${home};${path.join(nativeRoot, 'bin/node_modules')}`,
-        NODE_REPL_TRUSTED_SERVICES: JSON.stringify({ sky: '@oai/sky/service' }),
-        SKY_CUA_NATIVE_PIPE: '1', SKY_CUA_NATIVE_PIPE_DIRECTORY: slot.pipePath
-    };
-    let native;
-    try {
-        await nativeHost.control({ command: 'publish', slot: slot.slot });
-        await nativeHost.control({ command: 'bind', slot: slot.slot, thread });
-        await nativeHost.control({ command: 'begin', slot: slot.slot, turn });
-        native = client(home, false, { executable: path.join(nativeRoot, 'bin/node_repl.exe'), env });
-        await native.initialize();
-        const read = await native.probeSky(turn);
-        assert.notEqual(read.isError, true, read.content?.find(item => item.type === 'text')?.text?.slice(0, 300));
-        assert.equal(nativeCalls, 1, 'The actual Sky service must reach only the synthetic executor.');
-        await nativeHost.control({ command: 'end', slot: slot.slot, turn });
-        const ended = await native.probeSky(turn);
-        assert.equal(ended.isError, true);
-        assert.equal(nativeCalls, 1, 'An ended native binding must not reach the executor.');
-        console.log('Tool routing: browser-only cua_repl reproduces missing sky; actual node_repl/Sky reaches the synthetic executor and rejects an ended turn. No real desktop access.');
-    } finally {
-        if (native) await native.close();
-        await nativeHost.shutdown();
-    }
+    console.log('Browser-only service rejects Sky desktop requests.');
 }
 
 try {
@@ -289,5 +240,6 @@ try {
     await new Promise(resolve => backend.close(resolve));
     const resolved = path.resolve(temporary);
     assert.ok(resolved.startsWith(path.resolve(os.tmpdir()) + path.sep));
-    rmSync(resolved, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    // Let the runtime's child processes release their Windows handles between retries.
+    await rm(resolved, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }

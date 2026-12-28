@@ -19,7 +19,7 @@ namespace MyCodex.Application.Tests
     public sealed partial class MainFormTargetIntegrationTests
     {
         [Test]
-        public void AutomaticUpdatePromptCanCaptureTheReadyTargetBeforeStartupReturns()
+        public void TrayStartConnectsHiddenAndItsUpdatePromptCanCaptureTheTargetOnceOpened()
         {
             using (var fixture = new TargetFormFixture())
             using (var timer = new System.Windows.Forms.Timer { Interval = 20 })
@@ -59,9 +59,14 @@ namespace MyCodex.Application.Tests
                 {
                     Environment.SetEnvironmentVariable(AppConstants.UpdateManifestUrlEnvironmentVariable, new Uri(manifest).AbsoluteUri);
                     timer.Start();
-                    typeof(MainForm).GetMethod("OnShown", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-                        .Invoke(fixture.Form, new object[] { fixture.Form, EventArgs.Empty });
-                    PumpUntil(() => FormTestDriver.Field<bool>(fixture.Form, "_targetStartupComplete") && !FormTestDriver.Field<bool>(fixture.Form, "_isUpdateCheckInProgress"));
+                    fixture.Form.StartInTray();
+                    PumpUntil(() => FormTestDriver.Field<bool>(fixture.Form, "_targetStartupComplete"));
+                    System.Windows.Forms.Application.DoEvents();
+                    Assert.That(fixture.Form.Visible, Is.False);
+                    Assert.That(FormTestDriver.Field<bool>(fixture.Form, "_isUpdateCheckInProgress"), Is.False, "Nobody opened the window yet.");
+                    fixture.Form.Activated -= (EventHandler)Delegate.CreateDelegate(typeof(EventHandler), fixture.Form, "OnModelConfigurationActivated");
+                    fixture.Form.Show();
+                    PumpUntil(() => promptSeen && !FormTestDriver.Field<bool>(fixture.Form, "_isUpdateCheckInProgress"));
                     Assert.That(promptSeen, Is.True);
                     Assert.That(failure, Is.Null, "The update must not reject its own target as still starting: " + failure);
                     Assert.That(fixture.Client.ConnectCalls, Is.EqualTo(1));
@@ -150,7 +155,7 @@ namespace MyCodex.Application.Tests
                 var pending = new TaskCompletionSource<AppServerAuthenticationState>();
                 fixture.Client.ReadAuthentication = () => pending.Task;
                 var original = FormTestDriver.Field<AppServerAuthenticationState>(fixture.Form, "_authenticationState");
-                var loading = (Task)FormTestDriver.Invoke(fixture.Form, "RefreshAuthenticationStateAsync", false, false);
+                var loading = (Task)FormTestDriver.Invoke(fixture.Form, "RefreshAuthenticationStateAsync", false, false, true);
                 Assert.That(loading.IsCompleted, Is.False);
                 Assert.That(PrepareStartupExit(fixture), Is.True);
                 var received = new AppServerAuthenticationState { IsAuthenticated = true };
@@ -175,7 +180,7 @@ namespace MyCodex.Application.Tests
             {
                 var pending = new TaskCompletionSource<AppServerAuthenticationState>();
                 fixture.Client.ReadAuthentication = () => pending.Task;
-                var loading = (Task)FormTestDriver.Invoke(fixture.Form, "RefreshAuthenticationStateAsync", false, false);
+                var loading = (Task)FormTestDriver.Invoke(fixture.Form, "RefreshAuthenticationStateAsync", false, false, true);
                 fixture.State.FailSave = true;
                 Assert.That(PrepareStartupExit(fixture), Is.False);
                 Assert.That(fixture.State.SaveCalls, Is.EqualTo(1));
@@ -186,6 +191,44 @@ namespace MyCodex.Application.Tests
                 loading.GetAwaiter().GetResult();
                 Assert.That(FormTestDriver.Field<AppServerAuthenticationState>(fixture.Form, "_authenticationState"), Is.SameAs(received));
                 Assert.That(FormTestDriver.Field<bool>(fixture.Form, "_isExitRequested"), Is.False);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PendingBackgroundSaveOnlyResumesWhenExitIsCancelled(bool commit)
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                Assert.That(PrepareStartupExit(fixture), Is.True);
+                var before = fixture.State.SaveCalls;
+                var saving = FormTestDriver.Invoke<Task>(fixture.Form, "SaveBackgroundStateAsync");
+                Assert.That(saving.IsCompleted, Is.False);
+                if (commit) FormTestDriver.Invoke(fixture.Form, "CommitTargetExit", "startup-exit");
+                else FormTestDriver.Invoke(fixture.Form, "CancelTargetExitPreparation", "startup-exit");
+                PumpUntil(() => saving.IsCompleted);
+                saving.GetAwaiter().GetResult();
+                Assert.That(fixture.State.SaveCalls, Is.EqualTo(commit ? before : before + 1));
+            }
+        }
+
+        [Test]
+        public void PendingBackgroundSaveDoesNotCrossAnUnfinishedTargetChange()
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var timer = FormTestDriver.Field<DeferredAction>(fixture.Form, "_backgroundStateSave");
+                FormTestDriver.SetField(fixture.Form, "_targetEditBusy", true);
+                FormTestDriver.InvokeAndWait(fixture.Form, "SaveBackgroundStateAsync");
+                Assert.That(timer.IsPending, Is.True);
+                FormTestDriver.SetField(fixture.Form, "_targetEditBusy", false);
+                FormTestDriver.SetField(fixture.Form, "_targetReconnectPending", true);
+                FormTestDriver.InvokeAndWait(fixture.Form, "SaveBackgroundStateAsync");
+                Assert.That(fixture.State.SaveCalls, Is.Zero);
+                FormTestDriver.SetField(fixture.Form, "_targetReconnectPending", false);
+                Assert.That(FormTestDriver.Invoke<bool>(fixture.Form, "TryPersistState"), Is.True);
+                Assert.That(timer.IsPending, Is.False);
+                Assert.That(fixture.State.SaveCalls, Is.EqualTo(1));
             }
         }
 
@@ -283,12 +326,18 @@ namespace MyCodex.Application.Tests
         {
             internal readonly TaskCompletionSource<Tuple<bool, string>> Pending = new TaskCompletionSource<Tuple<bool, string>>();
             internal bool ReadStarted;
+            internal readonly TaskCompletionSource<bool> Save = new TaskCompletionSource<bool>();
+            internal readonly List<string> Writes = new List<string>();
             public bool TryGetRuntimeAppStateFilePathForAsyncAccess(AppConfigSnapshot config, out string path) { path = null; return false; }
             public bool TryGetRuntimeModeSettingsFilePathForAsyncAccess(AppConfigSnapshot config, out string path) { path = "mode.json"; return true; }
             public Task<Tuple<bool, string>> ReadTextFileAsync(AppConfigSnapshot config, string path) { ReadStarted = true; return Pending.Task; }
             public bool ReadTextFile(AppConfigSnapshot config, string path, out string content) => throw new NotSupportedException();
             public void WriteTextFile(AppConfigSnapshot config, string path, string content) => throw new NotSupportedException();
-            public Task WriteTextFileAsync(AppConfigSnapshot config, string path, string content) => throw new NotSupportedException();
+            public Task WriteTextFileAsync(AppConfigSnapshot config, string path, string content)
+            {
+                Writes.Add(content);
+                return Save.Task;
+            }
         }
     }
 }

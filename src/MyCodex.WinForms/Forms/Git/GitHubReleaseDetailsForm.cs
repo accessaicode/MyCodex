@@ -11,7 +11,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class GitHubReleaseDetailsForm : Form, IRuntimeTransitionWindow
+    internal sealed class GitHubReleaseDetailsForm : DismissibleDialog, IRuntimeTransitionWindow
     {
         bool IRuntimeTransitionWindow.IsBusyForRuntimeTransition => _loadCancellation != null;
 
@@ -23,7 +23,6 @@ namespace MyCodex.WinForms.Forms
         private readonly TextBox _contentTextBox;
         private readonly Label _statusLabel;
         private readonly Button _refreshButton;
-        private readonly Button _closeButton;
         private CancellationTokenSource _loadCancellation;
 
         public GitHubReleaseDetailsForm(
@@ -81,18 +80,11 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("GitHubReleaseDetailsForm.Accessible.Refresh", "Refresh"),
                 2,
                 112);
-            _closeButton = UiControlFactory.CreateActionButton(
-                UiLocalization.Text("GitHubReleaseDetailsForm.Button.Close", "Close(&C)"),
-                UiLocalization.Text("GitHubReleaseDetailsForm.Accessible.Close", "Close"),
-                3,
-                112);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _entryListBox.SelectedIndexChanged += (sender, e) => UpdateSelectedEntryContent();
             _refreshButton.Click += async (sender, e) => await LoadReleaseAsync();
-            _closeButton.Click += (sender, e) => Close();
             KeyDown += GitHubReleaseDetailsForm_KeyDown;
             FormClosing += GitHubReleaseDetailsForm_FormClosing;
             Shown += async (sender, e) =>
@@ -102,7 +94,6 @@ namespace MyCodex.WinForms.Forms
             };
 
             BuildLayout();
-            CancelButton = _closeButton;
             SetStatus(UiLocalization.Text("GitHubReleaseDetailsForm.Status.Ready", "Release details are not loaded."), false);
         }
 

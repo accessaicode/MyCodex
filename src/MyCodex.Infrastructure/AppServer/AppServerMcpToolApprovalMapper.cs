@@ -13,15 +13,15 @@ namespace MyCodex.Infrastructure.AppServer
 
         internal static bool IsToolApproval(IDictionary<string, object> parameters)
         {
-            var meta = AppServerJsonValue.GetDictionary(parameters, "_meta");
-            var schema = AppServerJsonValue.GetDictionary(parameters, "requestedSchema");
+            var meta = AppServerJsonValueReader.GetDictionary(parameters, "_meta");
+            var schema = AppServerJsonValueReader.GetDictionary(parameters, "requestedSchema");
             object properties;
-            return AppServerJsonValue.GetString(parameters, "mode") == "form" &&
-                AppServerJsonValue.GetString(meta, "codex_approval_kind") == "mcp_tool_call" &&
-                (!meta.ContainsKey("codex_request_type") || AppServerJsonValue.GetString(meta, "codex_request_type") == "approval_request") &&
+            return AppServerJsonValueReader.GetString(parameters, "mode") == "form" &&
+                AppServerJsonValueReader.GetString(meta, "codex_approval_kind") == "mcp_tool_call" &&
+                (!meta.ContainsKey("codex_request_type") || AppServerJsonValueReader.GetString(meta, "codex_request_type") == "approval_request") &&
                 IsAbsentOrFalse(meta, "codex_requires_user_input") &&
                 IsAbsentOrFalse(meta, "codex_strict_auto_review") &&
-                AppServerJsonValue.GetString(schema, "type") == "object" &&
+                AppServerJsonValueReader.GetString(schema, "type") == "object" &&
                 schema.Keys.All(key => key == "type" || key == "properties") &&
                 schema.TryGetValue("properties", out properties) &&
                 properties is IDictionary<string, object> fields && fields.Count == 0;
@@ -32,8 +32,7 @@ namespace MyCodex.Infrastructure.AppServer
             var question = new AppServerToolUserInputQuestion
             {
                 Id = QuestionId,
-                Question = SharedLocalization.Text("AppServerClient.McpApproval.Decision", "Approval choice"),
-                Description = AppServerJsonValue.GetString(parameters, "message")
+                Question = SharedLocalization.Text("AppServerClient.McpApproval.Decision", "Approval choice")
             };
             question.Options.Add(new AppServerToolUserInputOption
             {
@@ -69,28 +68,19 @@ namespace MyCodex.Infrastructure.AppServer
 
         private static bool SupportsPersist(IDictionary<string, object> parameters, string value)
         {
-            var meta = AppServerJsonValue.GetDictionary(parameters, "_meta");
+            var meta = AppServerJsonValueReader.GetDictionary(parameters, "_meta");
             object persist;
             if (!meta.TryGetValue("persist", out persist)) return false;
             if (persist is string text) return string.Equals(text, value, StringComparison.Ordinal);
             return persist is IList values && values.Cast<object>().Any(item => item is string scope && scope == value);
         }
 
-        private static bool IsComputerUseApplication(IDictionary<string, object> parameters)
-        {
-            var meta = AppServerJsonValue.GetDictionary(parameters, "_meta");
-            return string.Equals(AppServerJsonValue.GetString(meta, "connector_id"), "computer-use", StringComparison.Ordinal)
-                && !string.IsNullOrWhiteSpace(AppServerJsonValue.GetString(AppServerJsonValue.GetDictionary(meta, "tool_params"), "app"));
-        }
-
         private static string PersistentChoiceLabel(IDictionary<string, object> parameters)
         {
-            if (IsComputerUseApplication(parameters))
-                return SharedLocalization.Text("AppServerClient.McpApproval.AlwaysApp", "Always allow this app");
-            var meta = AppServerJsonValue.GetDictionary(parameters, "_meta");
-            if (AppServerJsonValue.GetString(meta, "connector_id") == "browser-use" &&
-                (!string.IsNullOrWhiteSpace(AppServerJsonValue.GetString(AppServerJsonValue.GetDictionary(meta, "tool_params"), "origin")) ||
-                    !string.IsNullOrWhiteSpace(AppServerJsonValue.GetString(meta, "origin"))))
+            var meta = AppServerJsonValueReader.GetDictionary(parameters, "_meta");
+            if (AppServerJsonValueReader.GetString(meta, "connector_id") == "browser-use" &&
+                (!string.IsNullOrWhiteSpace(AppServerJsonValueReader.GetString(AppServerJsonValueReader.GetDictionary(meta, "tool_params"), "origin")) ||
+                    !string.IsNullOrWhiteSpace(AppServerJsonValueReader.GetString(meta, "origin"))))
                 return SharedLocalization.Text("AppServerClient.McpApproval.AlwaysSite", "Always allow this site");
             return SharedLocalization.Text("AppServerClient.McpApproval.Always", "Always allow this tool");
         }
