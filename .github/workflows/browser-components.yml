@@ -85,10 +85,13 @@ jobs:
     permissions:
       actions: read
       contents: write
-      pull-requests: write
+      pull-requests: read
+    outputs:
+      pr: ${{ steps.publish.outputs.pr }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Publish the verified archive before proposing new pins
+        id: publish
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -96,3 +99,32 @@ jobs:
           gh run download $env:GITHUB_RUN_ID --name browser-components --dir artifacts/browser-components
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -B tools/runtime/publish_browser_components.py
+
+  propose:
+    needs: publish
+    if: needs.publish.outputs.pr != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - name: Request a short-lived token for this repository
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BROWSER_PR_APP_CLIENT_ID }}
+          permission-pull-requests: write
+      - name: Open a pull request for manual review
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          PR: ${{ needs.publish.outputs.pr }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pulls" --input - --jq .html_url <<< "$PR"
+      - name: Offer manual creation if authentication or submission failed
+        if: failure()
+        env:
+          HEAD_BRANCH: ${{ fromJSON(needs.publish.outputs.pr).head }}
+          TITLE: ${{ fromJSON(needs.publish.outputs.pr).title }}
+          BODY: ${{ fromJSON(needs.publish.outputs.pr).body }}
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$HEAD_BRANCH?expand=1"
+          printf '自动创建 PR 失败。[检查分支并手动创建 PR](%s)\n\n# %s\n\n%s\n' "$url" "$TITLE" "$BODY" >> "$GITHUB_STEP_SUMMARY"

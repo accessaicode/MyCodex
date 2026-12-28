@@ -42,9 +42,11 @@ The updater builds from the compact ZIP, verifies the Release payload and runs t
 
 [Review Windows browser components](https://github.com/accessaicode/MyCodex/actions/workflows/browser-components.yml) runs daily on `accessaicode/MyCodex` at 22:17 UTC (06:17 UTC+8) on `main`. It skips the package download and build when the official version matches the pinned version or a same-repository update PR for that version is already open against `main`. A manual run bypasses the pending review check and can rebuild a missing compact archive.
 
-A read-only job verifies changed components. A separate job publishes the component prerelease, downloads and verifies it, then proposes a PR with the updated pins. The workflow never approves or merges PRs.
+A read-only job verifies changed components. A separate job publishes the component prerelease, downloads and verifies it, then pushes the three pin files to an update branch. Only when a new PR is needed does a third job request a short-lived GitHub App token and open the PR. This job does not check out or run repository code. The workflow never approves or merges PRs.
 
-Automatic PR creation requires the organization and repository to allow GitHub Actions to create pull requests. If creation fails after the branch is pushed, the run fails and its summary includes a link to open the PR manually, with the proposed title and description.
+The private `MyCodex Browser Updates` GitHub App is installed only on `accessaicode/MyCodex` with pull requests read/write and metadata read-only. Set the repository Actions variable `BROWSER_PR_APP_CLIENT_ID` to its client ID. Its [workload federation policy](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/creating-a-workload-federation-policy-for-a-github-app) trusts only `.github/workflows/browser-components.yml` on `main` for `schedule` and `workflow_dispatch`. No private key is stored. Update the policy if the workflow path, branch, or triggers change.
+
+If token issuance or PR creation fails, the run fails and its summary includes a link to open the PR manually, with the proposed title and description.
 
 Before merging, review the version and hash changes, exercise real browser connection and website permissions, and check screen reader behavior. The automated probes use isolated homes and simulated browsers. To roll back a component update, restore the three pins together and rebuild.
 

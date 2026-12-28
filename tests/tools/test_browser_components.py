@@ -17,6 +17,10 @@ class BrowserComponentTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name).resolve()
+        self.output = self.root / "outputs"
+        env = patch.dict(os.environ, GITHUB_OUTPUT=str(self.output), GITHUB_SHA="c"*40)
+        env.start()
+        self.addCleanup(env.stop)
         self.tools = self.root / update.TOOLS
         self.tools.mkdir(parents=True)
         (self.root / "temp").mkdir()
@@ -134,21 +138,32 @@ class BrowserComponentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             publish.validate_artifact(folder)
 
-    def test_download_verified_before_push_and_pr(self):
+    def test_download_verified_and_branch_pushed_before_handing_off_pr(self):
         folder = self.candidate()
         calls = []
+
         def execute(*args):
+            self.assertFalse(self.output.exists())
             calls.append(args[:3])
             if args[:3] == ("gh", "release", "download"):
                 (Path(args[-1]) / publish.ASSET).write_bytes(b"tested ZIP")
             return "pins" if args[:2] == ("git", "diff") else ""
-        with patch.dict(os.environ, GITHUB_SHA="c"*40), patch.object(publish, "run", execute), \
-             patch.object(publish.subprocess, "run") as view:
+
+        with patch.object(publish, "run", execute), patch.object(publish.subprocess, "run") as view:
             view.return_value.returncode = 1
             publish.publish(folder)
         self.assertLess(calls.index(("gh", "release", "create")), calls.index(("gh", "release", "download")))
         self.assertLess(calls.index(("gh", "release", "download")), calls.index(("git", "push", "origin")))
-        self.assertEqual(calls[-1], ("gh", "pr", "create"))
+        self.assertEqual(calls[-1], ("git", "push", "origin"))
+        line, = self.output.read_text(encoding="utf-8").splitlines()
+        name, payload = line.split("=", 1)
+        self.assertEqual(name, "pr")
+        pr = json.loads(payload)
+        self.assertEqual(pr["base"], "main")
+        self.assertEqual(pr["head"], f"automation/browser-components-{self.version}-{self.sha[:12]}")
+        self.assertIn(self.version, pr["title"])
+        self.assertIn(self.sha, pr["body"])
+        self.assertIn("- [ ] 手动验证", pr["body"])
 
     def test_first_release_with_unchanged_pins_does_not_push_or_open_a_pr(self):
         folder = self.candidate()
@@ -162,31 +177,28 @@ class BrowserComponentTests(unittest.TestCase):
                 (Path(args[-1]) / publish.ASSET).write_bytes(b"tested ZIP")
             return ""
 
-        with patch.dict(os.environ, GITHUB_SHA="c"*40), patch.object(publish, "run", execute), \
-             patch.object(publish.subprocess, "run") as view:
+        with patch.object(publish, "run", execute), patch.object(publish.subprocess, "run") as view:
             view.return_value.returncode = 1
             publish.publish(folder)
+        self.assertFalse(self.output.exists())
         self.assertEqual(calls, [("gh", "release", "create"), ("gh", "release", "download"),
                                  ("git", "diff", "--name-only")])
 
-    def test_pr_failure_preserves_error_and_links_to_verified_branch(self):
+    def test_existing_review_skips_push_and_pr_handoff(self):
         folder = self.candidate()
-        summary = self.root / "summary.md"
 
         def execute(*args):
+            self.assertNotEqual(args[:2], ("git", "push"))
             if args[:3] == ("gh", "release", "download"):
                 (Path(args[-1]) / publish.ASSET).write_bytes(b"tested ZIP")
-            if args[:3] == ("gh", "pr", "create"):
-                raise publish.subprocess.CalledProcessError(1, "gh")
+            if args[:3] == ("gh", "pr", "list"):
+                return "14"
             return "pins" if args[:2] == ("git", "diff") else ""
 
-        with patch.dict(os.environ, GITHUB_SHA="c"*40, GITHUB_STEP_SUMMARY=str(summary)), \
-             patch.object(publish, "run", execute), patch.object(publish.subprocess, "run") as view:
+        with patch.object(publish, "run", execute), patch.object(publish.subprocess, "run") as view:
             view.return_value.returncode = 1
-            with self.assertRaises(publish.subprocess.CalledProcessError):
-                publish.publish(folder)
-        self.assertIn(f"/compare/main...automation/browser-components-{self.version}-{self.sha[:12]}?expand=1",
-                      summary.read_text(encoding="utf-8"))
+            publish.publish(folder)
+        self.assertFalse(self.output.exists())
 
     def test_interrupted_release_is_repaired_and_a_bad_download_stops_before_git(self):
         folder = self.candidate()
@@ -202,6 +214,7 @@ class BrowserComponentTests(unittest.TestCase):
             view.return_value.returncode = 0
             with self.assertRaisesRegex(ValueError, "published asset"):
                 publish.publish(folder)
+        self.assertFalse(self.output.exists())
         self.assertEqual(calls, [("gh", "release", action) for action in ("view", "upload", "download")])
         self.assertEqual(update.read(self.tools / update.SOURCE), self.old[update.SOURCE])
 
