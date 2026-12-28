@@ -659,6 +659,9 @@
 <data name="MainMenu.OfficialWebsite" xml:space="preserve">
     <value>访问官网(&amp;W)</value>
   </data>
+<data name="MainMenu.JoinOfficialQqGroup" xml:space="preserve">
+    <value>加入官方QQ群：1065203493(&amp;Q)</value>
+  </data>
 <data name="MainMenu.CheckUpdates" xml:space="preserve">
     <value>检查更新(&amp;U)</value>
   </data>

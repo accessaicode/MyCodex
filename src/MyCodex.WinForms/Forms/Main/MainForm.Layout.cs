@@ -294,7 +294,7 @@ namespace MyCodex.WinForms.Forms
             _accountMenuItem.MenuItems.Add(_userCenterMenuItem);
             InitializeAuthenticationCenterMenu();
             _helpMenuItem.MenuItems.Add(_userManualMenuItem);
-            _helpMenuItem.MenuItems.Add(_helpLinks.Website);
+            _helpMenuItem.MenuItems.AddRange(new[] { _helpLinks.Website, _helpLinks.QqGroup });
             _helpMenuItem.MenuItems.Add(_checkUpdatesMenuItem);
             _helpMenuItem.MenuItems.Add(_openLogDirectoryMenuItem);
             _helpMenuItem.MenuItems.Add("-");

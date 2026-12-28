@@ -624,7 +624,7 @@ namespace MyCodex.Application.Tests
         })]
         [TestCase("MainForm.Help", new[]
         {
-            "MainMenu.UserManual", "MainMenu.OfficialWebsite", "MainMenu.CheckUpdates",
+            "MainMenu.UserManual", "MainMenu.OfficialWebsite", "MainMenu.JoinOfficialQqGroup", "MainMenu.CheckUpdates",
             "MainMenu.OpenLogDirectory", "MainMenu.DonateSupport", "MainMenu.About"
         })]
         [TestCase("Settings.Extensions", new[]
