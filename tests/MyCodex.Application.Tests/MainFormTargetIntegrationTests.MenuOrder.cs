@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using MyCodex.Application.Tests.TestSupport;
@@ -8,6 +9,20 @@ namespace MyCodex.Application.Tests
 {
     public sealed partial class MainFormTargetIntegrationTests
     {
+        [Test]
+        public void HelpMenu_OpensOfficialWebsiteOnClick()
+        {
+            var opened = new List<string>();
+            var links = new HelpMenuLinks(opened.Add);
+            using (links.Website)
+            {
+                links.ApplyLocalizedText();
+                Assert.That(opened, Is.Empty);
+                links.Website.PerformClick();
+                Assert.That(opened, Is.EqualTo(new[] { "https://mycodex.jtl.world/" }));
+            }
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void SettingsMenu_PreservesTopLevelAndNestedOrder(bool withTargetContext)
@@ -39,6 +54,9 @@ namespace MyCodex.Application.Tests
                     FormTestDriver.Field<MenuItem>(form, "_pluginManagementMenuItem"), FormTestDriver.Field<MenuItem>(form, "_skillsManagementMenuItem"),
                     FormTestDriver.Field<MenuItem>(form, "_mcpManagementMenuItem"), FormTestDriver.Field<MenuItem>(form, "_hooksManagementMenuItem")
                 }));
+                var help = FormTestDriver.Field<MenuItem>(form, "_helpMenuItem").MenuItems;
+                var links = FormTestDriver.Field<HelpMenuLinks>(form, "_helpLinks");
+                Assert.That(help[1], Is.SameAs(links.Website));
                 if (withTargetContext)
                 {
                     var items = FormTestDriver.Field<MenuItem>(form, "_targetsMenuItem").MenuItems;

@@ -39,7 +39,7 @@ namespace MyCodex.WinForms.Forms
             if (_authenticationCenterMenuItem != null)
                 _authenticationCenterMenuItem.Text = UiLocalization.Text("MainMenu.AuthenticationCenter", "&Authentication Center…");
             _userManualMenuItem.Text = UiLocalization.Text("MainMenu.UserManual", "User &Manual");
-            _officialWebsiteMenuItem.Text = UiLocalization.Text("MainMenu.OfficialWebsite", "Visit &Website");
+            _helpLinks.ApplyLocalizedText();
             _checkUpdatesMenuItem.Text = UiLocalization.Text("MainMenu.CheckUpdates", "Check for &Updates...");
             _openLogDirectoryMenuItem.Text = UiLocalization.Text("MainMenu.OpenLogDirectory", "Open &Log Directory");
             _donateMenuItem.Text = UiLocalization.Text("MainMenu.DonateSupport", "Support the Project(&D)");
@@ -265,7 +265,6 @@ namespace MyCodex.WinForms.Forms
             _deviceConnectionsMenuItem.Click += (sender, args) => OfficialCloudForm.OpenDevices(this, _remoteHostServiceController, _screenReaderService, PhoneWake);
             _userCenterMenuItem.Click += OnUserCenterMenuItemClick;
             _userManualMenuItem.Click += OnUserManualMenuItemClick;
-            _officialWebsiteMenuItem.Click += OnOfficialWebsiteMenuItemClick;
             _checkUpdatesMenuItem.Click += OnCheckUpdatesMenuItemClick;
             _openLogDirectoryMenuItem.Click += OnOpenLogDirectoryMenuItemClick;
             _donateMenuItem.Click += OnDonateMenuItemClick;
@@ -295,7 +294,7 @@ namespace MyCodex.WinForms.Forms
             _accountMenuItem.MenuItems.Add(_userCenterMenuItem);
             InitializeAuthenticationCenterMenu();
             _helpMenuItem.MenuItems.Add(_userManualMenuItem);
-            _helpMenuItem.MenuItems.Add(_officialWebsiteMenuItem);
+            _helpMenuItem.MenuItems.Add(_helpLinks.Website);
             _helpMenuItem.MenuItems.Add(_checkUpdatesMenuItem);
             _helpMenuItem.MenuItems.Add(_openLogDirectoryMenuItem);
             _helpMenuItem.MenuItems.Add("-");

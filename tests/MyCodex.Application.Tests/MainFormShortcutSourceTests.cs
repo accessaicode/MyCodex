@@ -449,19 +449,6 @@ namespace MyCodex.Application.Tests
 
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void HelpMenu_ExposesOfficialWebsiteEntry()
-        {
-            var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
-
-            Assert.That(source, Does.Contain("_officialWebsiteMenuItem"));
-            Assert.That(source, Does.Contain("MainMenu.OfficialWebsite"));
-            Assert.That(source, Does.Contain("_officialWebsiteMenuItem.Click += OnOfficialWebsiteMenuItemClick"));
-            Assert.That(source, Does.Contain("_helpMenuItem.MenuItems.Add(_officialWebsiteMenuItem)"));
-            Assert.That(source, Does.Contain("ExternalUrlLauncher.Open(\"https://mycodex.jtl.world/\")"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
         public void ChatHistoryList_UsesLeftRightForTurnAnchorNavigation()
         {
             var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");

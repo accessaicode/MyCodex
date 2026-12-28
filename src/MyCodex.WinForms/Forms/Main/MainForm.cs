@@ -173,7 +173,7 @@ namespace MyCodex.WinForms.Forms
         private readonly MenuItem _gitRemoteCredentialsMenuItem;
         private readonly MenuItem _userCenterMenuItem;
         private readonly MenuItem _userManualMenuItem;
-        private readonly MenuItem _officialWebsiteMenuItem;
+        private readonly HelpMenuLinks _helpLinks;
         private readonly MenuItem _checkUpdatesMenuItem;
         private readonly MenuItem _openLogDirectoryMenuItem;
         private readonly MenuItem _donateMenuItem;
@@ -532,7 +532,7 @@ namespace MyCodex.WinForms.Forms
             _gitRemoteCredentialsMenuItem = new MenuItem(UiLocalization.Text("MainMenu.GitRemoteCredentials", "Remote Credentials(&R)"));
             _userCenterMenuItem = new MenuItem(UiLocalization.Text("MainMenu.UserCenter", "Quota and &Usage"));
             _userManualMenuItem = new MenuItem(UiLocalization.Text("MainMenu.UserManual", "User &Manual"));
-            _officialWebsiteMenuItem = new MenuItem(UiLocalization.Text("MainMenu.OfficialWebsite", "Visit &Website"));
+            _helpLinks = new HelpMenuLinks(url => ExternalUrlLauncher.OpenMessageLink(this, url));
             _checkUpdatesMenuItem = new MenuItem(UiLocalization.Text("MainMenu.CheckUpdates", "Check for &Updates..."));
             _openLogDirectoryMenuItem = new MenuItem(UiLocalization.Text("MainMenu.OpenLogDirectory", "Open &Log Directory"));
             _donateMenuItem = new MenuItem(UiLocalization.Text("MainMenu.DonateSupport", "Support the Project(&D)"));
