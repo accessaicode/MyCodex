@@ -54,6 +54,40 @@ class BrowserComponentTests(unittest.TestCase):
             update.update(None, False)
             fetch.assert_called_once_with(update.FEED + "/windows-release.json")
 
+    def test_windows_powershell_rebuilds_module_path_for_scripts_and_build(self):
+        cli = self.work / "Release/runtime/codex/codex.exe"
+        cli.parent.mkdir(parents=True)
+        cli.touch()
+        with patch.dict(os.environ, PSModulePath="pwsh-modules", PATH="tools"), \
+             patch.object(update.subprocess, "run") as run:
+            update.validate(self.work, self.old[update.BROWSER], self.old[update.HOST])
+            calls = {Path(call.args[0][0]).name: call.kwargs for call in run.call_args_list}
+            for command in ("powershell.exe", "build.bat"):
+                env = calls[command].get("env", os.environ)
+                self.assertFalse(any(key.upper() == "PSMODULEPATH" for key in env), command)
+                self.assertEqual(env["PATH"], "tools")
+            self.assertEqual(os.environ["PSModulePath"], "pwsh-modules")
+
+    def test_schedule_skips_current_version_before_querying_github(self):
+        update.write(self.tools / update.SOURCE, {"packageVersion": self.version})
+        with patch.object(update, "download", return_value=json.dumps(self.feed)), \
+             patch.object(update.subprocess, "check_output") as gh:
+            self.assertFalse(update.scheduled_update_needed())
+            gh.assert_not_called()
+
+    def test_schedule_only_skips_an_open_review_of_this_version_in_this_repo(self):
+        branch = f"automation/browser-components-{self.version}-{self.sha[:12]}"
+        review = dict(number=42, head=dict(ref=branch, repo=dict(id=1)), base=dict(repo=dict(id=1)))
+        unrelated = [dict(review, head=dict(ref=branch, repo=dict(id=2))),
+                     dict(review, head=dict(ref=branch.replace(self.version, "1.2.3.4"), repo=dict(id=1)))]
+        with patch.object(update, "download", return_value=json.dumps(self.feed)), \
+             patch.object(update.subprocess, "check_output") as gh:
+            gh.return_value = json.dumps([unrelated])
+            self.assertTrue(update.scheduled_update_needed())
+            gh.return_value = json.dumps([unrelated, [review]])
+            self.assertFalse(update.scheduled_update_needed())
+            self.assertIn("state=open", gh.call_args.args[0][-1])
+
     def test_snapshot_only_copies_relative_project_files(self):
         for path in [self.tools / update.HOST, Path("..") / self.root.name / update.TOOLS / update.HOST]:
             with patch.object(update.subprocess, "check_output", return_value=str(path).encode()), self.assertRaises(ValueError):
@@ -134,6 +168,25 @@ class BrowserComponentTests(unittest.TestCase):
             publish.publish(folder)
         self.assertEqual(calls, [("gh", "release", "create"), ("gh", "release", "download"),
                                  ("git", "diff", "--name-only")])
+
+    def test_pr_failure_preserves_error_and_links_to_verified_branch(self):
+        folder = self.candidate()
+        summary = self.root / "summary.md"
+
+        def execute(*args):
+            if args[:3] == ("gh", "release", "download"):
+                (Path(args[-1]) / publish.ASSET).write_bytes(b"tested ZIP")
+            if args[:3] == ("gh", "pr", "create"):
+                raise publish.subprocess.CalledProcessError(1, "gh")
+            return "pins" if args[:2] == ("git", "diff") else ""
+
+        with patch.dict(os.environ, GITHUB_SHA="c"*40, GITHUB_STEP_SUMMARY=str(summary)), \
+             patch.object(publish, "run", execute), patch.object(publish.subprocess, "run") as view:
+            view.return_value.returncode = 1
+            with self.assertRaises(publish.subprocess.CalledProcessError):
+                publish.publish(folder)
+        self.assertIn(f"/compare/main...automation/browser-components-{self.version}-{self.sha[:12]}?expand=1",
+                      summary.read_text(encoding="utf-8"))
 
     def test_interrupted_release_is_repaired_and_a_bad_download_stops_before_git(self):
         folder = self.candidate()

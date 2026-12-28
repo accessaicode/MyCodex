@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
 using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -43,7 +44,8 @@ namespace MyCodex.Application.Tests
             var start = new ProcessStartInfo(codex, "app-server --listen stdio://")
             {
                 WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
+                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
             };
             start.EnvironmentVariables["CODEX_HOME"] = root;
             start.EnvironmentVariables["OTEL_SDK_DISABLED"] = "true";
@@ -124,7 +126,8 @@ namespace MyCodex.Application.Tests
             var start = new ProcessStartInfo(codex, "app-server --listen stdio://")
             {
                 WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
+                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
             };
             start.EnvironmentVariables["CODEX_HOME"] = home;
             start.EnvironmentVariables["OTEL_SDK_DISABLED"] = "true";

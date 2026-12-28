@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -49,9 +50,39 @@ def select_release(feed, current):
     return version, urls[0]
 
 
+def latest_release(current):
+    return select_release(json.loads(download(FEED + "/windows-release.json")), current)
+
+
+def scheduled_update_needed():
+    current = read(ROOT / TOOLS / SOURCE)["packageVersion"]
+    version, _ = latest_release(current)
+    if version == current:
+        print(f"Already reviewed {version}.")
+        return False
+    endpoint = "repos/{owner}/{repo}/pulls?base=main&state=open&per_page=100"
+    pages = subprocess.check_output(["gh", "api", "--paginate", "--slurp", endpoint], cwd=ROOT)
+    branch = rf"automation/browser-components-{re.escape(version)}-[0-9A-F]{{12}}"
+    for page in json.loads(pages):
+        for pr in page:
+            head = pr["head"]
+            if not head["repo"] or head["repo"]["id"] != pr["base"]["repo"]["id"]:
+                continue
+            if re.fullmatch(branch, head["ref"]):
+                print(f"Already reviewing {version} in PR #{pr['number']}.")
+                return False
+    print(f"Checking browser components in {version} (current package {current}).")
+    return True
+
+
+def windows_build_env():
+    # Windows PowerShell must rebuild its module path when pwsh launches Python, including through build.bat.
+    return {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}
+
+
 def powershell(root, script, *args):
     subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, *args],
-                   cwd=root, check=True)
+                   cwd=root, env=windows_build_env(), check=True)
 
 
 def snapshot(work):
@@ -124,7 +155,7 @@ def pack(payload, output):
 
 def validate(work, browser, host):
     def run(*cmd):
-        subprocess.run(cmd, cwd=work, check=True)
+        subprocess.run(cmd, cwd=work, env=windows_build_env(), check=True)
 
     powershell(work, "tests/tools/BrowserUsePayload.Tests.ps1")
     run("dotnet", "restore", TEST_PROJECT, "-p:Platform=x64")
@@ -176,7 +207,7 @@ def apply_update(work, original, archive, sha):
 def update(msix, rebuild):
     tools = ROOT / TOOLS
     old = read(tools / SOURCE)
-    version, url = select_release(json.loads(download(FEED + "/windows-release.json")), old["packageVersion"])
+    version, url = latest_release(old["packageVersion"])
     if old["packageVersion"] == version and not rebuild:
         print(f"Already reviewed {version}.")
         return
@@ -225,5 +256,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--msix", type=Path, help="Use an already downloaded copy of the current official MSIX")
     parser.add_argument("--rebuild", action="store_true", help="Rebuild a missing release even if the feed version matches")
+    parser.add_argument("--check-schedule", action="store_true", help="Only check whether the daily review is needed")
     args = parser.parse_args()
-    update(args.msix.absolute() if args.msix else None, args.rebuild)
+    if args.check_schedule:
+        if not scheduled_update_needed() and os.getenv("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                print("skip=true", file=output)
+    else:
+        update(args.msix.absolute() if args.msix else None, args.rebuild)

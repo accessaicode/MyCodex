@@ -1,10 +1,13 @@
 name: Review Windows browser components
 
 on:
+  schedule:
+    - cron: '17 22 * * *' # 06:17 UTC+8
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: browser-components
@@ -22,11 +25,15 @@ jobs:
         with:
           persist-credentials: false
       - id: release
-        name: Check whether the current compact archive has been published
+        name: Check for a new review or a missing archive on manual runs
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'schedule') {
+            python -B tools/runtime/update_browser_components.py --check-schedule
+            exit $LASTEXITCODE
+          }
           $p = Get-Content tools/runtime/browser-source.json -Raw | ConvertFrom-Json
           $tag = "browser-components-$($p.packageVersion)-$($p.archiveSha256.Substring(0, 12))"
           $names = gh release view $tag --json assets --jq '.assets[].name' 2>$null
@@ -35,6 +42,7 @@ jobs:
           }
           exit 0
       - name: Ensure Inno Setup 6 for the isolated install test
+        if: steps.release.outputs.skip != 'true'
         shell: powershell
         run: |
           if (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe') { return }
@@ -45,6 +53,7 @@ jobs:
           if ($install.ExitCode) { throw 'Cannot prepare Inno Setup 6.' }
       - name: Check the official release and validate the candidate in isolation
         id: test
+        if: steps.release.outputs.skip != 'true'
         shell: pwsh
         run: |
           python -B -u tools/runtime/update_browser_components.py ${{ steps.release.outputs.rebuild }}

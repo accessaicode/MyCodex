@@ -38,9 +38,13 @@ A disposable source copy under `temp` isolates the candidate from the working pi
 
 The updater builds from the compact ZIP, verifies the Release payload and runs the browser lifecycle, tool routing, plugin, native host, authorization, .NET and isolated installer tests. On success it applies the three pin files, caches the ZIP under `temp/browser-components/<archiveSha256>.zip` and prepares the working checkout. Run `build.bat` to refresh that checkout's Release output. Run the offline regressions with `powershell -NoProfile -ExecutionPolicy Bypass -File tests/tools/BrowserUsePayload.Tests.ps1` and `python -B tests/tools/test_browser_components.py`.
 
-## Manual reviews
+## Daily checks and manual review
 
-Maintainers can run **Review Windows browser components** on the public `main` branch. A read-only job verifies the candidate. A separate job publishes the component prerelease, verifies the downloaded archive and proposes a pull request with the updated pins.
+[Review Windows browser components](https://github.com/accessaicode/MyCodex/actions/workflows/browser-components.yml) runs daily on `accessaicode/MyCodex` at 22:17 UTC (06:17 UTC+8) on `main`. It skips the package download and build when the official version matches the pinned version or a same-repository update PR for that version is already open against `main`. A manual run bypasses the pending review check and can rebuild a missing compact archive.
+
+A read-only job verifies changed components. A separate job publishes the component prerelease, downloads and verifies it, then proposes a PR with the updated pins. The workflow never approves or merges PRs.
+
+Automatic PR creation requires the organization and repository to allow GitHub Actions to create pull requests. If creation fails after the branch is pushed, the run fails and its summary includes a link to open the PR manually, with the proposed title and description.
 
 Before merging, review the version and hash changes, exercise real browser connection and website permissions, and check screen reader behavior. The automated probes use isolated homes and simulated browsers. To roll back a component update, restore the three pins together and rebuild.
 

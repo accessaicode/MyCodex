@@ -96,7 +96,15 @@ def publish(folder):
 
 影响 Windows 浏览器控制。合并前请实际连接浏览器验证网页操作和权限提示。
 """
-    print(run("gh", "pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body))
+    try:
+        print(run("gh", "pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body))
+    except subprocess.CalledProcessError:
+        url = f"https://github.com/{REPO}/compare/main...{branch}?expand=1"
+        print(f"Could not create the pull request. Review the verified branch: {url}")
+        if os.getenv("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                print(f"自动创建 PR 失败。[检查分支并手动创建 PR]({url})\n\n# {title}\n\n{body}", file=summary)
+        raise
 
 
 if __name__ == "__main__":

@@ -172,7 +172,7 @@ restore the two pinned browser directories. Keep `browser-source.json`,
 `browser-use-bundle.json` and `browser-extension-host.json` together when
 reviewing or rolling back a dependency change. See
 [Browser Use runtime](browser-use-runtime.md) for the offline checks,
-official-package fallback and manual update workflow.
+official-package fallback, daily update checks and manual review.
 
 Application builds ship `runtime/browser` and `runtime/browser-host`, with MyCodex's
 authorization host at `browser-use-host`, separate from the strictly verified
