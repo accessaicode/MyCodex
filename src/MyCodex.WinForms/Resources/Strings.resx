@@ -659,6 +659,9 @@ Selected credit: {0}</value>
 <data name="MainMenu.OfficialWebsite" xml:space="preserve">
     <value>Visit &amp;Website</value>
   </data>
+<data name="MainMenu.JoinOfficialQqGroup" xml:space="preserve">
+    <value>Join the Official &amp;QQ Group: 1065203493</value>
+  </data>
 <data name="MainMenu.CheckUpdates" xml:space="preserve">
     <value>Check for &amp;Updates...</value>
   </data>
