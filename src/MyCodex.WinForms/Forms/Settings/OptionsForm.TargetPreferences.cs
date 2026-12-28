@@ -1,4 +1,7 @@
+using System;
 using System.Drawing;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using MyCodex.Domain.Entities;
 using MyCodex.WinForms.Localization;
@@ -11,17 +14,11 @@ namespace MyCodex.WinForms.Forms
         private CheckBox _mainWindowHotKeyEnabledCheckBox;
         private Label _mainWindowHotKeyStateLabel;
         private CheckBox _automaticChatReadingCheckBox;
-        private Label _targetOptionsLabel;
+        private CheckBox _rememberLastTargetCheckBox;
+        private bool? _initialRememberLastTarget;
 
         private void InitializeTargetPreferenceControls(AppConfigSnapshot config)
         {
-            _targetOptionsLabel = new Label
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = true,
-                TabStop = false,
-                Visible = false
-            };
             _mainWindowHotKeyEnabledCheckBox = new ThemedCheckBox
             {
                 Text = UiLocalization.Text("OptionsForm.Check.MainWindowHotKeyEnabled", "Enable this target's show/hide shortcut"),
@@ -42,6 +39,7 @@ namespace MyCodex.WinForms.Forms
             {
                 AutoSize = true,
                 Dock = DockStyle.Fill,
+                UseMnemonic = false,
                 TabStop = false
             };
             _automaticChatReadingCheckBox = new ThemedCheckBox
@@ -54,38 +52,75 @@ namespace MyCodex.WinForms.Forms
                 TabIndex = 0
             };
             UiTheme.ApplyCheckBox(_automaticChatReadingCheckBox);
+            var caption = UiLocalization.Text("OptionsForm.Check.RememberLastTarget",
+                "Reopen the last target at startup");
+            _rememberLastTargetCheckBox = new ThemedCheckBox
+            {
+                Text = caption,
+                AccessibleName = caption,
+                Enabled = false,
+                AutoSize = true,
+                Dock = DockStyle.Fill,
+                TabIndex = 2
+            };
+            UiTheme.ApplyCheckBox(_rememberLastTargetCheckBox);
         }
+
+        internal async Task LoadStartupTargetAsync(Func<bool> read, CancellationToken token)
+        {
+            try
+            {
+                var enabled = await Task.Run(read, token);
+                if (token.IsCancellationRequested) return;
+                _initialRememberLastTarget = enabled;
+                _rememberLastTargetCheckBox.Checked = enabled;
+                _rememberLastTargetCheckBox.Enabled = true;
+            }
+            catch (Exception ex)
+            {
+                if (token.IsCancellationRequested) return;
+                System.Diagnostics.Trace.TraceWarning("Startup target preference unavailable: {0}", ex.GetType().Name);
+                _rememberLastTargetCheckBox.Text = _rememberLastTargetCheckBox.AccessibleName =
+                    UiLocalization.Text("OptionsForm.RememberLastTarget.Unavailable", "Could not read the startup target setting");
+            }
+        }
+
+        // Closing before the read finishes or editing another option must not overwrite another window's choice.
+        internal bool? RememberLastTargetChange =>
+            _initialRememberLastTarget.HasValue && _rememberLastTargetCheckBox.Checked != _initialRememberLastTarget.Value
+                ? _rememberLastTargetCheckBox.Checked : (bool?)null;
 
         internal void SetMainWindowHotKeyStateText(string text)
         {
             _mainWindowHotKeyStateLabel.Text = text ?? string.Empty;
         }
 
+        internal static string BaseTitle => UiLocalization.Text("OptionsForm.Title", "Options");
+
         internal void SetTargetDisplayName(string name)
         {
-            _targetOptionsLabel.Text = string.Format(UiLocalization.Text(
-                "OptionsForm.TargetScope.Template", "These options apply only to {0}."), name);
-            _targetOptionsLabel.Visible = true;
+            Text = string.IsNullOrWhiteSpace(name) ? BaseTitle : BaseTitle + " - " + name.Trim();
         }
 
-        private Control CreateTargetHotKeyPanel()
+        private Control CreateTargetPreferencesPanel()
         {
             var panel = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 ColumnCount = 1,
-                RowCount = 3,
+                RowCount = 4,
                 TabIndex = 5,
                 TabStop = false,
                 Margin = Padding.Empty
             };
-            panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            for (var row = 0; row < panel.RowCount; row++)
+                panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             panel.Controls.Add(_mainWindowHotKeyEnabledCheckBox, 0, 0);
             panel.Controls.Add(_mainWindowHotKeyTextBox, 0, 1);
             panel.Controls.Add(_mainWindowHotKeyStateLabel, 0, 2);
+            panel.Controls.Add(_rememberLastTargetCheckBox, 0, 3);
             return panel;
         }
 

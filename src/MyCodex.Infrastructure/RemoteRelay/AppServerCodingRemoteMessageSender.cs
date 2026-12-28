@@ -21,7 +21,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
         private readonly Func<ChatSession, string> _modelIdResolver;
         private readonly Func<ChatSession, string> _reasoningEffortResolver;
         private readonly Func<ChatSession, WorkspaceInfo, string, string, AppServerCollaborationMode> _collaborationModeResolver;
-        private readonly Func<ChatSession, WorkspaceInfo, AppServerThreadToolContext> _toolContextResolver;
         private readonly IRemoteHostMutationSink _mutationSink;
         private readonly AppInteractionMode _interactionMode;
         private readonly WorkspaceKind _workspaceKind;
@@ -33,8 +32,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
             Func<ChatSession, ApprovalMode> approvalModeResolver,
             Func<ChatSession, string> modelIdResolver,
             Func<ChatSession, string> reasoningEffortResolver,
-            Func<ChatSession, WorkspaceInfo, string, string, AppServerCollaborationMode> collaborationModeResolver,
-            Func<ChatSession, WorkspaceInfo, AppServerThreadToolContext> toolContextResolver)
+            Func<ChatSession, WorkspaceInfo, string, string, AppServerCollaborationMode> collaborationModeResolver)
             : this(
                 appStateStore,
                 sessionThreadService,
@@ -42,7 +40,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 modelIdResolver,
                 reasoningEffortResolver,
                 collaborationModeResolver,
-                toolContextResolver,
                 null)
         {
         }
@@ -54,7 +51,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
             Func<ChatSession, string> modelIdResolver,
             Func<ChatSession, string> reasoningEffortResolver,
             Func<ChatSession, WorkspaceInfo, string, string, AppServerCollaborationMode> collaborationModeResolver,
-            Func<ChatSession, WorkspaceInfo, AppServerThreadToolContext> toolContextResolver,
             IRemoteHostMutationSink mutationSink)
             : this(
                 appStateStore,
@@ -63,7 +59,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 modelIdResolver,
                 reasoningEffortResolver,
                 collaborationModeResolver,
-                toolContextResolver,
                 mutationSink,
                 AppInteractionMode.Coding)
         {
@@ -76,7 +71,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
             Func<ChatSession, string> modelIdResolver,
             Func<ChatSession, string> reasoningEffortResolver,
             Func<ChatSession, WorkspaceInfo, string, string, AppServerCollaborationMode> collaborationModeResolver,
-            Func<ChatSession, WorkspaceInfo, AppServerThreadToolContext> toolContextResolver,
             IRemoteHostMutationSink mutationSink,
             AppInteractionMode interactionMode,
             Func<CodingRemoteActiveTurnDispatchContext, CancellationToken, Task<CodingRemoteMessageSendResult>> activeTurnDispatcher = null)
@@ -87,7 +81,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
             _modelIdResolver = modelIdResolver ?? throw new ArgumentNullException(nameof(modelIdResolver));
             _reasoningEffortResolver = reasoningEffortResolver ?? throw new ArgumentNullException(nameof(reasoningEffortResolver));
             _collaborationModeResolver = collaborationModeResolver;
-            _toolContextResolver = toolContextResolver;
             _mutationSink = mutationSink;
             _interactionMode = interactionMode;
             _workspaceKind = interactionMode == AppInteractionMode.Office ? WorkspaceKind.Office : WorkspaceKind.Coding;
@@ -126,12 +119,13 @@ namespace MyCodex.Infrastructure.RemoteRelay
             var approvalMode = _approvalModeResolver(session);
             var modelId = _modelIdResolver(session);
             var reasoningEffort = _reasoningEffortResolver(session);
-            var toolContext = _toolContextResolver == null ? null : _toolContextResolver(session, workspace);
             var recreatedThread = false;
 
+            if (request.RequiredThreadId != null && request.RequiredThreadId != session.ThreadId)
+                throw new CodingRemoteOperationException("goal_start_failed", "The goal thread changed.");
             if (string.IsNullOrWhiteSpace(session.ThreadId))
             {
-                await _sessionThreadService.RecreateThreadAsync(session, workspace, approvalMode, modelId, reasoningEffort, toolContext).ConfigureAwait(false);
+                await _sessionThreadService.RecreateThreadAsync(session, workspace, approvalMode, modelId, reasoningEffort).ConfigureAwait(false);
                 recreatedThread = true;
             }
 
@@ -139,7 +133,8 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 ? null
                 : _collaborationModeResolver(session, workspace, modelId, reasoningEffort);
 
-            if (_activeTurnDispatcher != null)
+            // A goal start applies to one thread and must never become a queued follow-up.
+            if (request.RequiredThreadId == null && _activeTurnDispatcher != null)
             {
                 var activeTurnResult = await _activeTurnDispatcher(
                     new CodingRemoteActiveTurnDispatchContext
@@ -151,7 +146,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
                         ModelId = modelId,
                         ReasoningEffort = reasoningEffort,
                         CollaborationMode = collaborationMode,
-                        ToolContext = toolContext,
                         DispatchText = text,
                         PreviewText = BuildPreview(text, request.InputItems)
                     },
@@ -169,23 +163,23 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 approvalMode,
                 modelId,
                 reasoningEffort,
-                collaborationMode,
-                toolContext).ConfigureAwait(false);
+                collaborationMode, requiredThreadId: request.RequiredThreadId).ConfigureAwait(false);
 
             session.Preview = BuildPreview(text, request.InputItems);
             session.LastActiveAt = DateTime.Now;
-            _appStateStore.Save(snapshot);
-            if (recreatedThread || (sendResult != null && sendResult.RecreatedThreadAfterMissingThread))
-            {
-                await PublishSessionThreadUpdatedMutationAsync(session, cancellationToken).ConfigureAwait(false);
-            }
+            recreatedThread |= sendResult != null && sendResult.RecreatedThreadAfterMissingThread;
+            if (!recreatedThread && _appStateStore is IRuntimeConfigAppStateStore store)
+                store.SaveMessageActivity(session);
+            else
+                _appStateStore.Save(snapshot);
+            await PublishMessageAcceptedAsync(session, recreatedThread, CancellationToken.None).ConfigureAwait(false);
 
             return new CodingRemoteMessageSendResult
             {
                 SessionId = session.Id,
                 OperationId = request.OperationId,
                 Accepted = true,
-                RecreatedThread = recreatedThread || (sendResult != null && sendResult.RecreatedThreadAfterMissingThread),
+                RecreatedThread = recreatedThread,
                 DispatchMode = "start"
             };
         }
@@ -298,7 +292,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
             return null;
         }
 
-        private async Task PublishSessionThreadUpdatedMutationAsync(ChatSession session, CancellationToken cancellationToken)
+        private async Task PublishMessageAcceptedAsync(ChatSession session, bool recreatedThread, CancellationToken cancellationToken)
         {
             if (_mutationSink == null || session == null)
             {
@@ -310,10 +304,10 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 await _mutationSink.PublishAsync(
                     new RemoteHostMutation
                     {
-                        MutationType = RemoteHostMutationTypes.SessionThreadUpdated,
+                        MutationType = recreatedThread ? RemoteHostMutationTypes.SessionThreadUpdated : RemoteHostMutationTypes.SessionMessagesChanged,
                         WorkspaceId = session.WorkspaceId,
                         SessionId = session.Id,
-                        StatusText = "Session thread updated."
+                        StatusText = recreatedThread ? "Session thread updated." : null
                     },
                     cancellationToken).ConfigureAwait(false);
             }

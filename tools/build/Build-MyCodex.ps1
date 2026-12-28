@@ -1,7 +1,9 @@
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet("Release", "Dev")]
-    [string]$Profile
+    [string]$Profile,
+    [string]$AuthenticationPackageRoot,
+    [string]$AuthenticationUnixPackageRoot
 )
 
 Set-StrictMode -Version Latest
@@ -60,6 +62,14 @@ function Remove-LegacyOutputFiles {
 
     Assert-PathUnderRoot -Path $OutputDirectory -Root $repoRoot
 
+    foreach ($relative in @('runtime\cua', 'runtime\computer-use', 'computer-use', 'browser-use\host', 'tts\byctrl')) {
+        Remove-DirectorySafely -Path (Join-Path $OutputDirectory $relative) -AllowedRoot $OutputDirectory
+    }
+    $browserPin = Get-Content -LiteralPath (Join-Path $repoRoot 'tools\runtime\browser-use-bundle.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    Remove-RetiredBrowserPayload -PackageSourceDir $OutputDirectory -BundleId $browserPin.bundleId
+    $extensionHostPin = Get-Content -LiteralPath (Join-Path $repoRoot 'tools\runtime\browser-extension-host.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    Remove-RetiredBrowserPayload -PackageSourceDir $OutputDirectory -BundleId $extensionHostPin.bundleId -Payload 'browser-host'
+
     if ($RemovePdbFiles) {
         Get-ChildItem -LiteralPath $OutputDirectory -Filter "*.pdb" -File |
             Remove-Item -Force -ErrorAction SilentlyContinue
@@ -84,7 +94,7 @@ function Remove-LegacyOutputFiles {
 function Remove-LegacyRelay {
     param([string]$OutputDirectory)
 
-    foreach ($relativeDirectory in @("relay")) {
+    foreach ($relativeDirectory in @("relay", "runtime\relay")) {
         $relayDirectory = Join-Path $OutputDirectory $relativeDirectory
         Assert-PathUnderRoot -Path $relayDirectory -Root $OutputDirectory
         $relayExecutable = Join-Path $relayDirectory "mycodex-relay.exe"
@@ -97,17 +107,6 @@ function Remove-LegacyRelay {
             Remove-Item -LiteralPath $relayDirectory -Force -ErrorAction SilentlyContinue
         }
     }
-}
-
-function Copy-BundledRelay {
-    param([string]$OutputDirectory)
-
-    $relayDestinationDirectory = Join-Path $OutputDirectory "runtime\relay"
-    $relayDestination = Join-Path $relayDestinationDirectory "mycodex-relay.exe"
-
-    Remove-LegacyRelay -OutputDirectory $OutputDirectory
-    Assert-PathUnderRoot -Path $relayDestinationDirectory -Root $OutputDirectory
-    & (Join-Path $repoRoot "tools\runtime\prepare-relay-runtime.ps1") -DestinationPath $relayDestination
 }
 
 $isArm64 = [string]::Equals($env:PROCESSOR_ARCHITECTURE, "ARM64", [StringComparison]::OrdinalIgnoreCase) -or
@@ -128,10 +127,17 @@ if ([string]::Equals($Profile, "Dev", [StringComparison]::OrdinalIgnoreCase)) {
 }
 Assert-PathUnderRoot -Path $outputDirectory -Root $repoRoot
 
-# Dev reuses a verified local backend; Release prepares the pinned Windows release.
-& (Join-Path $repoRoot "tools\authentication-center\Prepare-AuthenticationHost.ps1") -Configuration $configuration
 . (Join-Path $repoRoot "tools\authentication-center\Test-AuthenticationHostPackage.ps1")
-Test-AuthenticationHostPackage -PackageRoot (Join-Path $repoRoot 'runtime\auth-core') -AllowDevelopment | Out-Null
+if ([string]::IsNullOrWhiteSpace($AuthenticationPackageRoot)) {
+    & (Join-Path $repoRoot "tools\authentication-center\Prepare-AuthenticationHost.ps1") -Configuration $configuration
+    $AuthenticationPackageRoot = Join-Path $repoRoot 'runtime\auth-core'
+}
+$AuthenticationPackageRoot = (Resolve-Path -LiteralPath $AuthenticationPackageRoot).Path
+$authenticationPackage = Test-AuthenticationHostPackage -PackageRoot $AuthenticationPackageRoot -AllowDevelopment:($Profile -eq 'Dev')
+# Unix packages are bundled only when supplied; otherwise WSL and SSH targets fetch the pinned release on demand.
+if ($AuthenticationUnixPackageRoot) {
+    Assert-AuthenticationUnixPackages -Root $AuthenticationUnixPackageRoot -Windows $authenticationPackage
+}
 
 $bundledRuntime = Find-BundledCodexRuntime -TargetTriple $targetTriple
 if ($null -ne $bundledRuntime) {
@@ -146,17 +152,8 @@ if ($null -ne $bundledRuntime) {
 
 & (Join-Path $repoRoot 'tools\runtime\prepare-git-runtime.ps1')
 
-# The project copies whatever is under runtime\cua, so a missing bundle would be omitted silently.
 try {
-    & (Join-Path $repoRoot 'tools\runtime\prepare-computer-use-runtime.ps1')
-} catch {
-    if (-not [string]::Equals($Profile, "Dev", [StringComparison]::OrdinalIgnoreCase)) { throw }
-    Write-Warning "This Dev build omits Computer Use: $($_.Exception.Message)"
-}
-
-try {
-    & (Join-Path $repoRoot 'tools\runtime\prepare-browser-use-runtime.ps1')
-    & (Join-Path $repoRoot 'tools\runtime\prepare-browser-extension-host.ps1')
+    & (Join-Path $repoRoot 'tools\runtime\prepare-browser-components.ps1')
 } catch {
     if (-not [string]::Equals($Profile, "Dev", [StringComparison]::OrdinalIgnoreCase)) { throw }
     Write-Warning "This Dev build omits browser automation: $($_.Exception.Message)"
@@ -168,8 +165,12 @@ $buildArguments = @(
     $projectPath,
     "-c",
     $configuration,
-    "-p:Platform=x64"
+    "-p:Platform=x64",
+    "-p:MyCodexAuthPackageRoot=$AuthenticationPackageRoot"
 )
+if ($AuthenticationUnixPackageRoot) {
+    $buildArguments += "-p:MyCodexAuthUnixPackageRoot=$((Resolve-Path -LiteralPath $AuthenticationUnixPackageRoot).Path)"
+}
 if ([string]::Equals($Profile, "Dev", [StringComparison]::OrdinalIgnoreCase)) {
     $buildArguments += "-p:MyCodexChannel=Dev"
     $buildArguments += "-v:minimal"
@@ -180,10 +181,17 @@ if ($LASTEXITCODE -ne 0) {
     throw "$Profile build failed with exit code $LASTEXITCODE."
 }
 
+if ($AuthenticationUnixPackageRoot) {
+    Assert-AuthenticationUnixPackages -StagedRoot $outputDirectory -Windows $authenticationPackage
+} else {
+    # Archives left by an earlier bundled build have no embedded pins in this build.
+    Remove-DirectorySafely -Path (Join-Path $outputDirectory 'runtime\auth-core-unix') -AllowedRoot $outputDirectory
+}
+
 Write-Host "[3/4] Cleaning obsolete files..."
 Remove-LegacyOutputFiles -OutputDirectory $outputDirectory -RemovePdbFiles $removePdbFiles
 
-Copy-BundledRelay -OutputDirectory $outputDirectory
+Remove-LegacyRelay -OutputDirectory $outputDirectory
 
 Write-Host "[4/4] Done."
 Write-Host "Output: `"$outputDescription`""

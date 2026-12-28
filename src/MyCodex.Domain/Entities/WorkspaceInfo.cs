@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.Serialization;
 using MyCodex.Domain.Enums;
 
@@ -15,6 +16,9 @@ namespace MyCodex.Domain.Entities
 
         [DataMember]
         public string RootPath { get; set; }
+
+        [DataMember(EmitDefaultValue = false)]
+        public List<string> AdditionalDirectories { get; set; }
 
         [DataMember]
         public string GitBranch { get; set; }

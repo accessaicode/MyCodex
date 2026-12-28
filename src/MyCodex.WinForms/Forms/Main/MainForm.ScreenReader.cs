@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Windows.Forms;
 using MyCodex.Application.Interfaces;
-using MyCodex.Domain.Enums;
 using MyCodex.Shared.Constants;
 using MyCodex.WinForms.Controls;
 using MyCodex.WinForms.Localization;
@@ -31,8 +30,7 @@ namespace MyCodex.WinForms.Forms
                 OpenMessageDetail = OpenMainChatMessageDetail,
                 PrepareManualReadOutput = PrepareManualReadOutput,
                 SpeakManualText = SpeakManualTextOrSetStatus,
-                SetStatus = SetStatus,
-                AllowLongMessageSpeech = ShouldAllowLongChatSpeechText
+                SetStatus = SetStatus
             });
         }
 
@@ -152,19 +150,13 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            var text = ChatHistorySpeechFormatter.BuildAutoReadText(item, ShouldAllowLongChatSpeechText());
+            var text = ChatHistorySpeechFormatter.BuildSpeechText(item);
             if (!SpeakAuxiliaryTextWithScreenReader(text))
             {
                 SetStatus(string.IsNullOrWhiteSpace(_screenReaderService.LastError)
                     ? UiLocalization.Text("MainForm.ScreenReader.Status.AutoReadFailed", "Automatic reading failed")
                     : _screenReaderService.LastError);
             }
-        }
-
-        private bool ShouldAllowLongChatSpeechText()
-        {
-            return _appConfigSnapshot != null &&
-                   _appConfigSnapshot.ScreenReaderProvider == ScreenReaderProviderKind.BaoYiWebApi;
         }
 
         private void SpeakScreenReaderStatus(string text)

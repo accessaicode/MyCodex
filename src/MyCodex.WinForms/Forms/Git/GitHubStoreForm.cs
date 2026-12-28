@@ -16,7 +16,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class GitHubStoreForm : Form, IRuntimeTransitionWindow
+    internal sealed class GitHubStoreForm : DismissibleDialog, IRuntimeTransitionWindow
     {
         bool IRuntimeTransitionWindow.IsBusyForRuntimeTransition => _searchCancellation != null || _cloneCancellation != null;
 
@@ -59,7 +59,6 @@ namespace MyCodex.WinForms.Forms
         private readonly CheckBox _showAdvancedSearchCheckBox;
         private readonly Button _searchButton;
         private readonly Button _rankingRefreshButton;
-        private readonly Button _closeButton;
         private readonly Label _statusLabel;
         private readonly ListView _repositoriesListView;
         private readonly TabControl _modeTabControl;
@@ -185,17 +184,16 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("GitHubStoreForm.Accessible.RefreshRanking", "Load rankings"),
                 3,
                 132);
-            _closeButton = UiControlFactory.CreateActionButton(
-                UiLocalization.Text("GitHubStoreForm.Button.Close", "Close"),
-                UiLocalization.Text("GitHubStoreForm.Accessible.Close", "Close"),
-                15,
-                112);
             _statusLabel = new Label
             {
                 Dock = DockStyle.Fill,
+                AutoSize = true,
+                AutoEllipsis = true,
+                MaximumSize = new Size(0, UiTheme.ButtonHeight * 3),
                 Text = UiLocalization.Text("GitHubStoreForm.Status.Ready", "Ready to search GitHub repositories."),
                 TextAlign = ContentAlignment.MiddleLeft,
                 ForeColor = UiTheme.MutedTextColor,
+                UseMnemonic = false,
                 TabStop = false
             };
             UiTheme.ApplyLabel(_statusLabel, true);
@@ -217,7 +215,7 @@ namespace MyCodex.WinForms.Forms
             _copyHttpsUrlMenuItem = new MenuItem(UiLocalization.Text("GitHubStoreForm.Menu.CopyHttpsUrl", "Copy HTTPS URL(&H)"));
             _copyFullNameMenuItem = new MenuItem(UiLocalization.Text("GitHubStoreForm.Menu.CopyFullName", "Copy Full Name(&N)"));
             _cloneRepositoryMenuItem = new MenuItem(UiLocalization.Text("GitHubStoreForm.Menu.Clone", "Clone(&L)"));
-            _forkAndCloneRepositoryMenuItem = new MenuItem(UiLocalization.Text("GitHubStoreForm.Menu.ForkAndClone", "Fork and Clone(&F)"));
+            _forkAndCloneRepositoryMenuItem = new MenuItem(UiLocalization.Text("GitHubStoreForm.Menu.ForkAndClone", "Fork and Clone(&K)"));
             _fetchRepositoryMenuItem = new MenuItem(UiLocalization.Text("GitHubStoreForm.Menu.Fetch", "Fetch(&F)"));
             _pullRepositoryMenuItem = new MenuItem(UiLocalization.Text("GitHubStoreForm.Menu.Pull", "Pull(&P)"));
             _repositoriesListView.ContextMenu = _repositoryContextMenu;
@@ -339,7 +337,6 @@ namespace MyCodex.WinForms.Forms
             _forkAndCloneRepositoryMenuItem.Click += (sender, e) => _ = CloneSelectedRepositoryAsync(true);
             _fetchRepositoryMenuItem.Click += (sender, e) => _ = FetchSelectedRepositoryAsync();
             _pullRepositoryMenuItem.Click += (sender, e) => _ = PullSelectedRepositoryAsync();
-            _closeButton.Click += (sender, e) => Close();
             FormClosing += GitHubStoreForm_FormClosing;
             KeyDown += GitHubStoreForm_KeyDown;
             Shown += (sender, e) =>
@@ -356,12 +353,12 @@ namespace MyCodex.WinForms.Forms
             };
 
             UiTheme.ApplyButton(_searchButton, UiGlyph.Search);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
             FormInteractionConventions.ConfigureRefreshButton(_searchButton);
 
             BuildLayout();
             AcceptButton = _searchButton;
-            CancelButton = _closeButton;
+            _modeTabControl.SelectedIndexChanged += (sender, e) =>
+                AcceptButton = _modeTabControl.SelectedTab == _rankingTabPage ? _rankingRefreshButton : _searchButton;
         }
 
         private async void GitHubStoreForm_KeyDown(object sender, KeyEventArgs e)
@@ -1479,32 +1476,13 @@ namespace MyCodex.WinForms.Forms
             _modeTabControl.TabPages.Add(_searchTabPage);
             _modeTabControl.TabPages.Add(_rankingTabPage);
 
-            var statusPanel = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = UiTheme.WindowBackColor
-            };
-            statusPanel.Controls.Add(_statusLabel);
-
-            var footer = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 1,
-                BackColor = UiTheme.WindowBackColor,
-                TabStop = false
-            };
-            footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            footer.Controls.Add(statusPanel, 0, 0);
-            footer.Controls.Add(_closeButton, 1, 0);
-
             root.Controls.Add(heading, 0, 0);
             root.Controls.Add(_modeTabControl, 0, 1);
             root.Controls.Add(_repositoriesListView, 0, 2);
-            root.Controls.Add(footer, 0, 3);
+            root.Controls.Add(_statusLabel, 0, 3);
 
             Controls.Add(root);
+            UpdateAdvancedSearchVisibility();
         }
 
         private Control CreateSearchTabLayout()
@@ -1537,20 +1515,21 @@ namespace MyCodex.WinForms.Forms
             AddFreeLabel(panel, UiLocalization.Text("GitHubStoreForm.Label.Language", "Language(&L)"), 280, 12, 56, 22);
             AddFreeLabel(panel, UiLocalization.Text("GitHubStoreForm.Label.Topic", "Topic(&T)"), 500, 12, 56, 22);
             AddFreeLabel(panel, UiLocalization.Text("GitHubStoreForm.Label.Limit", "Limit(&I)"), 0, 46, 72, 22);
-            AddFreeLabel(panel, UiLocalization.Text("GitHubStoreForm.Label.License", "License(&A)"), 0, 114, 72, 22, true);
+            // Keep each label immediately before its field in tab order for Alt+letter.
+            panel.Controls.Add(_showAdvancedSearchCheckBox);
+            AddFreeLabel(panel, UiLocalization.Text("GitHubStoreForm.Label.License", "License(&C)"), 0, 114, 72, 22, true);
             AddFreeLabel(panel, UiLocalization.Text("GitHubStoreForm.Label.MinStars", "Min Stars(&N)"), 250, 114, 84, 22, true);
             AddFreeLabel(panel, UiLocalization.Text("GitHubStoreForm.Label.MaxStars", "Max Stars(&M)"), 470, 114, 84, 22, true);
             AddFreeLabel(panel, UiLocalization.Text("GitHubStoreForm.Label.MinForks", "Min Forks(&F)"), 0, 148, 72, 22, true);
             AddFreeLabel(panel, UiLocalization.Text("GitHubStoreForm.Label.MaxForks", "Max Forks(&R)"), 250, 148, 84, 22, true);
             AddFreeLabel(panel, UiLocalization.Text("GitHubStoreForm.Label.MinOpenIssues", "Min Issues(&E)"), 470, 148, 84, 22, true);
             AddFreeLabel(panel, UiLocalization.Text("GitHubStoreForm.Label.MaxOpenIssues", "Max Issues(&J)"), 0, 182, 72, 22, true);
-            AddFreeLabel(panel, UiLocalization.Text("GitHubStoreForm.Label.Sort", "Sort(&S)"), 250, 182, 84, 22, true);
+            AddFreeLabel(panel, UiLocalization.Text("GitHubStoreForm.Label.Sort", "Sort(&O)"), 250, 182, 84, 22, true);
 
             panel.Controls.Add(_keywordTextBox);
             panel.Controls.Add(_languageTextBox);
             panel.Controls.Add(_topicTextBox);
             panel.Controls.Add(_limitComboBox);
-            panel.Controls.Add(_showAdvancedSearchCheckBox);
             panel.Controls.Add(_licenseTextBox);
             panel.Controls.Add(_minStarsTextBox);
             panel.Controls.Add(_maxStarsTextBox);
@@ -1563,14 +1542,13 @@ namespace MyCodex.WinForms.Forms
             panel.Controls.Add(_searchButton);
 
             panel.Height = 260;
-            UpdateAdvancedSearchVisibility();
             return panel;
         }
 
         private Control CreateRankingTabLayout()
         {
             var panel = CreateFilterPanel(6);
-            panel.Controls.Add(CreateSimpleLabel(UiLocalization.Text("GitHubStoreForm.Label.Ranking", "Ranking(&R)")), 0, 0);
+            panel.Controls.Add(CreateSimpleLabel(UiLocalization.Text("GitHubStoreForm.Label.Ranking", "Ranking(&K)")), 0, 0);
             panel.Controls.Add(_storePresetComboBox, 1, 0);
             panel.Controls.Add(CreateSimpleLabel(UiLocalization.Text("GitHubStoreForm.Label.RankingLanguage", "Language(&G)")), 2, 0);
             panel.Controls.Add(_rankingLanguageTextBox, 3, 0);

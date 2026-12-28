@@ -313,10 +313,12 @@ namespace MyCodex.Application.Tests
                 Assert.That(request.Content, Is.EqualTo("MCP server browser-use requested additional input: Choose browser options."));
                 Assert.That(request.Questions, Has.Count.EqualTo(2));
                 Assert.That(request.Questions[0].Id, Is.EqualTo("browser"));
-                Assert.That(request.Questions[0].Description, Does.Contain("Browser target."));
-                Assert.That(request.Questions[0].Description, Does.Contain("Required."));
+                Assert.That(request.Questions[0].Question, Is.EqualTo("Browser (required)"));
+                Assert.That(request.Questions[0].Description, Is.EqualTo("Browser target."));
                 Assert.That(request.Questions[0].Options[1].Label, Is.EqualTo("Microsoft Edge"));
                 Assert.That(request.Questions[0].Options[1].Value, Is.EqualTo("edge"));
+                Assert.That(request.Questions[1].Question, Is.EqualTo("Headless"));
+                Assert.That(request.Questions[1].Description, Is.Empty);
                 Assert.That(request.Questions[1].Options[0].Value, Is.EqualTo("true"));
                 Assert.That(request.Questions[1].Options[1].Value, Is.EqualTo("false"));
             });

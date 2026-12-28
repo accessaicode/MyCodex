@@ -31,6 +31,30 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void RemoteAccessDefaultsOnAndOptOutSurvivesReload()
+        {
+            var wsl = _store.AddWsl("Ubuntu", new WslAppServerConfigSnapshot { DistributionName = "Ubuntu" });
+            var settings = _store.LoadRuntimeSettings(wsl.Id);
+            Assert.That(settings.AllowRemoteControl, Is.True);
+            settings.AllowRemoteControl = false;
+            _store.SaveRuntimeSettings(wsl.Id, settings);
+            Assert.That(new TargetCatalogStore(_legacy).LoadRuntimeSettings(wsl.Id).AllowRemoteControl, Is.False);
+
+            Assert.That(_store.IsRemoteControlAllowed("windows"), Is.True);
+            var oldCatalog = _store.Load();
+            oldCatalog.Targets.Single(t => t.Id == "windows").AllowRemoteControl = null;
+            using (var stream = File.Create(Path.Combine(_root, "targets", "catalog.json")))
+                new DataContractJsonSerializer(typeof(TargetCatalogSnapshot)).WriteObject(stream, oldCatalog);
+            Assert.That(_store.IsRemoteControlAllowed("windows"), Is.True);
+            Assert.That(_store.ReadRemoteDirectory().Targets.Single(t => t.Id == "windows").Enabled, Is.True);
+            var windowsPaths = _store.GetPaths("windows");
+            var marker = Path.Combine(windowsPaths.GetConfigDirectory(), "cloud-v2-remote-account");
+            File.WriteAllText(marker, string.Empty);
+            Assert.That(_store.LoadRuntimeSettings("windows").AllowRemoteControl, Is.False);
+            Assert.That(_store.LoadRuntimeSettings(wsl.Id).AllowRemoteControl, Is.False);
+        }
+
+        [Test]
         public void AddWsl_CreatesCompleteDefaultTargetWithoutInheritedIdentityOrOtherPreferences()
         {
             var originalIdentity = new JsonRemoteServiceConfigStore(_store.GetPaths("windows")).LoadTargetIdentity();
@@ -293,9 +317,31 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void RememberLastTarget_DefaultsOffAndChangesForAllWindowsWithoutOverwritingNewTargets()
+        {
+            var other = new TargetCatalogStore(_legacy);
+            var linux = _store.AddWsl("Linux", new WslAppServerConfigSnapshot { DistributionName = "Ubuntu" });
+            Assert.That(_store.Load().RememberLastTarget, Is.False);
+            other.RememberOpened(linux.Id);
+            Assert.That(_store.Load().LastOpenedTargetId, Is.EqualTo("windows"));
+
+            _store.SetRememberLastTarget(true, linux.Id);
+            Assert.That(other.Load().RememberLastTarget, Is.True);
+            Assert.That(other.Load().LastOpenedTargetId, Is.EqualTo(linux.Id));
+            var mac = other.AddSsh("Mac", new RemoteMacSshConfigSnapshot { HostName = "test.invalid", UserName = "user" });
+            _store.RememberOpened(mac.Id);
+            Assert.That(other.Load().LastOpenedTargetId, Is.EqualTo(mac.Id));
+            other.SetRememberLastTarget(false, mac.Id);
+            _store.RememberOpened(linux.Id);
+            Assert.That(_store.Load().LastOpenedTargetId, Is.EqualTo("windows"));
+            Assert.That(_store.GetTarget(mac.Id).Name, Is.EqualTo("Mac"));
+        }
+
+        [Test]
         public void RememberOpened_UsesLatestCatalogAndRejectsUnknownTarget()
         {
             var linux = _store.AddWsl("Linux", new WslAppServerConfigSnapshot { DistributionName = "Debian" });
+            _store.SetRememberLastTarget(true, "windows");
             _store.RememberOpened(linux.Id);
             Assert.That(new TargetCatalogStore(_legacy).Load().LastOpenedTargetId, Is.EqualTo(linux.Id));
             Assert.Throws<System.Collections.Generic.KeyNotFoundException>(() => _store.RememberOpened("missing"));
@@ -413,6 +459,7 @@ namespace MyCodex.Application.Tests
             var configPath = _store.GetPaths(failed.Id).GetConfigFilePath();
             var original = File.ReadAllBytes(configPath);
             Assert.That(failed.Id, Is.Not.EqualTo(good.Id));
+            _store.SetRememberLastTarget(true, "windows");
             _store.RememberOpened(failed.Id);
             _store.ResetLastOpenedAfterFailure(failed.Id);
             Assert.That(_store.Load().LastOpenedTargetId, Is.EqualTo("windows"));

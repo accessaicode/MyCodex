@@ -168,10 +168,10 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("AppServerFileBrowserForm.Button.Refresh", "Refresh(&R)"),
                 UiLocalization.Text("AppServerFileBrowserForm.Accessible.Refresh", "Refresh"));
             _newFolderButton = CreateToolStripButton(
-                UiLocalization.Text("AppServerFileBrowserForm.Menu.NewFolder", "New Folder(&F)..."),
+                UiLocalization.Text("AppServerFileBrowserForm.Menu.NewFolder", "New Folder(&F)"),
                 UiLocalization.Text("AppServerFileBrowserForm.Accessible.NewFolder", "New Folder"));
             _newFileButton = CreateToolStripButton(
-                UiLocalization.Text("AppServerFileBrowserForm.Menu.NewFile", "New File(&N)..."),
+                UiLocalization.Text("AppServerFileBrowserForm.Menu.NewFile", "New File(&N)"),
                 UiLocalization.Text("AppServerFileBrowserForm.Accessible.NewFile", "New File"));
             _deleteButton = CreateToolStripButton(
                 UiLocalization.Text("AppServerFileBrowserForm.Menu.Delete", "Delete(&D)"),
@@ -231,8 +231,8 @@ namespace MyCodex.WinForms.Forms
 
             _itemListView = CreateItemListView();
             _itemContextMenu = new ContextMenu();
-            _newFolderMenuItem = new MenuItem(UiLocalization.Text("AppServerFileBrowserForm.Menu.NewFolder", "New Folder(&F)..."));
-            _newFileMenuItem = new MenuItem(UiLocalization.Text("AppServerFileBrowserForm.Menu.NewFile", "New File(&N)..."));
+            _newFolderMenuItem = new MenuItem(UiLocalization.Text("AppServerFileBrowserForm.Menu.NewFolder", "New Folder(&F)"));
+            _newFileMenuItem = new MenuItem(UiLocalization.Text("AppServerFileBrowserForm.Menu.NewFile", "New File(&N)"));
             _deleteMenuItem = new MenuItem(UiLocalization.Text("AppServerFileBrowserForm.Menu.Delete", "Delete(&D)"));
             _previewMenuItem = new MenuItem(UiLocalization.Text("AppServerFileBrowserForm.Button.Preview", "Preview(&V)"));
             _copyMenuItem = new MenuItem(UiLocalization.Text("AppServerFileBrowserForm.Button.Copy", "Copy(&C)"));
@@ -1042,7 +1042,7 @@ namespace MyCodex.WinForms.Forms
             var name = ShowNameDialog(
                 UiLocalization.Text("AppServerFileBrowserForm.NameDialog.Title.NewFolder", "New Folder"),
                 UiLocalization.Text("AppServerFileBrowserForm.NameDialog.Label.Name", "Name(&N):"),
-                UiLocalization.Text("AppServerFileBrowserForm.NameDialog.Button.Create", "Create(&C)"),
+                UiLocalization.Text("AppServerFileBrowserForm.NameDialog.Button.Create", "Create(&O)"),
                 UiLocalization.Text("AppServerFileBrowserForm.NameDialog.Accessible.Create", "Create"));
             return string.IsNullOrWhiteSpace(name) ? Task.CompletedTask : CreateFolderAsync(name);
         }
@@ -1071,7 +1071,7 @@ namespace MyCodex.WinForms.Forms
             var name = ShowNameDialog(
                 UiLocalization.Text("AppServerFileBrowserForm.NameDialog.Title.NewFile", "New File"),
                 UiLocalization.Text("AppServerFileBrowserForm.NameDialog.Label.Name", "Name(&N):"),
-                UiLocalization.Text("AppServerFileBrowserForm.NameDialog.Button.Create", "Create(&C)"),
+                UiLocalization.Text("AppServerFileBrowserForm.NameDialog.Button.Create", "Create(&O)"),
                 UiLocalization.Text("AppServerFileBrowserForm.NameDialog.Accessible.Create", "Create"));
             return string.IsNullOrWhiteSpace(name) ? Task.CompletedTask : CreateFileAsync(name);
         }
@@ -1948,7 +1948,7 @@ namespace MyCodex.WinForms.Forms
 
                 _acceptButton = CreateDialogButton(acceptText, acceptAccessibleName, 1);
                 _cancelButton = CreateDialogButton(
-                    UiLocalization.Text("AppServerFileBrowserForm.NameDialog.Button.Cancel", "Cancel(&A)"),
+                    UiLocalization.Text("AppServerFileBrowserForm.NameDialog.Button.Cancel", "&Cancel"),
                     UiLocalization.Text("AppServerFileBrowserForm.NameDialog.Accessible.Cancel", "Cancel"),
                     2);
                 UiTheme.ApplyDialogButton(_acceptButton, UiGlyph.Ok);

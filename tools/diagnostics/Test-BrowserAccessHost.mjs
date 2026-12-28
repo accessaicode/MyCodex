@@ -5,7 +5,7 @@ import net from 'node:net';
 import { randomBytes, createPublicKey, verify } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import { createBrowserAccessHost } from '../../src/MyCodex.Infrastructure/ComputerUse/Host/browser-access-host.mjs';
+import { createBrowserAccessHost } from '../../src/MyCodex.Infrastructure/BrowserUse/Host/browser-access-host.mjs';
 
 assert.equal(process.platform, 'win32', 'These tests require Windows named pipes.');
 const PIPE_PREFIX = String.raw`\\.\pipe\mycodex-browser-access-`;
@@ -89,6 +89,19 @@ test('publishes an isolated authenticated pipe and preserves exact signed reques
     assert.equal(calls, 2);
     const key = createPublicKey({ key: Buffer.from(slot.verifyingIdentity, 'base64'), type: 'spki', format: 'der' });
     assert.equal(verify(null, Buffer.from('altered payload'), key, Buffer.alloc(64)), false);
+});
+
+test('accepts only the bound browser session and signs the upstream v1 request without a pipe key', async t => {
+    let calls = 0;
+    const { slot } = await fixture(t, async () => { calls++; return true; });
+    const value = params(slot);
+    for (const browserSessionId of ['foreign', '', null, 42, 'thread-1\n'])
+        assert.equal((await request(slot, { ...value, browserSessionId })).error.code, -32602);
+    const current = { browserSessionId: value.sessionId, ...value };
+    assert.equal((await request(slot, { ...current, extra: true })).error.code, -32602);
+    assert.equal(allowed(slot, await request(slot, current), value), true);
+    assert.equal(allowed(slot, await request(slot, value), value), false);
+    assert.equal(calls, 1);
 });
 
 test('denies before publication, absent/foreign bindings and nonce replay', async t => {

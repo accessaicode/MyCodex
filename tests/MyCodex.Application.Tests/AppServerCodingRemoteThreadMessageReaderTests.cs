@@ -16,6 +16,22 @@ namespace MyCodex.Application.Tests
     public sealed class AppServerCodingRemoteThreadMessageReaderTests
     {
         [Test]
+        public void LateHistoryReadCannotRestoreAnInvalidatedSnapshot()
+        {
+            var cache = new RemoteConversationSnapshotCache();
+            var first = cache.BeginRead("Coding", "session");
+            var latest = cache.BeginRead("Coding", "session");
+            var details = new AppServerThreadDetails();
+            cache.Put("Coding", "session", details, latest);
+            cache.Put("Coding", "session", new AppServerThreadDetails(), first);
+            Assert.That(cache.TryGet("Coding", "session", out var result), Is.True);
+            Assert.That(result, Is.SameAs(details));
+            cache.MarkTailChanged("Coding", "session");
+            cache.Put("Coding", "session", details, latest);
+            Assert.That(cache.TryGet("Coding", "session", out result), Is.False);
+        }
+
+        [Test]
         public async Task ListMessagesAsync_ReadsThreadMessagesForSessionThreadId()
         {
             var store = new FakeAppStateStore
@@ -222,6 +238,21 @@ namespace MyCodex.Application.Tests
             Assert.That(message.Actions.Copy, Is.True);
             Assert.That(message.Actions.ForkFromTurn, Is.False);
             Assert.That(message.OperationPreview.TrimTurnsAfterTurn, Is.EqualTo(0));
+        }
+
+        [Test]
+        public async Task ReopenedPhoneReadsDesktopUserMessageEvenIfTheEventWasMissed()
+        {
+            var client = new FakeThreadClient();
+            var reader = new AppServerCodingRemoteThreadMessageReader(CreateCodingSessionStore(), client,
+                AppInteractionMode.Coding, new RemoteConversationSnapshotCache());
+            var request = new CodingRemoteMessagesListRequest { SessionId = "session-1", PagingVersion = 1 };
+            await reader.ListMessagesAsync(request, CancellationToken.None);
+            client.Details = new AppServerThreadDetails();
+            client.Details.Messages.Add(new AppServerThreadMessage { ThreadId = "thread-1", SourceItemId = "user-1",
+                TurnId = "turn-1", Sender = "User", Content = "written while phone was offline" });
+            var current = await reader.ListMessagesAsync(request, CancellationToken.None);
+            Assert.That(current.Messages.ConvertAll(m => m.Text), Does.Contain("written while phone was offline"));
         }
 
         private static FakeAppStateStore CreateCodingSessionStore()
@@ -509,7 +540,7 @@ namespace MyCodex.Application.Tests
 
             public AppServerProtocolCapabilities ProtocolCapabilities { get; }
 
-            public AppServerThreadDetails Details { get; }
+            public AppServerThreadDetails Details { get; set; }
 
             public bool ThrowOnRead { get; set; }
 
@@ -539,8 +570,8 @@ namespace MyCodex.Application.Tests
                 return Task.FromResult(Details);
             }
 
-            public Task<string> CreateThreadAsync(string workspacePath, ApprovalMode? approvalMode, string modelId, string reasoningEffort, AppServerThreadToolContext toolContext = null) { throw new System.NotSupportedException(); }
-            public Task SendUserMessageAsync(string threadId, string workspacePath, IReadOnlyCollection<AppServerUserInputItem> inputItems, ApprovalMode? approvalMode, string modelId, string reasoningEffort, AppServerCollaborationMode collaborationMode = null) { throw new System.NotSupportedException(); }
+            public Task<string> CreateThreadAsync(string workspacePath, ApprovalMode? approvalMode, string modelId, string reasoningEffort, string[] additionalDirectories = null) { throw new System.NotSupportedException(); }
+            public Task SendUserMessageAsync(string threadId, string workspacePath, IReadOnlyCollection<AppServerUserInputItem> inputItems, ApprovalMode? approvalMode, string modelId, string reasoningEffort, AppServerCollaborationMode collaborationMode = null, string[] additionalDirectories = null) { throw new System.NotSupportedException(); }
             public Task<List<AppServerThreadSummary>> ListThreadsAsync() { throw new System.NotSupportedException(); }
             public Task<List<AppServerThreadSummary>> ListThreadsAsync(CancellationToken cancellationToken) { throw new System.NotSupportedException(); }
             public Task<List<string>> ListLoadedThreadIdsAsync(int? limit = null) { throw new System.NotSupportedException(); }
@@ -551,24 +582,24 @@ namespace MyCodex.Application.Tests
             public Task UnarchiveThreadAsync(string threadId) { throw new System.NotSupportedException(); }
             public Task<AppServerThreadSummary> ForkThreadAsync(string threadId) { throw new System.NotSupportedException(); }
 
-            public Task<AppServerThreadSummary> ForkThreadAsync(string threadId, string lastTurnId, string workspacePath, ApprovalMode? approvalMode, string modelId, string reasoningEffort)
+            public Task<AppServerThreadSummary> ForkThreadAsync(string threadId, string lastTurnId, string workspacePath, ApprovalMode? approvalMode, string modelId, string reasoningEffort, string[] additionalDirectories = null)
             {
                 return ForkThreadAsync(threadId, lastTurnId);
             }
 
             public Task<AppServerThreadSummary> ForkThreadAsync(string threadId, string lastTurnId) { throw new System.NotSupportedException(); }
-            public Task CompactThreadAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId) { throw new System.NotSupportedException(); }
+            public Task CompactThreadAsync(string threadId, string workspacePath, ApprovalMode? approvalMode) { throw new System.NotSupportedException(); }
             public Task<AppServerTurnSteerResult> TrySteerTurnAsync(string threadId, IReadOnlyCollection<AppServerUserInputItem> inputItems, string clientUserMessageId = null) { return Task.FromResult(AppServerTurnSteerResult.NotAttempted(null, "test-double")); }
             public Task<AppServerTurnSteerResult> TrySteerTurnAsync(string threadId, IReadOnlyCollection<AppServerUserInputItem> inputItems, string clientUserMessageId, string expectedTurnId) { return TrySteerTurnAsync(threadId, inputItems, clientUserMessageId); }
             public Task ApproveGuardianDeniedActionAsync(AppServerGuardianDeniedActionApprovalRequest request, CancellationToken cancellationToken = default(CancellationToken)) { return Task.CompletedTask; }
-            public Task<AppServerReviewStartResult> StartReviewAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, AppServerReviewTarget target, bool runDetached, string reasoningEffort = null, string reviewModelId = null) { throw new System.NotSupportedException(); }
+            public Task<AppServerReviewStartResult> StartReviewAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, AppServerReviewTarget target, bool runDetached, string reasoningEffort = null, string reviewModelId = null, string[] additionalDirectories = null) { throw new System.NotSupportedException(); }
             public Task DeleteThreadAsync(string threadId) { throw new System.NotSupportedException(); }
             public Task UnsubscribeThreadAsync(string threadId) { throw new System.NotSupportedException(); }
             public Task DeleteThreadFileAsync(string sessionPath) { throw new System.NotSupportedException(); }
             public Task SetThreadNameAsync(string threadId, string name) { throw new System.NotSupportedException(); }
-            public Task<AppServerThreadGoal> SetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, string objective, long? tokenBudget = null) { throw new System.NotSupportedException(); }
-            public Task<AppServerThreadGoal> GetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId) { throw new System.NotSupportedException(); }
-            public Task ClearThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId) { throw new System.NotSupportedException(); }
+            public Task<AppServerThreadGoal> SetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string objective, long? tokenBudget = null) { throw new System.NotSupportedException(); }
+            public Task<AppServerThreadGoal> GetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode) { throw new System.NotSupportedException(); }
+            public Task ClearThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode) { throw new System.NotSupportedException(); }
             public Task UpdateThreadGitMetadataAsync(string threadId, AppServerThreadGitInfoUpdate gitInfo) { throw new System.NotSupportedException(); }
             public bool HasInterruptibleTurn(string threadId) { return HasInterruptibleTurnResult; }
             public Task InterruptAsync(string threadId, string turnId = null) { throw new System.NotSupportedException(); }

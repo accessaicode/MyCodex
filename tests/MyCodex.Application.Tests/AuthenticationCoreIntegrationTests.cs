@@ -20,7 +20,7 @@ namespace MyCodex.Application.Tests
     {
         [Test]
         [Explicit("Requires the native MCP package at MYCODEX_AUTH_CORE_TEST_PATH. Only synthetic files are used.")]
-        public async Task ManagedMcpImportAndChangesSurviveProviderSwitches()
+        public async Task ManagedMcpFollowsTheCodexFileAndChangesSurviveProviderSwitches()
         {
             var executable = Environment.GetEnvironmentVariable("MYCODEX_AUTH_CORE_TEST_PATH");
             Assert.That(File.Exists(executable), Is.True);
@@ -41,13 +41,12 @@ namespace MyCodex.Application.Tests
                 var path = Path.Combine(home, "config.toml");
                 // URL-only matches a valid manually registered Codex HTTP server.
                 File.AppendAllText(path, "\n[mcp_servers.probe]\nurl = \"http://127.0.0.1:9/mcp\"\nenabled = false\n[mcp_servers.probe.http_headers]\nX-Test = \"synthetic-header\"\n", new UTF8Encoding(false));
-                Assert.That(await coordinator.ReadAsync(CancellationToken.None), Is.Empty);
-                Assert.That(File.ReadAllText(path), Does.Contain("mcp_servers.probe"), "Read must not write/import.");
-                Assert.That(await coordinator.ImportAsync(CancellationToken.None), Is.True);
+                var rows = await coordinator.ReadAsync(CancellationToken.None);
+                Assert.That(rows.Single().Enabled, Is.False, "Reading follows the file: a disabled entry is taken in as disabled.");
+                Assert.That(File.ReadAllText(path), Does.Contain("mcp_servers.probe"), "Reading must not write the file.");
                 await Switch(client, "second");
                 await Switch(client, "first");
-                Assert.That(File.ReadAllText(path), Does.Contain("mcp_servers.probe"));
-                var rows = await coordinator.ReadAsync(CancellationToken.None);
+                rows = await coordinator.ReadAsync(CancellationToken.None);
                 Assert.That(rows.Single().Enabled, Is.False);
                 Assert.That(rows.Single().ConfigValues.ContainsKey("http_headers"), Is.True);
 
@@ -73,7 +72,7 @@ namespace MyCodex.Application.Tests
                 await Switch(client, "second");
                 Assert.That(File.ReadAllText(path), Does.Not.Contain("mcp_servers.probe"));
                 Assert.That(await coordinator.ReadAsync(CancellationToken.None), Is.Empty);
-                Assert.That(runtime.ReloadCount, Is.EqualTo(5));
+                Assert.That(runtime.ReloadCount, Is.EqualTo(4));
             }
             finally { if (started) await Call(host, "backend/shutdown"); }
         }
@@ -214,7 +213,7 @@ namespace MyCodex.Application.Tests
                 var status = await Call(host, "status");
                 started = true;
                 Assert.That(status["protocolVersion"], Is.EqualTo(3));
-                Assert.That(status["hostVersion"], Is.EqualTo("0.5.0"));
+                Assert.That(status["hostVersion"], Is.EqualTo("0.6.2"));
                 Assert.That(((IDictionary<string, object>)status["route"])["running"], Is.False);
                 Assert.That(File.Exists(Path.Combine(home, "config.toml")), Is.False);
 

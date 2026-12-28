@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Runtime.Serialization.Json;
 using MyCodex.Application.Interfaces;
+using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
 using MyCodex.Shared.Constants;
@@ -91,7 +92,7 @@ namespace MyCodex.Infrastructure.Persistence
             snapshot.ActiveTurnFollowUpMode = ActiveTurnFollowUpMode.Normalize(snapshot.ActiveTurnFollowUpMode);
             snapshot.MainWindowHotKeyModifiers = MainWindowHotKeyConfig.NormalizeModifiers(snapshot.MainWindowHotKeyModifiers);
             snapshot.MainWindowHotKeyVirtualKey = MainWindowHotKeyConfig.NormalizeVirtualKey(snapshot.MainWindowHotKeyVirtualKey);
-            snapshot.ScreenReaderProvider = NormalizeScreenReaderProvider(snapshot.ScreenReaderProvider);
+            snapshot.ScreenReaderProvider = ScreenReaderProviders.Normalize(snapshot.ScreenReaderProvider);
             NormalizeRemoteUnixProfiles(snapshot);
             if (snapshot.RuntimeProfiles == null)
             {
@@ -153,26 +154,6 @@ namespace MyCodex.Infrastructure.Persistence
             }
 
             return normalized;
-        }
-
-        private static ScreenReaderProviderKind NormalizeScreenReaderProvider(ScreenReaderProviderKind provider)
-        {
-            if ((int)provider == 1)
-            {
-                return ScreenReaderProviderKind.ByCtrl;
-            }
-
-            switch (provider)
-            {
-                case ScreenReaderProviderKind.Auto:
-                case ScreenReaderProviderKind.ByCtrl:
-                case ScreenReaderProviderKind.BaoYiWebApi:
-                case ScreenReaderProviderKind.Zdsr:
-                case ScreenReaderProviderKind.Nvda:
-                    return provider;
-                default:
-                    return ScreenReaderProviderKind.Auto;
-            }
         }
 
         private static void NormalizeRemoteUnixProfiles(AppConfigSnapshot snapshot)

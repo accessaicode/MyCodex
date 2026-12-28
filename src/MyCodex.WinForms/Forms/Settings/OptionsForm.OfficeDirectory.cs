@@ -122,6 +122,16 @@ namespace MyCodex.WinForms.Forms
             };
         }
 
+        internal bool ModeSettingsAvailable => _officeDirectoryOptionsContext.ModeSettingsAvailable;
+
+        internal void SetModeSettings(OfficeDirectoryOptionsContext context, ModeSettingsSnapshot settings)
+        {
+            _officeDirectoryOptionsContext = context;
+            SelectChoice(_startupModeComboBox, settings.DefaultStartupMode.ToString());
+            InitializeOfficeRootPath();
+            ApplyModeSettingsAvailability();
+        }
+
         private void ApplyModeSettingsAvailability()
         {
             var available = _officeDirectoryOptionsContext.ModeSettingsAvailable;

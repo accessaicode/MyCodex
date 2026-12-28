@@ -26,6 +26,10 @@ TestResult*/
 *.bak
 *.swp
 *.snk
+*.pfx
+*.p12
+/winsign/
+/.github/codesign/
 *.db
 *.opendb
 *.VC.db
@@ -37,6 +41,7 @@ TestResults/
 /runtime/codex/
 /runtime/auth-center/
 /runtime/auth-core/
+/runtime/auth-core-unix/
 /runtime/gateways/
 /runtime/node/
 .playwright-mcp/

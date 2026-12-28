@@ -200,10 +200,11 @@ namespace MyCodex.Infrastructure.AppServer
             {
                 { "includeLayers", includeLayers }
             };
-            AddOptionalString(parameters, "cwd", _mapRequiredClientPathToServer(workspacePath, "workspace"));
+            var serverCwd = _mapRequiredClientPathToServer(workspacePath, "workspace");
+            AppServerJsonValue.AddOptionalString(parameters, "cwd", serverCwd);
 
             var result = await SendRequestAsync("config/read", parameters, cancellationToken).ConfigureAwait(false);
-            var snapshot = AppServerAccountConfigMapper.BuildConfigSnapshot(result);
+            var snapshot = AppServerAccountConfigMapper.BuildConfigSnapshot(result, serverCwd);
             foreach (var layer in snapshot.Layers.Where(layer => !string.IsNullOrWhiteSpace(layer.FilePath)))
             {
                 layer.FilePath = _mapServerPathToClient(layer.FilePath);
@@ -230,7 +231,7 @@ namespace MyCodex.Infrastructure.AppServer
                 parameters["limit"] = limit.Value;
             }
 
-            AddOptionalString(parameters, "cursor", cursor);
+            AppServerJsonValue.AddOptionalString(parameters, "cursor", cursor);
 
             var result = await SendRequestAsync("permissionProfile/list", parameters, cancellationToken).ConfigureAwait(false);
             return AppServerPermissionProfileMapper.BuildListResult(result);
@@ -280,8 +281,8 @@ namespace MyCodex.Infrastructure.AppServer
             {
                 { "edits", serializedEdits.ToArray() }
             };
-            AddOptionalString(parameters, "filePath", _mapClientOrServerPathToServer(filePath));
-            AddOptionalString(parameters, "expectedVersion", expectedVersion);
+            AppServerJsonValue.AddOptionalString(parameters, "filePath", _mapClientOrServerPathToServer(filePath));
+            AppServerJsonValue.AddOptionalString(parameters, "expectedVersion", expectedVersion);
             if (reloadUserConfig)
             {
                 parameters["reloadUserConfig"] = true;
@@ -320,9 +321,10 @@ namespace MyCodex.Infrastructure.AppServer
             EnsureSupported(capabilities => capabilities.SupportsMcpManagement, "MCP management");
 
             var statusTask = SendRequestAsync("mcpServerStatus/list", new Dictionary<string, object>());
+            // Layers carry the per-key origins that tell which config layer owns each server.
             var configTask = SendRequestAsync("config/read", new Dictionary<string, object>
             {
-                { "includeLayers", false }
+                { "includeLayers", true }
             });
 
             await Task.WhenAll(statusTask, configTask).ConfigureAwait(false);
@@ -387,7 +389,7 @@ namespace MyCodex.Infrastructure.AppServer
                 { "server", server.Trim() },
                 { "uri", uri.Trim() }
             };
-            AddOptionalString(parameters, "threadId", threadId);
+            AppServerJsonValue.AddOptionalString(parameters, "threadId", threadId);
 
             var result = await SendRequestAsync("mcpServer/resource/read", parameters, cancellationToken).ConfigureAwait(false);
             return AppServerMcpResourceMapper.BuildReadResult(result);
@@ -633,6 +635,25 @@ namespace MyCodex.Infrastructure.AppServer
             return AppServerWindowsSandboxMapper.BuildSetupStartResult(result);
         }
 
+        public async Task<bool> HasLocalMarketplaceAsync(string name, CancellationToken cancellationToken)
+        {
+            _ensureConnected();
+            EnsureSupported(capabilities => capabilities.SupportsPluginCatalogObservation, "Plugin catalog observation");
+            IDictionary<string, object> result;
+            try
+            {
+                var filter = new Dictionary<string, object> { ["marketplaceKinds"] = new[] { "local" } };
+                result = await SendRequestAsync("plugin/list", filter, cancellationToken).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException error) when (error.Message.IndexOf("marketplaceKinds", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                result = await SendRequestAsync("plugin/list", new Dictionary<string, object>(), cancellationToken).ConfigureAwait(false);
+            }
+
+            return AppServerPluginSkillMapper.HasMarketplace(result, name);
+        }
+
         public async Task<List<AppServerPluginSummary>> ListPluginsAsync(CancellationToken cancellationToken)
         {
             _ensureConnected();
@@ -733,7 +754,7 @@ namespace MyCodex.Infrastructure.AppServer
                 ? null
                 : marketplaceName.Trim();
             var parameters = new Dictionary<string, object>();
-            AddOptionalString(parameters, "marketplaceName", normalizedMarketplaceName);
+            AppServerJsonValue.AddOptionalString(parameters, "marketplaceName", normalizedMarketplaceName);
 
             var result = await SendRequestAsync(
                 "marketplace/upgrade",
@@ -1174,16 +1195,6 @@ namespace MyCodex.Infrastructure.AppServer
             }
 
             return parameters;
-        }
-
-        private static void AddOptionalString(IDictionary<string, object> target, string key, string value)
-        {
-            if (target == null || string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(value))
-            {
-                return;
-            }
-
-            target[key] = value;
         }
     }
 }

@@ -15,7 +15,7 @@ namespace MyCodex.Application.Tests
     public sealed class ThemeCoverageTests
     {
         private static readonly Regex FormClassPattern = new Regex(
-            @"(?m)^\s*(?:public|internal|private)?\s*(?:sealed\s+|abstract\s+|partial\s+)*class\s+(?<name>\w+)\s*:\s*Form\b",
+            @"(?m)^\s*(?:public|internal|private)?\s*(?:sealed\s+|abstract\s+|partial\s+)*class\s+(?<name>\w+)\s*:\s*(?:Form|DismissibleDialog)\b",
             RegexOptions.CultureInvariant);
 
         [Test]
@@ -28,7 +28,7 @@ namespace MyCodex.Application.Tests
                 {
                     string body;
                     return !formBodies.TryGetValue(type.Name, out body) ||
-                        body.IndexOf("UiTheme.ApplyForm(this)", StringComparison.Ordinal) < 0;
+                        !Regex.IsMatch(body, @"\bUiTheme\.ApplyForm\(this[),]");
                 })
                 .Select(type => type.FullName)
                 .OrderBy(name => name, StringComparer.Ordinal)

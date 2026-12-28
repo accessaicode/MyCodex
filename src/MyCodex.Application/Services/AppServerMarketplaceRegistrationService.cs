@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Interfaces;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Application.Services
 {
@@ -14,7 +15,8 @@ namespace MyCodex.Application.Services
             IAppServerPluginClient client,
             string source,
             string marketId,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            bool refreshCatalog = true)
         {
             if (client == null)
             {
@@ -28,17 +30,19 @@ namespace MyCodex.Application.Services
 
             var before = await client.GetInstalledPluginsAsync(cancellationToken).ConfigureAwait(false) ??
                          new AppServerPluginInstalledSnapshot();
+            cancellationToken.ThrowIfCancellationRequested();
             var registration = await client.AddMarketplaceAsync(source.Trim(), cancellationToken).ConfigureAwait(false);
             var marketplaceName = registration == null || string.IsNullOrWhiteSpace(registration.MarketplaceName)
-                ? Normalize(marketId)
+                ? TextValueHelper.TrimToNull(marketId)
                 : registration.MarketplaceName.Trim();
             if (string.IsNullOrWhiteSpace(marketplaceName))
             {
                 throw new InvalidOperationException("The registered marketplace identity is unavailable.");
             }
 
-            var catalog = await client.ListPluginsAsync(cancellationToken).ConfigureAwait(false) ??
-                          new List<AppServerPluginSummary>();
+            var catalog = refreshCatalog
+                ? await client.ListPluginsAsync(cancellationToken).ConfigureAwait(false)
+                : null;
             var after = await client.GetInstalledPluginsAsync(cancellationToken).ConfigureAwait(false) ??
                         new AppServerPluginInstalledSnapshot();
             var beforeKeys = new HashSet<string>(
@@ -60,16 +64,11 @@ namespace MyCodex.Application.Services
             {
                 MarketplaceName = marketplaceName,
                 RediscoveredInstalledCount = rediscoveredCount,
-                CatalogPlugins = catalog.Where(plugin => plugin != null).ToList(),
+                CatalogPlugins = catalog?.Where(plugin => plugin != null).ToList() ?? new List<AppServerPluginSummary>(),
                 InstalledPlugins = (after.Plugins ?? new List<AppServerPluginSummary>())
                     .Where(plugin => plugin != null)
                     .ToList()
             };
-        }
-
-        private static string Normalize(string value)
-        {
-            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
     }
 }

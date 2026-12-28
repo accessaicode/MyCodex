@@ -133,7 +133,7 @@
     <value>发生未知未处理异常。</value>
   </data>
 <data name="Program.ErrorDialogTemplate" xml:space="preserve">
-    <value>{0}\r\n\r\n{1}\r\n\r\n详细信息已写入日志目录。</value>
+    <value>{0}&#xD;&#xA;&#xD;&#xA;{1}&#xD;&#xA;&#xD;&#xA;详细信息已写入日志目录。</value>
   </data>
 <data name="ChatSearch.NoMessages" xml:space="preserve">
     <value>当前没有可搜索的消息。</value>
@@ -177,12 +177,6 @@
 <data name="MessageSearchForm.Accessible.FindPrevious" xml:space="preserve">
     <value>查找上一个</value>
   </data>
-<data name="MessageSearchForm.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-<data name="MessageSearchForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="MessageSearchForm.EmptyKeyword" xml:space="preserve">
     <value>请输入要查找的关键词。</value>
   </data>
@@ -193,13 +187,10 @@
     <value>确定</value>
   </data>
 <data name="Common.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="Common.Accessible.Cancel" xml:space="preserve">
     <value>取消</value>
-  </data>
-<data name="CommandTerminalForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
   </data>
 <data name="CommandTerminalForm.Accessible.Input" xml:space="preserve">
     <value>输入</value>
@@ -213,9 +204,6 @@
 <data name="CommandTerminalForm.Accessible.Stop" xml:space="preserve">
     <value>停止</value>
   </data>
-<data name="CommandTerminalForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
 <data name="CommandTerminalForm.Button.Send" xml:space="preserve">
     <value>发送(&amp;S)</value>
   </data>
@@ -227,9 +215,6 @@
   </data>
 <data name="CommandPresetForm.Accessible.Add" xml:space="preserve">
     <value>新增</value>
-  </data>
-<data name="CommandPresetForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
   </data>
 <data name="CommandPresetForm.Accessible.Delete" xml:space="preserve">
     <value>删除</value>
@@ -248,9 +233,6 @@
   </data>
 <data name="CommandPresetForm.Button.Add" xml:space="preserve">
     <value>新增(&amp;A)</value>
-  </data>
-<data name="CommandPresetForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
   </data>
 <data name="CommandPresetForm.Button.Delete" xml:space="preserve">
     <value>删除(&amp;D)</value>
@@ -349,19 +331,13 @@
     <value>发送消息后播放音效</value>
   </data>
 <data name="UserCenterForm.Title" xml:space="preserve">
-    <value>用户中心</value>
+    <value>额度与用量</value>
   </data>
 <data name="UserCenterForm.Button.Refresh" xml:space="preserve">
     <value>刷新(&amp;R)</value>
   </data>
 <data name="UserCenterForm.Accessible.Refresh" xml:space="preserve">
     <value>刷新</value>
-  </data>
-<data name="UserCenterForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-<data name="UserCenterForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
   </data>
 <data name="UserCenterForm.Accessible.ResetCredit" xml:space="preserve">
     <value>重置次数</value>
@@ -391,10 +367,10 @@
     <value>额度重置失败。</value>
   </data>
 <data name="UserCenterForm.ResetQuota.Available.Template" xml:space="preserve">
-    <value>重置额度(&amp;Q)（剩余 {0} 次）</value>
+    <value>重置额度（剩余 {0} 次）(&amp;Q)</value>
   </data>
 <data name="UserCenterForm.ResetQuota.Unavailable" xml:space="preserve">
-    <value>重置额度(&amp;Q)（不可用）</value>
+    <value>重置额度（不可用）(&amp;Q)</value>
   </data>
 <data name="UserCenterForm.ResetQuota.Confirm.Message" xml:space="preserve">
     <value>确定要立即重置额度吗？
@@ -435,7 +411,7 @@
     <value>用户信息已刷新，速率信息暂时不可用。</value>
   </data>
 <data name="UserCenterForm.Status.UnavailableForApi" xml:space="preserve">
-    <value>用户中心仅在使用 ChatGPT 账号登录时可用。</value>
+    <value>登录 ChatGPT 账号后可查看该账号的额度与用量。</value>
   </data>
 <data name="UserCenterForm.Status.ActionFailedDisconnected" xml:space="preserve">
     <value>{0}失败，当前未连接 App Server。</value>
@@ -456,7 +432,7 @@
     <value>(暂无额度信息)</value>
   </data>
 <data name="UserCenterForm.Details.UnavailableForApi" xml:space="preserve">
-    <value>当前认证为 API 配置。用户中心仅适用于 ChatGPT 账号。</value>
+    <value>当前使用 API 配置，无法读取 ChatGPT 账号的额度与用量。</value>
   </data>
 <data name="UserCenterForm.Details.Credits" xml:space="preserve">
     <value>积分：{0}</value>
@@ -587,6 +563,9 @@
 <data name="ReasoningEffort.Ultra" xml:space="preserve">
     <value>极致</value>
   </data>
+<data name="ReasoningEffort.Persistent" xml:space="preserve">
+    <value>持续模式</value>
+  </data>
 <data name="ReasoningEffort.None" xml:space="preserve">
     <value>无</value>
   </data>
@@ -594,13 +573,13 @@
     <value>扩展(&amp;X)</value>
   </data>
 <data name="Settings.Menu.McpManagement" xml:space="preserve">
-    <value>MCP 管理(&amp;M)...</value>
+    <value>MCP 管理(&amp;M)</value>
   </data>
 <data name="Settings.Menu.SkillsManagement" xml:space="preserve">
-    <value>技能管理(&amp;K)...</value>
+    <value>技能管理(&amp;K)</value>
   </data>
 <data name="Settings.Menu.PluginManagement" xml:space="preserve">
-    <value>插件管理(&amp;P)...</value>
+    <value>插件管理(&amp;P)</value>
   </data>
 <data name="Settings.Menu.SessionReset" xml:space="preserve">
     <value>恢复默认(&amp;R)</value>
@@ -618,16 +597,16 @@
     <value>帮助(&amp;H)</value>
   </data>
 <data name="MainMenu.OpenWorkspace" xml:space="preserve">
-    <value>打开工作区(&amp;O)...</value>
+    <value>打开工作区(&amp;O)</value>
   </data>
 <data name="MainMenu.OpenWslWorkspace" xml:space="preserve">
-    <value>打开 WSL 工作区(&amp;W)...</value>
+    <value>打开 WSL 工作区(&amp;W)</value>
   </data>
   <data name="MainForm.File.OpenOfficeDirectory" xml:space="preserve">
-    <value>打开办公目录(&amp;O)...</value>
+    <value>打开办公目录(&amp;O)</value>
   </data>
 <data name="MainMenu.OpenGlobalFileBrowser" xml:space="preserve">
-    <value>打开全局文件浏览(&amp;E)...</value>
+    <value>打开全局文件浏览(&amp;E)</value>
   </data>
 <data name="MainMenu.NewSession" xml:space="preserve">
     <value>新建会话(&amp;N)</value>
@@ -639,13 +618,13 @@
     <value>导入与同步(&amp;I)</value>
   </data>
 <data name="MainForm.ImportSync.SyncThreadHistory" xml:space="preserve">
-    <value>同步历史会话(&amp;Y)...</value>
+    <value>同步历史会话(&amp;Y)</value>
   </data>
 <data name="MainForm.ImportSync.ImportOtherSessions" xml:space="preserve">
-    <value>导入其他会话(&amp;O)...</value>
+    <value>导入其他会话(&amp;O)</value>
   </data>
 <data name="MainForm.ImportSync.ExternalAgentConfigImport" xml:space="preserve">
-    <value>导入外部智能体配置(&amp;C)...</value>
+    <value>导入外部智能体配置(&amp;C)</value>
   </data>
 <data name="MainMenu.Exit" xml:space="preserve">
     <value>退出(&amp;X)</value>
@@ -654,22 +633,25 @@
     <value>重新加载所选目标？正在进行的响应或命令将被中断。</value>
   </data>
 <data name="MainMenu.GitWorkbench" xml:space="preserve">
-    <value>Git 工作台(&amp;W)...</value>
+    <value>Git 工作台(&amp;W)</value>
   </data>
 <data name="MainMenu.GitClone" xml:space="preserve">
-    <value>克隆仓库(&amp;C)...</value>
+    <value>克隆仓库(&amp;C)</value>
   </data>
 <data name="MainMenu.GitRemoteRepositories" xml:space="preserve">
-    <value>远程仓库(&amp;P)...</value>
+    <value>远程仓库(&amp;P)</value>
   </data>
 <data name="MainMenu.GitMarket" xml:space="preserve">
-    <value>GitHub 商店(&amp;M)...</value>
+    <value>GitHub 商店(&amp;M)</value>
   </data>
 <data name="MainMenu.GitEnvironment" xml:space="preserve">
-    <value>Git 环境(&amp;E)...</value>
+    <value>Git 环境(&amp;E)</value>
+  </data>
+<data name="MainMenu.AccountServices" xml:space="preserve">
+    <value>账号与云服务(&amp;M)</value>
   </data>
 <data name="MainMenu.UserCenter" xml:space="preserve">
-    <value>用户中心(&amp;U)</value>
+    <value>额度与用量(&amp;U)</value>
   </data>
 <data name="MainMenu.UserManual" xml:space="preserve">
     <value>用户手册(&amp;M)</value>
@@ -678,7 +660,7 @@
     <value>访问官网(&amp;W)</value>
   </data>
 <data name="MainMenu.CheckUpdates" xml:space="preserve">
-    <value>检查更新(&amp;U)...</value>
+    <value>检查更新(&amp;U)</value>
   </data>
 <data name="MainMenu.OpenLogDirectory" xml:space="preserve">
     <value>打开日志目录(&amp;L)</value>
@@ -690,10 +672,10 @@
     <value>无法打开日志目录。</value>
   </data>
 <data name="MainMenu.DonateSupport" xml:space="preserve">
-    <value>支持项目(&amp;D)...</value>
+    <value>支持项目(&amp;D)</value>
   </data>
 <data name="MainMenu.About" xml:space="preserve">
-    <value>关于(&amp;A)...</value>
+    <value>关于(&amp;A)</value>
   </data>
 <data name="MainForm.Button.Command" xml:space="preserve">
     <value>终端(&amp;K)</value>
@@ -832,7 +814,10 @@
     <value>下载进度</value>
   </data>
 <data name="AppUpdateDownloadForm.Status.Completed" xml:space="preserve">
-    <value>下载完成。按确定开始安装。</value>
+    <value>下载完成。安装程序将保存并退出使用此安装目录的所有 MyCodex 目标，包括已隐藏到托盘的目标。正在执行的任务将被中断。</value>
+  </data>
+<data name="AppUpdateDownloadForm.Accessible.Install" xml:space="preserve">
+    <value>退出全部并安装更新</value>
   </data>
 <data name="AppUpdateDownloadForm.Status.Downloading.Template" xml:space="preserve">
     <value>正在下载更新... {0}%（{1} / {2}）</value>
@@ -1206,12 +1191,6 @@
 <data name="ToolUserInputForm.Accessible.Header" xml:space="preserve">
     <value>提示</value>
   </data>
-<data name="ToolUserInputForm.Accessible.Details" xml:space="preserve">
-    <value>详细说明</value>
-  </data>
-<data name="ToolUserInputForm.Accessible.OptionDetails" xml:space="preserve">
-    <value>选项说明</value>
-  </data>
 <data name="ToolUserInputForm.Accessible.OtherInput" xml:space="preserve">
     <value>输入新想法</value>
   </data>
@@ -1222,7 +1201,7 @@
     <value>确定</value>
   </data>
 <data name="ToolUserInputForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="ToolUserInputForm.Accessible.Cancel" xml:space="preserve">
     <value>取消</value>
@@ -1285,7 +1264,7 @@
     <value>确定</value>
   </data>
 <data name="CommandDefinitionEditForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="CommandDefinitionEditForm.Accessible.Cancel" xml:space="preserve">
     <value>取消</value>
@@ -1315,7 +1294,7 @@
     <value>保存</value>
   </data>
 <data name="SessionTitleForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="SessionTitleForm.Accessible.Cancel" xml:space="preserve">
     <value>取消</value>
@@ -1331,12 +1310,6 @@
   </data>
 <data name="SkillErrorsForm.Accessible.Details" xml:space="preserve">
     <value>详情</value>
-  </data>
-<data name="SkillErrorsForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-<data name="SkillErrorsForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
   </data>
 <data name="SkillErrorsForm.Details.Template" xml:space="preserve">
     <value>路径：{0}{1}{1}错误：{2}</value>
@@ -1373,12 +1346,6 @@
   </data>
 <data name="InsertSkillForm.Accessible.Insert" xml:space="preserve">
     <value>插入</value>
-  </data>
-<data name="InsertSkillForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-<data name="InsertSkillForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
   </data>
 <data name="InsertSkillForm.Value.Yes" xml:space="preserve">
     <value>是</value>
@@ -1429,7 +1396,7 @@
     <value>开始审核</value>
   </data>
 <data name="ReviewStartForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="ReviewStartForm.Accessible.Cancel" xml:space="preserve">
     <value>取消</value>
@@ -1474,7 +1441,7 @@
     <value>创建</value>
   </data>
 <data name="ForkSessionForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="ForkSessionForm.Accessible.Cancel" xml:space="preserve">
     <value>取消</value>
@@ -1516,7 +1483,7 @@
     <value>确定</value>
   </data>
 <data name="PermissionSettingsForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="PermissionSettingsForm.Accessible.Cancel" xml:space="preserve">
     <value>取消</value>
@@ -1574,9 +1541,6 @@
   </data>
 <data name="StructuredMessageViewerForm.Text.CodeBlockLanguageTemplate" xml:space="preserve">
     <value>代码块 {0}（{1}）</value>
-  </data>
-<data name="MainForm.ScreenReader.ManualItemPreviewSuffix" xml:space="preserve">
-    <value>。内容较长，请按 Alt+左右逐行浏览，或按 Alt+回车打开消息查看器。</value>
   </data>
 <data name="MainForm.ScreenReader.Status.ReadTargetPrefix" xml:space="preserve">
     <value>朗读目标：</value>
@@ -1661,12 +1625,6 @@
   </data>
 <data name="ThreadAssociationForm.Accessible.Associate" xml:space="preserve">
     <value>导入</value>
-  </data>
-<data name="ThreadAssociationForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-<data name="ThreadAssociationForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
   </data>
 <data name="ThreadAssociationForm.Accessible.Sessions" xml:space="preserve">
     <value>会话</value>
@@ -1766,12 +1724,6 @@
   </data>
 <data name="ThreadImportForm.Accessible.Import" xml:space="preserve">
     <value>同步</value>
-  </data>
-<data name="ThreadImportForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-<data name="ThreadImportForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
   </data>
 <data name="ThreadImportForm.Action.LoadThreadHistory" xml:space="preserve">
     <value>读取历史会话</value>
@@ -1879,7 +1831,7 @@
     <value>恢复</value>
   </data>
 <data name="ArchivedThreadRestoreForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="ArchivedThreadRestoreForm.Accessible.Cancel" xml:space="preserve">
     <value>取消</value>
@@ -1983,11 +1935,8 @@
 <data name="ScreenReaderSettingsForm.Provider.Auto" xml:space="preserve">
     <value>自动</value>
   </data>
-<data name="ScreenReaderSettingsForm.Provider.ByCtrl" xml:space="preserve">
-    <value>保益悦听</value>
-  </data>
 <data name="ScreenReaderSettingsForm.Provider.BaoYiWebApi" xml:space="preserve">
-    <value>保益悦听新接口</value>
+    <value>保益悦听</value>
   </data>
 <data name="ScreenReaderSettingsForm.Provider.Zdsr" xml:space="preserve">
     <value>争渡读屏</value>
@@ -2007,26 +1956,14 @@
 <data name="ScreenReaderSettingsForm.Description.ProviderGuideTitle" xml:space="preserve">
     <value>接口说明：</value>
   </data>
-<data name="ScreenReaderSettingsForm.Description.ByCtrl.Line1" xml:space="preserve">
-    <value>保益悦听使用新的 byctrl 接口。</value>
-  </data>
-<data name="ScreenReaderSettingsForm.Description.ByCtrl.Line2" xml:space="preserve">
-    <value>自动朗读默认使用配置的独立通道。</value>
-  </data>
-<data name="ScreenReaderSettingsForm.Description.ByCtrl.Line3" xml:space="preserve">
-    <value>勾选上方选项后，手动浏览可使用读屏主通道。</value>
-  </data>
-<data name="ScreenReaderSettingsForm.Description.ByCtrl.Line4" xml:space="preserve">
-    <value>填写独立通道名称后，会直接传递给新接口。</value>
-  </data>
 <data name="ScreenReaderSettingsForm.Description.BaoYiWebApi.Line1" xml:space="preserve">
-    <value>保益悦听新接口使用本地 Web API 服务。</value>
+    <value>请开启保益悦听的本地 Web API 服务（127.0.0.1:26609）。</value>
   </data>
 <data name="ScreenReaderSettingsForm.Description.BaoYiWebApi.Line2" xml:space="preserve">
-    <value>需要服务运行在 127.0.0.1:26609。</value>
+    <value>自动朗读使用独立通道。</value>
   </data>
 <data name="ScreenReaderSettingsForm.Description.BaoYiWebApi.Line3" xml:space="preserve">
-    <value>本阶段仅支持手动选择，不改变自动顺序。</value>
+    <value>勾选上方选项后，手动浏览使用读屏主通道。</value>
   </data>
   <data name="ScreenReaderSettingsForm.Description.Zdsr.Line1" xml:space="preserve">
     <value>争渡读屏使用支持读屏主通道和独立通道的新版接口。</value>
@@ -2044,10 +1981,10 @@
     <value>自动朗读和手动浏览会共用同一通道。</value>
   </data>
 <data name="ScreenReaderSettingsForm.Description.Nvda.Line3" xml:space="preserve">
-    <value>保益主通道和独立通道设置在当前接口下不生效。</value>
+    <value>主通道和独立通道设置对 NVDA 不生效。</value>
   </data>
   <data name="ScreenReaderSettingsForm.Description.Auto.Line1" xml:space="preserve">
-    <value>自动模式会优先选择保益悦听新接口，再回退到旧保益接口和其他可用接口。</value>
+    <value>自动模式依次尝试保益悦听、争渡读屏和 NVDA。找到可用接口后会优先沿用。</value>
   </data>
   <data name="ScreenReaderSettingsForm.Description.Auto.Line2" xml:space="preserve">
     <value>若最终命中支持多通道的接口，则会沿用这里的主通道选项和独立通道名称。</value>
@@ -2059,7 +1996,7 @@
     <value>使用场景：</value>
   </data>
 <data name="ScreenReaderSettingsForm.Description.Scenarios.AutoRead" xml:space="preserve">
-    <value>自动朗读用于收到新消息、状态提示等辅助播报。</value>
+    <value>自动朗读会完整播报新回复，并朗读重要状态提示。</value>
   </data>
 <data name="ScreenReaderSettingsForm.Description.Scenarios.ManualBrowse" xml:space="preserve">
     <value>手动浏览用于 Alt+方向键逐行浏览消息和终端输出。</value>
@@ -2104,7 +2041,7 @@
     <value>保存</value>
   </data>
 <data name="McpServerSettingsForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="McpServerSettingsForm.Accessible.Cancel" xml:space="preserve">
     <value>取消</value>
@@ -2207,12 +2144,6 @@
   </data>
 <data name="SkillsManagementForm.Accessible.Errors" xml:space="preserve">
     <value>错误</value>
-  </data>
-<data name="SkillsManagementForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-<data name="SkillsManagementForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
   </data>
 <data name="SkillsManagementForm.Menu.Enable" xml:space="preserve">
     <value>启用(&amp;E)</value>
@@ -2484,14 +2415,8 @@
 <data name="McpManagementForm.Accessible.Delete" xml:space="preserve">
     <value>删除</value>
   </data>
-<data name="McpManagementForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-<data name="McpManagementForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="McpManagementForm.Menu.Add" xml:space="preserve">
-    <value>新增(&amp;A)...</value>
+    <value>新增(&amp;A)</value>
   </data>
 <data name="McpManagementForm.Menu.Delete" xml:space="preserve">
     <value>删除(&amp;X)</value>
@@ -2503,10 +2428,10 @@
     <value>禁用(&amp;D)</value>
   </data>
 <data name="McpManagementForm.Menu.Settings" xml:space="preserve">
-    <value>设置(&amp;S)...</value>
+    <value>设置(&amp;S)</value>
   </data>
 <data name="McpManagementForm.Menu.AdvancedDiagnostics" xml:space="preserve">
-    <value>高级诊断(&amp;V)...</value>
+    <value>高级诊断(&amp;V)</value>
   </data>
 <data name="McpManagementForm.Menu.Login" xml:space="preserve">
     <value>登录(&amp;G)</value>
@@ -2559,26 +2484,11 @@
 <data name="McpManagementForm.Message.ResourceReadUnexpectedResponse.Template" xml:space="preserve">
     <value>这个 MCP 资源当前无法显示，因为服务器返回的资源响应格式暂不受支持。&#xD;&#xA;&#xD;&#xA;服务：{0}&#xD;&#xA;URI：{1}&#xD;&#xA;&#xD;&#xA;详情：{2}</value>
   </data>
-<data name="McpManagementForm.Message.NoWritableConfigForToggle" xml:space="preserve">
-    <value>当前服务缺少可写入的配置来源，暂时不能直接切换启用状态。</value>
-  </data>
-<data name="McpManagementForm.Status.SavingServerSettings" xml:space="preserve">
-    <value>正在保存 {0} 的设置...</value>
-  </data>
-<data name="McpManagementForm.Status.SaveServerSettingsFailed" xml:space="preserve">
-    <value>{0} 的设置保存失败。</value>
-  </data>
 <data name="McpManagementForm.Status.ServerEnabledTemplate" xml:space="preserve">
     <value>{0} 已启用。</value>
   </data>
 <data name="McpManagementForm.Status.ServerDisabledTemplate" xml:space="preserve">
     <value>{0} 已禁用。</value>
-  </data>
-<data name="McpManagementForm.Status.AddingServer" xml:space="preserve">
-    <value>正在新增 {0}...</value>
-  </data>
-<data name="McpManagementForm.Status.AddServerFailed" xml:space="preserve">
-    <value>{0} 新增失败。</value>
   </data>
 <data name="McpManagementForm.Status.ServerAdded" xml:space="preserve">
     <value>{0} 已新增。</value>
@@ -2586,26 +2496,14 @@
 <data name="McpManagementForm.Message.RequiredServerCannotDelete" xml:space="preserve">
     <value>当前服务被标记为必需，暂时不能删除。</value>
   </data>
-<data name="McpManagementForm.Message.NoWritableConfigForDelete" xml:space="preserve">
-    <value>当前服务缺少可写入的配置来源，暂时不能直接删除。</value>
-  </data>
 <data name="McpManagementForm.Message.ConfirmDeleteServer" xml:space="preserve">
     <value>确定要删除 {0} 吗？该服务的配置会从 MCP 列表中移除。</value>
-  </data>
-<data name="McpManagementForm.Status.DeletingServer" xml:space="preserve">
-    <value>正在删除 {0}...</value>
-  </data>
-<data name="McpManagementForm.Status.DeleteServerFailed" xml:space="preserve">
-    <value>{0} 删除失败。</value>
   </data>
 <data name="McpManagementForm.Status.ServerDeleted" xml:space="preserve">
     <value>{0} 已删除。</value>
   </data>
 <data name="McpManagementForm.Status.ServerSettingsSaved" xml:space="preserve">
     <value>{0} 的设置已保存。</value>
-  </data>
-<data name="McpManagementForm.Action.WriteConfig" xml:space="preserve">
-    <value>写入 MCP 配置</value>
   </data>
 <data name="McpManagementForm.Detail.NoMoreDetails" xml:space="preserve">
     <value>当前服务没有返回更多详情。</value>
@@ -2697,14 +2595,8 @@
 <data name="McpManagementForm.Message.OpenBrowserFailedPrefix" xml:space="preserve">
     <value>无法自动打开浏览器，请手动访问下面的地址：</value>
   </data>
-<data name="McpServerDetailsForm.Title" xml:space="preserve">
-    <value>MCP 服务详情</value>
-  </data>
 <data name="McpServerDetailsForm.Title.Template" xml:space="preserve">
     <value>MCP 服务详情 - {0}</value>
-  </data>
-<data name="McpServerDetailsForm.Header" xml:space="preserve">
-    <value>MCP 服务详情</value>
   </data>
 <data name="McpServerDetailsForm.Header.Template" xml:space="preserve">
     <value>{0} 的详情</value>
@@ -2712,17 +2604,11 @@
 <data name="McpServerDetailsForm.Accessible.Details" xml:space="preserve">
     <value>MCP 服务详情</value>
   </data>
-<data name="McpServerDetailsForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-<data name="McpServerDetailsForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="Settings.Menu.SessionModel" xml:space="preserve">
-    <value>模型</value>
+    <value>模型(&amp;M)</value>
   </data>
 <data name="Settings.Menu.SessionPermission" xml:space="preserve">
-    <value>权限</value>
+    <value>权限(&amp;P)</value>
   </data>
 <data name="MainForm.Chat.Sender.Status" xml:space="preserve">
     <value>状态</value>
@@ -2809,16 +2695,16 @@
     <value>会话已恢复跟随默认配置</value>
   </data>
 <data name="MainForm.SessionSettings.Menu.DefaultModel.Template" xml:space="preserve">
-    <value>默认模型：{0}</value>
+    <value>默认模型：{0}(&amp;M)</value>
   </data>
 <data name="MainForm.SessionSettings.Menu.DefaultPermission.Template" xml:space="preserve">
-    <value>默认权限：{0}</value>
+    <value>默认权限：{0}(&amp;P)</value>
   </data>
 <data name="MainForm.SessionSettings.Menu.SessionModel.Template" xml:space="preserve">
-    <value>模型：{0}</value>
+    <value>模型：{0}(&amp;M)</value>
   </data>
 <data name="MainForm.SessionSettings.Menu.SessionPermission.Template" xml:space="preserve">
-    <value>权限：{0}</value>
+    <value>权限：{0}(&amp;P)</value>
   </data>
 <data name="MainForm.SessionSettings.Summary.FollowDefault.Template" xml:space="preserve">
     <value>跟随默认-{0}</value>
@@ -2873,12 +2759,6 @@
   </data>
 <data name="PluginManagementForm.Accessible.OpenFolder" xml:space="preserve">
     <value>打开目录</value>
-  </data>
-<data name="PluginManagementForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-<data name="PluginManagementForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
   </data>
 <data name="PluginManagementForm.Tab.Installed" xml:space="preserve">
     <value>已安装</value>
@@ -3321,12 +3201,6 @@
 <data name="PluginDetailsForm.Status.SkillPreviewUnavailable.Template" xml:space="preserve">
     <value>技能说明预览不可用：{0}</value>
   </data>
-<data name="PluginDetailsForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-<data name="PluginDetailsForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="PluginSkillPreviewForm.Title.Template" xml:space="preserve">
     <value>技能说明 - {0}</value>
   </data>
@@ -3342,26 +3216,14 @@
 <data name="PluginSkillPreviewForm.Accessible.OK" xml:space="preserve">
     <value>确定</value>
   </data>
-<data name="SkillDetailsForm.Title" xml:space="preserve">
-    <value>技能详情</value>
-  </data>
 <data name="SkillDetailsForm.Title.Template" xml:space="preserve">
     <value>技能详情 - {0}</value>
-  </data>
-<data name="SkillDetailsForm.Header" xml:space="preserve">
-    <value>技能详情</value>
   </data>
 <data name="SkillDetailsForm.Header.Template" xml:space="preserve">
     <value>{0} 的详情</value>
   </data>
 <data name="SkillDetailsForm.Accessible.Details" xml:space="preserve">
     <value>技能详情</value>
-  </data>
-<data name="SkillDetailsForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-<data name="SkillDetailsForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
   </data>
 <data name="SkillSourceResolver.Source.PluginWithMarketplace" xml:space="preserve">
     <value>插件：{0}（{1}）</value>
@@ -3402,6 +3264,9 @@
 <data name="ChatHistoryListBox.Context.CopyMessage" xml:space="preserve">
     <value>复制消息(&amp;C)</value>
   </data>
+<data name="MessageClipboard.Busy" xml:space="preserve">
+    <value>剪贴板正被占用。要重新复制吗？</value>
+  </data>
 <data name="ChatHistoryListBox.Selection.AllSelected.Template" xml:space="preserve">
     <value>已选择全部 {0} 条消息。</value>
   </data>
@@ -3418,19 +3283,19 @@
     <value>从本轮分叉...</value>
   </data>
 <data name="MainForm.Context.FindCurrentMessage" xml:space="preserve">
-    <value>查找当前消息(&amp;H)...</value>
+    <value>查找当前消息(&amp;H)</value>
   </data>
 <data name="MainForm.Context.CompactContext" xml:space="preserve">
     <value>压缩上下文(&amp;M)</value>
   </data>
 <data name="MainForm.Context.ReviewUncommittedCode" xml:space="preserve">
-    <value>审核(&amp;V)...</value>
+    <value>审核(&amp;V)</value>
   </data>
 <data name="MainForm.Workspace.New" xml:space="preserve">
-    <value>打开工作区(&amp;O)...</value>
+    <value>打开工作区(&amp;O)</value>
   </data>
 <data name="MainForm.Workspace.OpenWsl" xml:space="preserve">
-    <value>打开 WSL 工作区(&amp;W)...</value>
+    <value>打开 WSL 工作区(&amp;W)</value>
   </data>
 <data name="MainForm.Workspace.Delete" xml:space="preserve">
     <value>删除(&amp;D)</value>
@@ -3439,7 +3304,7 @@
     <value>归档(&amp;A)</value>
   </data>
 <data name="MainForm.Workspace.RestoreArchivedThreads" xml:space="preserve">
-    <value>恢复归档会话(&amp;R)...</value>
+    <value>恢复归档会话(&amp;R)</value>
   </data>
 <data name="MainForm.Workspace.ShowHistoricalRepo" xml:space="preserve">
     <value>显示历史仓库(&amp;H)</value>
@@ -3451,10 +3316,10 @@
     <value>在独立窗口中打开(&amp;W)</value>
   </data>
 <data name="MainForm.Session.Rename" xml:space="preserve">
-    <value>编辑标题(&amp;E)...</value>
+    <value>编辑标题(&amp;E)</value>
   </data>
 <data name="MainForm.Session.SubAgents" xml:space="preserve">
-    <value>查看子代理(&amp;G)...</value>
+    <value>查看子代理(&amp;G)</value>
   </data>
 <data name="MainForm.Session.Delete" xml:space="preserve">
     <value>删除(&amp;D)</value>
@@ -3481,16 +3346,16 @@
     <value>删除</value>
   </data>
 <data name="MainForm.Attachment.Image" xml:space="preserve">
-    <value>图片(&amp;I)...</value>
+    <value>图片(&amp;I)</value>
   </data>
 <data name="MainForm.Attachment.File" xml:space="preserve">
-    <value>文件(&amp;F)...</value>
+    <value>文件(&amp;F)</value>
   </data>
 <data name="MainForm.Attachment.Folder" xml:space="preserve">
-    <value>文件夹(&amp;D)...</value>
+    <value>文件夹(&amp;D)</value>
   </data>
 <data name="MainForm.Attachment.Skill" xml:space="preserve">
-    <value>技能(&amp;K)...</value>
+    <value>技能(&amp;K)</value>
   </data>
 <data name="MainForm.Attachment.RemoveSelected" xml:space="preserve">
     <value>移除所选(&amp;R)</value>
@@ -3667,7 +3532,7 @@
     <value>加载技能</value>
   </data>
 <data name="MainForm.Action.OpenUserCenter" xml:space="preserve">
-    <value>打开用户中心</value>
+    <value>打开额度与用量</value>
   </data>
 <data name="MainForm.Action.ReadArchivedSessions" xml:space="preserve">
     <value>读取归档会话</value>
@@ -3811,7 +3676,7 @@
     <value>现在同步现有的本地历史会话吗？同步后，MyCodex 可以继续接手 CLI 和官方应用中已经存在的会话。</value>
   </data>
 <data name="MainForm.DialogDescription.SelectWorkspaceToOpen" xml:space="preserve">
-    <value>选择要打开的工作区</value>
+    <value>选择要打开并信任的工作区</value>
   </data>
 <data name="MainForm.DialogDescription.SelectFolderToAttach" xml:space="preserve">
     <value>选择要插入的文件夹</value>
@@ -3872,36 +3737,6 @@ MyCodex 桌面客户端。</value>
   </data>
 <data name="MainForm.FileDialog.File.Title" xml:space="preserve">
     <value>选择文件</value>
-  </data>
-<data name="RemotePathInputForm.Accessible.Path" xml:space="preserve">
-    <value>路径</value>
-  </data>
-<data name="RemotePathInputForm.Button.Attach" xml:space="preserve">
-    <value>附加(&amp;A)</value>
-  </data>
-<data name="RemotePathInputForm.Label.File" xml:space="preserve">
-    <value>远端文件路径</value>
-  </data>
-<data name="RemotePathInputForm.Label.Folder" xml:space="preserve">
-    <value>远端文件夹路径</value>
-  </data>
-<data name="RemotePathInputForm.Message.AbsolutePathRequired" xml:space="preserve">
-    <value>请输入远端绝对路径，例如 /home/name/file.txt 或 /Users/name/file.txt。</value>
-  </data>
-<data name="RemotePathInputForm.Message.PathRequired" xml:space="preserve">
-    <value>请输入远端路径。</value>
-  </data>
-<data name="RemotePathInputForm.Tip.File" xml:space="preserve">
-    <value>示例：/home/name/repo/README.md 或 /Users/name/repo/README.md。这个路径会在远端主机上解析。</value>
-  </data>
-<data name="RemotePathInputForm.Tip.Folder" xml:space="preserve">
-    <value>示例：/home/name/repo/docs 或 /Users/name/repo/docs。这个路径会在远端主机上解析。</value>
-  </data>
-<data name="RemotePathInputForm.Title.File" xml:space="preserve">
-    <value>附加远端文件</value>
-  </data>
-<data name="RemotePathInputForm.Title.Folder" xml:space="preserve">
-    <value>附加远端文件夹</value>
   </data>
 <data name="MainForm.FileDialog.Image.Filter" xml:space="preserve">
     <value>图片文件|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp|所有文件|*.*</value>
@@ -4192,7 +4027,7 @@ MyCodex 桌面客户端。</value>
     <value>创建</value>
   </data>
 <data name="MainForm.SessionTitle.CreatePainting.ConfirmButton" xml:space="preserve">
-    <value>创建(&amp;C)</value>
+    <value>创建(&amp;O)</value>
   </data>
 <data name="MainForm.SessionTitle.CreatePainting.Description" xml:space="preserve">
     <value>可直接确认默认标题，后续也可以随时编辑。</value>
@@ -4561,7 +4396,7 @@ MyCodex 桌面客户端。</value>
     <value>清空所有活动(&amp;C)</value>
   </data>
 <data name="MainForm.Activity.Settings" xml:space="preserve">
-    <value>消息设置(&amp;S)...</value>
+    <value>消息设置(&amp;S)</value>
   </data>
 <data name="MainForm.ActivityTimeline.FileListSeparator" xml:space="preserve">
     <value>：</value>
@@ -4795,7 +4630,7 @@ MyCodex 桌面客户端。</value>
     <value>编辑</value>
   </data>
 <data name="SkillsManagementForm.Menu.Edit" xml:space="preserve">
-    <value>编辑(&amp;T)...</value>
+    <value>编辑(&amp;T)</value>
   </data>
 <data name="SkillsManagementForm.Message.EditNotAllowed.Template" xml:space="preserve">
     <value>该技能暂不能在这里编辑。
@@ -4923,7 +4758,7 @@ MyCodex 桌面客户端。</value>
     <value>打开目录(&amp;O)</value>
   </data>
 <data name="SkillEditForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="SkillEditForm.Hint" xml:space="preserve">
     <value>内部名会作为目录名，只能使用小写字母、数字和连字符。触发描述会写入 SKILL.md 头部，用于判断 Codex 何时应使用该技能。</value>
@@ -4956,7 +4791,7 @@ MyCodex 桌面客户端。</value>
     <value>请输入技能正文。</value>
   </data>
 <data name="MainForm.Button.DiffWorkbench" xml:space="preserve">
-    <value>Git 工作台(&amp;H)</value>
+    <value>Git 工作台(&amp;B)</value>
   </data>
 <data name="MainForm.Accessible.DiffWorkbench" xml:space="preserve">
     <value>Git 工作台</value>
@@ -5381,48 +5216,6 @@ MyCodex 桌面客户端。</value>
 <data name="WslAppServerSettingsForm.Message.RemotePasswordRequired" xml:space="preserve">
     <value>请输入 SSH 密码。密码会使用 Windows 当前用户保护后保存。</value>
   </data>
-<data name="WslWorkspacePathForm.Title" xml:space="preserve">
-    <value>打开 WSL 工作区</value>
-  </data>
-<data name="WslWorkspacePathForm.Title.RemoteMac" xml:space="preserve">
-    <value>打开远程 Unix 工作区</value>
-  </data>
-<data name="WslWorkspacePathForm.Accessible.Path" xml:space="preserve">
-    <value>WSL 工作区路径</value>
-  </data>
-<data name="WslWorkspacePathForm.Accessible.Path.RemoteMac" xml:space="preserve">
-    <value>远程 Unix 工作区路径</value>
-  </data>
-<data name="WslWorkspacePathForm.Button.Open" xml:space="preserve">
-    <value>打开(&amp;O)</value>
-  </data>
-<data name="WslWorkspacePathForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
-  </data>
-<data name="WslWorkspacePathForm.Message.PathRequired" xml:space="preserve">
-    <value>请输入 WSL 工作区路径。</value>
-  </data>
-<data name="WslWorkspacePathForm.Message.PathRequired.RemoteMac" xml:space="preserve">
-    <value>请输入远程 Unix 工作区路径。</value>
-  </data>
-<data name="WslWorkspacePathForm.Message.AbsolutePathRequired" xml:space="preserve">
-    <value>请输入绝对 WSL 路径，例如 /home/user/repo。</value>
-  </data>
-<data name="WslWorkspacePathForm.Message.AbsolutePathRequired.RemoteMac" xml:space="preserve">
-    <value>请输入绝对远程 Unix 路径，例如 /home/name/repo 或 /Users/name/repo。</value>
-  </data>
-<data name="WslWorkspacePathForm.Label.Path" xml:space="preserve">
-    <value>WSL 工作区路径</value>
-  </data>
-<data name="WslWorkspacePathForm.Label.Path.RemoteMac" xml:space="preserve">
-    <value>远程 Unix 工作区路径</value>
-  </data>
-<data name="WslWorkspacePathForm.Tip" xml:space="preserve">
-    <value>示例：/home/user/repo。Windows 磁盘路径仍可通过普通工作区选择器打开。</value>
-  </data>
-<data name="WslWorkspacePathForm.Tip.RemoteMac" xml:space="preserve">
-    <value>示例：/home/name/repo 或 /Users/name/repo。该路径会在远端主机上解析。</value>
-  </data>
 <data name="MainMenu.PlanMode" xml:space="preserve">
     <value>计划模式(&amp;P)</value>
   </data>
@@ -5484,7 +5277,7 @@ MyCodex 桌面客户端。</value>
     <value>目标(&amp;G)</value>
   </data>
 <data name="MainForm.Goal.Set" xml:space="preserve">
-    <value>设置目标(&amp;S)...</value>
+    <value>设置目标(&amp;S)</value>
   </data>
 <data name="MainForm.Goal.View" xml:space="preserve">
     <value>查看目标(&amp;V)</value>
@@ -5622,7 +5415,7 @@ MyCodex 桌面客户端。</value>
     <value>目标(&amp;O)</value>
   </data>
 <data name="SessionGoalForm.Label.TokenBudget" xml:space="preserve">
-    <value>token 预算，单位万(&amp;T)，可选</value>
+    <value>token 预算，单位万，可选(&amp;T)</value>
   </data>
 <data name="SessionGoalForm.Accessible.TokenBudget" xml:space="preserve">
     <value>token 预算</value>
@@ -5637,7 +5430,7 @@ MyCodex 桌面客户端。</value>
     <value>设置</value>
   </data>
 <data name="SessionGoalForm.Button.Cancel" xml:space="preserve">
-    <value>取消</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="SessionGoalForm.Accessible.Cancel" xml:space="preserve">
     <value>取消</value>
@@ -5675,12 +5468,6 @@ MyCodex 桌面客户端。</value>
   <data name="DonateForm.SupportMotivation" xml:space="preserve">
     <value>你的支持，是作者持续开发的动力。</value>
   </data>
-  <data name="DonateForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-<data name="DonateForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="DonateForm.Accessible.WechatCode" xml:space="preserve">
     <value>微信收款码</value>
   </data>
@@ -5697,10 +5484,10 @@ MyCodex 桌面客户端。</value>
     <value>办公工作区</value>
   </data>
 <data name="RuntimeFileBrowserForm.Title.OpenRemoteWorkspace" xml:space="preserve">
-    <value>打开远端 Unix 工作区</value>
+    <value>打开并信任远端 Unix 工作区</value>
   </data>
 <data name="RuntimeFileBrowserForm.Title.OpenWslWorkspace" xml:space="preserve">
-    <value>打开 WSL 工作区</value>
+    <value>打开并信任 WSL 工作区</value>
   </data>
 <data name="RuntimeFileBrowserForm.Title.AttachFolder" xml:space="preserve">
     <value>添加运行时文件夹</value>
@@ -5747,12 +5534,6 @@ MyCodex 桌面客户端。</value>
 <data name="RuntimeFileBrowserForm.Accessible.Select" xml:space="preserve">
     <value>选择</value>
   </data>
-<data name="RuntimeFileBrowserForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-<data name="RuntimeFileBrowserForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="RuntimeFileBrowserForm.Accessible.Content" xml:space="preserve">
     <value>项目</value>
   </data>
@@ -5789,7 +5570,8 @@ MyCodex 桌面客户端。</value>
 <data name="RuntimeFileBrowserForm.EntryType.File" xml:space="preserve">
     <value>文件</value>
   </data>
-<data name="RuntimeFileBrowserForm.Message.PathRequired" xml:space="preserve">
+<data name="RuntimeFileBrowserForm.Message.UnsafeTrustPath" xml:space="preserve"><value>此路径在打开时会发生变化。请使用可原样打开的绝对路径，避免信任其他文件夹。</value></data>
+  <data name="RuntimeFileBrowserForm.Message.PathRequired" xml:space="preserve">
     <value>请输入路径。</value>
   </data>
 <data name="RuntimeFileBrowserForm.Message.AbsolutePathRequired" xml:space="preserve">
@@ -5888,9 +5670,6 @@ MyCodex 桌面客户端。</value>
 <data name="GitWorkbenchForm.Accessible.PushSetUpstream" xml:space="preserve">
     <value>设置上游并推送</value>
   </data>
-<data name="GitWorkbenchForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="GitWorkbenchForm.Button.Initialize" xml:space="preserve">
     <value>初始化(&amp;I)</value>
   </data>
@@ -5924,9 +5703,6 @@ MyCodex 桌面客户端。</value>
 <data name="GitWorkbenchForm.Button.PushSetUpstream" xml:space="preserve">
     <value>设置上游并推送(&amp;P)</value>
   </data>
-<data name="GitWorkbenchForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;E)</value>
-  </data>
 <data name="GitWorkbenchForm.Menu.Stage" xml:space="preserve">
     <value>暂存(&amp;S)</value>
   </data>
@@ -5937,7 +5713,7 @@ MyCodex 桌面客户端。</value>
     <value>取消暂存(&amp;U)</value>
   </data>
 <data name="GitWorkbenchForm.Menu.UnstageAll" xml:space="preserve">
-    <value>全部取消暂存(&amp;L)</value>
+    <value>全部取消暂存(&amp;T)</value>
   </data>
 <data name="GitWorkbenchForm.Menu.Discard" xml:space="preserve">
     <value>丢弃未暂存改动(&amp;D)</value>
@@ -6445,17 +6221,11 @@ MyCodex 桌面客户端。</value>
 <data name="GitCommitHistoryForm.Accessible.LoadDetails" xml:space="preserve">
     <value>加载详情</value>
   </data>
-<data name="GitCommitHistoryForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="GitCommitHistoryForm.Button.Refresh" xml:space="preserve">
     <value>刷新(&amp;R)</value>
   </data>
 <data name="GitCommitHistoryForm.Button.LoadDetails" xml:space="preserve">
     <value>加载详情(&amp;D)</value>
-  </data>
-<data name="GitCommitHistoryForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;E)</value>
   </data>
 <data name="GitCommitHistoryForm.Column.ShortSha" xml:space="preserve">
     <value>ID</value>
@@ -6699,7 +6469,7 @@ MyCodex 桌面客户端。</value>
     <value>回滚(&amp;R)</value>
   </data>
 <data name="GitResetCommitForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="GitResetCommitForm.Mode.Soft" xml:space="preserve">
     <value>Soft - 只移动分支指针，之后提交的改动保留为已暂存。</value>
@@ -6733,17 +6503,11 @@ MyCodex 桌面客户端。</value>
 <data name="GitConflictDetailsForm.Accessible.Copy" xml:space="preserve">
     <value>复制</value>
   </data>
-<data name="GitConflictDetailsForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="GitConflictDetailsForm.Button.Refresh" xml:space="preserve">
     <value>刷新(&amp;R)</value>
   </data>
 <data name="GitConflictDetailsForm.Button.Copy" xml:space="preserve">
     <value>复制(&amp;C)</value>
-  </data>
-<data name="GitConflictDetailsForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;E)</value>
   </data>
 <data name="GitConflictDetailsForm.Status.Preparing.Template" xml:space="preserve">
     <value>正在准备 {0} 的冲突详情...</value>
@@ -6776,7 +6540,7 @@ MyCodex 桌面客户端。</value>
     <value>保存</value>
   </data>
 <data name="GitStashCreateForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="GitStashCreateForm.Accessible.Cancel" xml:space="preserve">
     <value>取消</value>
@@ -6811,9 +6575,6 @@ MyCodex 桌面客户端。</value>
 <data name="GitStashManagementForm.Accessible.Refresh" xml:space="preserve">
     <value>刷新</value>
   </data>
-<data name="GitStashManagementForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="GitStashManagementForm.Button.Save" xml:space="preserve">
     <value>保存(&amp;S)</value>
   </data>
@@ -6831,9 +6592,6 @@ MyCodex 桌面客户端。</value>
   </data>
 <data name="GitStashManagementForm.Button.Refresh" xml:space="preserve">
     <value>刷新(&amp;R)</value>
-  </data>
-<data name="GitStashManagementForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;E)</value>
   </data>
 <data name="GitStashManagementForm.Menu.Apply" xml:space="preserve">
     <value>应用(&amp;A)</value>
@@ -7046,7 +6804,7 @@ MyCodex 桌面客户端。</value>
     <value>创建(&amp;O)</value>
   </data>
 <data name="GitBranchCreateForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="GitBranchCreateForm.Message.NameRequired" xml:space="preserve">
     <value>请先输入分支名称。</value>
@@ -7108,9 +6866,6 @@ MyCodex 桌面客户端。</value>
 <data name="GitCloneForm.Accessible.OpenGitWorkbench" xml:space="preserve">
     <value>打开 Git 工作台</value>
   </data>
-<data name="GitCloneForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="GitCloneForm.Check.RecurseSubmodules" xml:space="preserve">
     <value>递归克隆子模块(&amp;S)</value>
   </data>
@@ -7124,10 +6879,10 @@ MyCodex 桌面客户端。</value>
     <value>浏览(&amp;B)...</value>
   </data>
 <data name="GitCloneForm.Button.Clone" xml:space="preserve">
-    <value>克隆(&amp;C)</value>
+    <value>克隆(&amp;E)</value>
   </data>
 <data name="GitCloneForm.Button.CancelClone" xml:space="preserve">
-    <value>取消(&amp;N)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="GitCloneForm.Button.CopyOutput" xml:space="preserve">
     <value>复制输出(&amp;O)</value>
@@ -7137,9 +6892,6 @@ MyCodex 桌面客户端。</value>
   </data>
 <data name="GitCloneForm.Button.OpenGitWorkbench" xml:space="preserve">
     <value>打开 Git 工作台(&amp;G)</value>
-  </data>
-<data name="GitCloneForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;E)</value>
   </data>
 <data name="GitCloneForm.Label.RepositoryUrl" xml:space="preserve">
     <value>Git 地址(&amp;A)</value>
@@ -7264,9 +7016,6 @@ MyCodex 桌面客户端。</value>
 <data name="GitEnvironmentForm.Accessible.CopyDetails" xml:space="preserve">
     <value>复制详情</value>
   </data>
-<data name="GitEnvironmentForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="GitEnvironmentForm.Button.Refresh" xml:space="preserve">
     <value>刷新(&amp;R)</value>
   </data>
@@ -7281,9 +7030,6 @@ MyCodex 桌面客户端。</value>
   </data>
 <data name="GitEnvironmentForm.Button.CopyDetails" xml:space="preserve">
     <value>复制详情(&amp;D)</value>
-  </data>
-<data name="GitEnvironmentForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
   </data>
 <data name="GitEnvironmentForm.Item.Runtime" xml:space="preserve">
     <value>运行环境</value>
@@ -7376,7 +7122,7 @@ MyCodex 桌面客户端。</value>
     <value>保存(&amp;S)</value>
   </data>
 <data name="GitConfigValueForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="GitConfigValueForm.Message.ValueRequired" xml:space="preserve">
     <value>请先输入内容。</value>
@@ -7625,19 +7371,13 @@ MyCodex 桌面客户端。</value>
     <value>已复制 SSH 密钥详情。</value>
   </data>
 <data name="MainMenu.GitRemoteCredentials" xml:space="preserve">
-    <value>远程仓库与凭据(&amp;R)...</value>
+    <value>远程仓库与凭据(&amp;R)</value>
   </data>
 <data name="GitRemoteCredentialsForm.Title" xml:space="preserve">
     <value>远程仓库与凭据</value>
   </data>
 <data name="GitRemoteCredentialsForm.Heading" xml:space="preserve">
     <value>远程仓库与凭据</value>
-  </data>
-<data name="GitRemoteCredentialsForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
-<data name="GitRemoteCredentialsForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;X)</value>
   </data>
 <data name="GitRemoteCredentialsForm.Tab.GitHub" xml:space="preserve">
     <value>GitHub</value>
@@ -7685,7 +7425,7 @@ MyCodex 桌面客户端。</value>
     <value>创建(&amp;O)</value>
   </data>
 <data name="GitHubRepositoryCreateForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="GitHubRepositoryCreateForm.Message.NameRequired" xml:space="preserve">
     <value>请先输入仓库名称。</value>
@@ -7772,7 +7512,7 @@ MyCodex 桌面客户端。</value>
     <value>继续(&amp;O)</value>
   </data>
 <data name="GitRepositoryPublishForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="GitRepositoryPublishForm.Message.GitHubRepositoryRequired" xml:space="preserve">
     <value>请先选择 GitHub 仓库。</value>
@@ -7828,17 +7568,11 @@ MyCodex 桌面客户端。</value>
 <data name="GitRemoteRepositoriesForm.Accessible.CreateRepository" xml:space="preserve">
     <value>创建仓库</value>
   </data>
-<data name="GitRemoteRepositoriesForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="GitRemoteRepositoriesForm.Button.Refresh" xml:space="preserve">
     <value>刷新(&amp;R)</value>
   </data>
 <data name="GitRemoteRepositoriesForm.Button.CreateRepository" xml:space="preserve">
     <value>创建仓库(&amp;C)</value>
-  </data>
-  <data name="GitRemoteRepositoriesForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;L)</value>
   </data>
 <data name="GitRemoteRepositoriesForm.Menu.ViewDetails" xml:space="preserve">
     <value>查看详情(&amp;D)</value>
@@ -7990,9 +7724,6 @@ MyCodex 桌面客户端。</value>
 <data name="GitHubRepositoryDetailsForm.Accessible.Refresh" xml:space="preserve">
     <value>刷新</value>
   </data>
-<data name="GitHubRepositoryDetailsForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="GitHubRepositoryDetailsForm.Tab.Overview" xml:space="preserve">
     <value>概览</value>
   </data>
@@ -8016,9 +7747,6 @@ MyCodex 桌面客户端。</value>
   </data>
 <data name="GitHubRepositoryDetailsForm.Button.Refresh" xml:space="preserve">
     <value>刷新(&amp;R)</value>
-  </data>
-<data name="GitHubRepositoryDetailsForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
   </data>
 <data name="GitHubRepositoryDetailsForm.Menu.ViewReleaseDetails" xml:space="preserve">
     <value>查看发行版详情(&amp;D)</value>
@@ -8278,14 +8006,8 @@ MyCodex 桌面客户端。</value>
 <data name="GitHubDiscussionForm.Accessible.Refresh" xml:space="preserve">
     <value>刷新</value>
   </data>
-<data name="GitHubDiscussionForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="GitHubDiscussionForm.Button.Refresh" xml:space="preserve">
     <value>刷新(&amp;R)</value>
-  </data>
-<data name="GitHubDiscussionForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;L)</value>
   </data>
 <data name="GitHubDiscussionForm.Status.Ready" xml:space="preserve">
     <value>讨论尚未加载。</value>
@@ -8350,14 +8072,8 @@ MyCodex 桌面客户端。</value>
 <data name="GitHubReleaseDetailsForm.Accessible.Refresh" xml:space="preserve">
     <value>刷新</value>
   </data>
-<data name="GitHubReleaseDetailsForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="GitHubReleaseDetailsForm.Button.Refresh" xml:space="preserve">
     <value>刷新(&amp;R)</value>
-  </data>
-<data name="GitHubReleaseDetailsForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
   </data>
 <data name="GitHubReleaseDetailsForm.Status.Ready" xml:space="preserve">
     <value>发行版详情尚未加载。</value>
@@ -8462,7 +8178,7 @@ MyCodex 桌面客户端。</value>
     <value>私有</value>
   </data>
 <data name="GitRemoteRepositoriesForm.CheckBox.OnlyForks" xml:space="preserve">
-    <value>分叉(&amp;F)</value>
+    <value>分叉(&amp;K)</value>
   </data>
 <data name="GitRemoteRepositoriesForm.CheckBox.OnlyArchived" xml:space="preserve">
     <value>归档(&amp;A)</value>
@@ -8484,9 +8200,6 @@ MyCodex 桌面客户端。</value>
   </data>
 <data name="ToolUserInputForm.Title.McpElicitation" xml:space="preserve">
     <value>MCP 请求</value>
-  </data>
-<data name="ToolUserInputForm.Header.McpElicitation.Template" xml:space="preserve">
-    <value>MCP 服务 {0} 需要补充输入后才能继续。</value>
   </data>
 <data name="MainForm.Status.McpElicitationRequested" xml:space="preserve">
     <value>收到 MCP 输入请求</value>
@@ -8576,7 +8289,7 @@ MyCodex 桌面客户端。</value>
     <value>获取(&amp;F)</value>
   </data>
 <data name="GitCommitHistoryForm.Menu.PullCurrent" xml:space="preserve">
-    <value>拉取当前(&amp;U)</value>
+    <value>拉取当前(&amp;T)</value>
   </data>
 <data name="GitCommitHistoryForm.Menu.PushCurrent" xml:space="preserve">
     <value>推送当前(&amp;P)</value>
@@ -8726,7 +8439,7 @@ MyCodex 桌面客户端。</value>
     <value>清理(&amp;P)</value>
   </data>
 <data name="GitWorkbenchForm.Menu.CopyWorktreePath" xml:space="preserve">
-    <value>复制路径(&amp;C)</value>
+    <value>复制路径(&amp;Y)</value>
   </data>
 <data name="GitWorkbenchForm.Menu.RefreshWorktrees" xml:space="preserve">
     <value>刷新(&amp;F)</value>
@@ -8798,10 +8511,10 @@ MyCodex 桌面客户端。</value>
     <value>取消</value>
   </data>
 <data name="GitStashBranchCreateForm.Button.Create" xml:space="preserve">
-    <value>创建(&amp;C)</value>
+    <value>创建(&amp;O)</value>
   </data>
 <data name="GitStashBranchCreateForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="GitStashBranchCreateForm.Label.BranchName" xml:space="preserve">
     <value>分支名称(&amp;B)</value>
@@ -8821,14 +8534,8 @@ MyCodex 桌面客户端。</value>
 <data name="GitRepositoryDiagnosticsForm.Accessible.Refresh" xml:space="preserve">
     <value>刷新</value>
   </data>
-<data name="GitRepositoryDiagnosticsForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
 <data name="GitRepositoryDiagnosticsForm.Button.Refresh" xml:space="preserve">
     <value>刷新(&amp;R)</value>
-  </data>
-<data name="GitRepositoryDiagnosticsForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;E)</value>
   </data>
 <data name="GitRepositoryDiagnosticsForm.Column.Status" xml:space="preserve">
     <value>状态</value>
@@ -8901,10 +8608,10 @@ MyCodex 桌面客户端。</value>
     <value>浏览(&amp;B)</value>
   </data>
 <data name="GitWorktreeCreateForm.Button.Create" xml:space="preserve">
-    <value>创建(&amp;C)</value>
+    <value>创建(&amp;O)</value>
   </data>
 <data name="GitWorktreeCreateForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
 <data name="GitWorktreeCreateForm.Label.TargetPath" xml:space="preserve">
     <value>目标路径(&amp;T)</value>
@@ -9061,12 +8768,6 @@ MyCodex 桌面客户端。</value>
   </data>
   <data name="GitRemoteManagementForm.Accessible.CopyPushUrl" xml:space="preserve">
     <value>复制推送地址</value>
-  </data>
-  <data name="GitRemoteManagementForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-  <data name="GitRemoteManagementForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
   </data>
   <data name="GitRemoteManagementForm.Menu.Add" xml:space="preserve">
     <value>新增(&amp;A)</value>
@@ -9283,7 +8984,7 @@ MyCodex 桌面客户端。</value>
     <value>归档仓库(&amp;A)</value>
   </data>
   <data name="GitRemoteRepositoriesForm.Menu.DeleteRepository" xml:space="preserve">
-    <value>删除仓库(&amp;D)</value>
+    <value>删除仓库(&amp;X)</value>
   </data>
   <data name="GitRemoteRepositoriesForm.Menu.UnarchiveRepository" xml:space="preserve">
     <value>取消归档仓库(&amp;U)</value>
@@ -9589,7 +9290,7 @@ MyCodex 桌面客户端。</value>
     <value>确定(&amp;O)</value>
   </data>
   <data name="GitHubCommentForm.Label.Body" xml:space="preserve">
-    <value>评论(&amp;C)</value>
+    <value>评论(&amp;B)</value>
   </data>
   <data name="GitHubCommentForm.Message.BodyRequired" xml:space="preserve">
     <value>评论不能为空。</value>
@@ -9631,10 +9332,10 @@ MyCodex 桌面客户端。</value>
     <value>标题</value>
   </data>
   <data name="GitHubPullRequestCreateForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;N)</value>
+    <value>取消(&amp;C)</value>
   </data>
   <data name="GitHubPullRequestCreateForm.Button.OK" xml:space="preserve">
-    <value>创建(&amp;C)</value>
+    <value>创建(&amp;O)</value>
   </data>
   <data name="GitHubPullRequestCreateForm.CheckBox.Draft" xml:space="preserve">
     <value>草稿(&amp;D)</value>
@@ -9787,10 +9488,10 @@ MyCodex 桌面客户端。</value>
     <value>标题</value>
   </data>
   <data name="GitHubIssueCreateForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;N)</value>
+    <value>取消(&amp;C)</value>
   </data>
   <data name="GitHubIssueCreateForm.Button.OK" xml:space="preserve">
-    <value>创建(&amp;C)</value>
+    <value>创建(&amp;O)</value>
   </data>
   <data name="GitHubIssueCreateForm.Label.Body" xml:space="preserve">
     <value>正文(&amp;B)</value>
@@ -9927,9 +9628,6 @@ MyCodex 桌面客户端。</value>
   <data name="GitHubStoreForm.Preset.RecentCreated" xml:space="preserve">
     <value>最近创建</value>
   </data>
-  <data name="GitHubStoreForm.Label.Preset" xml:space="preserve">
-    <value>榜单模式(&amp;P)</value>
-  </data>
   <data name="GitHubStoreForm.Column.License" xml:space="preserve">
     <value>许可证</value>
   </data>
@@ -9981,9 +9679,6 @@ MyCodex 桌面客户端。</value>
   <data name="GitHubStoreForm.Accessible.Search" xml:space="preserve">
     <value>搜索</value>
   </data>
-  <data name="GitHubStoreForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
   <data name="GitHubStoreForm.Accessible.Repositories" xml:space="preserve">
     <value>仓库</value>
   </data>
@@ -9992,9 +9687,6 @@ MyCodex 桌面客户端。</value>
   </data>
   <data name="GitHubStoreForm.Button.Search" xml:space="preserve">
     <value>搜索(&amp;S)</value>
-  </data>
-  <data name="GitHubStoreForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
   </data>
   <data name="GitHubStoreForm.Status.Ready" xml:space="preserve">
     <value>可搜索 GitHub 仓库。</value>
@@ -10120,7 +9812,7 @@ MyCodex 桌面客户端。</value>
     <value>克隆(&amp;L)</value>
   </data>
   <data name="GitHubStoreForm.Menu.ForkAndClone" xml:space="preserve">
-    <value>Fork 并克隆(&amp;F)</value>
+    <value>Fork 并克隆(&amp;K)</value>
   </data>
   <data name="GitHubStoreForm.Menu.Fetch" xml:space="preserve">
     <value>抓取(&amp;F)</value>
@@ -10165,7 +9857,7 @@ MyCodex 桌面客户端。</value>
     <value>数量(&amp;I)</value>
   </data>
   <data name="GitHubStoreForm.Label.License" xml:space="preserve">
-    <value>许可证(&amp;A)</value>
+    <value>许可证(&amp;C)</value>
   </data>
   <data name="GitHubStoreForm.Label.MinStars" xml:space="preserve">
     <value>最少星标(&amp;N)</value>
@@ -10234,7 +9926,7 @@ MyCodex 桌面客户端。</value>
     <value>加载榜单(&amp;R)</value>
   </data>
   <data name="GitHubStoreForm.Label.Ranking" xml:space="preserve">
-    <value>榜单(&amp;R)</value>
+    <value>榜单(&amp;K)</value>
   </data>
   <data name="GitHubStoreForm.Label.RankingLanguage" xml:space="preserve">
     <value>语言(&amp;G)</value>
@@ -10257,7 +9949,7 @@ MyCodex 桌面客户端。</value>
   </data>
 '
   <data name="MainForm.Workspace.ProjectInstructions" xml:space="preserve">
-    <value>项目指令(&amp;I)...</value>
+    <value>项目指令(&amp;P)</value>
   </data>
   <data name="MainForm.ProjectInstructions.Message.OpenWorkspaceFirst" xml:space="preserve">
     <value>请先打开工作区。</value>
@@ -10323,10 +10015,10 @@ MyCodex 桌面客户端。</value>
     <value>保存(&amp;S)</value>
   </data>
   <data name="ProjectInstructionsForm.Button.Create" xml:space="preserve">
-    <value>创建(&amp;C)</value>
+    <value>创建(&amp;S)</value>
   </data>
   <data name="ProjectInstructionsForm.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;N)</value>
+    <value>取消(&amp;C)</value>
   </data>
   <data name="ProjectInstructionsForm.Button.UseTemplate" xml:space="preserve">
     <value>使用模板(&amp;T)</value>
@@ -10389,7 +10081,7 @@ MyCodex 桌面客户端。</value>
     <value>项目指令 - 正在生成</value>
   </data>
   <data name="ProjectInstructionsForm.Button.CancelGeneration" xml:space="preserve">
-    <value>取消生成(&amp;N)</value>
+    <value>取消生成(&amp;C)</value>
   </data>
   <data name="ProjectInstructionsForm.Accessible.CancelGeneration" xml:space="preserve">
     <value>取消生成</value>
@@ -10430,7 +10122,7 @@ MyCodex 桌面客户端。</value>
 说明完成任务前应检查的内容。</value>
   </data>
   <data name="GitWorkbenchForm.Message.SafeDirectoryBlocked.Template" xml:space="preserve">
-    <value>Git 因为仓库所有者与当前 Windows 账号不一致，已阻止访问该仓库。\r\n\r\n仓库路径：{0}\r\n请先执行下面的命令，然后刷新 Git 工作台：\r\n\r\ngit config --global --add safe.directory {1}</value>
+    <value>Git 因为仓库所有者与当前 Windows 账号不一致，已阻止访问该仓库。&#xD;&#xA;&#xD;&#xA;仓库路径：{0}&#xD;&#xA;请先执行下面的命令，然后刷新 Git 工作台：&#xD;&#xA;&#xD;&#xA;git config --global --add safe.directory {1}</value>
   </data>
   <data name="GitWorkbenchForm.Value.WorktreesBlockedBySafeDirectory" xml:space="preserve">
     <value>Git safe.directory 正在阻止读取工作树。请查看操作日志中的处理命令。</value>
@@ -10461,6 +10153,9 @@ MyCodex 桌面客户端。</value>
   </data>
   <data name="SubAgentWorkbenchForm.Value.UnknownRole" xml:space="preserve">
     <value>（未知）</value>
+  </data>
+  <data name="SubAgentWorkbenchForm.Value.MainAgent" xml:space="preserve">
+    <value>主代理</value>
   </data>
   <data name="SubAgentWorkbenchForm.Message.NoActiveSubAgent" xml:space="preserve">
     <value>当前没有激活的子代理。</value>
@@ -10565,16 +10260,16 @@ MyCodex 桌面客户端。</value>
     <value>清空项目(&amp;C)</value>
   </data>
   <data name="ChatWorkbenchControl.Attachment.Image" xml:space="preserve">
-    <value>图片(&amp;I)...</value>
+    <value>图片(&amp;I)</value>
   </data>
   <data name="ChatWorkbenchControl.Attachment.File" xml:space="preserve">
-    <value>文件(&amp;F)...</value>
+    <value>文件(&amp;F)</value>
   </data>
   <data name="ChatWorkbenchControl.Attachment.Folder" xml:space="preserve">
-    <value>文件夹(&amp;D)...</value>
+    <value>文件夹(&amp;D)</value>
   </data>
   <data name="ChatWorkbenchControl.Attachment.Skill" xml:space="preserve">
-    <value>技能(&amp;K)...</value>
+    <value>技能(&amp;K)</value>
   </data>
   <data name="ChatWorkbenchControl.Label.PendingItems" xml:space="preserve">
     <value>待发送项目</value>
@@ -10618,9 +10313,6 @@ MyCodex 桌面客户端。</value>
   <data name="ExternalAgentConfigImportForm.Button.Import" xml:space="preserve">
     <value>导入(&amp;I)</value>
   </data>
-  <data name="ExternalAgentConfigImportForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
   <data name="ExternalAgentConfigImportForm.Accessible.Detect" xml:space="preserve">
     <value>检测</value>
   </data>
@@ -10632,9 +10324,6 @@ MyCodex 桌面客户端。</value>
   </data>
   <data name="ExternalAgentConfigImportForm.Accessible.Import" xml:space="preserve">
     <value>导入</value>
-  </data>
-  <data name="ExternalAgentConfigImportForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
   </data>
   <data name="ExternalAgentConfigImportForm.Column.Type" xml:space="preserve">
     <value>类型</value>
@@ -10694,10 +10383,10 @@ MyCodex 桌面客户端。</value>
     <value>请先打开可用工作区，再浏览 App Server 文件。</value>
   </data>
   <data name="MainForm.Workspace.AppServerFiles" xml:space="preserve">
-    <value>文件浏览(&amp;F)...</value>
+    <value>文件浏览(&amp;F)</value>
   </data>
   <data name="MainForm.Workspace.CreateAutomation" xml:space="preserve">
-    <value>创建项目自动化(&amp;A)...</value>
+    <value>创建项目自动化(&amp;T)</value>
   </data>
   <data name="AppServerFileBrowserForm.Title" xml:space="preserve">
     <value>文件浏览</value>
@@ -10784,10 +10473,10 @@ MyCodex 桌面客户端。</value>
     <value>附加(&amp;A)</value>
   </data>
   <data name="AppServerFileBrowserForm.Menu.NewFolder" xml:space="preserve">
-    <value>新建文件夹(&amp;F)...</value>
+    <value>新建文件夹(&amp;F)</value>
   </data>
   <data name="AppServerFileBrowserForm.Menu.NewFile" xml:space="preserve">
-    <value>新建文件(&amp;N)...</value>
+    <value>新建文件(&amp;N)</value>
   </data>
   <data name="AppServerFileBrowserForm.Menu.Delete" xml:space="preserve">
     <value>删除(&amp;X)</value>
@@ -10883,13 +10572,13 @@ MyCodex 桌面客户端。</value>
     <value>名称</value>
   </data>
   <data name="AppServerFileBrowserForm.NameDialog.Button.Create" xml:space="preserve">
-    <value>创建(&amp;C)</value>
+    <value>创建(&amp;O)</value>
   </data>
   <data name="AppServerFileBrowserForm.NameDialog.Accessible.Create" xml:space="preserve">
     <value>创建</value>
   </data>
   <data name="AppServerFileBrowserForm.NameDialog.Button.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
   <data name="AppServerFileBrowserForm.NameDialog.Accessible.Cancel" xml:space="preserve">
     <value>取消</value>
@@ -10918,12 +10607,6 @@ MyCodex 桌面客户端。</value>
   <data name="AppServerFilePreviewForm.Accessible.Save" xml:space="preserve">
     <value>保存</value>
   </data>
-  <data name="AppServerFilePreviewForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-  <data name="AppServerFilePreviewForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
   <data name="AppServerFilePreviewForm.Message.PreviewUnavailable" xml:space="preserve">
     <value>无法预览该文件。</value>
   </data>
@@ -10934,7 +10617,7 @@ MyCodex 桌面客户端。</value>
     <value>无法保存该文件。</value>
   </data>
   <data name="Settings.Menu.Options" xml:space="preserve">
-    <value>选项(&amp;O)...</value>
+    <value>选项(&amp;O)</value>
   </data>
   <data name="OptionsForm.Title" xml:space="preserve">
     <value>选项</value>
@@ -11109,11 +10792,6 @@ MyCodex 桌面客户端。</value>
   <data name="MainForm.OfficeWorkspace.Status.OpenedDirectory" xml:space="preserve"><value>已打开办公目录</value></data>
   <data name="MainForm.OfficeWorkspace.Status.OpenDirectoryFailed" xml:space="preserve"><value>打开办公目录失败</value></data>
   <data name="MainForm.Status.OfficeDirectoryChangedFilesNotMoved" xml:space="preserve"><value>办公目录已更改，原目录中的文件未移动。</value></data>
-  <data name="MainForm.Status.InternalToolRunning" xml:space="preserve"><value>正在执行内部工具：{0}</value></data>
-  <data name="MainForm.Status.InternalToolCompleted" xml:space="preserve"><value>内部工具已完成：{0}</value></data>
-  <data name="MainForm.Status.InternalToolFailed" xml:space="preserve"><value>内部工具失败：{0}</value></data>
-  <data name="MainForm.Log.InternalToolRunning" xml:space="preserve"><value>内部工具开始：{0}</value></data>
-  <data name="MainForm.Log.InternalToolCompleted" xml:space="preserve"><value>内部工具结束：{0}</value></data>
   <data name="InsertPluginForm.Title" xml:space="preserve"><value>插入插件</value></data>
   <data name="InsertPluginForm.Accessible.Plugins" xml:space="preserve"><value>插件</value></data>
   <data name="InsertPluginForm.Column.Plugin" xml:space="preserve"><value>插件</value></data>
@@ -11122,14 +10800,12 @@ MyCodex 桌面客户端。</value>
   <data name="InsertPluginForm.Column.Summary" xml:space="preserve"><value>摘要</value></data>
   <data name="InsertPluginForm.Button.Insert" xml:space="preserve"><value>插入(&amp;I)</value></data>
   <data name="InsertPluginForm.Accessible.Insert" xml:space="preserve"><value>插入</value></data>
-  <data name="InsertPluginForm.Button.Close" xml:space="preserve"><value>关闭(&amp;C)</value></data>
-  <data name="InsertPluginForm.Accessible.Close" xml:space="preserve"><value>关闭</value></data>
   <data name="InsertPluginForm.Value.Yes" xml:space="preserve"><value>是</value></data>
   <data name="InsertPluginForm.Value.No" xml:space="preserve"><value>否</value></data>
   <data name="InsertPluginForm.Value.UnknownMarketplace" xml:space="preserve"><value>未知</value></data>
   <data name="InsertPluginForm.Status.TotalPlugins" xml:space="preserve"><value>共 {0} 个插件</value></data>
   <data name="InsertPluginForm.Message.SelectPlugin" xml:space="preserve"><value>请选择要插入的插件。</value></data>
-  <data name="MainForm.Attachment.Plugin" xml:space="preserve"><value>插件(&amp;P)...</value></data>
+  <data name="MainForm.Attachment.Plugin" xml:space="preserve"><value>插件(&amp;P)</value></data>
   <data name="MainForm.Attachment.Change.PluginCount.Template" xml:space="preserve"><value>{0} 个插件</value></data>
   <data name="MainForm.Attachment.Kind.Plugin" xml:space="preserve"><value>插件</value></data>
   <data name="MainForm.Attachment.Plugin.Unnamed" xml:space="preserve"><value>未命名插件</value></data>
@@ -11149,7 +10825,7 @@ MyCodex 桌面客户端。</value>
   <data name="AutomationsForm.Accessible.New" xml:space="preserve"><value>新建</value></data>
   <data name="AutomationsForm.Accessible.RunNow" xml:space="preserve"><value>立即运行</value></data>
   <data name="AutomationsForm.Accessible.StopRun" xml:space="preserve"><value>停止运行</value></data>
-  <data name="AutomationsForm.Menu.EditAutomation" xml:space="preserve"><value>编辑(&amp;E)...</value></data>
+  <data name="AutomationsForm.Menu.EditAutomation" xml:space="preserve"><value>编辑(&amp;E)</value></data>
   <data name="AutomationsForm.Menu.EnableAutomation" xml:space="preserve"><value>启用(&amp;N)</value></data>
   <data name="AutomationsForm.Menu.DisableAutomation" xml:space="preserve"><value>禁用(&amp;B)</value></data>
   <data name="AutomationsForm.Menu.DeleteAutomation" xml:space="preserve"><value>删除(&amp;D)</value></data>
@@ -11248,7 +10924,7 @@ MyCodex 桌面客户端。</value>
   <data name="Automation.RunStatus.WaitingForInput" xml:space="preserve"><value>等待输入</value></data>
   <data name="Automation.RunStatus.Skipped" xml:space="preserve"><value>已跳过</value></data>
   <data name="MainMenu.Automations" xml:space="preserve"><value>自动化(&amp;A)</value></data>
-  <data name="MainForm.SessionMenu.CreateAutomation" xml:space="preserve"><value>创建自动化(&amp;A)</value></data>
+  <data name="MainForm.SessionMenu.CreateAutomation" xml:space="preserve"><value>创建自动化(&amp;T)</value></data>
   <data name="MainForm.Automation.Status.Unavailable" xml:space="preserve"><value>自动化服务不可用。</value></data>
   <data name="MainForm.Automation.Status.SessionUnavailable" xml:space="preserve"><value>当前会话不能创建自动化。</value></data>
   <data name="AutomationsForm.Button.Details" xml:space="preserve"><value>详情(&amp;D)</value></data>
@@ -11270,7 +10946,6 @@ MyCodex 桌面客户端。</value>
   <data name="AutomationRunDetailsForm.Label.ActualModel" xml:space="preserve"><value>模型</value></data>
   <data name="AutomationRunDetailsForm.Button.OpenThread" xml:space="preserve"><value>在主窗体打开会话(&amp;T)</value></data>
   <data name="AutomationRunDetailsForm.Button.OpenWorkspace" xml:space="preserve"><value>打开工作区(&amp;W)</value></data>
-  <data name="AutomationRunDetailsForm.Button.Close" xml:space="preserve"><value>关闭(&amp;C)</value></data>
   <data name="AutomationsForm.Action.OpenThread" xml:space="preserve"><value>打开自动化线程</value></data>
   <data name="AutomationsForm.Status.ThreadNotFound" xml:space="preserve"><value>未找到自动化线程。</value></data>
   <data name="AutomationsForm.Status.PathNotFound" xml:space="preserve"><value>未找到自动化路径。</value></data>
@@ -11304,123 +10979,7 @@ MyCodex 桌面客户端。</value>
   <data name="AutomationEditForm.Label.Model" xml:space="preserve"><value>模型(&amp;L)</value></data>
   <data name="AutomationEditForm.Label.ReasoningEffort" xml:space="preserve"><value>推理(&amp;Y)</value></data>
   <data name="AutomationEditForm.Label.ApprovalMode" xml:space="preserve"><value>审批(&amp;V)</value></data>
-  <data name="RemoteServiceManagementForm.Title" xml:space="preserve"><value>手机连接</value></data>
-  <data name="RemoteServiceManagementForm.Label.Server" xml:space="preserve"><value>服务器</value></data>
-  <data name="RemoteServiceManagementForm.Label.Devices" xml:space="preserve"><value>已配对设备</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Devices" xml:space="preserve"><value>已配对设备</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.GeneratePairingCode" xml:space="preserve"><value>生成配对码</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.RefreshDevices" xml:space="preserve"><value>刷新</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.Close" xml:space="preserve"><value>关闭</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.StartEmbeddedRelay" xml:space="preserve"><value>启动远程服务</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.StopEmbeddedRelay" xml:space="preserve"><value>停止远程服务</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.Diagnostics" xml:space="preserve"><value>诊断信息</value></data>
-  <data name="RemoteServiceManagementForm.Button.StartEmbeddedRelay" xml:space="preserve"><value>启动远程服务(&amp;T)</value></data>
-  <data name="RemoteServiceManagementForm.Button.GeneratePairingCode" xml:space="preserve"><value>生成配对码(&amp;G)</value></data>
-  <data name="RemoteServiceManagementForm.Button.StopEmbeddedRelay" xml:space="preserve"><value>停止远程服务(&amp;P)</value></data>
-  <data name="RemoteServiceManagementForm.Button.RefreshDevices" xml:space="preserve"><value>刷新(&amp;F)</value></data>
-  <data name="RemoteServiceManagementForm.Menu.ReviewPairingRequest" xml:space="preserve"><value>处理配对请求(&amp;R)...</value></data>
-  <data name="RemoteServiceManagementForm.Menu.RemoveDevice" xml:space="preserve"><value>移除设备(&amp;D)...</value></data>
-  <data name="RemoteServiceManagementForm.Button.Diagnostics" xml:space="preserve"><value>诊断信息(&amp;I)</value></data>
-  <data name="RemoteServiceManagementForm.Button.Close" xml:space="preserve"><value>关闭(&amp;L)</value></data>
-  <data name="RemoteServiceManagementForm.Button.ServerSettings" xml:space="preserve"><value>连接设置(&amp;S)...</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.ServerSettings" xml:space="preserve"><value>连接设置</value></data>
-  <data name="RemoteServiceManagementForm.Column.Device" xml:space="preserve"><value>设备</value></data>
-  <data name="RemoteServiceManagementForm.Column.Target" xml:space="preserve"><value>目标</value></data>
-  <data name="RemoteServiceManagementForm.Column.Platform" xml:space="preserve"><value>平台</value></data>
-  <data name="RemoteServiceManagementForm.Column.BoundAt" xml:space="preserve"><value>验证码 / 绑定时间</value></data>
-  <data name="RemoteServiceManagementForm.Column.Status" xml:space="preserve"><value>状态</value></data>
-  <data name="RemoteServiceManagementForm.Status.ConfigMissing" xml:space="preserve"><value>请先打开“连接设置”配置服务。</value></data>
-  <data name="RemoteServiceManagementForm.Status.ServerConfigured" xml:space="preserve"><value>服务器设置已保存。</value></data>
-  <data name="RemoteServiceManagementForm.Status.DevicesRefreshFailed" xml:space="preserve"><value>刷新设备失败。</value></data>
-  <data name="RemoteServiceManagementForm.Status.DeviceRevokeFailed" xml:space="preserve"><value>撤销设备失败。</value></data>
-  <data name="RemoteServiceManagementForm.Status.PairingRefreshFailed" xml:space="preserve"><value>无法刷新配对请求。</value></data>
-  <data name="RemoteServiceManagementForm.Status.PairingApproved" xml:space="preserve"><value>已允许配对。</value></data>
-  <data name="RemoteServiceManagementForm.Status.PairingRejected" xml:space="preserve"><value>已拒绝配对。</value></data>
-  <data name="RemoteServiceManagementForm.Status.PairingApprovalFailed" xml:space="preserve"><value>无法允许配对。</value></data>
-  <data name="RemoteServiceManagementForm.Status.PairingRejectionFailed" xml:space="preserve"><value>无法拒绝配对。</value></data>
-  <data name="RemoteServiceManagementForm.Status.NewPairingClaim.Template" xml:space="preserve"><value>来自 {0} 的配对请求。验证码为 {1}。</value></data>
-  <data name="RemoteServiceManagementForm.PairingStatus.Pending" xml:space="preserve"><value>等待确认</value></data>
-  <data name="RemoteServiceManagementForm.Status.HostChannelConnecting" xml:space="preserve"><value>Windows 通道正在连接。</value></data>
-  <data name="RemoteServiceManagementForm.Status.HostChannelConnected" xml:space="preserve"><value>Windows 通道已连接。</value></data>
-  <data name="RemoteServiceManagementForm.Status.HostChannelDisconnected" xml:space="preserve"><value>Windows 通道尚未连接。</value></data>
-  <data name="RemoteServiceManagementForm.Status.HostChannelFailed" xml:space="preserve"><value>Windows 通道连接失败。</value></data>
-  <data name="RemoteServiceManagementForm.Status.StartingEmbeddedRelay" xml:space="preserve"><value>远程服务正在启动...</value></data>
-  <data name="RemoteServiceManagementForm.Status.EmbeddedNotStarted" xml:space="preserve"><value>状态：未启动。</value></data>
-  <data name="RemoteServiceManagementForm.Status.EmbeddedRunning" xml:space="preserve"><value>状态：运行中。</value></data>
-  <data name="RemoteServiceManagementForm.Status.EmbeddedRunningWithEndpoint.Template" xml:space="preserve"><value>状态：运行中。本机地址：{0}。</value></data>
-  <data name="RemoteServiceManagementForm.Status.EmbeddedStopped" xml:space="preserve"><value>状态：已停止。</value></data>
-  <data name="RemoteServiceManagementForm.Status.EmbeddedFailed" xml:space="preserve"><value>状态：失败。</value></data>
-  <data name="RemoteServiceManagementForm.DeviceStatus.Online" xml:space="preserve"><value>在线</value></data>
-  <data name="RemoteServiceManagementForm.DeviceStatus.Offline" xml:space="preserve"><value>离线</value></data>
-  <data name="RemoteServiceManagementForm.DeviceNameFallback.Template" xml:space="preserve"><value>设备 {0}</value></data>
-  <data name="RemoteServiceManagementForm.Message.PairingCodeCopied" xml:space="preserve"><value>配对码已复制到剪贴板。请在手机端导入后完成配对。</value></data>
-  <data name="RemoteServiceManagementForm.Message.GeneratePairingCodeFailed" xml:space="preserve"><value>生成配对码失败。请检查“连接设置”。</value></data>
-  <data name="RemoteServiceManagementForm.Message.PairingRequiresHttps" xml:space="preserve"><value>配对需要 HTTPS。请在“连接设置”中开启 TLS。</value></data>
-  <data name="RemoteServiceManagementForm.Message.StartEmbeddedRelaySucceeded" xml:space="preserve"><value>远程服务已启动。</value></data>
-  <data name="RemoteServiceManagementForm.Message.StartEmbeddedRelayFailed" xml:space="preserve"><value>远程服务启动失败。</value></data>
-  <data name="RemoteServiceManagementForm.Message.StopEmbeddedRelayFailed" xml:space="preserve"><value>远程服务停止失败。</value></data>
-  <data name="RemoteServiceManagementForm.Message.ApplyServerSettingsFailed" xml:space="preserve"><value>应用服务器设置失败。</value></data>
-  <data name="RemoteServiceManagementForm.Message.ConfirmRevokeDevice.Template" xml:space="preserve"><value>撤销“{0}”的访问权限？</value></data>
-  <data name="RemotePairingConfirmationForm.Title" xml:space="preserve"><value>确认配对</value></data>
-  <data name="RemotePairingConfirmationForm.Button.Allow" xml:space="preserve"><value>允许(&amp;A)</value></data>
-  <data name="RemotePairingConfirmationForm.Button.Reject" xml:space="preserve"><value>拒绝(&amp;R)</value></data>
-  <data name="RemotePairingConfirmationForm.Button.Later" xml:space="preserve"><value>稍后处理(&amp;L)</value></data>
-  <data name="RemotePairingConfirmationForm.Accessible.Allow" xml:space="preserve"><value>允许配对</value></data>
-  <data name="RemotePairingConfirmationForm.Accessible.Reject" xml:space="preserve"><value>拒绝配对</value></data>
-  <data name="RemotePairingConfirmationForm.Accessible.Later" xml:space="preserve"><value>稍后决定</value></data>
-  <data name="RemotePairingConfirmationForm.Accessible.Details" xml:space="preserve"><value>配对详情</value></data>
-  <data name="RemotePairingConfirmationForm.Detail.Target.Template" xml:space="preserve"><value>目标：{0}</value></data>
-  <data name="RemotePairingConfirmationForm.Detail.Device.Template" xml:space="preserve"><value>设备：{0}</value></data>
-  <data name="RemotePairingConfirmationForm.Detail.Platform.Template" xml:space="preserve"><value>平台：{0}</value></data>
-  <data name="RemotePairingConfirmationForm.Detail.Code.Template" xml:space="preserve"><value>验证码：{0}</value></data>
-  <data name="RemotePairingConfirmationForm.Detail.RequestTime.Template" xml:space="preserve"><value>请求时间：{0}</value></data>
-  <data name="RemotePairingConfirmationForm.Detail.RequestTime.Unknown" xml:space="preserve"><value>未知</value></data>
-  <data name="RemotePairingConfirmationForm.Instruction" xml:space="preserve"><value>允许访问前，请核对手机上显示的六位验证码。</value></data>
-  <data name="RemoteServiceDiagnosticsForm.Title" xml:space="preserve"><value>远程服务诊断信息</value></data>
-  <data name="RemoteServiceDiagnosticsForm.Accessible.Diagnostics" xml:space="preserve"><value>诊断信息</value></data>
-  <data name="RemoteServiceDiagnosticsForm.Button.Close" xml:space="preserve"><value>关闭(&amp;L)</value></data>
-  <data name="RemoteServiceDiagnosticsForm.Accessible.Close" xml:space="preserve"><value>关闭</value></data>
-  <data name="Settings.Menu.RemoteService" xml:space="preserve"><value>手机连接(&amp;R)...</value></data>
-  <data name="MainForm.SessionSettings.Action.OpenRemoteService" xml:space="preserve"><value>打开手机连接</value></data>
-  <data name="MainForm.Status.RemoteServiceOpened" xml:space="preserve"><value>已打开手机连接。</value></data>
-  <data name="RemoteServiceSettingsForm.Title" xml:space="preserve"><value>服务器设置</value></data>
-  <data name="RemoteServiceSettingsForm.Label.ServerMode" xml:space="preserve"><value>服务类型</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.ServerMode" xml:space="preserve"><value>服务类型</value></data>
-  <data name="RemoteServiceSettingsForm.Mode.Embedded" xml:space="preserve"><value>内置服务</value></data>
-  <data name="RemoteServiceSettingsForm.Mode.External" xml:space="preserve"><value>公网服务</value></data>
-  <data name="RemoteServiceSettingsForm.Label.ServiceHost" xml:space="preserve"><value>对外访问地址</value></data>
-  <data name="RemoteServiceSettingsForm.Label.Port" xml:space="preserve"><value>端口</value></data>
-  <data name="RemoteServiceSettingsForm.Label.UseTls" xml:space="preserve"><value>使用 TLS</value></data>
-  <data name="RemoteServiceSettingsForm.Label.TenantId" xml:space="preserve"><value>租户 ID</value></data>
-  <data name="RemoteServiceSettingsForm.Label.AccessSecret" xml:space="preserve"><value>访问密钥</value></data>
-  <data name="RemoteServiceSettingsForm.Label.ThisPcName" xml:space="preserve"><value>本机名称</value></data>
-  <data name="RemoteServiceSettingsForm.Label.HostId" xml:space="preserve"><value>主机 ID</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.ServiceHost" xml:space="preserve"><value>对外访问地址</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.Port" xml:space="preserve"><value>端口</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.UseTls" xml:space="preserve"><value>使用 TLS</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.TenantId" xml:space="preserve"><value>租户 ID</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.AccessSecret" xml:space="preserve"><value>访问密钥</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.ThisPcName" xml:space="preserve"><value>本机名称</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.HostId" xml:space="preserve"><value>主机 ID</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.ServerInfoStatus" xml:space="preserve"><value>服务器信息状态</value></data>
-  <data name="RemoteServiceSettingsForm.Button.ImportServerInfo" xml:space="preserve"><value>导入服务器信息(&amp;I)</value></data>
-  <data name="RemoteServiceSettingsForm.Button.DetectServer" xml:space="preserve"><value>检测服务器(&amp;T)</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.Button.ImportServerInfo" xml:space="preserve"><value>导入服务器信息</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.Button.DetectServer" xml:space="preserve"><value>检测服务器</value></data>
-  <data name="RemoteServiceSettingsForm.Status.ServerInfoInstruction" xml:space="preserve"><value>保存前可以导入部署 JSON，或检测公网服务器。</value></data>
-  <data name="RemoteServiceSettingsForm.Status.Imported" xml:space="preserve"><value>服务器信息已导入，请检查设置后保存。</value></data>
-  <data name="RemoteServiceSettingsForm.Status.ImportedWithoutSecret" xml:space="preserve"><value>服务器信息已导入，请在保存前输入或轮换访问密钥。</value></data>
-  <data name="RemoteServiceSettingsForm.Status.AccessSecretRequired" xml:space="preserve"><value>请在保存前输入访问密钥。</value></data>
-  <data name="RemoteServiceSettingsForm.Status.ImportFailed" xml:space="preserve"><value>无法导入服务器信息，请复制完整的部署 JSON 后重试。</value></data>
-  <data name="RemoteServiceSettingsForm.Status.AddressRequired" xml:space="preserve"><value>请先输入公网服务器地址。</value></data>
-  <data name="RemoteServiceSettingsForm.Status.Detecting" xml:space="preserve"><value>正在检测公网服务器...</value></data>
-  <data name="RemoteServiceSettingsForm.Status.Detected.Template" xml:space="preserve"><value>服务器可用。协议：{0}；签名指纹：{1}；最大消息：{2} 字节。</value></data>
-  <data name="RemoteServiceSettingsForm.Status.DetectFailed" xml:space="preserve"><value>服务器检测失败。</value></data>
-  <data name="RemoteServiceSettingsForm.Button.Save" xml:space="preserve"><value>保存(&amp;S)</value></data>
-  <data name="RemoteServiceSettingsForm.Button.Cancel" xml:space="preserve"><value>取消(&amp;C)</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.Button.Save" xml:space="preserve"><value>保存</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.Button.Cancel" xml:space="preserve"><value>取消</value></data>
-  <data name="WebMessageViewerForm.Accessible.Content" xml:space="preserve"><value>消息内容</value></data>
+  <data name="MainMenu.DeviceConnections" xml:space="preserve"><value>设备连接(&amp;R)</value></data>
   <data name="WebMessageViewerForm.Title.Content" xml:space="preserve"><value>消息内容</value></data>
   <data name="WebMessageViewerForm.Title.SenderContent" xml:space="preserve"><value>{0} 消息内容</value></data>
   <data name="WebMessageViewerForm.Button.CopyCode" xml:space="preserve"><value>复制</value></data>
@@ -11906,19 +11465,13 @@ MyCodex 桌面客户端。</value>
     <value>未知请求</value>
   </data>
   <data name="MainForm.Session.Statistics" xml:space="preserve">
-    <value>统计(&amp;S)...</value>
-  </data>
-  <data name="SessionStatisticsForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
+    <value>统计(&amp;S)</value>
   </data>
   <data name="SessionStatisticsForm.Accessible.Details" xml:space="preserve">
     <value>统计详情</value>
   </data>
   <data name="SessionStatisticsForm.Accessible.Refresh" xml:space="preserve">
     <value>刷新</value>
-  </data>
-  <data name="SessionStatisticsForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
   </data>
   <data name="SessionStatisticsForm.Button.Refresh" xml:space="preserve">
     <value>刷新(&amp;R)</value>
@@ -12059,30 +11612,18 @@ MyCodex 桌面客户端。</value>
   <data name="MainForm.GlobalHotKey.Status.Unavailable" xml:space="preserve">
     <value>全局组合键 {0} 不可用，可能已由其他应用或 MyCodex 渠道占用。</value>
   </data>
+  <data name="OptionsForm.CustomApprovalConflict" xml:space="preserve">
+    <value>选项打开期间，自定义审批设置已发生变化。请重新打开选项，核对最新权限后再保存。</value>
+  </data>
+  <data name="OptionsForm.Loading" xml:space="preserve">
+    <value>正在加载设置…</value>
+  </data>
   <data name="OptionsForm.ModeSettings.Unavailable" xml:space="preserve">
     <value>当前运行时的模式设置不可用。</value>
   </data>
   <data name="OptionsForm.ModeSettings.SaveFailed.Template" xml:space="preserve">
     <value>无法保存当前运行时的模式设置：{0}</value>
   </data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.AllowFirewall" xml:space="preserve"><value>允许局域网访问</value></data>
-  <data name="RemoteServiceManagementForm.Button.AllowFirewall" xml:space="preserve"><value>允许局域网访问(&amp;W)</value></data>
-  <data name="RemoteServiceManagementForm.Status.FirewallChecking" xml:space="preserve"><value>正在检查 Windows 防火墙状态...</value></data>
-  <data name="RemoteServiceManagementForm.Status.FirewallAllowed" xml:space="preserve"><value>Windows 防火墙已允许内置远程服务接收来自专用网络本地子网的连接。</value></data>
-  <data name="RemoteServiceManagementForm.Status.FirewallMissing" xml:space="preserve"><value>Windows 防火墙可能阻止手机访问内置远程服务。请在配对前选择“允许局域网访问”。</value></data>
-  <data name="RemoteServiceManagementForm.Status.FirewallNonPrivateNetwork" xml:space="preserve"><value>Windows 当前未将此网络识别为专用网络。请先改为专用网络，再允许手机访问。</value></data>
-  <data name="RemoteServiceManagementForm.Status.FirewallUnavailable" xml:space="preserve"><value>无法检查 Windows 防火墙状态。</value></data>
-  <data name="RemoteServiceManagementForm.Status.FirewallRequestingAdministrator" xml:space="preserve"><value>正在请求管理员权限以更新 Windows 防火墙...</value></data>
-  <data name="RemoteServiceManagementForm.Status.FirewallCanceled" xml:space="preserve"><value>未更改 Windows 防火墙。</value></data>
-  <data name="RemoteServiceManagementForm.Message.FirewallGuidance" xml:space="preserve"><value>配对前请先选择“允许局域网访问”，以便手机能够连接此电脑。</value></data>
-  <data name="RemoteServiceManagementForm.Message.FirewallNonPrivateNetworkGuidance" xml:space="preserve"><value>Windows 当前未将此网络识别为专用网络；请在配对前将它改为专用网络。</value></data>
-  <data name="RemoteServiceManagementForm.Message.FirewallAllowSucceeded" xml:space="preserve"><value>Windows 防火墙现已允许专用局域网中的设备连接内置远程服务。</value></data>
-  <data name="RemoteServiceManagementForm.Message.FirewallAllowFailed" xml:space="preserve"><value>无法通过 Windows 防火墙允许局域网访问。</value></data>
-  <data name="RemoteServiceSettingsForm.Label.StartEmbeddedWithApplication" xml:space="preserve"><value>启动 MyCodex 时自动启动内置服务</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.StartEmbeddedWithApplication" xml:space="preserve"><value>随 MyCodex 启动</value></data>
-  <data name="RemoteServiceSettingsForm.Status.EmbeddedSettings" xml:space="preserve"><value>内置服务会自动管理 TLS、租户身份和访问密钥。</value></data>
-  <data name="RemoteServiceSettingsForm.Announcement.EmbeddedMode" xml:space="preserve"><value>内置服务设置</value></data>
-  <data name="RemoteServiceSettingsForm.Announcement.ExternalMode" xml:space="preserve"><value>公网服务设置</value></data>
   <data name="MainForm.Status.MessageQueued" xml:space="preserve">
     <value>消息已排队</value>
   </data>
@@ -12102,8 +11643,6 @@ MyCodex 桌面客户端。</value>
   <data name="AuthenticationBootstrapForm.Accessible.Refresh" xml:space="preserve"><value>检查登录状态</value></data>
   <data name="AuthenticationBootstrapForm.Button.CancelLogin" xml:space="preserve"><value>取消登录(&amp;I)</value></data>
   <data name="AuthenticationBootstrapForm.Accessible.CancelLogin" xml:space="preserve"><value>取消登录</value></data>
-  <data name="AuthenticationBootstrapForm.Button.Close" xml:space="preserve"><value>关闭(&amp;L)</value></data>
-  <data name="AuthenticationBootstrapForm.Accessible.Close" xml:space="preserve"><value>关闭</value></data>
   <data name="AuthenticationBootstrapForm.Accessible.Status" xml:space="preserve"><value>登录状态</value></data>
   <data name="AuthenticationBootstrapForm.Instruction" xml:space="preserve"><value>请选择官方登录方式。MyCodex 不会保存您的凭据。</value></data>
   <data name="AuthenticationBootstrapForm.Status.Required" xml:space="preserve"><value>Codex 需要 OpenAI 登录。</value></data>
@@ -12120,8 +11659,6 @@ MyCodex 桌面客户端。</value>
   <data name="AuthenticationBootstrapForm.Status.CheckFailed" xml:space="preserve"><value>无法检查登录状态。</value></data>
   <data name="AuthenticationBootstrapForm.Status.Canceled" xml:space="preserve"><value>登录已取消。</value></data>
   <data name="AuthenticationBootstrapForm.Status.CancelFailed" xml:space="preserve"><value>无法取消登录。</value></data>
-  <data name="McpManagementForm.Status.ConfigWriteRequiresReload" xml:space="preserve"><value>MCP 配置已变更或无法验证。请执行目标重新加载、复查后重试。</value></data>
-  <data name="McpManagementForm.Message.ConfigWriteConflict" xml:space="preserve"><value>MCP 配置未被更改。其他客户端可能已修改它。请执行目标重新加载，复查生效配置后重试。</value></data>
   <data name="OfficialCodexSettingsForm.PermissionProfiles.Title" xml:space="preserve"><value>官方权限配置：</value></data>
   <data name="OfficialCodexSettingsForm.PermissionProfiles.Empty" xml:space="preserve"><value>当前运行时未返回权限配置。</value></data>
   <data name="MainForm.SessionSettings.Action.WriteOfficialConfig" xml:space="preserve">
@@ -12350,7 +11887,7 @@ MyCodex 桌面客户端。</value>
   <data name="AsyncInputForm.Status.NewTurnBusy" xml:space="preserve"><value>该会话已有较新的轮次正在运行。草稿已保留，请在该轮次结束后发送。</value></data>
   <data name="MainForm.Accessible.PendingAsyncInput" xml:space="preserve"><value>待回答问题</value></data>
   <data name="MainForm.Accessible.PendingAsyncInput.Template" xml:space="preserve"><value>待回答问题，{0} 个</value></data>
-  <data name="MainForm.Button.PendingAsyncInput.Template" xml:space="preserve"><value>待回答(&amp;P)（{0}）</value></data>
+  <data name="MainForm.Button.PendingAsyncInput.Template" xml:space="preserve"><value>待回答（{0}）(&amp;P)</value></data>
   <data name="MainForm.Status.AsyncInputRequested.Template" xml:space="preserve"><value>收到补充信息请求，当前有 {0} 个待回答请求。</value></data>
   <data name="MainForm.Status.AsyncInputSent" xml:space="preserve"><value>补充信息已发送</value></data>
   <data name="MainForm.Status.AsyncInputSendFailed" xml:space="preserve"><value>补充信息未发送，草稿已保留</value></data>
@@ -12393,7 +11930,7 @@ MyCodex 桌面客户端。</value>
     <value>刷新(&amp;R)</value>
   </data>
   <data name="SubAgentWorkbenchForm.Observation" xml:space="preserve">
-    <value>每5秒只读刷新；Enter打开历史，F5刷新。</value>
+    <value>代理工作时自动更新；Enter打开历史，F5刷新。</value>
   </data>
   <data name="SubAgentWorkbenchForm.RefreshFailed" xml:space="preserve">
     <value>刷新失败，状态可能已过期。按F5重试。</value>
@@ -12408,7 +11945,7 @@ MyCodex 桌面客户端。</value>
     <value>更新时间</value>
   </data>
   <data name="SubAgentWorkbenchForm.Column.Parent" xml:space="preserve">
-    <value>父线程</value>
+    <value>上级</value>
   </data>
   <data name="SubAgentWorkbenchForm.State.Running" xml:space="preserve">
     <value>运行中</value>
@@ -12440,20 +11977,29 @@ MyCodex 桌面客户端。</value>
   <data name="SubAgentWorkbenchForm.State.Starting" xml:space="preserve">
     <value>启动中</value>
   </data>
+  <data name="SubAgentWorkbenchForm.State.NotFound" xml:space="preserve">
+    <value>找不到代理</value>
+  </data>
   <data name="SubAgentWorkbenchForm.State.Unknown" xml:space="preserve">
     <value>未知</value>
   </data>
   <data name="SubAgentWorkbenchForm.RecentWork" xml:space="preserve">
     <value>查看最近工作(&amp;W)</value>
   </data>
-  <data name="SubAgentWorkbenchForm.State.Template" xml:space="preserve">
-    <value>线程：{0}；代理报告：{1}</value>
-  </data>
   <data name="SubAgentWorkbenchForm.ThreadUnavailable" xml:space="preserve">
     <value>代理线程不可用。保留原身份，不会自动创建替代会话。</value>
   </data>
+  <data name="SubAgentWorkbenchForm.NameWithRole.Template" xml:space="preserve">
+    <value>{0}（{1}）</value>
+  </data>
+  <data name="SubAgentWorkbenchForm.Requester.Label.Template" xml:space="preserve">
+    <value>子代理 {0}</value>
+  </data>
+  <data name="SubAgentWorkbenchForm.Requester.Template" xml:space="preserve">
+    <value>{0} 请求：{1}</value>
+  </data>
   <data name="MainMenu.AuthenticationCenter" xml:space="preserve">
-    <value>认证中心(&amp;A)…</value>
+    <value>认证中心(&amp;A)</value>
   </data>
   <data name="AuthenticationCenter.Title" xml:space="preserve">
     <value>认证中心</value>
@@ -12493,9 +12039,6 @@ MyCodex 桌面客户端。</value>
   </data>
   <data name="AuthenticationCenter.Button.Enable" xml:space="preserve">
     <value>启用(&amp;Y)</value>
-  </data>
-  <data name="AuthenticationCenter.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
   </data>
   <data name="AuthenticationCenter.Kind.Official" xml:space="preserve">
     <value>官方 OpenAI API</value>
@@ -12692,6 +12235,15 @@ MyCodex 桌面客户端。</value>
   <data name="AuthenticationCenter.Error.Busy" xml:space="preserve">
     <value>存在活动任务或配置操作。请完成后再应用供应商；没有停止任何工作。</value>
   </data>
+  <data name="AuthenticationCenter.Error.PrepareAccountNetwork" xml:space="preserve">
+    <value>账号切换尚未开始。暂时无法连接认证服务，请检查网络后重试。</value>
+  </data>
+  <data name="AuthenticationCenter.Error.PrepareAccount" xml:space="preserve">
+    <value>账号切换尚未开始。暂时无法准备该账号的凭据，请检查账号状态后重试。</value>
+  </data>
+  <data name="AuthenticationCenter.Error.ReadOnlyFiles" xml:space="preserve">
+    <value>auth.json 或 config.toml 文件已设为只读。请取消文件的只读属性后重试。</value>
+  </data>
   <data name="AuthenticationCenter.Error.UnknownOperation" xml:space="preserve">
     <value>无法确认应用结果。请先检查全局配置，再开始其他切换。</value>
   </data>
@@ -12801,7 +12353,7 @@ MyCodex 桌面客户端。</value>
     <value>模型 ID(&amp;I)</value>
   </data>
   <data name="AuthenticationModel.Context" xml:space="preserve">
-    <value>上下文长度(&amp;C)</value>
+    <value>上下文长度(&amp;X)</value>
   </data>
   <data name="AuthenticationModel.Levels" xml:space="preserve">
     <value>推理等级(&amp;L)</value>
@@ -12816,7 +12368,7 @@ MyCodex 桌面客户端。</value>
     <value>保存(&amp;S)</value>
   </data>
   <data name="AuthenticationModel.Cancel" xml:space="preserve">
-    <value>取消(&amp;A)</value>
+    <value>取消(&amp;C)</value>
   </data>
   <data name="AuthenticationModel.Automatic" xml:space="preserve">
     <value>自动</value>
@@ -13024,12 +12576,6 @@ MyCodex 桌面客户端。</value>
   <data name="AuthenticationLogin.UseSaved" xml:space="preserve">
     <value>使用已保存账号(&amp;U)</value>
   </data>
-  <data name="McpManagementForm.Native.Import" xml:space="preserve">
-    <value>导入全局配置(&amp;I)</value>
-  </data>
-  <data name="McpManagementForm.Native.ImportName" xml:space="preserve">
-    <value>导入全局配置</value>
-  </data>
   <data name="McpManagementForm.Native.Reload" xml:space="preserve">
     <value>重试加载 MCP(&amp;L)</value>
   </data>
@@ -13038,12 +12584,6 @@ MyCodex 桌面客户端。</value>
   </data>
   <data name="McpManagementForm.Native.ReloadPending" xml:space="preserve">
     <value>MCP 更改可能已经保存。请刷新核对后重试加载 MCP，不要重复执行更改。</value>
-  </data>
-  <data name="McpManagementForm.Native.Hint" xml:space="preserve">
-    <value>已管理的 MCP 配置在切换供应商后仍会保留。手动注册的服务器请使用“导入全局配置”；已管理的同名服务器保留原有参数。其他运行时条目为只读。</value>
-  </data>
-  <data name="McpManagementForm.Native.Imported" xml:space="preserve">
-    <value>导入完成，已管理的服务器保留原有参数。请核对服务器列表。</value>
   </data>
   <data name="McpManagementForm.Native.Working" xml:space="preserve">
     <value>正在更新 MCP 配置…</value>
@@ -13086,6 +12626,9 @@ MyCodex 桌面客户端。</value>
   </data>
   <data name="AuthenticationCenter.Status.UpdatingBackend" xml:space="preserve">
     <value>正在检查进行中的请求并更新目标后台…</value>
+  </data>
+  <data name="AuthenticationCenter.Status.BackendUpdated" xml:space="preserve">
+    <value>认证后台已是最新版本。</value>
   </data>
   <data name="AuthenticationCenter.Status.BackendUpdateOptional" xml:space="preserve">
     <value>此目标有可用的认证后台更新。当前版本仍可使用；如需最新修复和功能，请在认证中心选择“更新后台”。</value>
@@ -13229,19 +12772,18 @@ MyCodex 桌面客户端。</value>
   <data name="TargetMigrationForm.Accessible.Retry" xml:space="preserve"><value>重试</value></data>
   <data name="TargetMigrationForm.Button.Continue" xml:space="preserve"><value>继续(&amp;C)</value></data>
   <data name="TargetMigrationForm.Accessible.Continue" xml:space="preserve"><value>继续</value></data>
-  <data name="TargetMigrationForm.Button.Close" xml:space="preserve"><value>关闭(&amp;L)</value></data>
-  <data name="TargetMigrationForm.Accessible.Close" xml:space="preserve"><value>关闭</value></data>
+  <data name="TargetMigrationForm.Button.Exit" xml:space="preserve"><value>退出(&amp;X)</value></data>
+  <data name="TargetMigrationForm.Accessible.Exit" xml:space="preserve"><value>退出</value></data>
   <data name="TargetMigrationForm.Status.Starting" xml:space="preserve"><value>正在保留旧文件并生成新的目标目录……</value></data>
   <data name="TargetMigrationForm.Status.Complete" xml:space="preserve"><value>升级完成。旧文件及 migration-backup 备份均已保留；原活动目标保留原设置和手机配对。</value></data>
   <data name="TargetMigrationForm.Status.Failed" xml:space="preserve"><value>升级失败，尚未打开任何半迁移目标。请正常退出其他实例，检查原文件及 migration-backup 备份后重试。</value></data>
   <data name="TargetMigrationForm.Status.ErrorCategory" xml:space="preserve"><value>错误类别：{0}</value></data>
   <data name="Program.Migration.OtherInstance" xml:space="preserve"><value>另一个实例正在使用旧目录或执行升级。请先正常退出该实例再升级；程序不会强行停止运行中的任务。</value></data>
-  <data name="RemoteServiceManagementForm.Status.SharedRunningTargetDisabled" xml:space="preserve"><value>此目标的手机连接已停用，其他目标仍可连接。</value></data>
   <data name="Settings.Menu.Targets" xml:space="preserve">
     <value>目标(&amp;T)</value>
   </data>
   <data name="Settings.Menu.TargetManager" xml:space="preserve">
-    <value>目标管理器(&amp;G)...</value>
+    <value>目标管理器(&amp;G)</value>
   </data>
   <data name="TargetManagerForm.Title" xml:space="preserve">
     <value>目标管理器</value>
@@ -13336,12 +12878,6 @@ MyCodex 桌面客户端。</value>
   <data name="TargetManagerForm.Accessible.Button.Edit" xml:space="preserve">
     <value>编辑</value>
   </data>
-  <data name="TargetManagerForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-  <data name="TargetManagerForm.Accessible.Button.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
   <data name="Target.Name.Local" xml:space="preserve">
     <value>本机</value>
   </data>
@@ -13390,6 +12926,9 @@ MyCodex 桌面客户端。</value>
   <data name="Program.Target.StartupFailed" xml:space="preserve">
     <value>无法打开目标。请在目标管理器中检查配置。</value>
   </data>
+  <data name="Program.Target.Starting" xml:space="preserve">
+    <value>目标仍在启动，请在目标窗口查看进度。</value>
+  </data>
   <data name="Program.Target.ActivationFailed" xml:space="preserve">
     <value>目标未确认激活，可能正在启动或退出；请稍后重试，或在目标管理器中检查设置。</value>
   </data>
@@ -13421,10 +12960,16 @@ MyCodex 桌面客户端。</value>
     <value>隐显热键：{0}</value>
   </data>
   <data name="MainForm.Tray.ExitTarget" xml:space="preserve">
-    <value>退出 {0}(&amp;X)...</value>
+    <value>退出 {0}(&amp;X)</value>
   </data>
-  <data name="OptionsForm.TargetScope.Template" xml:space="preserve">
-    <value>这些选项仅用于 {0}。</value>
+  <data name="OptionsForm.Check.RememberLastTarget" xml:space="preserve">
+    <value>启动时打开上次使用的目标</value>
+  </data>
+  <data name="OptionsForm.RememberLastTarget.Unavailable" xml:space="preserve">
+    <value>无法读取启动目标设置</value>
+  </data>
+  <data name="OptionsForm.RememberLastTarget.SaveFailed" xml:space="preserve">
+    <value>无法保存启动目标设置，请重新打开选项后重试。</value>
   </data>
   <data name="OptionsForm.Check.MainWindowHotKeyEnabled" xml:space="preserve">
     <value>启用此目标的隐显热键</value>
@@ -13486,36 +13031,10 @@ MyCodex 桌面客户端。</value>
   <data name="Automation.Assignment.Failed" xml:space="preserve">
     <value>指定目标失败：{0}</value>
   </data>
-  <data name="Dialog.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
-  </data>
-  <data name="Dialog.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
   <data name="ScreenReaderSettingsForm.Description.SharedChannel" xml:space="preserve">
     <value>支持独立通道的接口在名称留空时使用 MyCodex。新目标创建时复制本机的通道名称，之后可分别修改。同名通道共享读屏侧设置和朗读，停止通道可能影响其他目标；退出目标只释放客户端连接。</value>
   </data>
-  <data name="SharedRemoteService.Status.RefreshFailed" xml:space="preserve"><value>手机连接设置未能应用，请从“手机连接”窗口的“连接设置”重试。</value></data>
-  <data name="SharedRemoteService.Targets.None" xml:space="preserve"><value>当前没有运行中的目标使用手机连接。</value></data>
-  <data name="SharedRemoteService.Message.Apply" xml:space="preserve"><value>是否为所有目标应用手机连接设置？手机连接可能短暂重连，桌面任务会继续。受影响的目标：</value></data>
-  <data name="SharedRemoteService.Message.PairingImpact" xml:space="preserve"><value>服务安全身份或证书将改变，已配对的设备可能需要重新配对。</value></data>
-  <data name="SharedRemoteService.Title" xml:space="preserve"><value>手机连接设置</value></data>
-  <data name="SharedRemoteService.Status.External" xml:space="preserve"><value>已选择公网服务。请在各目标的“手机连接”中查看连接状态。</value></data>
-  <data name="SharedRemoteService.Status.Running" xml:space="preserve"><value>内置服务正在运行。</value></data>
-  <data name="SharedRemoteService.Status.Failed" xml:space="preserve"><value>内置服务失败，可再次应用以重试。</value></data>
-  <data name="SharedRemoteService.Status.Stopped" xml:space="preserve"><value>内置服务已停止。启用任一目标的手机连接即可启动服务。</value></data>
-  <data name="SharedRemoteService.Button.Apply" xml:space="preserve"><value>应用(&amp;S)</value></data>
-  <data name="SharedRemoteService.Accessible.Apply" xml:space="preserve"><value>应用设置</value></data>
-  <data name="SharedRemoteService.Button.Close" xml:space="preserve"><value>关闭(&amp;C)</value></data>
-  <data name="SharedRemoteService.Accessible.Close" xml:space="preserve"><value>关闭</value></data>
-  <data name="RemoteServiceManagementForm.Button.EnableTarget" xml:space="preserve"><value>启用手机连接(&amp;T)</value></data>
-  <data name="RemoteServiceManagementForm.Button.DisableTarget" xml:space="preserve"><value>停用手机连接(&amp;T)</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.EnableTarget" xml:space="preserve"><value>启用此目标的手机连接</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.DisableTarget" xml:space="preserve"><value>停用此目标的手机连接</value></data>
-  <data name="RemoteServiceManagementForm.Status.TargetDisabled" xml:space="preserve"><value>此目标的手机连接已停用。</value></data>
-  <data name="SharedRemoteService.Firewall.Title" xml:space="preserve"><value>局域网访问</value></data>
-  <data name="SharedRemoteService.Button.Firewall" xml:space="preserve"><value>局域网访问(&amp;A)...</value></data>
-  <data name="SharedRemoteService.Description" xml:space="preserve"><value>这些设置适用于所有目标。配对和设备访问权限在各目标的“手机连接”中管理。</value></data>
+  <data name="SharedRemoteService.Status.RefreshFailed" xml:space="preserve"><value>设备连接未能刷新，MyCodex 会自动重试。</value></data>
   <data name="TargetManagerForm.Removal.Button.Remove" xml:space="preserve"><value>移除(&amp;D)...</value></data>
   <data name="TargetManagerForm.Removal.Accessible.Remove" xml:space="preserve"><value>移除目标</value></data>
   <data name="TargetManagerForm.Removal.Button.Confirm" xml:space="preserve"><value>移除此目标(&amp;D)</value></data>
@@ -13605,7 +13124,7 @@ MyCodex 桌面客户端。</value>
   <data name="MainForm.Removal.RelayPending" xml:space="preserve"><value>本地设备访问已撤销，中继清理仍待完成；离线手机尚未确认移除。</value></data>
   <data name="MainForm.Removal.Archive" xml:space="preserve"><value>本地清理未完成，剩余文件位于：{0}</value></data>
   <data name="MainForm.Removal.Inspect" xml:space="preserve"><value>移除未完成，请检查目标的实际状态和本地移除备份后重试。</value></data>
-  <data name="MainForm.ExitAll.Menu" xml:space="preserve"><value>退出此版本的全部目标(&amp;Q)…</value></data>
+  <data name="MainForm.ExitAll.Menu" xml:space="preserve"><value>退出此版本的全部目标(&amp;Q)</value></data>
   <data name="MainForm.Update.DevInstaller" xml:space="preserve"><value>此安装包用于更新正式版。请重新构建并替换开发版来更新当前开发版窗口。</value></data>
   <data name="MainForm.Exit.Stopped" xml:space="preserve">
     <value>目标已退出。</value>
@@ -13931,10 +13450,6 @@ MyCodex 桌面客户端。</value>
   <data name="MainForm.SessionSettings.Chat.UnsupportedFlexServiceTier" xml:space="preserve"><value>所选目标不支持 Flex 服务层级。请在 MyCodex 之外更新目标配置，然后执行目标重新加载并复查生效设置。</value></data>
   <data name="MainForm.SessionSettings.Status.UnsupportedFlexServiceTier" xml:space="preserve"><value>不支持 Flex 服务层级。复查目标设置后请执行目标重新加载。</value></data>
   <data name="MainForm.Value.UnknownWorkspace" xml:space="preserve"><value>工作区</value></data>
-  <data name="RemoteServiceManagementForm.Status.ChannelRestartPending" xml:space="preserve"><value>其余设备通道需要重新连接。</value></data>
-  <data name="RemoteServiceManagementForm.Status.DeviceRevokedLocally" xml:space="preserve"><value>已在本地撤销设备访问。</value></data>
-  <data name="RemoteServiceManagementForm.Status.RefreshPending" xml:space="preserve"><value>设备列表可能不是最新的。</value></data>
-  <data name="RemoteServiceManagementForm.Status.RelayRevokePending" xml:space="preserve"><value>中继清理仍待完成。</value></data>
   <data name="SkillsManagementForm.Message.OpenFolderUnavailable" xml:space="preserve"><value>技能文件夹由所选 App Server 管理，无法直接打开。</value></data>
   <data name="WslAppServerSettingsForm.Diagnostics.RemoteHostKeyTrusted" xml:space="preserve"><value>已信任主机密钥，正在重试远端 Unix Codex 检测...</value></data>
   <data name="WslAppServerSettingsForm.Diagnostics.RemotePasswordBackend" xml:space="preserve"><value>密码认证使用内置的 Plink 运行时。主机密钥信任会在远端检查时检测。</value></data>
@@ -13950,7 +13465,7 @@ MyCodex 桌面客户端。</value>
     <value>此提供商尚未启用额度查询。</value>
   </data>
   <data name="AuthenticationCenter.Error.UsageUnsupported" xml:space="preserve">
-    <value>ChatGPT 账号的额度在用户中心查看，不适用额度查询设置。</value>
+    <value>ChatGPT 账号无需设置额度查询。请在「额度与用量」中查看。</value>
   </data>
   <data name="AuthenticationUsage.Template.TokenPlan" xml:space="preserve">
     <value>套餐用量</value>
@@ -14005,9 +13520,6 @@ MyCodex 桌面客户端。</value>
   </data>
   <data name="AuthenticationUsage.Save" xml:space="preserve">
     <value>保存并测试(&amp;A)</value>
-  </data>
-  <data name="AuthenticationUsage.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
   </data>
   <data name="AuthenticationUsage.Hint" xml:space="preserve">
     <value>查询地址或 Key 留空时，使用提供商自己的地址和 Key。</value>
@@ -14148,7 +13660,7 @@ MyCodex 桌面客户端。</value>
     <value>火山方舟用账号的 AccessKey 查询用量，不是推理用的 API Key。</value>
   </data>
   <data name="Settings.Menu.HooksManagement" xml:space="preserve">
-    <value>Hooks 管理(&amp;H)...</value>
+    <value>Hooks 管理(&amp;H)</value>
   </data>
   <data name="MainForm.SessionSettings.Action.OpenHooksManagement" xml:space="preserve">
     <value>打开 Hooks 管理</value>
@@ -14177,9 +13689,6 @@ MyCodex 桌面客户端。</value>
   <data name="HooksManagementForm.Accessible.Disable" xml:space="preserve">
     <value>禁用</value>
   </data>
-  <data name="HooksManagementForm.Accessible.Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
   <data name="HooksManagementForm.Button.Refresh" xml:space="preserve">
     <value>刷新(&amp;R)</value>
   </data>
@@ -14194,9 +13703,6 @@ MyCodex 桌面客户端。</value>
   </data>
   <data name="HooksManagementForm.Button.Disable" xml:space="preserve">
     <value>禁用(&amp;D)</value>
-  </data>
-  <data name="HooksManagementForm.Button.Close" xml:space="preserve">
-    <value>关闭(&amp;C)</value>
   </data>
   <data name="HooksManagementForm.Column.Handler" xml:space="preserve">
     <value>处理器</value>
@@ -14342,6 +13848,9 @@ MyCodex 桌面客户端。</value>
   <data name="MainForm.ActivityTimeline.HookInterrupted" xml:space="preserve">
     <value>连接中断，结果未知</value>
   </data>
+  <data name="MainForm.ActivityTimeline.RestoredFromHistory" xml:space="preserve">
+    <value>以下活动从会话记录恢复</value>
+  </data>
   <data name="ActivitySettingsForm.Check.Hook" xml:space="preserve">
     <value>显示 Hook 消息(&amp;K)</value>
   </data>
@@ -14462,6 +13971,197 @@ MyCodex 桌面客户端。</value>
   <data name="HooksManagementForm.Status.Ignored" xml:space="preserve">
     <value>运行时未接受此更改，内置 hook 无法修改。</value>
   </data>
+  <data name="Cloud.Email" xml:space="preserve"><value>邮箱或手机号</value></data>
+  <data name="Cloud.Code" xml:space="preserve"><value>六位验证码</value></data>
+  <data name="Cloud.Approved" xml:space="preserve"><value>已批准</value></data>
+  <data name="Cloud.Revoked" xml:space="preserve"><value>已撤销</value></data>
+  <data name="Cloud.RequestCode" xml:space="preserve"><value>获取验证码</value></data>
+  <data name="Cloud.ResendCountdown" xml:space="preserve"><value>重新获取（{0} 秒）</value></data>
+  <data name="Cloud.ResendCode" xml:space="preserve"><value>重新获取验证码</value></data>
+  <data name="Cloud.CodeSendFailed" xml:space="preserve"><value>验证码发送失败。{0}</value></data>
+  <data name="Cloud.CodeSent" xml:space="preserve"><value>验证码已发送。</value></data>
+  <data name="Cloud.SendingCode" xml:space="preserve"><value>正在发送</value></data>
+  <data name="Cloud.EmailFailed" xml:space="preserve"><value>邮件服务暂不可用，请稍后重试。</value></data>
+  <data name="Cloud.PasswordTooShort" xml:space="preserve"><value>登录密码至少需要八个字符。</value></data>
+  <data name="Cloud.WaitForCode" xml:space="preserve"><value>请在 {0} 秒后为当前操作获取验证码。</value></data>
+  <data name="Cloud.EnterCode" xml:space="preserve"><value>请输入六位数字验证码。</value></data>
+  <data name="Cloud.EnterPassword" xml:space="preserve"><value>请输入当前登录密码。</value></data>
+  <data name="Cloud.PasswordLength" xml:space="preserve"><value>登录密码至少需要八个字符，最长不能超过 256 字节。</value></data>
+  <data name="Cloud.ResetPassword" xml:space="preserve"><value>重置密码</value></data>
+  <data name="Cloud.Registered" xml:space="preserve"><value>注册成功。</value></data>
+  <data name="Cloud.PasswordChanged" xml:space="preserve"><value>登录密码已更新，其他设备需要重新登录。</value></data>
+  <data name="Cloud.ContactRefreshFailed" xml:space="preserve"><value>列表刷新失败，请重新打开邮箱和手机号。</value></data>
+  <data name="Cloud.SignedIn" xml:space="preserve"><value>登录成功。</value></data>
+  <data name="Cloud.SignedOut" xml:space="preserve"><value>已退出登录。</value></data>
+  <data name="Cloud.AccountDeleted" xml:space="preserve"><value>账号已注销。</value></data>
+  <data name="Cloud.PairChanged" xml:space="preserve"><value>配对状态已变化，请查看设备列表。</value></data>
+  <data name="Cloud.PairRefreshFailed" xml:space="preserve"><value>操作已完成，设备列表刷新失败，稍后将自动重试。</value></data>
+  <data name="Vault.Enabled" xml:space="preserve"><value>已开启凭据云同步。</value></data>
+  <data name="Vault.AccessRestored" xml:space="preserve"><value>已恢复云端备份访问权限。</value></data>
+  <data name="Vault.Cleared" xml:space="preserve"><value>云端备份已清空。</value></data>
+  <data name="Vault.BackupRemoved" xml:space="preserve"><value>已删除所选云端备份。</value></data>
+  <data name="Vault.RemovalRequested" xml:space="preserve"><value>已提交从所有同步目标移除的请求。</value></data>
+  <data name="Vault.PermissionGranted" xml:space="preserve"><value>已允许这台电脑访问云端备份。</value></data>
+  <data name="Vault.PermissionRevoked" xml:space="preserve"><value>已撤销这台电脑的访问权限。</value></data>
+  <data name="Vault.RefreshFailed" xml:space="preserve"><value>状态刷新失败，请刷新后查看。</value></data>
+  <data name="Vault.SelectedMode" xml:space="preserve"><value>已改为仅同步选中的凭据。</value></data>
+  <data name="Cloud.InvitationUnconfirmed" xml:space="preserve"><value>邀请已发送，尚未核实设备授权。请在设备列表中确认配对状态。</value></data>
+  <data name="Vault.FollowUpFailed" xml:space="preserve"><value>后续同步未完成，请刷新后重试同步。</value></data>
+  <data name="Vault.ConflictResolved" xml:space="preserve"><value>已应用你的选择。</value></data>
+  <data name="Cloud.Bound" xml:space="preserve"><value>绑定成功。</value></data>
+  <data name="Cloud.Unbound" xml:space="preserve"><value>已解除绑定。</value></data>
+  <data name="Cloud.Invited" xml:space="preserve"><value>配对邀请已发送。</value></data>
+  <data name="Cloud.Paired" xml:space="preserve"><value>配对成功。</value></data>
+  <data name="Cloud.PairCancelled" xml:space="preserve"><value>已取消配对。</value></data>
+  <data name="Vault.PinChanged" xml:space="preserve"><value>同步密码已更新。</value></data>
+  <data name="Cloud.SignIn" xml:space="preserve"><value>登录</value></data>
+  <data name="Cloud.Approve" xml:space="preserve"><value>批准选中的手机</value></data>
+  <data name="Cloud.SignOut" xml:space="preserve"><value>退出登录</value></data>
+  <data name="Cloud.LoginAgain" xml:space="preserve"><value>请使用邮箱或手机号和密码重新登录。</value></data>
+  <data name="Cloud.Failed" xml:space="preserve"><value>云服务请求未完成。</value></data>
+  <data name="Vault.Status" xml:space="preserve"><value>同步状态</value></data>
+  <data name="Vault.Loading" xml:space="preserve"><value>正在读取云同步状态…</value></data>
+  <data name="Vault.OpenRestore" xml:space="preserve"><value>从云端恢复</value></data>
+  <data name="Vault.OpenSecurity" xml:space="preserve"><value>同步设置</value></data>
+  <data name="Vault.Back" xml:space="preserve"><value>返回</value></data>
+  <data name="Vault.NotTrusted" xml:space="preserve"><value>尚未授权</value></data>
+  <data name="Vault.NoLocal" xml:space="preserve"><value>当前目标没有可备份的 API Key。</value></data>
+  <data name="Vault.NoRemote" xml:space="preserve"><value>还没有云端备份。请先在保存凭据的电脑上选择一项进行备份。</value></data>
+  <data name="Vault.ConfirmApiBackup" xml:space="preserve"><value>将这个 API Key 加密备份到你的 MyCodex 账号？</value></data>
+  <data name="Vault.BackedUp" xml:space="preserve"><value>已备份选中的凭据。</value></data>
+  <data name="Vault.Restored" xml:space="preserve"><value>已将选中的备份恢复到当前目标。</value></data>
+  <data name="Vault.Title" xml:space="preserve"><value>凭据云同步</value></data>
+  <data name="Vault.Automatic" xml:space="preserve"><value>自动同步这个 API Key 的后续更改</value></data>
+  <data name="Vault.Refresh" xml:space="preserve"><value>刷新</value></data>
+  <data name="Vault.Create" xml:space="preserve"><value>开启云同步</value></data>
+  <data name="Vault.Recover" xml:space="preserve"><value>恢复访问</value></data>
+  <data name="Vault.Local" xml:space="preserve"><value>从 {0} 备份凭据</value></data>
+  <data name="Vault.Upload" xml:space="preserve"><value>备份选中凭据</value></data>
+  <data name="Vault.Pause" xml:space="preserve"><value>暂停这项凭据的自动同步</value></data>
+  <data name="Vault.Paused" xml:space="preserve"><value>已暂停此条目的同步。</value></data>
+  <data name="Vault.PausedTarget" xml:space="preserve"><value>已暂停此执行目标的自动同步。</value></data>
+  <data name="Vault.Remote" xml:space="preserve"><value>将备份恢复到 {0}</value></data>
+  <data name="Vault.Restore" xml:space="preserve"><value>恢复到当前目标</value></data>
+  <data name="Vault.Remove" xml:space="preserve"><value>删除选中的云端备份</value></data>
+  <data name="Vault.Computers" xml:space="preserve"><value>此账号下的其他电脑</value></data>
+  <data name="Vault.Approve" xml:space="preserve"><value>允许选中的电脑访问备份</value></data>
+  <data name="Vault.Revoke" xml:space="preserve"><value>撤销选中电脑</value></data>
+  <data name="Vault.Stop" xml:space="preserve"><value>暂停此目标的自动同步</value></data>
+  <data name="Vault.Delete" xml:space="preserve"><value>清空云端备份并重新设置</value></data>
+  <data name="Vault.ConfirmDelete" xml:space="preserve"><value>原有云端凭据备份将无法恢复。确定清空并重新设置吗？你的账号、手机配对和本地凭据都会保留。</value></data>
+  <data name="Vault.ConfirmRestore" xml:space="preserve"><value>将此凭据导入当前执行目标？</value></data>
+  <data name="Vault.ConfirmReplace" xml:space="preserve"><value>用此云副本替换下列本地 API 配置？</value></data>
+  <data name="Vault.ConfirmRemove" xml:space="preserve"><value>删除此云副本并保留本地凭据？</value></data>
+  <data name="Vault.ConfirmTrust" xml:space="preserve"><value>允许这台电脑读取你的加密备份？请核对电脑名称和设备编号。</value></data>
+  <data name="Vault.ConfirmRevoke" xml:space="preserve"><value>撤销这台电脑对云端备份的访问权限？</value></data>
+  <data name="Vault.Conflict" xml:space="preserve"><value>云端备份或设备权限已变化，请刷新后再查看。</value></data>
+  <data name="Vault.Denied" xml:space="preserve"><value>检查设备授权；需要近期验证的操作请重新登录。</value></data>
+  <data name="Vault.CloudError" xml:space="preserve"><value>云服务请求失败。</value></data>
+  <data name="Vault.WrongKey" xml:space="preserve"><value>无法验证这条备份的加密信息。</value></data>
+  <data name="Vault.LocalError" xml:space="preserve"><value>执行目标未能完成操作。请检查选中条目及认证后台版本。</value></data>
+  <data name="Vault.LegacyBackup" xml:space="preserve"><value>{0}（旧版备份，仅可删除）</value></data>
+  <data name="Vault.Inactive" xml:space="preserve"><value>开启时设置六位同步密码，换电脑恢复时使用。</value></data>
+  <data name="Vault.AwaitTrust" xml:space="preserve"><value>输入六位同步密码，即可在这台电脑恢复备份。</value></data>
+  <data name="Vault.Ready" xml:space="preserve"><value>云同步已开启。可备份选中的 API Key。</value></data>
+  <data name="Vault.Trusted" xml:space="preserve"><value>已信任</value></data>
+  <data name="Vault.KeepLocal" xml:space="preserve"><value>“{0}”的云副本已从版本 {1} 变为 {2}。用当前电脑上的条目替换云版本 {2}？选择“否”后可以查看并恢复云副本。</value></data>
+  <data name="Cloud.DeleteAccount" xml:space="preserve"><value>注销 MyCodex 全局账号</value></data>
+  <data name="Cloud.ConfirmDeletion" xml:space="preserve"><value>永久注销账号 {0}？所有设备将退出登录，该账号的设备授权、任务提醒和云端备份将被删除。电脑上的项目、聊天历史和本地凭据会保留。</value></data>
+  <data name="Cloud.FreshLogin" xml:space="preserve"><value>请退出后重新登录，并在五分钟内再次确认注销账号。</value></data>
+  <data name="Vault.BackendUpgrade" xml:space="preserve"><value>请先更新当前执行目标的认证后台，再备份或恢复凭据。</value></data>
+  <data name="TargetSettings.AllowRemote" xml:space="preserve"><value>允许远程控制此目标</value></data>
+  <data name="Cloud.GlobalAccount" xml:space="preserve"><value>MyCodex 账号</value></data>
+  <data name="Cloud.DeviceConnections" xml:space="preserve"><value>设备连接</value></data>
+  <data name="Cloud.AccountServices" xml:space="preserve"><value>账号与云服务</value></data>
+  <data name="Cloud.SignInTitle" xml:space="preserve"><value>登录 MyCodex 账号</value></data>
+  <data name="Cloud.PeerList" xml:space="preserve"><value>同账号的手机</value></data>
+  <data name="Cloud.Incoming" xml:space="preserve"><value>等待你同意</value></data>
+  <data name="Cloud.Outgoing" xml:space="preserve"><value>等待手机同意</value></data>
+  <data name="Cloud.Unpaired" xml:space="preserve"><value>尚未配对</value></data>
+  <data name="Cloud.Invite" xml:space="preserve"><value>邀请选中的手机</value></data>
+  <data name="Cloud.RemovePair" xml:space="preserve"><value>取消配对</value></data>
+  <data name="Cloud.PhoneWake" xml:space="preserve"><value>允许手机在 MyCodex 关闭后打开它</value></data>
+  <data name="Cloud.PhoneWakeAsk" xml:space="preserve"><value>MyCodex 关闭后，是否允许已配对的手机打开它？
+
+登录 Windows 后会运行一个小的后台进程。电脑需要开机并已登录。以后可以在“设备连接”中更改。</value></data>
+  <data name="Cloud.PhoneWakeFailed" xml:space="preserve"><value>未能保存或启用此设置。请在“设备连接”中重试。</value></data>
+  <data name="Cloud.PhoneListStatus" xml:space="preserve"><value>手机列表状态</value></data>
+  <data name="Cloud.LoadingPhones" xml:space="preserve"><value>正在加载手机列表…</value></data>
+  <data name="Cloud.NoPhones" xml:space="preserve"><value>请在手机上登录同一账号，手机会自动出现在这里。</value></data>
+  <data name="Cloud.Register" xml:space="preserve"><value>注册</value></data>
+  <data name="Cloud.Reset" xml:space="preserve"><value>找回密码</value></data>
+  <data name="Cloud.Password" xml:space="preserve"><value>设置登录密码（至少八个字符）</value></data>
+  <data name="Cloud.InvalidLogin" xml:space="preserve"><value>邮箱、手机号或密码不正确。</value></data>
+  <data name="Cloud.AccountExists" xml:space="preserve"><value>该联系方式已注册，可登录或找回密码。</value></data>
+  <data name="Cloud.InvitePrompt" xml:space="preserve"><value>允许 {0} 远程控制本机已开放的目标吗？</value></data>
+  <data name="Cloud.ManagePassword" xml:space="preserve"><value>修改登录密码</value></data>
+  <data name="Cloud.PeerOnline" xml:space="preserve"><value>在线</value></data>
+  <data name="Cloud.PeerOffline" xml:space="preserve"><value>离线</value></data>
+  <data name="Cloud.LoginPassword" xml:space="preserve"><value>登录密码</value></data>
+  <data name="Cloud.NewPassword" xml:space="preserve"><value>新登录密码（至少八个字符）</value></data>
+  <data name="Cloud.Back" xml:space="preserve"><value>返回</value></data>
+  <data name="Cloud.NeedCode" xml:space="preserve"><value>请获取并输入六位验证码。</value></data>
+  <data name="TargetSettings.AllowRemoteHint" xml:space="preserve"><value>已与本机配对的手机可以查看并操作此目标。</value></data>
+  <data name="Cloud.InvalidCode" xml:space="preserve"><value>验证码错误或已过期，请核对或重新获取。</value></data>
+  <data name="Cloud.NoAccount" xml:space="preserve"><value>该联系方式尚未注册。</value></data>
+  <data name="Cloud.Legacy" xml:space="preserve"><value>仅可访问以前批准的目标</value></data>
+  <data name="Cloud.InviteAll" xml:space="preserve"><value>邀请手机访问所有已开放的目标</value></data>
+  <data name="Cloud.RevokeAll" xml:space="preserve"><value>移除所选手机的全部访问权限</value></data>
+  <data name="Cloud.InviteDecisionFailed" xml:space="preserve"><value>未能保存对 {0} 的配对决定，MyCodex 将自动重试。也可以在“设备连接”中重试。</value></data>
+  <data name="Cloud.LegacyInvitePrompt" xml:space="preserve"><value>允许 {0} 远程控制本机所有已开放的目标吗？选择“否”也会移除它对以前批准的目标的访问权限。</value></data>
+  <data name="Cloud.ApproveAll" xml:space="preserve"><value>允许手机访问所有已开放的目标</value></data>
+  <data name="Cloud.SessionChanged" xml:space="preserve"><value>登录账号已更改。请核对当前账号后重试。</value></data>
+  <data name="Cloud.Contacts" xml:space="preserve"><value>邮箱和手机号</value></data>
+  <data name="Cloud.BindEmail" xml:space="preserve"><value>绑定邮箱</value></data>
+  <data name="Cloud.UnbindEmail" xml:space="preserve"><value>解绑邮箱</value></data>
+  <data name="Cloud.BindPhone" xml:space="preserve"><value>绑定手机号</value></data>
+  <data name="Cloud.UnbindPhone" xml:space="preserve"><value>解绑手机号</value></data>
+  <data name="Cloud.Phone" xml:space="preserve"><value>手机号</value></data>
+  <data name="Cloud.EmailOnly" xml:space="preserve"><value>邮箱</value></data>
+  <data name="Cloud.KeepOne" xml:space="preserve"><value>至少保留一种已绑定的联系方式。</value></data>
+  <data name="Cloud.WrongPassword" xml:space="preserve"><value>当前密码不正确。</value></data>
+  <data name="Cloud.InvalidContact" xml:space="preserve"><value>请输入有效的邮箱或中国大陆手机号。</value></data>
+  <data name="Cloud.ContactInUse" xml:space="preserve"><value>该联系方式已绑定，或此账号已绑定同类联系方式。</value></data>
+  <data name="Cloud.TooFrequent" xml:space="preserve"><value>请求过于频繁，请稍后再试。</value></data>
+  <data name="Cloud.SmsFailed" xml:space="preserve"><value>短信服务暂不可用，请稍后重试。</value></data>
+  <data name="Vault.EnableAll" xml:space="preserve"><value>开启全部同步</value></data>
+  <data name="Vault.SyncNow" xml:space="preserve"><value>立即同步</value></data>
+  <data name="Vault.NeedsAttention" xml:space="preserve"><value>需要处理</value></data>
+  <data name="Vault.UseLocal" xml:space="preserve"><value>使用本地版本</value></data>
+  <data name="Vault.UseCloud" xml:space="preserve"><value>使用云端版本</value></data>
+  <data name="Vault.SelectedOnly" xml:space="preserve"><value>仅同步选中的凭据</value></data>
+  <data name="Vault.RemoveEverywhere" xml:space="preserve"><value>从所有同步目标移除</value></data>
+  <data name="Vault.ConfirmEverywhere" xml:space="preserve"><value>从云端及所有参与同步的目标移除“{0}”？离线目标会在下次同步时处理。</value></data>
+  <data name="Vault.ConfirmAll" xml:space="preserve"><value>为“{0}”开启全部同步？此目标现有及以后新增的 API Key 会加密上传，也会自动添加和更新其他已开启目标的 API Key。ChatGPT 登录保留在本机。</value></data>
+  <data name="Vault.AllRetry" xml:space="preserve"><value>{0} 的同步暂未完成，将自动重试。</value></data>
+  <data name="Vault.InUse" xml:space="preserve"><value>此凭据正在使用。切换本机供应商后，下次同步会移除它。</value></data>
+  <data name="Vault.TargetChanged" xml:space="preserve"><value>认证目标已变更，请暂停同步，再为新目标开启全部同步。</value></data>
+  <data name="Vault.OnlyLocal" xml:space="preserve"><value>仅保留在当前目标</value></data>
+  <data name="Vault.NewCopy" xml:space="preserve"><value>“{0}”之前的云端副本已移除。要重新备份吗？其他参与同步的目标可以接收这条新备份。</value></data>
+  <data name="Vault.InvalidEndpoint" xml:space="preserve"><value>仅支持 HTTPS 服务地址，地址中不能包含登录信息、查询参数或片段。</value></data>
+  <data name="Vault.Full" xml:space="preserve"><value>已达到云端备份上限，请在同步设置中检查云端副本。</value></data>
+  <data name="Vault.AllWaiting" xml:space="preserve"><value>当前目标：{0}。已开启全部同步，等待首次同步。</value></data>
+  <data name="Vault.AllStatus" xml:space="preserve"><value>当前目标：{0}。上次同步：{1:g}。上传 {2} 项，接收 {3} 项，移除 {4} 项，已一致 {5} 项，{6} 项需要处理。</value></data>
+  <data name="Vault.DifferentCopies" xml:space="preserve"><value>两个版本不同。本地服务地址：{0}。云端服务地址：{1}。</value></data>
+  <data name="Vault.SameName" xml:space="preserve"><value>另一个配置使用了相同名称。请在认证中心重命名其中一个，再同步。</value></data>
+  <data name="Vault.Duplicate" xml:space="preserve"><value>云端存在多个关联副本。请在同步设置里核对并清理重复备份。</value></data>
+  <data name="Vault.RemovedEdited" xml:space="preserve"><value>云端已移除，本地仍有改动。请在认证中心核对本地配置。</value></data>
+  <data name="Vault.ItemRetry" xml:space="preserve"><value>此项暂未同步。检查目标和凭据后可点“立即同步”重试。</value></data>
+  <data name="Vault.OpenBackup" xml:space="preserve"><value>备份凭据</value></data>
+  <data name="Vault.SyncPin" xml:space="preserve"><value>六位同步密码</value></data>
+  <data name="Vault.RepeatPin" xml:space="preserve"><value>再次输入同步密码</value></data>
+  <data name="Vault.Done" xml:space="preserve"><value>完成</value></data>
+  <data name="Vault.OtherComputer" xml:space="preserve"><value>用另一台电脑批准</value></data>
+  <data name="Vault.ApprovalHint" xml:space="preserve"><value>在已授权电脑打开“凭据云同步 → 同步设置”，选中这台电脑并允许访问。然后返回这里点“刷新”。</value></data>
+  <data name="Vault.ChangePin" xml:space="preserve"><value>修改同步密码</value></data>
+  <data name="Vault.PinWait" xml:space="preserve"><value>请稍后再试，还可尝试 {0} 次。</value></data>
+  <data name="Vault.PinWrong" xml:space="preserve"><value>同步密码有误，还可尝试 {0} 次。</value></data>
+  <data name="Vault.PinLocked" xml:space="preserve"><value>密码恢复已锁定。可以在已授权电脑上重新设置同步密码。</value></data>
+  <data name="Vault.PinFormat" xml:space="preserve"><value>请输入六位数字，第一位可以是零。</value></data>
+  <data name="Vault.PinMismatch" xml:space="preserve"><value>两次输入的同步密码不同，请重新输入。</value></data>
+  <data name="Vault.VerifyAccount" xml:space="preserve"><value>验证 MyCodex 账号</value></data>
+  <data name="Vault.AccountPassword" xml:space="preserve"><value>登录密码</value></data>
+  <data name="Vault.AccountWrong" xml:space="preserve"><value>登录密码有误，请重试。</value></data>
 <data name="GitHubRepositoryList.Value.Private" xml:space="preserve">
     <value>私有</value>
   </data>
@@ -14476,5 +14176,287 @@ MyCodex 桌面客户端。</value>
   </data>
 <data name="GitHubRepositoryList.Status.TruncatedUnknown.Template" xml:space="preserve">
     <value>仅加载了前 {0} 个仓库。</value>
+  </data>
+  <data name="BrowserControl.BridgeUpdate" xml:space="preserve"><value>MyCodex 桥接器有更新，点击确定后自动更新。</value></data>
+  <data name="BrowserControl.BridgeNewer" xml:space="preserve"><value>桥接器由较新版 MyCodex 管理，保留现有版本，不降级。</value></data>
+  <data name="BrowserControl.BridgeOwn" xml:space="preserve"><value>MyCodex 桥接器已注册，与当前安装包一致。</value></data>
+  <data name="BrowserControl.BridgeExternal" xml:space="preserve"><value>正在使用其他应用注册的桥接器，MyCodex 不会替换它。</value></data>
+  <data name="BrowserControl.BridgeUnknown" xml:space="preserve"><value>无法核实桥接器，保留现有注册。</value></data>
+  <data name="BrowserControl.BridgeMissing" xml:space="preserve"><value>桥接器缺失或无效，点击确定后自动配置。</value></data>
+  <data name="BrowserControl.BridgeRestart" xml:space="preserve"><value>浏览器仍在使用之前的桥接器。请保存网页内容，完全退出该浏览器后重新打开。</value></data>
+  <data name="McpManagementForm.Column.Source" xml:space="preserve">
+    <value>来源</value>
+  </data>
+  <data name="McpManagementForm.Ownership.AuthenticationCenter" xml:space="preserve">
+    <value>认证中心</value>
+  </data>
+  <data name="McpManagementForm.Ownership.UserConfig" xml:space="preserve">
+    <value>全局配置</value>
+  </data>
+  <data name="McpManagementForm.Ownership.ProjectConfig" xml:space="preserve">
+    <value>项目配置</value>
+  </data>
+  <data name="McpManagementForm.Ownership.Policy" xml:space="preserve">
+    <value>系统策略</value>
+  </data>
+  <data name="McpManagementForm.Ownership.Plugin" xml:space="preserve">
+    <value>插件：{0}</value>
+  </data>
+  <data name="McpManagementForm.Ownership.Runtime" xml:space="preserve">
+    <value>运行时</value>
+  </data>
+  <data name="McpManagementForm.Message.PluginOwned" xml:space="preserve">
+    <value>{0} 由插件 {1} 提供。请在插件管理中禁用或卸载该插件。</value>
+  </data>
+  <data name="McpManagementForm.Message.ProjectOwned" xml:space="preserve">
+    <value>{0} 定义在{1}。请编辑该项目的配置文件进行修改。</value>
+  </data>
+  <data name="McpManagementForm.Message.PolicyOwned" xml:space="preserve">
+    <value>{0} 由系统或管理策略设置，无法在此修改。</value>
+  </data>
+  <data name="McpManagementForm.Message.RuntimeOwned" xml:space="preserve">
+    <value>{0} 由运行时提供，无法在此修改。</value>
+  </data>
+  <data name="McpApplicationChoiceForm.Button.Ok" xml:space="preserve">
+    <value>确定(&amp;O)</value>
+  </data>
+  <data name="McpApplicationChoiceForm.Accessible.Ok" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="McpApplicationChoiceForm.Button.Cancel" xml:space="preserve">
+    <value>取消(&amp;C)</value>
+  </data>
+  <data name="McpApplicationChoiceForm.Accessible.Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="McpManagementForm.Native.Applications" xml:space="preserve">
+    <value>使用应用(&amp;P)...</value>
+  </data>
+  <data name="McpManagementForm.Native.ApplicationsName" xml:space="preserve">
+    <value>使用应用</value>
+  </data>
+  <data name="McpManagementForm.Native.ReadOnly" xml:space="preserve">
+    <value>此目标没有可用的认证中心，MCP 服务器只能查看，不能修改。</value>
+  </data>
+  <data name="McpManagementForm.Native.ExternalPending" xml:space="preserve">
+    <value>配置文件在 MyCodex 之外有修改，尚未全部同步：认证中心正忙，或另一个应用的配置文件暂时无法写入。请稍后再刷新。</value>
+  </data>
+  <data name="McpManagementForm.Native.Hint" xml:space="preserve">
+    <value>MCP 服务器由认证中心管理。直接修改配置文件的内容会在刷新列表时自动同步。插件、项目和策略提供的服务器需在其来源处修改。</value>
+  </data>
+  <data name="McpManagementForm.Native.Busy" xml:space="preserve">
+    <value>MyCodex 正在切换供应商或运行时，MCP 没有更改。请等切换完成后再试。</value>
+  </data>
+  <data name="McpManagementForm.Native.NotDetected" xml:space="preserve">
+    <value>没有找到该应用的配置，未做任何更改。请先安装该应用并运行一次。</value>
+  </data>
+  <data name="McpManagementForm.Native.Partial" xml:space="preserve">
+    <value>这一步失败前，部分更改已经保存：{0}列表已刷新，请核对。</value>
+  </data>
+  <data name="AuthenticationCenter.Error.McpSyncPending" xml:space="preserve">
+    <value>配置文件在 MyCodex 之外的修改，还没能同步到使用同一 MCP 服务器的其他应用，所以这次没有保存。请修好或关闭那个应用的配置文件，再刷新后重试。</value>
+  </data>
+  <data name="McpManagementForm.Native.OwnedElsewhere" xml:space="preserve">
+    <value>本机已有另一个 MyCodex 目标或渠道在管理其他应用的 MCP。请先在那里取消管理。</value>
+  </data>
+  <data name="McpManagementForm.Applications.Title" xml:space="preserve">
+    <value>使用应用</value>
+  </data>
+  <data name="McpManagementForm.Applications.Prompt" xml:space="preserve">
+    <value>勾选要使用 {0} 的应用。取消勾选会把它从该应用的配置文件中移除。</value>
+  </data>
+  <data name="McpManagementForm.Applications.Saved" xml:space="preserve">
+    <value>{0} 的使用应用已保存。</value>
+  </data>
+  <data name="McpManagementForm.Applications.Confirm" xml:space="preserve">
+    <value>MyCodex 将管理 {0} 的 MCP 服务器：其配置文件中已有的服务器会加入此列表，这里的开关会写入该文件。如果 CC Switch 或其他工具也在管理它，双方可能互相覆盖。要继续吗？</value>
+  </data>
+  <data name="McpManagementForm.Ownership.AuthenticationCenterApps" xml:space="preserve">
+    <value>{0}；同时用于 {1}</value>
+  </data>
+  <data name="McpManagementForm.Message.UserConfigNotFollowed" xml:space="preserve">
+    <value>{0} 位于全局配置中，但认证中心尚未同步它。请刷新后再试。</value>
+  </data>
+  <data name="McpManagementForm.Applications.Stop" xml:space="preserve">
+    <value>停止管理 {0}</value>
+  </data>
+  <data name="McpManagementForm.Applications.StopPrompt" xml:space="preserve">
+    <value>如需让 MyCodex 停止管理某个应用，请在下面勾选。该应用的配置文件保持不变。</value>
+  </data>
+  <data name="McpManagementForm.Native.Unknown" xml:space="preserve">
+    <value>无法确定 MCP 更改是否已经写入。列表已刷新，请核对后再操作。</value>
+  </data>
+  <data name="McpManagementForm.Applications.ManagePrompt" xml:space="preserve">
+    <value>当前没有选中服务器。请勾选要由 MyCodex 管理 MCP 服务器的应用；取消勾选会停止管理，该应用的配置文件保持不变。</value>
+  </data>
+  <data name="McpManagementForm.Applications.ManageSaved" xml:space="preserve">
+    <value>管理的应用已保存。</value>
+  </data>
+  <data name="McpManagementForm.Message.BackendTooOld" xml:space="preserve">
+    <value>{0} 位于全局配置中，当前认证中心版本无法同步它。请更新 MyCodex 后再在这里管理。</value>
+  </data>
+  <data name="Cloud.MembershipRequired" xml:space="preserve">
+    <value>此功能需要会员，可在「账号与云服务」中开通或续费。</value>
+  </data>
+  <data name="Vault.ReadOnlyMember" xml:space="preserve">
+    <value>会员已到期。你仍可恢复或清空云端备份，续费后可继续上传和自动同步。</value>
+  </data>
+  <data name="Membership.Title" xml:space="preserve">
+    <value>MyCodex 会员</value>
+  </data>
+  <data name="Membership.Loading" xml:space="preserve">
+    <value>正在加载会员套餐...</value>
+  </data>
+  <data name="Membership.ChoosePlan" xml:space="preserve">
+    <value>选择套餐</value>
+  </data>
+  <data name="Membership.PlanItem" xml:space="preserve">
+    <value>{0} — ¥{1}（{2}天）</value>
+  </data>
+  <data name="Membership.NoPlans" xml:space="preserve">
+    <value>暂无可购买的套餐。</value>
+  </data>
+  <data name="Membership.NoRefundTerms" xml:space="preserve">
+    <value>我已了解会员属于虚拟数字服务，开通后立即生效，一经购买不支持无理由退款。</value>
+  </data>
+  <data name="Membership.SubscribeNow" xml:space="preserve">
+    <value>立即开通</value>
+  </data>
+  <data name="Membership.QrAccessible" xml:space="preserve">
+    <value>支付二维码</value>
+  </data>
+  <data name="Membership.QrUnavailable" xml:space="preserve">
+    <value>付款码未能显示。可关闭会员窗口，重新选择同一套餐获取付款码。</value>
+  </data>
+  <data name="Membership.PaymentMethod" xml:space="preserve">
+    <value>支付方式</value>
+  </data>
+  <data name="Membership.WeChatPay" xml:space="preserve">
+    <value>微信支付</value>
+  </data>
+  <data name="Membership.Alipay" xml:space="preserve">
+    <value>支付宝</value>
+  </data>
+  <data name="Membership.TrialPaymentPending" xml:space="preserve">
+    <value>已有待支付的体验卡订单。请使用原支付方式，或等订单过期后再试。</value>
+  </data>
+  <data name="Membership.WaitingScan" xml:space="preserve">
+    <value>待支付 {0} 元。付款码位于屏幕中间，请用微信扫码支付。</value>
+  </data>
+  <data name="Membership.WaitingScanAlipay" xml:space="preserve">
+    <value>待支付 {0} 元。付款码位于屏幕中间，请用支付宝扫码支付。</value>
+  </data>
+  <data name="Membership.OrderExpired" xml:space="preserve">
+    <value>订单已过期，请重新生成支付二维码。</value>
+  </data>
+  <data name="Membership.PollTimeout" xml:space="preserve">
+    <value>已超过 15 分钟停止查询。如已完成扣款，请重新打开本窗口刷新会员状态。</value>
+  </data>
+  <data name="Membership.Activated" xml:space="preserve">
+    <value>支付成功，会员已生效。</value>
+  </data>
+  <data name="Membership.StatusUnknown" xml:space="preserve">
+    <value>会员状态暂未获取</value>
+  </data>
+  <data name="Membership.StatusActive" xml:space="preserve">
+    <value>会员已开通，{0} 到期</value>
+  </data>
+  <data name="Membership.StatusExpired" xml:space="preserve">
+    <value>会员已于 {0} 到期</value>
+  </data>
+  <data name="Membership.StatusFree" xml:space="preserve">
+    <value>会员未开通</value>
+  </data>
+  <data name="Membership.PromptOpen" xml:space="preserve">
+    <value>现在查看会员吗？</value>
+  </data>
+  <data name="Membership.TrialAlreadyUsed" xml:space="preserve">
+    <value>该账号或已绑定联系方式已使用过 1 元体验资格。</value>
+  </data>
+  <data name="Membership.TermsRequired" xml:space="preserve">
+    <value>请先勾选同意虚拟服务不支持退款声明。</value>
+  </data>
+  <data name="Membership.PaymentUnavailable" xml:space="preserve">
+    <value>在线支付通道暂未就绪，请稍后再试。</value>
+  </data>
+  <data name="Membership.MethodUnavailable" xml:space="preserve">
+    <value>该支付方式暂未开放。</value>
+  </data>
+  <data name="Membership.OrderCreationFailed" xml:space="preserve">
+    <value>下单失败，请稍后重试。</value>
+  </data>
+  <data name="Cloud.AccountInfo" xml:space="preserve"><value>账号信息</value></data>
+  <data name="Cloud.Security" xml:space="preserve"><value>账号与安全</value></data>
+  <data name="Cloud.VerificationContact" xml:space="preserve"><value>验证码接收方式</value></data>
+  <data name="Cloud.BindPhoneFirst" xml:space="preserve"><value>绑定手机号后即可解绑邮箱。</value></data>
+  <data name="Cloud.BindEmailFirst" xml:space="preserve"><value>绑定邮箱后即可解绑手机号。</value></data>
+  <data name="Membership.View" xml:space="preserve"><value>查看会员</value></data>
+  <data name="Membership.Subscribe" xml:space="preserve"><value>开通会员</value></data>
+  <data name="Membership.Renew" xml:space="preserve"><value>续费会员</value></data>
+  <data name="Membership.TrialPlan" xml:space="preserve"><value>体验卡</value></data>
+  <data name="Membership.AnnualPlan" xml:space="preserve"><value>年卡</value></data>
+  <data name="Membership.LoadingStatus" xml:space="preserve"><value>正在获取会员状态…</value></data>
+  <data name="Membership.StatusActiveNoDate" xml:space="preserve"><value>会员已开通</value></data>
+  <data name="Membership.OrderClosed" xml:space="preserve"><value>订单已关闭。</value></data>
+  <data name="Membership.RefundPending" xml:space="preserve"><value>退款处理中，请勿重复付款。</value></data>
+  <data name="Membership.Refunded" xml:space="preserve"><value>订单已退款。</value></data>
+  <data name="Membership.OrderStatus" xml:space="preserve"><value>付款状态</value></data>
+  <data name="ProjectTrust.OpenFolder" xml:space="preserve"><value>打开并信任工作区</value></data>
+  <data name="ProjectTrust.Title" xml:space="preserve"><value>信任项目</value></data>
+  <data name="ProjectTrust.Explanation" xml:space="preserve"><value>信任后，Codex 可加载此项目的配置、Hooks 和执行策略。新增或变更的 Hooks 仍需单独审阅。</value></data>
+  <data name="ProjectTrust.Question" xml:space="preserve"><value>是否信任项目 {0}？</value></data>
+  <data name="ProjectTrust.Later" xml:space="preserve"><value>暂不信任</value></data>
+  <data name="ProjectTrust.SaveFailed" xml:space="preserve"><value>未能确认项目信任状态，可在「设置 → 扩展 → Hooks 管理」重试。</value></data>
+  <data name="ProjectTrust.CreateSession" xml:space="preserve"><value>信任此项目并新建会话</value></data>
+  <data name="ProjectTrust.CreateOnly" xml:space="preserve"><value>仅新建会话</value></data>
+  <data name="ProjectTrust.Button.CreateSession" xml:space="preserve"><value>信任此项目并新建会话(&amp;T)</value></data>
+  <data name="ProjectTrust.Button.CreateOnly" xml:space="preserve"><value>仅新建会话(&amp;N)</value></data>
+  <data name="ProjectTrust.Button.Trust" xml:space="preserve"><value>信任项目(&amp;T)</value></data>
+  <data name="ProjectTrust.Button.Later" xml:space="preserve"><value>暂不信任(&amp;N)</value></data>
+  <data name="ProjectTrust.Button.OpenFolder" xml:space="preserve"><value>打开并信任工作区(&amp;S)</value></data>
+  <data name="MainForm.WorkspaceList.OneDirectory" xml:space="preserve">
+    <value>，附加目录 {0}</value>
+  </data>
+  <data name="MainForm.WorkspaceList.TwoDirectories" xml:space="preserve">
+    <value>，附加目录 {0}、{1}</value>
+  </data>
+  <data name="MainForm.WorkspaceList.MoreDirectories" xml:space="preserve">
+    <value>，附加目录 {0}、{1} 等</value>
+  </data>
+  <data name="MainForm.Workspace.Directories" xml:space="preserve">
+    <value>管理附加目录...(&amp;M)</value>
+  </data>
+  <data name="WorkspaceDirectories.Title" xml:space="preserve">
+    <value>附加目录</value>
+  </data>
+  <data name="WorkspaceDirectories.Hint" xml:space="preserve">
+    <value>从下一轮对话起，Codex 可按会话权限使用这些目录。移除目录会保留其中的文件。</value>
+  </data>
+  <data name="WorkspaceDirectories.Button.Add" xml:space="preserve">
+    <value>添加目录(&amp;D)...</value>
+  </data>
+  <data name="WorkspaceDirectories.Accessible.Add" xml:space="preserve">
+    <value>添加目录</value>
+  </data>
+  <data name="WorkspaceDirectories.Button.Remove" xml:space="preserve">
+    <value>移除目录(&amp;R)</value>
+  </data>
+  <data name="WorkspaceDirectories.Accessible.Remove" xml:space="preserve">
+    <value>移除目录</value>
+  </data>
+  <data name="WorkspaceDirectories.Duplicate" xml:space="preserve">
+    <value>该目录已包含在工作区中。</value>
+  </data>
+  <data name="WorkspaceDirectories.Select" xml:space="preserve">
+    <value>选择附加目录</value>
+  </data>
+  <data name="WorkspaceDirectories.Saved" xml:space="preserve">
+    <value>附加目录已保存</value>
+  </data>
+  <data name="MainForm.Status.SendAfterTransition" xml:space="preserve">
+    <value>目标正在更新，消息尚未发送。请在更新完成后重试。</value>
+  </data>
+  <data name="MainForm.Status.UnconfirmedSend" xml:space="preserve">
+    <value>消息发送结果未确认，请先查看原会话再决定是否重发。</value>
   </data>
 </root>

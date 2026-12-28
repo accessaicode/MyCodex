@@ -443,29 +443,6 @@ namespace MyCodex.Application.Tests
             Assert.That(store.Load().RelayPort, Is.EqualTo(44001));
         }
 
-        [Test]
-        public void ServiceOwnerCanSaveMetadataUnderLifecycleGateWithMultipleUsers()
-        {
-            var ownership = new SharedRelayStateStore(_root, record => true);
-            var store = new SeparatedRemoteServiceConfigStore(_sharedPath, IdentityPath("a"), ownership);
-            store.Save(CreateConfiguredSnapshot());
-            var identityBefore = File.ReadAllBytes(IdentityPath("a"));
-            ownership.WithLock(state =>
-            {
-                state.Leases.Add(new SharedRelayLease
-                {
-                    Id = "other",
-                    User = new SharedRelayProcessRecord { ProcessId = 42, ExecutablePath = "other.exe", StartTimeUtcTicks = 123 }
-                });
-                var shared = store.LoadShared();
-                shared.EmbeddedRelayProcessId = 9876;
-                store.SaveSharedFromService(shared);
-                return true;
-            }, CancellationToken.None);
-            Assert.That(store.Load().EmbeddedRelayProcessId, Is.EqualTo(9876));
-            Assert.That(File.ReadAllBytes(IdentityPath("a")), Is.EqualTo(identityBefore));
-        }
-
         private JsonRemoteServiceConfigStore CreateStore(string target)
         {
             return new JsonRemoteServiceConfigStore(_sharedPath, IdentityPath(target));

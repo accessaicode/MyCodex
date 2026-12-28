@@ -1,5 +1,4 @@
-using System.Reflection;
-using MyCodex.WinForms.Forms;
+using MyCodex.Application.Capabilities;
 using NUnit.Framework;
 
 namespace MyCodex.Application.Tests
@@ -10,7 +9,7 @@ namespace MyCodex.Application.Tests
         [Test]
         public void OfficeInstructions_MentionDocumentEngineAndConfirmation()
         {
-            var value = InvokeBuildOfficeDeveloperInstructions();
+            var value = OfficeDeveloperInstructionComposer.Compose();
 
             Assert.That(value, Does.Contain("Office document"));
             Assert.That(value, Does.Contain("DOCX"));
@@ -22,7 +21,7 @@ namespace MyCodex.Application.Tests
         [Test]
         public void OfficeInstructions_TellModelToUseStructuredDocumentBlocks()
         {
-            var value = InvokeBuildOfficeDeveloperInstructions();
+            var value = OfficeDeveloperInstructionComposer.Compose();
 
             Assert.That(value, Does.Contain("structured blocks"));
             Assert.That(value, Does.Contain("real list"));
@@ -36,7 +35,7 @@ namespace MyCodex.Application.Tests
         [Test]
         public void OfficeInstructions_TellModelToReadBeforeEditingExistingDocuments()
         {
-            var instructions = InvokeBuildOfficeDeveloperInstructions();
+            var instructions = OfficeDeveloperInstructionComposer.Compose();
 
             Assert.That(instructions, Does.Contain("inspect the document structure first"));
             Assert.That(instructions, Does.Contain("read or inspect the existing document first"));
@@ -50,7 +49,7 @@ namespace MyCodex.Application.Tests
         [Test]
         public void OfficeInstructions_DefaultToCopyAndDoNotRepeatExplicitOverwriteAuthorization()
         {
-            var instructions = InvokeBuildOfficeDeveloperInstructions();
+            var instructions = OfficeDeveloperInstructionComposer.Compose();
 
             Assert.That(instructions, Does.Contain("default to creating an edited copy"));
             Assert.That(instructions, Does.Contain("do not ask for the same confirmation again"));
@@ -59,7 +58,7 @@ namespace MyCodex.Application.Tests
         [Test]
         public void OfficeInstructions_RequireWorkspaceDelivery()
         {
-            var instructions = InvokeBuildOfficeDeveloperInstructions();
+            var instructions = OfficeDeveloperInstructionComposer.Compose();
 
             Assert.That(instructions, Does.Contain("authoritative delivery directory"));
             Assert.That(instructions, Does.Contain("current Office working directory"));
@@ -72,7 +71,7 @@ namespace MyCodex.Application.Tests
         [Test]
         public void OfficeInstructions_DoNotAdvertiseRemovedLocalOfficeTools()
         {
-            var instructions = InvokeBuildOfficeDeveloperInstructions();
+            var instructions = OfficeDeveloperInstructionComposer.Compose();
 
             Assert.That(instructions, Does.Contain("plugins, Skills, and MCP tools"));
             Assert.That(instructions, Does.Contain("CLI tools"));
@@ -88,7 +87,7 @@ namespace MyCodex.Application.Tests
         [Test]
         public void OfficeInstructions_AllowPresentationSpecificToolsWithoutHardCodingOnePlugin()
         {
-            var instructions = InvokeBuildOfficeDeveloperInstructions();
+            var instructions = OfficeDeveloperInstructionComposer.Compose();
 
             Assert.That(instructions, Does.Contain("PowerPoint"));
             Assert.That(instructions, Does.Contain("PPTX"));
@@ -96,18 +95,6 @@ namespace MyCodex.Application.Tests
             Assert.That(instructions, Does.Contain("best matches the task"));
             Assert.That(instructions, Does.Not.Contain("Presentations"));
             Assert.That(instructions, Does.Not.Contain("ordinary docx, xlsx, or pptx work"));
-        }
-
-        private static string InvokeBuildOfficeDeveloperInstructions()
-        {
-            var method = typeof(MainForm).GetMethod(
-                "BuildOfficeDeveloperInstructions",
-                BindingFlags.NonPublic | BindingFlags.Static,
-                null,
-                new System.Type[0],
-                null);
-
-            return (string)method.Invoke(null, new object[0]);
         }
     }
 }

@@ -11,6 +11,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
         private const int MaxSnapshots = 8;
         private const long MaxBytes = 128L * 1024L * 1024L;
         private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);
+        private long _revision;
         private readonly object _sync = new object();
         private readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
 
@@ -32,14 +33,24 @@ namespace MyCodex.Infrastructure.RemoteRelay
             }
         }
 
-        public void Put(string mode, string sessionId, AppServerThreadDetails details)
+        internal long BeginRead(string mode, string sessionId)
+        {
+            lock (_sync)
+            {
+                _entries.Remove(Key(mode, sessionId));
+                return ++_revision;
+            }
+        }
+
+        internal void Put(string mode, string sessionId, AppServerThreadDetails details, long revision)
         {
             if (details == null || string.IsNullOrWhiteSpace(sessionId)) return;
             var size = Estimate(details);
             if (size > MaxBytes) return;
             lock (_sync)
             {
-                Remove(Key(mode, sessionId));
+                if (_revision != revision) return;
+                _entries.Remove(Key(mode, sessionId));
                 while ((_entries.Count >= MaxSnapshots || TotalBytes() + size > MaxBytes) && RemoveLeastRecentlyUsed()) { }
                 if (_entries.Count < MaxSnapshots && TotalBytes() + size <= MaxBytes)
                 {
@@ -50,9 +61,9 @@ namespace MyCodex.Infrastructure.RemoteRelay
 
         public void MarkTailChanged(string mode, string sessionId) { Remove(Key(mode, sessionId)); }
         public void MarkHistoryRewritten(string mode, string sessionId) { Remove(Key(mode, sessionId)); }
-        public void Clear() { lock (_sync) _entries.Clear(); }
+        public void Clear() { lock (_sync) { ++_revision; _entries.Clear(); } }
 
-        private void Remove(string key) { lock (_sync) _entries.Remove(key); }
+        private void Remove(string key) { lock (_sync) { ++_revision; _entries.Remove(key); } }
         private void RemoveExpired() { foreach (var pair in new List<KeyValuePair<string, Entry>>(_entries)) if (DateTime.UtcNow - pair.Value.LastAccessUtc > Lifetime) _entries.Remove(pair.Key); }
         private bool RemoveLeastRecentlyUsed()
         {

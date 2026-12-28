@@ -10,7 +10,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class CommandPresetForm : Form
+    internal sealed class CommandPresetForm : DismissibleDialog
     {
         private readonly ListView _commandListView;
         private readonly Button _insertButton;
@@ -18,7 +18,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _addButton;
         private readonly Button _editButton;
         private readonly Button _deleteButton;
-        private readonly Button _closeButton;
         private readonly List<CommandDefinition> _commandDefinitions;
         private readonly CommandHostPlatform _currentHostPlatform;
         private readonly bool _canRunCommand;
@@ -68,10 +67,6 @@ namespace MyCodex.WinForms.Forms
 
             var buttonPanel = UiControlFactory.CreateDialogButtonBar(UiTheme.WindowBackColor);
 
-            _closeButton = CreateButton("CommandPresetForm.Button.Close", "Close(&C)", "CommandPresetForm.Accessible.Close", "Close", 6);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
-            _closeButton.Click += CloseButton_Click;
-
             _deleteButton = CreateButton("CommandPresetForm.Button.Delete", "Delete(&D)", "CommandPresetForm.Accessible.Delete", "Delete", 5);
             UiTheme.ApplyButton(_deleteButton, UiGlyph.Cancel);
             _deleteButton.Click += DeleteButton_Click;
@@ -92,7 +87,6 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_insertButton, UiGlyph.Command);
             _insertButton.Click += InsertButton_Click;
 
-            buttonPanel.Controls.Add(_closeButton);
             buttonPanel.Controls.Add(_deleteButton);
             buttonPanel.Controls.Add(_editButton);
             buttonPanel.Controls.Add(_addButton);
@@ -104,7 +98,6 @@ namespace MyCodex.WinForms.Forms
             root.Controls.Add(buttonPanel, 0, 2);
             Controls.Add(root);
 
-            CancelButton = _closeButton;
             RebuildCommandList();
         }
 
@@ -240,13 +233,6 @@ namespace MyCodex.WinForms.Forms
 
             _commandDefinitions.Remove(selectedDefinition);
             RebuildCommandList();
-        }
-
-        private void CloseButton_Click(object sender, EventArgs e)
-        {
-            SelectedAction = CommandPresetAction.None;
-            DialogResult = DialogResult.Cancel;
-            Close();
         }
 
         private void InsertSelectedCommand()

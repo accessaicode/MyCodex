@@ -14,6 +14,11 @@ namespace MyCodex.Application.Services
         private object _transition;
         private readonly AsyncLocal<object> _transitionOwner = new AsyncLocal<object>();
 
+        public bool HasTransition
+        {
+            get { lock (_sync) return _transition != null; }
+        }
+
         public IDisposable EnterOperation()
         {
             return EnterOperation(false);

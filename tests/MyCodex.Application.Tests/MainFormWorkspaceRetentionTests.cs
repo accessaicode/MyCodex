@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
 using System.Threading;
+using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
 using MyCodex.Shared.Constants;
 using MyCodex.WinForms.Forms;
@@ -38,24 +39,50 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void ConfirmingAnEmptyListClearsInheritedRootsOnlyAfterASuccessfulSave()
+        {
+            var workspace = new WorkspaceInfo { RootPath = @"E:\Repo" };
+            var empty = new List<string>();
+            Assert.That(WorkspaceService.SaveDirectories(workspace, empty, () => false), Is.False);
+            Assert.That(WorkspaceService.GetAdditionalDirectories(workspace), Is.Null);
+            Assert.That(WorkspaceService.SaveDirectories(workspace, empty, () => true), Is.True);
+            Assert.That(WorkspaceService.GetAdditionalDirectories(workspace), Is.Empty);
+            Assert.That(WorkspaceService.SaveDirectories(workspace, empty, () => throw new AssertionException("Unchanged")), Is.False);
+        }
+
+        [Test]
+        public void ReopeningAndEditingKeepsOpenSessionsInSyncAndRollsBackFailedSaves()
+        {
+            var first = new WorkspaceInfo { Id = "project", RootPath = @"E:\Project" };
+            var recent = new List<WorkspaceInfo> { first };
+            var reopened = WorkspaceService.UpsertRecent(recent, new WorkspaceInfo { Id = "project", RootPath = @"e:\project\", GitBranch = "main" });
+            Assert.That(reopened, Is.SameAs(recent.Single()));
+            Assert.That(reopened.GitBranch, Is.EqualTo("main"));
+            Assert.That(WorkspaceService.GetAdditionalDirectories(reopened), Is.Null);
+            Assert.That(WorkspaceService.SaveDirectories(reopened, new List<string> { @"D:\lib" }, () => true), Is.True);
+            Assert.That(WorkspaceService.GetAdditionalDirectories(first), Is.EqualTo(new[] { @"D:\lib" }));
+            var snapshot = WorkspaceService.CloneWorkspaces(recent);
+            Assert.That(WorkspaceService.SaveDirectories(reopened, new List<string>(), () => false), Is.False);
+            Assert.That(reopened.AdditionalDirectories, Is.EqualTo(new[] { @"D:\lib" }));
+            Assert.That(WorkspaceService.SaveDirectories(reopened, new List<string>(), () => true), Is.True);
+            Assert.That(WorkspaceService.GetAdditionalDirectories(first), Is.Empty);
+            Assert.That(snapshot.Single().AdditionalDirectories, Is.EqualTo(new[] { @"D:\lib" }));
+        }
+
+        [Test]
         public void UpsertRecentWorkspace_RetainsAllWorkspacesAndMovesExistingWorkspaceToFront()
         {
-            var form = (MainForm)FormatterServices.GetUninitializedObject(typeof(MainForm));
             var workspaces = new List<WorkspaceInfo>();
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-            typeof(MainForm).GetField("_recentWorkspaces", flags).SetValue(form, workspaces);
-            var upsert = typeof(MainForm).GetMethod("UpsertRecentWorkspace", flags);
-
             for (var i = 0; i < 100; i++)
             {
-                upsert.Invoke(form, new object[] { new WorkspaceInfo { Id = "workspace-" + i } });
+                WorkspaceService.UpsertRecent(workspaces, new WorkspaceInfo { Id = "workspace-" + i });
             }
 
             Assert.That(workspaces.Select(workspace => workspace.Id),
                 Is.EqualTo(Enumerable.Range(0, 100).Reverse().Select(i => "workspace-" + i)));
 
             var reopened = new WorkspaceInfo { Id = "WORKSPACE-0", Name = "Reopened" };
-            upsert.Invoke(form, new object[] { reopened });
+            WorkspaceService.UpsertRecent(workspaces, reopened);
 
             Assert.That(workspaces, Has.Count.EqualTo(100));
             Assert.That(workspaces[0], Is.SameAs(reopened));

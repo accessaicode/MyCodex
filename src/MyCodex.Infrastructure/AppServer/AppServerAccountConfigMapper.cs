@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using MyCodex.Application.DTOs;
 using MyCodex.Shared.Localization;
 
@@ -11,8 +12,8 @@ namespace MyCodex.Infrastructure.AppServer
         internal static AppServerAuthenticationState BuildAuthenticationState(
             IDictionary<string, object> accountState)
         {
-            var account = AppServerJsonValue.GetDictionary(accountState, "account");
-            var accountType = AppServerJsonValue.GetString(account, "type");
+            var account = AppServerJsonValueReader.GetDictionary(accountState, "account");
+            var accountType = AppServerJsonValueReader.GetString(account, "type");
             var normalizedAuthMode = NormalizeAuthMode(accountType);
             var email = GetAuthenticationEmail(account);
 
@@ -20,11 +21,11 @@ namespace MyCodex.Infrastructure.AppServer
             {
                 HasAccount = HasAccount(accountState),
                 IsAuthenticated = !string.IsNullOrWhiteSpace(normalizedAuthMode) || !string.IsNullOrWhiteSpace(accountType),
-                RequiresOpenAiAuth = AppServerJsonValueReader.GetNullableBool(accountState, "requiresOpenaiAuth").GetValueOrDefault(),
+                RequiresOpenAiAuth = AppServerJsonValueReader.GetNullableBool(accountState, "requiresOpenaiAuth"),
                 AuthMode = normalizedAuthMode,
                 AccountType = accountType,
                 Email = email,
-                PlanType = AppServerJsonValue.GetString(account, "planType")
+                PlanType = AppServerJsonValueReader.GetString(account, "planType")
             };
         }
 
@@ -51,22 +52,22 @@ namespace MyCodex.Infrastructure.AppServer
         private static string GetAuthenticationEmail(IDictionary<string, object> account)
         {
             return GetFirstNonEmpty(
-                AppServerJsonValue.GetString(account, "email"),
+                AppServerJsonValueReader.GetString(account, "email"),
                 GetNestedString(account, "user", "email"),
-                AppServerJsonValue.GetString(account, "userEmail"),
-                AppServerJsonValue.GetString(account, "emailAddress"),
+                AppServerJsonValueReader.GetString(account, "userEmail"),
+                AppServerJsonValueReader.GetString(account, "emailAddress"),
                 GetNestedString(account, "address", "email"));
         }
 
         private static string GetNestedString(IDictionary<string, object> source, string nestedKey, string valueKey)
         {
-            return AppServerJsonValue.GetString(AppServerJsonValue.GetDictionary(source, nestedKey), valueKey);
+            return AppServerJsonValueReader.GetString(AppServerJsonValueReader.GetDictionary(source, nestedKey), valueKey);
         }
 
         internal static AppServerRateLimitsSnapshot BuildRateLimitsSnapshot(IDictionary<string, object> result)
         {
             var snapshot = new AppServerRateLimitsSnapshot();
-            var resetCredits = AppServerJsonValue.GetDictionary(result, "rateLimitResetCredits");
+            var resetCredits = AppServerJsonValueReader.GetDictionary(result, "rateLimitResetCredits");
             snapshot.RateLimitResetCreditsAvailableCount = AppServerJsonValueReader.GetNullableInt(resetCredits, "availableCount");
             if (AppServerJsonValueReader.GetValue(resetCredits, "credits") != null)
             {
@@ -81,7 +82,7 @@ namespace MyCodex.Infrastructure.AppServer
                 }
             }
 
-            var buckets = AppServerJsonValue.GetDictionary(result, "rateLimitsByLimitId");
+            var buckets = AppServerJsonValueReader.GetDictionary(result, "rateLimitsByLimitId");
             foreach (var pair in buckets)
             {
                 var bucket = pair.Value as IDictionary<string, object>;
@@ -95,43 +96,43 @@ namespace MyCodex.Infrastructure.AppServer
 
             if (snapshot.Buckets.Count == 0)
             {
-                var singleBucket = AppServerJsonValue.GetDictionary(result, "rateLimits");
+                var singleBucket = AppServerJsonValueReader.GetDictionary(result, "rateLimits");
                 if (singleBucket.Count > 0)
                 {
-                    snapshot.Buckets.Add(BuildRateLimitBucket(singleBucket, AppServerJsonValue.GetString(singleBucket, "limitId")));
+                    snapshot.Buckets.Add(BuildRateLimitBucket(singleBucket, AppServerJsonValueReader.GetString(singleBucket, "limitId")));
                 }
             }
 
             return snapshot;
         }
 
-        internal static AppServerConfigSnapshot BuildConfigSnapshot(IDictionary<string, object> result)
+        internal static AppServerConfigSnapshot BuildConfigSnapshot(IDictionary<string, object> result, string serverCwd = null)
         {
             var snapshot = new AppServerConfigSnapshot();
             AppServerCredentialReferenceMapper.Apply(snapshot, result);
-            var config = AppServerJsonValue.GetDictionary(result, "config");
-            snapshot.ModelId = AppServerJsonValue.GetString(config, "model");
-            snapshot.ReviewModelId = AppServerJsonValue.GetString(config, "review_model");
-            snapshot.ModelProviderId = AppServerJsonValue.GetString(config, "model_provider");
-            snapshot.AuthCredentialsStore = AppServerJsonValue.GetString(config, "cli_auth_credentials_store");
-            snapshot.ModelReasoningEffort = AppServerJsonValue.GetString(config, "model_reasoning_effort");
+            var config = AppServerJsonValueReader.GetDictionary(result, "config");
+            snapshot.ModelId = AppServerJsonValueReader.GetString(config, "model");
+            snapshot.ReviewModelId = AppServerJsonValueReader.GetString(config, "review_model");
+            snapshot.ModelProviderId = AppServerJsonValueReader.GetString(config, "model_provider");
+            snapshot.AuthCredentialsStore = AppServerJsonValueReader.GetString(config, "cli_auth_credentials_store");
+            snapshot.ModelReasoningEffort = AppServerJsonValueReader.GetString(config, "model_reasoning_effort");
             snapshot.ApprovalPolicy = DescribeApprovalPolicyValue(AppServerJsonValueReader.GetValue(config, "approval_policy"));
-            snapshot.SandboxMode = AppServerJsonValue.GetString(config, "sandbox_mode");
+            snapshot.SandboxMode = AppServerJsonValueReader.GetString(config, "sandbox_mode");
             snapshot.ModelContextWindow = AppServerJsonValueReader.GetNullableLong(config, "model_context_window");
             snapshot.ModelAutoCompactTokenLimit = AppServerJsonValueReader.GetNullableLong(config, "model_auto_compact_token_limit");
-            snapshot.ModelReasoningSummary = AppServerJsonValue.GetString(config, "model_reasoning_summary");
-            snapshot.ModelVerbosity = AppServerJsonValue.GetString(config, "model_verbosity");
-            snapshot.ServiceTier = AppServerJsonValue.GetString(config, "service_tier");
-            snapshot.WebSearchMode = AppServerJsonValue.GetString(config, "web_search");
+            snapshot.ModelReasoningSummary = AppServerJsonValueReader.GetString(config, "model_reasoning_summary");
+            snapshot.ModelVerbosity = AppServerJsonValueReader.GetString(config, "model_verbosity");
+            snapshot.ServiceTier = AppServerJsonValueReader.GetString(config, "service_tier");
+            snapshot.WebSearchMode = AppServerJsonValueReader.GetString(config, "web_search");
             snapshot.ToolOutputTokenLimit = AppServerJsonValueReader.GetNullableLong(config, "tool_output_token_limit");
             snapshot.ProjectDocMaxBytes = AppServerJsonValueReader.GetNullableLong(config, "project_doc_max_bytes");
 
-            var tools = AppServerJsonValue.GetDictionary(config, "tools");
+            var tools = AppServerJsonValueReader.GetDictionary(config, "tools");
             snapshot.ViewImageToolEnabled = AppServerJsonValueReader.GetNullableBool(tools, "view_image");
-            var webSearchTool = AppServerJsonValue.GetDictionary(tools, "web_search");
-            snapshot.WebSearchContextSize = AppServerJsonValue.GetString(webSearchTool, "context_size");
+            var webSearchTool = AppServerJsonValueReader.GetDictionary(tools, "web_search");
+            snapshot.WebSearchContextSize = AppServerJsonValueReader.GetString(webSearchTool, "context_size");
 
-            var origins = AppServerJsonValue.GetDictionary(result, "origins");
+            var origins = AppServerJsonValueReader.GetDictionary(result, "origins");
             foreach (var pair in origins)
             {
                 var metadata = pair.Value as IDictionary<string, object>;
@@ -140,47 +141,107 @@ namespace MyCodex.Infrastructure.AppServer
                     continue;
                 }
 
-                var source = AppServerJsonValue.GetDictionary(metadata, "name");
+                var source = AppServerJsonValueReader.GetDictionary(metadata, "name");
                 snapshot.Origins[pair.Key] = new AppServerConfigOrigin
                 {
                     KeyPath = pair.Key,
                     SourceText = BuildConfigLayerSourceText(source),
                     SourceType = GetConfigLayerSourceType(source),
-                    Version = AppServerJsonValue.GetString(metadata, "version")
+                    Version = AppServerJsonValueReader.GetString(metadata, "version")
                 };
             }
 
-            foreach (var layerObject in AppServerJsonValueReader.GetArray(result, "layers"))
+            var layers = AppServerJsonValueReader.GetArray(result, "layers").OfType<IDictionary<string, object>>().ToList();
+            var userSource = layers.Select(layer => AppServerJsonValueReader.GetDictionary(layer, "name"))
+                .FirstOrDefault(name => GetConfigLayerSourceType(name) == "user");
+            var userFile = AppServerJsonValueReader.GetString(userSource, "file");
+            foreach (var layer in layers)
             {
-                var layer = layerObject as IDictionary<string, object>;
-                if (layer == null)
+                var source = AppServerJsonValueReader.GetDictionary(layer, "name");
+                var reason = AppServerJsonValueReader.GetString(layer, "disabledReason");
+                if (snapshot.UntrustedProjectPath == null && GetConfigLayerSourceType(source) == "project")
                 {
-                    continue;
+                    snapshot.UntrustedProjectPath = GetUntrustedProjectPath(
+                        AppServerJsonValueReader.GetString(source, "dotCodexFolder"), reason, userFile);
                 }
-
-                var source = AppServerJsonValue.GetDictionary(layer, "name");
                 snapshot.Layers.Add(new AppServerConfigLayer
                 {
                     SourceText = BuildConfigLayerSourceText(source),
                     SourceType = GetConfigLayerSourceType(source),
-                    Version = AppServerJsonValue.GetString(layer, "version"),
-                    DisabledReason = AppServerJsonValue.GetString(layer, "disabledReason"),
-                    FilePath = AppServerJsonValue.GetString(source, "file")
+                    Version = AppServerJsonValueReader.GetString(layer, "version"),
+                    DisabledReason = reason,
+                    FilePath = AppServerJsonValueReader.GetString(source, "file")
                 });
             }
 
+            var projects = AppServerJsonValueReader.GetDictionary(config, "projects");
+            if (snapshot.UntrustedProjectPath != null)
+            {
+                var comparison = snapshot.UntrustedProjectPath.StartsWith("/", StringComparison.Ordinal)
+                    ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+                snapshot.ProjectExplicitlyUntrusted = projects.Any(pair =>
+                    string.Equals(pair.Key, snapshot.UntrustedProjectPath, comparison) &&
+                    AppServerJsonValueReader.GetString(pair.Value as IDictionary<string, object>, "trust_level") == "untrusted");
+            }
+            else if (userFile != null && !snapshot.Layers.Any(layer => layer.SourceType == "project") &&
+                !string.IsNullOrEmpty(serverCwd))
+            {
+                // Never widen a folder selection to an inferred repository root or replace an existing trust decision.
+                var unix = serverCwd.StartsWith("/", StringComparison.Ordinal);
+                var separator = unix ? '/' : '\\';
+                var path = serverCwd.TrimEnd(separator);
+                bool absoluteFolder = unix ? path.Length > 0 : path.Length > 3 &&
+                    ((char.IsLetter(path[0]) && path[1] == ':' && path[2] == '\\') || path.StartsWith(@"\\", StringComparison.Ordinal));
+                var comparison = unix ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+                if (absoluteFolder && !path.Any(char.IsControl) && !path.Split(separator).Any(part => part == "." || part == "..") &&
+                    !projects.Any(pair => AppServerJsonValueReader.GetString(pair.Value as IDictionary<string, object>, "trust_level") != null &&
+                        (path + separator).StartsWith(pair.Key.TrimEnd(separator) + separator, comparison)))
+                {
+                    snapshot.NewProjectPath = unix ? path : path.ToLowerInvariant();
+                }
+            }
+            if (serverCwd != null && snapshot.ProjectToTrust != null)
+            {
+                var unix = serverCwd.StartsWith("/", StringComparison.Ordinal);
+                var separator = unix ? '/' : '\\';
+                snapshot.TrustMatchesRequestedWorkspace = string.Equals(serverCwd.TrimEnd(separator),
+                    snapshot.ProjectToTrust.TrimEnd(separator), unix ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+            }
             return snapshot;
+        }
+
+        // The protocol supplies the trust key in disabledReason. Only accept it from a project layer
+        // when both its own .codex folder and the runtime's user config corroborate the guidance.
+        private static string GetUntrustedProjectPath(string folder, string reason, string userFile)
+        {
+            const string prefix = "To load project-local config, hooks, and exec policies, add ";
+            if (string.IsNullOrEmpty(folder) || string.IsNullOrEmpty(userFile) || reason == null ||
+                !reason.StartsWith(prefix, StringComparison.Ordinal)) return null;
+
+            var suffix = " as a trusted project in " + userFile + ".";
+            if (!reason.EndsWith(suffix, StringComparison.Ordinal) || reason.Length <= prefix.Length + suffix.Length) return null;
+
+            var path = reason.Substring(prefix.Length, reason.Length - prefix.Length - suffix.Length);
+            var unix = path.StartsWith("/", StringComparison.Ordinal);
+            var separator = unix ? '/' : '\\';
+            var comparison = unix ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+            if (!unix && !(path.Length >= 3 && char.IsLetter(path[0]) && path[1] == ':' && path[2] == '\\') &&
+                !path.StartsWith(@"\\", StringComparison.Ordinal)) return null;
+            if (path.Any(char.IsControl) || path.Split(separator).Any(part => part == "." || part == "..") ||
+                !folder.EndsWith(separator + ".codex", comparison) ||
+                !folder.StartsWith(path.TrimEnd(separator) + separator, comparison)) return null;
+            return path;
         }
 
         internal static AppServerModelOption BuildModelOption(IDictionary<string, object> source)
         {
-            var modelId = AppServerJsonValue.GetString(source, "model");
+            var modelId = AppServerJsonValueReader.GetString(source, "model");
             if (string.IsNullOrWhiteSpace(modelId))
             {
-                modelId = AppServerJsonValue.GetString(source, "id");
+                modelId = AppServerJsonValueReader.GetString(source, "id");
             }
 
-            var displayName = AppServerJsonValue.GetString(source, "displayName");
+            var displayName = AppServerJsonValueReader.GetString(source, "displayName");
             if (string.IsNullOrWhiteSpace(displayName))
             {
                 displayName = modelId;
@@ -190,10 +251,10 @@ namespace MyCodex.Infrastructure.AppServer
             {
                 ModelId = modelId,
                 DisplayName = displayName,
-                Description = AppServerJsonValue.GetString(source, "description"),
+                Description = AppServerJsonValueReader.GetString(source, "description"),
                 IsDefault = AppServerJsonValueReader.GetNullableBool(source, "isDefault").GetValueOrDefault(),
-                DefaultReasoningEffort = AppServerJsonValue.GetString(source, "defaultReasoningEffort"),
-                DefaultServiceTier = AppServerJsonValue.GetString(source, "defaultServiceTier")
+                DefaultReasoningEffort = AppServerJsonValueReader.GetString(source, "defaultReasoningEffort"),
+                DefaultServiceTier = AppServerJsonValueReader.GetString(source, "defaultServiceTier")
             };
 
             foreach (var effortObject in AppServerJsonValueReader.GetArray(source, "supportedReasoningEfforts"))
@@ -204,7 +265,7 @@ namespace MyCodex.Infrastructure.AppServer
                     continue;
                 }
 
-                var effortId = AppServerJsonValue.GetString(effort, "reasoningEffort");
+                var effortId = AppServerJsonValueReader.GetString(effort, "reasoningEffort");
                 if (string.IsNullOrWhiteSpace(effortId))
                 {
                     continue;
@@ -213,7 +274,7 @@ namespace MyCodex.Infrastructure.AppServer
                 option.ReasoningEfforts.Add(new AppServerModelEffortOption
                 {
                     EffortId = effortId,
-                    Description = AppServerJsonValue.GetString(effort, "description")
+                    Description = AppServerJsonValueReader.GetString(effort, "description")
                 });
             }
 
@@ -232,17 +293,17 @@ namespace MyCodex.Infrastructure.AppServer
             var expiresAt = AppServerJsonValueReader.GetNullableLong(source, "expiresAt");
             return new AppServerRateLimitResetCredit
             {
-                Id = AppServerJsonValue.GetString(source, "id"),
-                ResetType = AppServerJsonValue.GetString(source, "resetType"),
-                Status = AppServerJsonValue.GetString(source, "status"),
+                Id = AppServerJsonValueReader.GetString(source, "id"),
+                ResetType = AppServerJsonValueReader.GetString(source, "resetType"),
+                Status = AppServerJsonValueReader.GetString(source, "status"),
                 GrantedAtLocalTime = grantedAt.HasValue
                     ? DateTimeOffset.FromUnixTimeSeconds(grantedAt.Value).LocalDateTime
                     : default(DateTime),
                 ExpiresAtLocalTime = expiresAt.HasValue
                     ? (DateTime?)DateTimeOffset.FromUnixTimeSeconds(expiresAt.Value).LocalDateTime
                     : null,
-                Title = AppServerJsonValue.GetString(source, "title"),
-                Description = AppServerJsonValue.GetString(source, "description")
+                Title = AppServerJsonValueReader.GetString(source, "title"),
+                Description = AppServerJsonValueReader.GetString(source, "description")
             };
         }
 
@@ -267,7 +328,7 @@ namespace MyCodex.Infrastructure.AppServer
                     continue;
                 }
 
-                var id = AppServerJsonValue.GetString(tier, "id");
+                var id = AppServerJsonValueReader.GetString(tier, "id");
                 if (string.IsNullOrWhiteSpace(id))
                 {
                     continue;
@@ -276,8 +337,8 @@ namespace MyCodex.Infrastructure.AppServer
                 target.Add(new AppServerModelServiceTier
                 {
                     Id = id,
-                    Name = AppServerJsonValue.GetString(tier, "name"),
-                    Description = AppServerJsonValue.GetString(tier, "description")
+                    Name = AppServerJsonValueReader.GetString(tier, "name"),
+                    Description = AppServerJsonValueReader.GetString(tier, "description")
                 });
             }
         }
@@ -286,12 +347,12 @@ namespace MyCodex.Infrastructure.AppServer
         {
             return new AppServerRateLimitBucket
             {
-                LimitId = AppServerJsonValue.GetString(source, "limitId") ?? fallbackLimitId,
-                LimitName = AppServerJsonValue.GetString(source, "limitName"),
-                PlanType = AppServerJsonValue.GetString(source, "planType"),
-                Primary = BuildRateLimitWindow(AppServerJsonValue.GetDictionary(source, "primary")),
-                Secondary = BuildRateLimitWindow(AppServerJsonValue.GetDictionary(source, "secondary")),
-                Credits = BuildCreditsInfo(AppServerJsonValue.GetDictionary(source, "credits"))
+                LimitId = AppServerJsonValueReader.GetString(source, "limitId") ?? fallbackLimitId,
+                LimitName = AppServerJsonValueReader.GetString(source, "limitName"),
+                PlanType = AppServerJsonValueReader.GetString(source, "planType"),
+                Primary = BuildRateLimitWindow(AppServerJsonValueReader.GetDictionary(source, "primary")),
+                Secondary = BuildRateLimitWindow(AppServerJsonValueReader.GetDictionary(source, "secondary")),
+                Credits = BuildCreditsInfo(AppServerJsonValueReader.GetDictionary(source, "credits"))
             };
         }
 
@@ -324,7 +385,7 @@ namespace MyCodex.Infrastructure.AppServer
             {
                 HasCredits = AppServerJsonValueReader.GetNullableBool(source, "hasCredits").GetValueOrDefault(),
                 Unlimited = AppServerJsonValueReader.GetNullableBool(source, "unlimited").GetValueOrDefault(),
-                Balance = AppServerJsonValue.GetString(source, "balance")
+                Balance = AppServerJsonValueReader.GetString(source, "balance")
             };
         }
 
@@ -358,22 +419,22 @@ namespace MyCodex.Infrastructure.AppServer
                 return LF(
                     "AppServerClient.ConfigSource.Mdm.Template",
                     "MDM: {0}/{1}",
-                    AppServerJsonValue.GetString(source, "domain") ?? SharedLocalization.Text("AppServerClient.Value.UnknownDomain", "(Unknown domain)"),
-                    AppServerJsonValue.GetString(source, "key") ?? SharedLocalization.Text("AppServerClient.Value.UnknownKey", "(Unknown key)"));
+                    AppServerJsonValueReader.GetString(source, "domain") ?? SharedLocalization.Text("AppServerClient.Value.UnknownDomain", "(Unknown domain)"),
+                    AppServerJsonValueReader.GetString(source, "key") ?? SharedLocalization.Text("AppServerClient.Value.UnknownKey", "(Unknown key)"));
             }
 
             switch (sourceType)
             {
                 case "user":
-                    return SharedLocalization.Text("AppServerClient.ConfigSource.User.Prefix", "User config: ") + AppServerPathUtilities.NormalizeDisplayPath(AppServerJsonValue.GetString(source, "file"));
+                    return SharedLocalization.Text("AppServerClient.ConfigSource.User.Prefix", "User config: ") + AppServerPathUtilities.NormalizeDisplayPath(AppServerJsonValueReader.GetString(source, "file"));
                 case "project":
-                    return SharedLocalization.Text("AppServerClient.ConfigSource.Project.Prefix", "Project config: ") + AppServerPathUtilities.NormalizeDisplayPath(AppServerJsonValue.GetString(source, "dotCodexFolder"));
+                    return SharedLocalization.Text("AppServerClient.ConfigSource.Project.Prefix", "Project config: ") + AppServerPathUtilities.NormalizeDisplayPath(AppServerJsonValueReader.GetString(source, "dotCodexFolder"));
                 case "system":
-                    return SharedLocalization.Text("AppServerClient.ConfigSource.System.Prefix", "System config: ") + AppServerPathUtilities.NormalizeDisplayPath(AppServerJsonValue.GetString(source, "file"));
+                    return SharedLocalization.Text("AppServerClient.ConfigSource.System.Prefix", "System config: ") + AppServerPathUtilities.NormalizeDisplayPath(AppServerJsonValueReader.GetString(source, "file"));
                 case "sessionFlags":
                     return SharedLocalization.Text("AppServerClient.ConfigSource.SessionArguments", "Session arguments");
                 case "legacyManagedConfigTomlFromFile":
-                    return SharedLocalization.Text("AppServerClient.ConfigSource.LegacyManaged.Prefix", "Legacy managed config: ") + AppServerPathUtilities.NormalizeDisplayPath(AppServerJsonValue.GetString(source, "file"));
+                    return SharedLocalization.Text("AppServerClient.ConfigSource.LegacyManaged.Prefix", "Legacy managed config: ") + AppServerPathUtilities.NormalizeDisplayPath(AppServerJsonValueReader.GetString(source, "file"));
                 case "legacyManagedConfigTomlFromMdm":
                     return SharedLocalization.Text("AppServerClient.ConfigSource.LegacyMdmManaged", "Legacy MDM managed config");
                 default:
@@ -383,7 +444,7 @@ namespace MyCodex.Infrastructure.AppServer
 
         private static string GetConfigLayerSourceType(IDictionary<string, object> source)
         {
-            return AppServerJsonValue.GetString(source, "type") ?? string.Empty;
+            return AppServerJsonValueReader.GetString(source, "type") ?? string.Empty;
         }
 
         private static string GetFirstNonEmpty(params string[] values)

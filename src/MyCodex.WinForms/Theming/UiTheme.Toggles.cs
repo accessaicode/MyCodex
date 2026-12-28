@@ -48,7 +48,7 @@ namespace MyCodex.WinForms.Theming
                 Math.Max(1, (control.ClientSize.Height - glyphSize) / 2),
                 glyphSize,
                 glyphSize);
-            DrawToggleGlyph(e.Graphics, control, state, glyphBounds, foreground);
+            DrawToggleGlyph(e.Graphics, control, state, glyphBounds);
 
             var textLeft = glyphBounds.Right + gap;
             var textWidth = Math.Max(0, control.ClientSize.Width - textLeft - horizontalPadding);
@@ -121,8 +121,7 @@ namespace MyCodex.WinForms.Theming
             Graphics graphics,
             ButtonBase control,
             ToggleThemeState state,
-            Rectangle bounds,
-            Color foreground)
+            Rectangle bounds)
         {
             var checkedState = control is CheckBox && ((CheckBox)control).CheckState == CheckState.Checked ||
                 control is RadioButton && ((RadioButton)control).Checked;

@@ -263,6 +263,37 @@ namespace MyCodex.Application.Tests
             Assert.That(Plan(config).DetailCode, Is.EqualTo("BrowserServerConflict"));
         }
 
+        [TestCase("{'computer_use':{'default_app_access':'deny'}}", false)]
+        [TestCase("{'mcp_servers':{'node_repl':{'enabled':false}}}", true)]
+        [TestCase("{'plugins':{'computer-use@openai-bundled':{'enabled':false}}}", false)]
+        [TestCase("{'plugins':{'computer-use@mycodex-computer-use':{'enabled':true}}}", false)]
+        [TestCase("{'features':{'computer_use':false}}", false)]
+        [TestCase("{'features':{'computer_use':true,'browser_use':false}}", true)]
+        [TestCase("{'plugins':{'computer-use@openai-bundled':{'enabled':false},'browser-use@mycodex-browser-use':{'enabled':false}}}", true)]
+        [TestCase("{'plugins':{'custom@local':{'enabled':false}}}", true)]
+        [TestCase("{'features':{'future_feature':false}}", true)]
+        [TestCase("{'plugins':'malformed'}", true)]
+        [TestCase("{'features':false}", true)]
+        [TestCase("{'model':'other-model'}", false)]
+        public void DisabledLayers_RejectsTrustOverridesThatMayChangeEffectivePolicy(string layerConfig, bool expected)
+        {
+            var response = Json("{'layers':[{'disabledReason':'Project is not trusted','config':" + layerConfig + "}]}");
+            var overrides = Json("{'projects':{'C:/repo':{'trust_level':'trusted'}}}");
+            Assert.That(BrowserUseConfigurationPlanner.HasUnsafeDisabledLayers(response, overrides), Is.EqualTo(expected));
+            Assert.That(BrowserUseConfigurationPlanner.HasUnsafeDisabledLayers(response, null), Is.False);
+            ((IDictionary<string, object>)((object[])response["layers"])[0]).Remove("disabledReason");
+            Assert.That(BrowserUseConfigurationPlanner.HasUnsafeDisabledLayers(response, overrides), Is.False);
+        }
+
+        [Test]
+        public void DisabledLayers_FailsClosedWhenRequestedLayerSnapshotIsMissingOrMalformed()
+        {
+            var overrides = Json("{'projects':{'C:/repo':{'trust_level':'trusted'}}}");
+            Assert.That(BrowserUseConfigurationPlanner.HasUnsafeDisabledLayers(Json("{}"), overrides), Is.True);
+            Assert.That(BrowserUseConfigurationPlanner.HasUnsafeDisabledLayers(Json("{'layers':['invalid']}"), overrides), Is.True);
+            Assert.That(BrowserUseConfigurationPlanner.HasUnsafeDisabledLayers(Json("{'layers':[]}"), overrides), Is.False);
+        }
+
         private static BrowserUseConfigurationPlan Plan(IDictionary<string, object> config,
             IDictionary<string, object> requirements = null, IDictionary<string, object> overrides = null,
             BrowserUseComponents components = null, BrowserUseAccessBinding access = null)

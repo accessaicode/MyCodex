@@ -7,7 +7,7 @@ namespace MyCodex.Application.RemoteRelay
 {
     public static class RemoteRelayPayloadJsonSerializer
     {
-        public const int MaxBusinessJsonCharacters = 11 * 1024 * 1024;
+        public const int MaxBusinessJsonCharacters = 1024 * 1024;
 
         public static RemoteRelayCommand DeserializeCommand(string json)
         {
@@ -18,7 +18,7 @@ namespace MyCodex.Application.RemoteRelay
                 return command;
             }
 
-            command.SchemaVersion = GetInt(root, "schemaVersion", 1);
+            command.SchemaVersion = JsonValueReader.GetInt32OrDefault(root, "schemaVersion", 1);
             command.PayloadType = JsonValueReader.GetString(root, "payloadType") ?? JsonValueReader.GetString(root, "type") ?? RemoteRelayPayloadTypes.Command;
             command.RequestId = JsonValueReader.GetString(root, "requestId") ?? JsonValueReader.GetString(root, "commandId");
             command.CommandType = JsonValueReader.GetString(root, "commandType") ?? JsonValueReader.GetString(root, "name");
@@ -111,7 +111,7 @@ namespace MyCodex.Application.RemoteRelay
                 return remoteEvent;
             }
 
-            remoteEvent.SchemaVersion = GetInt(root, "schemaVersion", 1);
+            remoteEvent.SchemaVersion = JsonValueReader.GetInt32OrDefault(root, "schemaVersion", 1);
             remoteEvent.PayloadType = JsonValueReader.GetString(root, "payloadType") ?? JsonValueReader.GetString(root, "type") ?? RemoteRelayPayloadTypes.Event;
             remoteEvent.EventType = JsonValueReader.GetString(root, "eventType") ?? JsonValueReader.GetString(root, "name");
             remoteEvent.RequestId = JsonValueReader.GetString(root, "requestId") ?? JsonValueReader.GetString(root, "commandId");
@@ -143,28 +143,6 @@ namespace MyCodex.Application.RemoteRelay
         private static JavaScriptSerializer CreateSerializer()
         {
             return new JavaScriptSerializer { MaxJsonLength = MaxBusinessJsonCharacters };
-        }
-
-        private static int GetInt(IDictionary<string, object> source, string key, int defaultValue)
-        {
-            object value;
-            if (source == null || !source.TryGetValue(key, out value) || value == null)
-            {
-                return defaultValue;
-            }
-
-            try
-            {
-                return Convert.ToInt32(value);
-            }
-            catch (FormatException)
-            {
-                return defaultValue;
-            }
-            catch (InvalidCastException)
-            {
-                return defaultValue;
-            }
         }
 
         private static Dictionary<string, object> GetDictionary(IDictionary<string, object> source, string key)

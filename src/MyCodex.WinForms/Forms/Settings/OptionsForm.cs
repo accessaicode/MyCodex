@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Services;
@@ -58,7 +59,7 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _deleteCustomCommandPrefixButton;
         private readonly OfficeCliInstallationService _officeCliInstallationService;
         private readonly OfficeCliIntegrationPaths _officeCliPaths;
-        private readonly OfficeDirectoryOptionsContext _officeDirectoryOptionsContext;
+        private OfficeDirectoryOptionsContext _officeDirectoryOptionsContext;
         private VoiceChatOptionsPage _voiceChatPage;
         private bool _officeRootRepresentsDefault;
         private bool _isUpdatingOfficeRootPath;
@@ -67,9 +68,9 @@ namespace MyCodex.WinForms.Forms
             AppConfigSnapshot appConfig,
             AppServerConfigSnapshot officialConfigSnapshot,
             AppServerPermissionProfileListResult permissionProfiles = null,
-            IEnumerable<AppServerModelOption> availableModels = null,
             OfficeDirectoryOptionsContext officeDirectoryOptionsContext = null,
-            ModeSettingsSnapshot modeSettings = null)
+            ModeSettingsSnapshot modeSettings = null,
+            bool includeVoiceChat = false)
         {
             appConfig = appConfig ?? new AppConfigSnapshot();
             modeSettings = modeSettings ?? new ModeSettingsSnapshot();
@@ -78,7 +79,7 @@ namespace MyCodex.WinForms.Forms
             _officeDirectoryOptionsContext = officeDirectoryOptionsContext ??
                 CreateLocalOfficeDirectoryOptionsContext(modeSettings);
 
-            Text = UiLocalization.Text("OptionsForm.Title", "Options");
+            Text = BaseTitle;
             StartPosition = FormStartPosition.CenterParent;
             MinimumSize = new Size(820, 560);
             Size = new Size(940, 680);
@@ -86,7 +87,7 @@ namespace MyCodex.WinForms.Forms
             MinimizeBox = false;
             ShowInTaskbar = false;
             KeyPreview = true;
-            UiTheme.ApplyForm(this);
+            UiTheme.ApplyForm(this, themeBeforeChildHandles: true);
 
             _tabControl = new ThemedTabControl
             {
@@ -151,6 +152,7 @@ namespace MyCodex.WinForms.Forms
                 AutoSize = true,
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
+                UseMnemonic = false,
                 TabStop = false
             };
             UiTheme.ApplyLabel(_officeRuntimeDisplayNameLabel, false);
@@ -185,6 +187,7 @@ namespace MyCodex.WinForms.Forms
                 AutoSize = true,
                 Dock = DockStyle.Fill,
                 ForeColor = UiTheme.MutedTextColor,
+                UseMnemonic = false,
                 TabStop = false
             };
             UiTheme.ApplyLabel(_officeRootStatusLabel, false);
@@ -306,6 +309,7 @@ namespace MyCodex.WinForms.Forms
             PopulateStartupModeChoices(modeSettings.DefaultStartupMode);
             PopulateCustomPermissionChoices(appConfig.CustomApprovalSettings);
             PopulateCustomCommandPrefixes(appConfig.CustomApprovalSettings);
+            InitialCustomApprovalSettings = BuildCustomApprovalSettings();
             _textFileExternalEditorPathTextBox.Text = appConfig.TextFileExternalEditorPath ?? string.Empty;
             _textFileExternalEditorArgumentsTextBox.Text = appConfig.TextFileExternalEditorArguments ?? string.Empty;
             _closeSessionWorkbenchOnEscapeCheckBox.Checked = appConfig.CloseSessionWorkbenchOnEscape;
@@ -331,9 +335,11 @@ namespace MyCodex.WinForms.Forms
                 appConfig.ScreenReaderIndependentChannelName,
                 false);
             AddPage("screenReader", UiLocalization.Text("OptionsForm.Category.ScreenReader", "Screen Reader"), CreateTargetScreenReaderPage());
+            if (includeVoiceChat)
+                AddPage("voiceChat", UiLocalization.Text("OptionsForm.Category.VoiceChat", "Voice Chat"),
+                    UiControlFactory.CreateMutedLabel(LoadingText));
             AddOfficialCodexSettingsPage(
                 officialConfigSnapshot,
-                availableModels,
                 permissionProfiles == null ? null : permissionProfiles.Profiles);
 
             _okButton = new Button
@@ -357,6 +363,8 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyDialogButton(_cancelButton, UiGlyph.Cancel);
 
             BuildLayout();
+            // Shown can run after the first Tab. Set the initial focus before displaying the dialog.
+            ActiveControl = _tabControl;
             AcceptButton = _okButton;
             CancelButton = _cancelButton;
         }
@@ -389,6 +397,7 @@ namespace MyCodex.WinForms.Forms
 
         public bool OfficeCliEnvironmentChanged { get; private set; }
 
+        internal CustomApprovalSettingsSnapshot InitialCustomApprovalSettings { get; }
         public CustomApprovalSettingsSnapshot CustomApprovalSettings { get; private set; }
 
         public NotificationPromptMode TurnCompletedNotificationMode { get; private set; }
@@ -419,17 +428,6 @@ namespace MyCodex.WinForms.Forms
         public bool ManualBrowseUseReaderMainChannel { get; private set; }
 
         public string ScreenReaderIndependentChannelName { get; private set; }
-
-        protected override void OnShown(EventArgs e)
-        {
-            base.OnShown(e);
-            if (_tabControl.TabPages.Count > 0)
-            {
-                _tabControl.SelectedIndex = 0;
-            }
-
-            _tabControl.Focus();
-        }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
@@ -467,13 +465,12 @@ namespace MyCodex.WinForms.Forms
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 3,
+                RowCount = 2,
                 BackColor = UiTheme.WindowBackColor,
                 Padding = new Padding(UiTheme.OuterPadding),
                 TabStop = false
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
@@ -481,40 +478,85 @@ namespace MyCodex.WinForms.Forms
             buttonPanel.Controls.Add(_cancelButton);
             buttonPanel.Controls.Add(_okButton);
 
-            root.Controls.Add(_targetOptionsLabel, 0, 0);
-            root.Controls.Add(_tabControl, 0, 1);
-            root.Controls.Add(buttonPanel, 0, 2);
+            root.Controls.Add(_tabControl, 0, 0);
+            root.Controls.Add(buttonPanel, 0, 1);
             Controls.Add(root);
         }
 
-        // Voice Chat follows Screen Reader, before the official settings.
-        internal void AddVoiceChatPage(VoiceChatOptionsPage page)
+        internal static string LoadingText => UiLocalization.Text("OptionsForm.Loading", "Loading settings...");
+
+        internal void EnableVoiceChat(Func<VoiceChatOptionsPage> createPage)
         {
-            _voiceChatPage = page;
-            AddPage("voiceChat", UiLocalization.Text("OptionsForm.Category.VoiceChat", "Voice Chat"), page);
-            // TabPages.Insert is ignored before the handle exists, so move the later pages behind the new one instead.
-            var later = _tabControl.TabPages.Cast<TabPage>()
-                .Skip(_tabControl.TabPages.IndexOfKey("screenReader") + 1)
-                .Where(tab => tab.Name != "voiceChat")
-                .ToList();
-            foreach (var tab in later)
+            var tab = _tabControl.TabPages["voiceChat"];
+            void ShowVoiceChat()
             {
-                _tabControl.TabPages.Remove(tab);
-                _tabControl.TabPages.Add(tab);
+                if (_voiceChatPage != null) return;
+                _voiceChatPage = createPage();
+                AddPage(tab.Name, tab.Text, _voiceChatPage);
             }
+
+            if (_tabControl.SelectedTab == tab) ShowVoiceChat();
+            else _tabControl.Selecting += (sender, args) =>
+            {
+                if (args.TabPage == tab) ShowVoiceChat();
+            };
+        }
+
+        internal void LoadTargetSettingsWhenShown(Func<CancellationToken, Task> load)
+        {
+            AddPage("officialSettings", UiLocalization.Text("OptionsForm.Category.OfficialSettings", "Official Settings"),
+                UiControlFactory.CreateMutedLabel(LoadingText));
+            AddPage("browserControl", UiLocalization.Text("BrowserControl.Title", "Browser Control"),
+                UiControlFactory.CreateMutedLabel(LoadingText));
+
+            var loading = new CancellationTokenSource();
+            var token = loading.Token;
+            FormClosed += StopLoading;
+            Disposed += StopLoading;
+            void StopLoading(object sender, EventArgs args)
+            {
+                if (token.IsCancellationRequested) return;
+                loading.Cancel();
+                loading.Dispose();
+            }
+
+            Shown += async (sender, args) =>
+            {
+                // Let the dialog receive focus before a connection attempt can display a prompt.
+                await Task.Yield();
+                if (token.IsCancellationRequested) return;
+                try { await load(token); }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.TraceWarning("Options refresh failed: {0}", ex.GetType().Name);
+                    if (!token.IsCancellationRequested)
+                    {
+                        if (!HasOfficialCodexSettings) AddOfficialCodexSettingsPage(null, null);
+                        if (_browserControlPage == null) AddBrowserControlPage(new BrowserControlOptionsPage(null, false, false));
+                    }
+                }
+            };
         }
 
         private void AddPage(string name, string text, Control content)
         {
-            var page = new TabPage(text)
+            var page = _tabControl.TabPages[name];
+            if (page == null)
             {
-                Name = name,
-                BackColor = UiTheme.WindowBackColor,
-                Padding = new Padding(0)
-            };
+                page = new TabPage(text) { Name = name, BackColor = UiTheme.WindowBackColor, Padding = new Padding(0) };
+                _tabControl.TabPages.Add(page);
+            }
+            else
+            {
+                // Keep the selected tab and keyboard focus while replacing a loading label.
+                page.Controls[0].Dispose();
+            }
+            // A page already selected during loading still needs its first VisibleChanged event.
+            content.Visible = false;
             content.Dock = DockStyle.Fill;
             page.Controls.Add(content);
-            _tabControl.TabPages.Add(page);
+            content.Visible = true;
         }
 
         private Panel CreateAppearancePage()
@@ -544,6 +586,7 @@ namespace MyCodex.WinForms.Forms
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
+            root.SuspendLayout();
             root.RowStyles.Insert(11, new RowStyle(SizeType.AutoSize));
             AddAppearanceRow(root, 11,
                 UiLocalization.Text("OptionsForm.Label.UiFontScale", "Font size (restart required)(&Z)"),
@@ -585,7 +628,7 @@ namespace MyCodex.WinForms.Forms
                 5,
                 UiLocalization.Text("OptionsForm.Label.MainWindowHotKey", "Main window global shortcut"),
                 UiLocalization.Text("OptionsForm.Accessible.MainWindowHotKey", "Main window global shortcut"),
-                CreateTargetHotKeyPanel());
+                CreateTargetPreferencesPanel());
             AddAppearanceRow(
                 root,
                 6,
@@ -612,6 +655,19 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("OptionsForm.Label.SessionListDisplayOrder", "Session information order"),
                 UiLocalization.Text("OptionsForm.Accessible.SessionListDisplayOrder", "Session information order"),
                 _sessionListDisplayOrderComboBox);
+            root.ResumeLayout(false);
+
+            HandleCreated += BatchInitialLayout;
+            void BatchInitialLayout(object sender, EventArgs args)
+            {
+                HandleCreated -= BatchInitialLayout;
+                // Only batch the modal opening. Creating a handle alone does not guarantee a Load event.
+                if (!Modal) return;
+                // Settle font scaling before batching native control creation.
+                root.PerformLayout();
+                root.SuspendLayout();
+                Load += (s, e) => root.ResumeLayout(true);
+            }
 
             return new Panel
             {
@@ -829,7 +885,7 @@ namespace MyCodex.WinForms.Forms
                 AccessibleName = accessibleName,
                 AutoSize = true,
                 Dock = DockStyle.Fill,
-                Margin = new Padding(0, 6, 8, 6),
+                Margin = new Padding(0, 9, 8, 9),
                 TextAlign = ContentAlignment.MiddleLeft,
                 TabStop = false
             };
@@ -1274,17 +1330,13 @@ namespace MyCodex.WinForms.Forms
                     : UiLocalization.Text(
                         "OptionsForm.OfficeRootPath.Validation.UnixAbsoluteRequired",
                         "Enter an absolute Unix directory or a home expression such as ~/MyCodex-office.");
-                MessageBox.Show(this, message, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, message, BaseTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 _officeRootPathTextBox.Focus();
                 _officeRootPathTextBox.SelectAll();
                 return;
             }
 
-            if (!_notificationSettingsForm.ApplySelection(this))
-            {
-                return;
-            }
-
+            _notificationSettingsForm.ApplySelection();
             ApplyOfficialCodexSettingsSelection();
 
             _screenReaderSettingsForm.ApplySelection();
@@ -1313,6 +1365,7 @@ namespace MyCodex.WinForms.Forms
             ScreenReaderIndependentChannelName = _screenReaderSettingsForm.ScreenReaderIndependentChannelName;
             CustomApprovalSettings = BuildCustomApprovalSettings();
             VoiceChat = _voiceChatPage?.ReadSettings();
+            BrowserControlEnabled = _browserControlPage?.Selection;
             if (ValidateSelection != null && !ValidateSelection())
             {
                 return;

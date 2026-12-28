@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Resources;
 using System.Xml.Linq;
 using MyCodex.Application.Tests.SourceGuards;
+using MyCodex.WinForms.Localization;
 using NUnit.Framework;
 
 namespace MyCodex.Application.Tests
@@ -11,6 +14,20 @@ namespace MyCodex.Application.Tests
     [TestFixture]
     public sealed class FormResourceUsageTests
     {
+        [TestCase("zh-CN")]
+        [TestCase("en-US")]
+        public void MultilineErrorMessagesUseWindowsLineBreaks(string language)
+        {
+            var resources = new ResourceManager("MyCodex.WinForms.Resources.Strings", typeof(UiLocalization).Assembly);
+            var culture = CultureInfo.GetCultureInfo(language);
+            var error = resources.GetString("Program.ErrorDialogTemplate", culture);
+            var git = resources.GetString("GitWorkbenchForm.Message.SafeDirectoryBlocked.Template", culture);
+
+            Assert.That(error, Does.StartWith("{0}\r\n\r\n{1}\r\n\r\n"));
+            Assert.That(git, Does.Contain("{0}\r\n").And.EndWith("\r\n\r\ngit config --global --add safe.directory {1}"));
+            Assert.That(git, Does.Not.Contain(@"\r\n"));
+        }
+
         [Category(SourceGuardCategory.Assets)]
         [Test]
         public void ChineseResources_DoNotContainEncodingReplacementMarkers()

@@ -85,7 +85,7 @@ namespace MyCodex.WinForms.Forms
             {
                 Dock = DockStyle.Top,
                 Height = 24,
-                Text = UiLocalization.Text("SessionGoalForm.Label.TokenBudget", "Token budget in 10k units(&T), optional"),
+                Text = UiLocalization.Text("SessionGoalForm.Label.TokenBudget", "&Token budget in 10k units, optional"),
                 ForeColor = UiTheme.MutedTextColor,
                 TextAlign = ContentAlignment.MiddleLeft,
                 TabStop = false

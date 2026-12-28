@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using MyCodex.Application.DTOs;
-using MyCodex.Application.InternalTools;
 using MyCodex.Domain.Enums;
 using MyCodex.Shared.Localization;
 
@@ -13,9 +12,7 @@ namespace MyCodex.Infrastructure.AppServer
     {
         private readonly object _syncRoot;
         private readonly AppServerPendingRequestRegistry _pendingRequestRegistry;
-        private readonly Func<IInternalToolRegistry> _getInternalToolRegistry;
         private readonly Func<string, ApprovalMode> _getThreadApprovalMode;
-        private readonly Func<string, InternalToolExecutionContext> _getInternalToolContext;
         private readonly Func<long> _getConnectionEpoch;
         private readonly Func<object, object, long, Task> _sendServerRequestResponseAsync;
         private readonly Func<object, int, string, long, Task> _sendErrorResponseAsync;
@@ -26,9 +23,7 @@ namespace MyCodex.Infrastructure.AppServer
         public AppServerDynamicRequestCoordinator(
             object syncRoot,
             AppServerPendingRequestRegistry pendingRequestRegistry,
-            Func<IInternalToolRegistry> getInternalToolRegistry,
             Func<string, ApprovalMode> getThreadApprovalMode,
-            Func<string, InternalToolExecutionContext> getInternalToolContext,
             Func<long> getConnectionEpoch,
             Func<object, object, long, Task> sendServerRequestResponseAsync,
             Func<object, int, string, long, Task> sendErrorResponseAsync,
@@ -38,9 +33,7 @@ namespace MyCodex.Infrastructure.AppServer
         {
             _syncRoot = syncRoot ?? throw new ArgumentNullException(nameof(syncRoot));
             _pendingRequestRegistry = pendingRequestRegistry ?? throw new ArgumentNullException(nameof(pendingRequestRegistry));
-            _getInternalToolRegistry = getInternalToolRegistry ?? throw new ArgumentNullException(nameof(getInternalToolRegistry));
             _getThreadApprovalMode = getThreadApprovalMode ?? throw new ArgumentNullException(nameof(getThreadApprovalMode));
-            _getInternalToolContext = getInternalToolContext ?? throw new ArgumentNullException(nameof(getInternalToolContext));
             _getConnectionEpoch = getConnectionEpoch ?? throw new ArgumentNullException(nameof(getConnectionEpoch));
             _sendServerRequestResponseAsync = sendServerRequestResponseAsync ?? throw new ArgumentNullException(nameof(sendServerRequestResponseAsync));
             _sendErrorResponseAsync = sendErrorResponseAsync ?? throw new ArgumentNullException(nameof(sendErrorResponseAsync));
@@ -95,7 +88,7 @@ namespace MyCodex.Infrastructure.AppServer
                     RegisterToolUserInputRequest(rawRequestId, requestId, parameters, connectionEpoch);
                     return true;
                 case "item/tool/call":
-                    HandleDynamicToolCallRequest(rawRequestId, requestId, parameters, connectionEpoch);
+                    RejectDynamicToolCall(rawRequestId, parameters, connectionEpoch);
                     return true;
                 case "mcpServer/elicitation/request":
                     RegisterMcpElicitationRequest(rawRequestId, requestId, parameters, connectionEpoch);
@@ -268,124 +261,26 @@ namespace MyCodex.Infrastructure.AppServer
             RemovePendingToolUserInputRequest(requestId);
         }
 
-        private void HandleDynamicToolCallRequest(
+        private void RejectDynamicToolCall(
             object rawRequestId,
-            string requestId,
             IDictionary<string, object> parameters,
             long connectionEpoch)
         {
-            HandleDynamicToolCallRequestAsync(rawRequestId, parameters, connectionEpoch)
-                .Forget(SharedLocalization.Text("AppServerClient.Operation.HandleDynamicToolCall", "Handle internal tool call"));
+            // MyCodex registers no dynamic tools; answer at once so the turn never waits on the host.
+            SendDynamicToolRejectionAsync(rawRequestId, parameters, connectionEpoch)
+                .Forget(SharedLocalization.Text("AppServerClient.Operation.HandleDynamicToolCall", "Reject dynamic tool call"));
         }
 
-        private async Task HandleDynamicToolCallRequestAsync(
+        private async Task SendDynamicToolRejectionAsync(
             object rawRequestId,
             IDictionary<string, object> parameters,
             long connectionEpoch)
         {
-            InternalToolResult result;
-            try
-            {
-                result = await ExecuteDynamicToolCallAsync(parameters).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                result = InternalToolResult.FromText(false, ex.Message);
-            }
-
+            // Awaiting here keeps a synchronous send failure off the reader thread; Forget reports it.
             await _sendServerRequestResponseAsync(
                 rawRequestId,
-                AppServerDynamicToolResponseMapper.ToWire(result),
+                AppServerDynamicToolResponseMapper.BuildUnsupported(parameters),
                 connectionEpoch).ConfigureAwait(false);
-        }
-
-        private async Task<InternalToolResult> ExecuteDynamicToolCallAsync(IDictionary<string, object> parameters)
-        {
-            var request = AppServerDynamicToolCallMapper.FromParams(parameters);
-            InternalToolExecutionContext context = null;
-            IInternalToolExecutor executor = null;
-            lock (_syncRoot)
-            {
-                if (!string.IsNullOrWhiteSpace(request.ThreadId))
-                {
-                    context = _getInternalToolContext(request.ThreadId);
-                }
-
-                var registry = _getInternalToolRegistry();
-                if (registry != null)
-                {
-                    registry.TryGetExecutor(request.Namespace, request.Name, out executor);
-                }
-            }
-
-            if (string.IsNullOrWhiteSpace(request.ThreadId) || context == null)
-            {
-                return InternalToolResult.FromText(false, "Internal tool context is unavailable for this thread.");
-            }
-
-            if (executor == null)
-            {
-                return InternalToolResult.FromText(
-                    false,
-                    "Internal tool is not registered: " +
-                    (request.Namespace ?? string.Empty) +
-                    "/" +
-                    (request.Name ?? string.Empty));
-            }
-
-            try
-            {
-                _raiseEvent(CreateInternalToolEvent("internal_tool_running", request, null));
-                var result = await executor.ExecuteAsync(request, context).ConfigureAwait(false);
-                _raiseEvent(CreateInternalToolEvent(null, request, result));
-                return result;
-            }
-            catch (Exception ex)
-            {
-                var result = InternalToolResult.FromText(false, ex.Message);
-                _raiseEvent(CreateInternalToolEvent(null, request, result));
-                return result;
-            }
-        }
-
-        private AppServerEventArgs CreateInternalToolEvent(string eventType, InternalToolRequest request, InternalToolResult result)
-        {
-            var toolName = BuildInternalToolDisplayName(request);
-            string content;
-            if (string.Equals(eventType, "internal_tool_running", StringComparison.Ordinal))
-            {
-                content = "Running internal tool: " + toolName;
-            }
-            else if (result != null && result.Success)
-            {
-                content = "Internal tool completed: " + toolName;
-                eventType = "internal_tool_completed";
-            }
-            else
-            {
-                content = "Internal tool failed: " + toolName;
-                eventType = "internal_tool_failed";
-            }
-
-            return new AppServerEventArgs(
-                eventType,
-                content,
-                threadId: request != null ? request.ThreadId : null,
-                turnId: request != null ? request.TurnId : null,
-                requestId: request != null ? request.CallId : null,
-                mcpToolName: toolName);
-        }
-
-        private static string BuildInternalToolDisplayName(InternalToolRequest request)
-        {
-            if (request == null)
-            {
-                return string.Empty;
-            }
-
-            return string.IsNullOrWhiteSpace(request.Namespace)
-                ? request.Name
-                : request.Namespace + "/" + request.Name;
         }
 
         public void HandleCommandApprovalRequest(object rawRequestId, string requestId, IDictionary<string, object> parameters)

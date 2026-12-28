@@ -10,8 +10,14 @@ namespace MyCodex.WinForms.Forms
 {
     internal static class AsyncInputSourceNameBuilder
     {
-        internal static string Build(string threadId, ChatSession session, WorkspaceInfo workspace)
+        internal static string Build(string threadId, ChatSession session, WorkspaceInfo workspace, string subAgentName = null)
         {
+            if (!string.IsNullOrWhiteSpace(subAgentName))
+            {
+                var agent = SubAgentDisplayPlanner.BuildRequesterLabel(subAgentName);
+                return workspace == null || string.IsNullOrWhiteSpace(workspace.Name) ? agent : workspace.Name + " / " + agent;
+            }
+
             if (session == null)
             {
                 var background = UiLocalization.Text("MainForm.Notification.Target.BackgroundSession", "Background session");

@@ -43,6 +43,7 @@ namespace MyCodex.Application.CodingRemote
             {
                 case "turn_started":
                 case "turn_retrying":
+                case "user_message_changed":
                 case "assistant":
                     return mode == AppInteractionMode.Office
                         ? RemoteEventTypes.OfficeSessionUpdated

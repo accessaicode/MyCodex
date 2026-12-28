@@ -2,7 +2,9 @@ using System;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
+using MyCodex.Application.Services;
 using MyCodex.Domain.Enums;
+using MyCodex.Shared.Helpers;
 using MyCodex.WinForms.Localization;
 using MyCodex.WinForms.Theming;
 
@@ -116,8 +118,7 @@ namespace MyCodex.WinForms.Forms
             };
             UiTheme.ApplyComboBox(_providerComboBox);
             _providerComboBox.Items.Add(new ProviderItem(ScreenReaderProviderKind.Auto, UiLocalization.Text("ScreenReaderSettingsForm.Provider.Auto", "Auto")));
-            _providerComboBox.Items.Add(new ProviderItem(ScreenReaderProviderKind.ByCtrl, UiLocalization.Text("ScreenReaderSettingsForm.Provider.ByCtrl", "BaoYi YueTing")));
-            _providerComboBox.Items.Add(new ProviderItem(ScreenReaderProviderKind.BaoYiWebApi, UiLocalization.Text("ScreenReaderSettingsForm.Provider.BaoYiWebApi", "保益悦听新接口")));
+            _providerComboBox.Items.Add(new ProviderItem(ScreenReaderProviderKind.BaoYiWebApi, UiLocalization.Text("ScreenReaderSettingsForm.Provider.BaoYiWebApi", "BaoYi YueTing")));
             _providerComboBox.Items.Add(new ProviderItem(ScreenReaderProviderKind.Zdsr, UiLocalization.Text("ScreenReaderSettingsForm.Provider.Zdsr", "ZDSR")));
             _providerComboBox.Items.Add(new ProviderItem(ScreenReaderProviderKind.Nvda, UiLocalization.Text("ScreenReaderSettingsForm.Provider.Nvda", "NVDA")));
 
@@ -217,19 +218,9 @@ namespace MyCodex.WinForms.Forms
         private void UpdateDescription()
         {
             var provider = GetSelectedProvider();
-            var supportsMainChannelOption =
-                provider == ScreenReaderProviderKind.Auto ||
-                provider == ScreenReaderProviderKind.ByCtrl ||
-                provider == ScreenReaderProviderKind.BaoYiWebApi ||
-                provider == ScreenReaderProviderKind.Zdsr;
-            var supportsIndependentChannelName =
-                provider == ScreenReaderProviderKind.Auto ||
-                provider == ScreenReaderProviderKind.ByCtrl ||
-                provider == ScreenReaderProviderKind.BaoYiWebApi ||
-                provider == ScreenReaderProviderKind.Zdsr;
-
-            _manualBrowseMainChannelCheckBox.Enabled = supportsMainChannelOption;
-            _independentChannelNameTextBox.Enabled = supportsIndependentChannelName;
+            var supportsChannels = provider != ScreenReaderProviderKind.Nvda;
+            _manualBrowseMainChannelCheckBox.Enabled = supportsChannels;
+            _independentChannelNameTextBox.Enabled = supportsChannels;
             if (!_manualBrowseMainChannelCheckBox.Enabled)
             {
                 _manualBrowseMainChannelCheckBox.Checked = false;
@@ -239,21 +230,15 @@ namespace MyCodex.WinForms.Forms
             builder.AppendLine(
                 string.Format(
                     UiLocalization.Text("ScreenReaderSettingsForm.Description.CurrentProvider", "Current interface: {0}"),
-                    GetProviderText(provider)));
+                    _providerComboBox.SelectedItem));
             builder.AppendLine();
             builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.ProviderGuideTitle", "Interface details:"));
             switch (provider)
             {
-                case ScreenReaderProviderKind.ByCtrl:
-                    builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.ByCtrl.Line1", "BaoYi YueTing uses the new byctrl interface."));
-                    builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.ByCtrl.Line2", "Automatic reading uses the configured independent channel by default."));
-                    builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.ByCtrl.Line3", "Manual browse can use the main screen reader channel when the option above is checked."));
-                    builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.ByCtrl.Line4", "If independent channel name is provided, it is passed to the new interface directly."));
-                    break;
                 case ScreenReaderProviderKind.BaoYiWebApi:
-                    builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.BaoYiWebApi.Line1", "BaoYi YueTing Web API uses the local Web API service."));
-                    builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.BaoYiWebApi.Line2", "The service must be running at 127.0.0.1:26609."));
-                    builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.BaoYiWebApi.Line3", "This stage only supports manual selection and does not change the automatic order."));
+                    builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.BaoYiWebApi.Line1", "BaoYi YueTing uses its local Web API at 127.0.0.1:26609."));
+                    builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.BaoYiWebApi.Line2", "Automatic reading uses the independent channel."));
+                    builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.BaoYiWebApi.Line3", "Select the main channel option above to use it for manual browsing."));
                     break;
                 case ScreenReaderProviderKind.Zdsr:
                     builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.Zdsr.Line1", "ZDSR uses the updated API with main and independent channel support."));
@@ -263,10 +248,10 @@ namespace MyCodex.WinForms.Forms
                 case ScreenReaderProviderKind.Nvda:
                     builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.Nvda.Line1", "NVDA currently works in single-channel mode."));
                     builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.Nvda.Line2", "Automatic reading and manual browse share the same channel."));
-                    builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.Nvda.Line3", "BaoYi main/independent channel settings do not apply under this interface."));
+                    builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.Nvda.Line3", "Main and independent channel settings do not apply to NVDA."));
                     break;
                 default:
-                    builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.Auto.Line1", "Auto mode prefers BaoYi YueTing new interface, then falls back to the older BaoYi interface and other available interfaces."));
+                    builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.Auto.Line1", "Auto tries BaoYi YueTing, ZDSR, then NVDA. It reuses the last working interface while available."));
                     builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.Auto.Line2", "If a multi-channel interface is selected at runtime, the main channel option and independent channel name are used."));
                     builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.Auto.Line3", "If a single-channel interface such as NVDA is selected, it works in single-channel mode."));
                     break;
@@ -277,14 +262,14 @@ namespace MyCodex.WinForms.Forms
                 "Supported interfaces use MyCodex when the channel name is empty. New targets copy This PC's channel name; you can change each target separately afterward. Identical names share reader settings and speech; stopping that channel may affect other targets. Closing a target only releases its connection."));
             builder.AppendLine();
             builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.ScenariosTitle", "Usage scenarios:"));
-            builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.Scenarios.AutoRead", "Automatic reading is used for new messages and important status announcements."));
+            builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.Scenarios.AutoRead", "The screen reader reads new replies in full and announces important status changes."));
             builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.Scenarios.ManualBrowse", "Manual browse is used with Alt+Arrow keys to read messages and terminal output line by line."));
             TextBoxCaretHelper.SetTextAndMoveToStart(_descriptionTextBox, builder.ToString().Trim());
         }
 
         private void SelectProvider(ScreenReaderProviderKind provider)
         {
-            provider = NormalizeProvider(provider);
+            provider = ScreenReaderProviders.Normalize(provider);
             for (var i = 0; i < _providerComboBox.Items.Count; i++)
             {
                 var item = _providerComboBox.Items[i] as ProviderItem;
@@ -317,49 +302,7 @@ namespace MyCodex.WinForms.Forms
             ManualBrowseUseReaderMainChannel =
                 _manualBrowseMainChannelCheckBox.Checked &&
                 SelectedProvider != ScreenReaderProviderKind.Nvda;
-            ScreenReaderIndependentChannelName = NormalizeOptionalText(_independentChannelNameTextBox.Text);
-        }
-
-        private static string NormalizeOptionalText(string text)
-        {
-            return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-        }
-
-        private static string GetProviderText(ScreenReaderProviderKind provider)
-        {
-            switch (provider)
-            {
-                case ScreenReaderProviderKind.ByCtrl:
-                    return UiLocalization.Text("ScreenReaderSettingsForm.Provider.ByCtrl", "BaoYi YueTing");
-                case ScreenReaderProviderKind.BaoYiWebApi:
-                    return UiLocalization.Text("ScreenReaderSettingsForm.Provider.BaoYiWebApi", "保益悦听新接口");
-                case ScreenReaderProviderKind.Zdsr:
-                    return UiLocalization.Text("ScreenReaderSettingsForm.Provider.Zdsr", "ZDSR");
-                case ScreenReaderProviderKind.Nvda:
-                    return UiLocalization.Text("ScreenReaderSettingsForm.Provider.Nvda", "NVDA");
-                default:
-                    return UiLocalization.Text("ScreenReaderSettingsForm.Provider.Auto", "Auto");
-            }
-        }
-
-        private static ScreenReaderProviderKind NormalizeProvider(ScreenReaderProviderKind provider)
-        {
-            if ((int)provider == 1)
-            {
-                return ScreenReaderProviderKind.ByCtrl;
-            }
-
-            switch (provider)
-            {
-                case ScreenReaderProviderKind.Auto:
-                case ScreenReaderProviderKind.ByCtrl:
-                case ScreenReaderProviderKind.BaoYiWebApi:
-                case ScreenReaderProviderKind.Zdsr:
-                case ScreenReaderProviderKind.Nvda:
-                    return provider;
-                default:
-                    return ScreenReaderProviderKind.Auto;
-            }
+            ScreenReaderIndependentChannelName = TextValueHelper.TrimToNull(_independentChannelNameTextBox.Text);
         }
 
         private sealed class ProviderItem

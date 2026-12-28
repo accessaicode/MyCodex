@@ -10,7 +10,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    public sealed class AuthenticationAccountsForm : Form
+    public sealed class AuthenticationAccountsForm : DismissibleDialog
     {
         private readonly IAuthenticationCenterClient _client;
         private readonly Func<string, CancellationToken, Task<bool>> _delete;
@@ -50,11 +50,8 @@ namespace MyCodex.WinForms.Forms
             _select.Visible = selectAccount;
             _refresh = AuthenticationCenterUiText.Button(UiLocalization.Text("AuthenticationCenter.Button.Refresh", "&Refresh"), 1);
             FormInteractionConventions.ConfigureRefreshButton(_refresh);
-            var close = AuthenticationCenterUiText.Button(UiLocalization.Text("AuthenticationCenter.Button.Close", "&Close"), 2);
-            close.DialogResult = DialogResult.Cancel;
-            CancelButton = close;
             var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, TabStop = false, TabIndex = 2 };
-            buttons.Controls.AddRange(new Control[] { _select, _deleteButton, _refresh, close });
+            buttons.Controls.AddRange(new Control[] { _select, _deleteButton, _refresh });
             var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(12), TabStop = false };
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));

@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using MyCodex.Application.RemoteRelay;
 using MyCodex.Infrastructure.RemoteRelay;
 using NUnit.Framework;
 
@@ -16,40 +15,23 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
-        public void PendingBinding_DoesNotAuthorize()
+        public void ApprovedGrant_AuthorizesExactKeysAndVersion()
         {
-            var path = CreatePath();
-            var store = new JsonRemoteBindingStore(path);
-            store.SavePending(CreateBinding());
-
-            Assert.That(store.FindActive("tenant", "host", "device"), Is.Null);
-        }
-
-        [Test]
-        public void ActiveBinding_AuthorizesExactKeysAndVersion()
-        {
-            var path = CreatePath();
-            var store = new JsonRemoteBindingStore(path);
-            var binding = CreateBinding();
-            store.SavePending(binding);
-            store.Activate(binding.ClaimId, 1);
+            var store = new JsonRemoteBindingStore(CreatePath());
+            store.ApproveCloudGrant("tenant", "host", CreateGrant("claim", 1));
 
             var active = store.FindActive("tenant", "host", "device");
             Assert.That(active, Is.Not.Null);
             Assert.That(active.DeviceSigningPublicKey, Is.EqualTo("signing"));
             Assert.That(active.DeviceAgreementPublicKey, Is.EqualTo("agreement"));
-            Assert.That(active.DeviceKeyVersion, Is.EqualTo(2));
             Assert.That(active.BindingVersion, Is.EqualTo(1));
         }
 
         [Test]
         public void RevokedBinding_DoesNotAuthorize()
         {
-            var path = CreatePath();
-            var store = new JsonRemoteBindingStore(path);
-            var binding = CreateBinding();
-            store.SavePending(binding);
-            store.Activate(binding.ClaimId, 1);
+            var store = new JsonRemoteBindingStore(CreatePath());
+            store.ApproveCloudGrant("tenant", "host", CreateGrant("claim", 1));
             store.Revoke("tenant", "host", "device");
 
             Assert.That(store.FindActive("tenant", "host", "device"), Is.Null);
@@ -67,41 +49,27 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
-        public void RePairing_AssignsNextVersionAndRevokesPreviousActiveBinding()
+        public void NewerGrant_ReplacesPreviousActiveBinding()
         {
-            var path = CreatePath();
-            var store = new JsonRemoteBindingStore(path);
-            var first = CreateBinding();
-            first.ClaimId = "claim-1";
-            store.SavePending(first);
-            store.Activate(first.ClaimId, first.BindingVersion);
-
-            var second = CreateBinding();
-            second.ClaimId = "claim-2";
-            store.SavePending(second);
-            store.Activate(second.ClaimId, second.BindingVersion);
+            var store = new JsonRemoteBindingStore(CreatePath());
+            store.ApproveCloudGrant("tenant", "host", CreateGrant("claim-1", 1));
+            store.ApproveCloudGrant("tenant", "host", CreateGrant("claim-2", 2));
 
             var active = store.FindActive("tenant", "host", "device");
-            Assert.That(first.BindingVersion, Is.EqualTo(1));
-            Assert.That(second.BindingVersion, Is.EqualTo(2));
             Assert.That(active.ClaimId, Is.EqualTo("claim-2"));
             Assert.That(active.BindingVersion, Is.EqualTo(2));
+            Assert.That(store.ListActive("tenant", "host"), Has.Count.EqualTo(1));
         }
 
         [Test]
-        public void SavePending_RejectsChangedIdentityForExistingDevice()
+        public void Grant_RejectsChangedIdentityForExistingDevice()
         {
-            var path = CreatePath();
-            var store = new JsonRemoteBindingStore(path);
-            var first = CreateBinding();
-            first.ClaimId = "claim-1";
-            store.SavePending(first);
-            store.Activate(first.ClaimId, first.BindingVersion);
-            var changed = CreateBinding();
-            changed.ClaimId = "claim-2";
-            changed.DeviceSigningPublicKey = "changed-signing";
+            var store = new JsonRemoteBindingStore(CreatePath());
+            store.ApproveCloudGrant("tenant", "host", CreateGrant("claim-1", 1));
+            var changed = CreateGrant("claim-2", 2);
+            changed.Device.SigningKey = "changed-signing";
 
-            Assert.Throws<InvalidOperationException>(() => store.SavePending(changed));
+            Assert.Throws<InvalidDataException>(() => store.ApproveCloudGrant("tenant", "host", changed));
         }
 
         [Test]
@@ -115,17 +83,19 @@ namespace MyCodex.Application.Tests
                 () => store.FindActive("tenant", "host", "device"));
         }
 
-        private static RemoteDeviceBinding CreateBinding()
+        private static OfficialCloudClient.Grant CreateGrant(string requestId, int bindingVersion)
         {
-            return new RemoteDeviceBinding
+            return new OfficialCloudClient.Grant
             {
-                ClaimId = "claim",
-                TenantId = "tenant",
-                HostId = "host",
-                DeviceId = "device",
-                DeviceSigningPublicKey = "signing",
-                DeviceAgreementPublicKey = "agreement",
-                DeviceKeyVersion = 2
+                RequestId = requestId,
+                BindingVersion = bindingVersion,
+                Device = new OfficialCloudClient.Device
+                {
+                    Id = "device",
+                    Role = "controller",
+                    SigningKey = "signing",
+                    AgreementKey = "agreement"
+                }
             };
         }
 

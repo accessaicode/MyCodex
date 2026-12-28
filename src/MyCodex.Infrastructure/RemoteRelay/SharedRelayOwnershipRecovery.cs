@@ -1,8 +1,10 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
 using MyCodex.Infrastructure.Instances;
+using MyCodex.Infrastructure.Persistence;
 
 namespace MyCodex.Infrastructure.RemoteRelay
 {
@@ -24,7 +26,9 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 }
             }
 
-            var snapshot = new SharedRelayConfigStore(sharedRoot).Load();
+            var snapshot = new JsonRemoteServiceConfigStore(
+                Path.Combine(sharedRoot, "config", "relay-service.json"),
+                Path.Combine(sharedRoot, "Relay", "unused-target-identity.json")).LoadShared();
             if (snapshot.EmbeddedRelayProcessId > 0 && (isAlive ?? SharedRelayStateStore.IsProcessAlive)(new SharedRelayProcessRecord
             {
                 ProcessId = snapshot.EmbeddedRelayProcessId,

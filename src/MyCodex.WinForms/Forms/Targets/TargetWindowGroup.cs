@@ -114,8 +114,6 @@ namespace MyCodex.WinForms.Forms
 
         internal string PrefixFor(Form form)
         {
-            // The phone service editor supplies its compact title with a target suffix.
-            if (form is RemoteServiceSettingsForm settings && settings.UsesSharedServiceSettings) return null;
             return IsShared(form) ? UiLocalization.Text("Window.Targets.All", "All targets") : _targetName();
         }
 
@@ -137,8 +135,8 @@ namespace MyCodex.WinForms.Forms
 
         private void ApplyTitle(Form form, WindowTitle title)
         {
-            // The main composer preserves its established status/name/app/mode ordering.
-            if (ReferenceEquals(form, _main)) return;
+            // The main window and Options each place the target name in their own title.
+            if (ReferenceEquals(form, _main) || form is OptionsForm) return;
             var prefix = PrefixFor(form);
             // Existing file-browser/main composers already supply this same prefix.
             if (!string.IsNullOrEmpty(prefix) && title.BaseText.StartsWith(prefix.Trim() + " - ", StringComparison.Ordinal))

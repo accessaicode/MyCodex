@@ -34,6 +34,16 @@ namespace MyCodex.Application.Tests
             Assert.That(UnixFileSystemBridgeParsers.GetValue(values, "origin"), Is.EqualTo("https://example.com/repo.git"));
         }
 
+        [TestCase("missing\0")]
+        [TestCase("plain\0missing")]
+        [TestCase("plain\0branch=partial\0")]
+        [TestCase("plain\0missing\0plain\0")]
+        [TestCase("unrecognized\0missing\0")]
+        public void WorkspaceScanRejectsIncompleteOrMisalignedResults(string output)
+        {
+            Assert.Throws<System.IO.InvalidDataException>(() => UnixFileSystemBridgeParsers.ParseWorkspaceGitInfoBatch(output, 2));
+        }
+
         private static string Enc(string value)
         {
             return Convert.ToBase64String(Encoding.UTF8.GetBytes(value));

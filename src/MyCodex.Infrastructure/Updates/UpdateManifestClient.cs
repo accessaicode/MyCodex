@@ -195,7 +195,7 @@ namespace MyCodex.Infrastructure.Updates
         {
             value = (value ?? string.Empty).Trim();
             const string prefix = "sha256:";
-            return value.StartsWith(prefix, true, CultureInfo.InvariantCulture)
+            return value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
                 ? value.Substring(prefix.Length).Trim()
                 : value;
         }

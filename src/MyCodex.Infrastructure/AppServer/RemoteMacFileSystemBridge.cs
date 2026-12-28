@@ -12,7 +12,6 @@ namespace MyCodex.Infrastructure.AppServer
         private const int DirectoryExistsTimeoutMilliseconds = 8000;
         private const int ListDirectoryTimeoutMilliseconds = 15000;
         private const int DeleteTimeoutMilliseconds = 10000;
-        private const int TextFileTimeoutMilliseconds = 10000;
         private const int GitInfoTimeoutMilliseconds = 15000;
 
         private const string ListDirectoryScript =
@@ -68,7 +67,6 @@ namespace MyCodex.Infrastructure.AppServer
             "  \"$sessions_real\"/*|\"$archived_real\"/*) rm -rf \"$target\" ;;\n" +
             "  *) exit 73 ;;\n" +
             "esac";
-        private const string ReadTextFileScript = "test -f \"$1\" && cat \"$1\"";
 
         private readonly IRemoteSshCommandExecutor _executor;
         private readonly UnixFileSystemBridgeCore _core = new UnixFileSystemBridgeCore(new UnixFileSystemBridgeProfile
@@ -124,29 +122,14 @@ namespace MyCodex.Infrastructure.AppServer
             return _core.DeleteCodexSessionPathAsync(Invoker(config), sessionPath);
         }
 
-        public async Task<string> ReadTextFileAsync(RemoteMacSshConfigSnapshot config, string path)
-        {
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                throw new ArgumentException("Remote file path cannot be empty.", nameof(path));
-            }
-
-            var result = await Invoker(config)(
-                ReadTextFileScript,
-                "mycodex-read-remote-text-file",
-                TextFileTimeoutMilliseconds,
-                path.Trim()).ConfigureAwait(false);
-            if (result.ExitCode == 0)
-            {
-                return result.StandardOutput ?? string.Empty;
-            }
-
-            throw _core.BuildCommandException(result);
-        }
-
         public Task<WorkspaceGitInfoSnapshot> ReadGitInfoAsync(RemoteMacSshConfigSnapshot config, string workspacePath)
         {
             return _core.ReadGitInfoAsync(Invoker(config), workspacePath);
+        }
+
+        public Task<IReadOnlyList<WorkspaceGitInfoSnapshot>> ReadWorkspaceGitInfoBatchAsync(RemoteMacSshConfigSnapshot config, string[] workspacePaths)
+        {
+            return _core.ReadWorkspaceGitInfoBatchAsync(Invoker(config), workspacePaths);
         }
 
         private UnixCommandInvoker Invoker(RemoteMacSshConfigSnapshot config)

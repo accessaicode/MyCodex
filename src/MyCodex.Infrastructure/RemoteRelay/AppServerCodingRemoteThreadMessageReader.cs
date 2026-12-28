@@ -80,7 +80,8 @@ namespace MyCodex.Infrastructure.RemoteRelay
 
             page.IsGenerating = _interactionClient != null && _interactionClient.HasInterruptibleTurn(session.ThreadId);
 
-            var details = await ReadDetailsAsync(session, cancellationToken).ConfigureAwait(false);
+            // A phone can miss every event while disconnected. Only backwards paging can reuse a snapshot.
+            var details = await ReadDetailsAsync(session, cancellationToken, !string.IsNullOrEmpty(request.BeforeCursor)).ConfigureAwait(false);
             if (details != null && details.Messages.Count > 0)
             {
                 AddMessages(page, session.Id, details, request, ShouldExposeTurnActions());
@@ -207,21 +208,22 @@ namespace MyCodex.Infrastructure.RemoteRelay
             }
         }
 
-        private async Task<AppServerThreadDetails> ReadDetailsAsync(ChatSession session, CancellationToken cancellationToken)
+        private async Task<AppServerThreadDetails> ReadDetailsAsync(ChatSession session, CancellationToken cancellationToken, bool allowCached = true)
         {
             AppServerThreadDetails details;
             var mode = _interactionMode.ToString();
-            if (_snapshotCache != null && _snapshotCache.TryGet(mode, session.Id, out details))
+            if (allowCached && _snapshotCache != null && _snapshotCache.TryGet(mode, session.Id, out details))
             {
                 return details;
             }
 
+            var revision = _snapshotCache?.BeginRead(mode, session.Id) ?? 0;
             details = session.IsImported
                 ? await TryReadAppServerDetailsAsync(session.ThreadId, cancellationToken).ConfigureAwait(false)
                 : await _threadClient.ReadThreadAsync(session.ThreadId, cancellationToken).ConfigureAwait(false);
             if (details != null && _snapshotCache != null)
             {
-                _snapshotCache.Put(mode, session.Id, details);
+                _snapshotCache.Put(mode, session.Id, details, revision);
             }
 
             return details;

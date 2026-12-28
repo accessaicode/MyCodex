@@ -50,6 +50,8 @@ namespace MyCodex.Application.RemoteRelay
         public const string HostCapabilitiesGet = "host.capabilities.get";
         public const string HostSettingsUpdate = "host.settings.update";
         public const string HostAccountGet = "host.account.get";
+        public const string HostProvidersList = "host.providers.list";
+        public const string HostProviderApply = "host.provider.apply";
         public const string WriteLockAcquire = "remote.writeLock.acquire";
         public const string WriteLockRelease = "remote.writeLock.release";
         public const string WriteLockHeartbeat = "remote.writeLock.heartbeat";
@@ -72,7 +74,6 @@ namespace MyCodex.Application.RemoteRelay
         public const string CodingMessageAccepted = "coding.message.accepted";
         public const string CodingAttachmentsPluginsListResult = "coding.attachments.plugins.list.result";
         public const string CodingAttachmentsSkillsListResult = "coding.attachments.skills.list.result";
-        public const string CodingMessageDelta = "coding.message.delta";
         public const string CodingMessageCompleted = "coding.message.completed";
         public const string CodingMessageFailed = "coding.message.failed";
         public const string CodingSessionUpdated = "coding.session.updated";
@@ -106,6 +107,8 @@ namespace MyCodex.Application.RemoteRelay
         public const string HostCapabilitiesResult = "host.capabilities.result";
         public const string HostSettingsUpdateResult = "host.settings.update.result";
         public const string HostAccountResult = "host.account.result";
+        public const string HostProvidersListResult = "host.providers.list.result";
+        public const string HostProviderApplyResult = "host.provider.apply.result";
         public const string WriteLockGranted = "remote.writeLock.granted";
         public const string WriteLockDenied = "remote.writeLock.denied";
         public const string RemoteError = "remote.error";
@@ -118,15 +121,10 @@ namespace MyCodex.Application.RemoteRelay
         public const string WorkspaceNotFound = "workspace_not_found";
         public const string SessionNotFound = "session_not_found";
         public const string SessionBusy = "session_busy";
-        public const string TurnNotFound = "turn_not_found";
         public const string RequestNotFound = "request_not_found";
         public const string OperationNotAvailable = "operation_not_available";
         public const string WriteLockDenied = "write_lock_denied";
         public const string OperationFailed = "operation_failed";
-        public const string InvalidCursor = "invalid_cursor";
-        public const string HistoryChanged = "history_changed";
-        public const string MessageNotFound = "message_not_found";
-        public const string MessageContentChanged = "message_content_changed";
         public const string MobileUpgradeRequired = "mobile_upgrade_required";
         public const string ResponseTooLarge = "response_too_large";
     }

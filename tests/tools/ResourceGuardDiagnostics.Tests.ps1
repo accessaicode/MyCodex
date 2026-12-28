@@ -63,6 +63,9 @@ try {
     $probe = Join-Path $runtime 'codex.exe'
     Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\PING.EXE') -Destination $probe
     [IO.File]::WriteAllText((Join-Path $install 'notes.txt'), 'not an image')
+    $readOnlyImage = Join-Path $install 'read-only-running.exe'
+    Copy-Item -LiteralPath $probe -Destination $readOnlyImage
+    (Get-Item -LiteralPath $readOnlyImage).IsReadOnly = $true
     $readOnly = Join-Path $install 'readonly.dll'
     Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\PING.EXE') -Destination $readOnly
     Set-ItemProperty -LiteralPath $readOnly -Name IsReadOnly -Value $true
@@ -73,18 +76,19 @@ try {
     New-Item -ItemType Junction -Path (Join-Path $install 'linked') -Target $outside | Out-Null
     Assert (@(Get-MyCodexLockedImages -Root $install).Count -eq 0) 'Idle installation reported locked images'
     $running = Start-Process -FilePath $probe -ArgumentList '-n 30 127.0.0.1' -WindowStyle Hidden -PassThru
+    $readOnlyProcess = Start-Process -FilePath $readOnlyImage -ArgumentList '-n 30 127.0.0.1' -WindowStyle Hidden -PassThru
     $elsewhere = Start-Process -FilePath $outsideProbe -ArgumentList '-n 30 127.0.0.1' -WindowStyle Hidden -PassThru
     try {
         Start-Sleep -Milliseconds 500
         $locked = @(Get-MyCodexLockedImages -Root $install)
-        Assert ($locked.Count -eq 1 -and $locked[0] -eq 'runtime\codex\fixture\codex.exe') ('Running image not reported exactly: ' + ($locked -join ', '))
+        Assert ($locked.Count -eq 2 -and $locked -contains 'read-only-running.exe' -and $locked -contains 'runtime\codex\fixture\codex.exe') ('Running images not reported exactly: ' + ($locked -join ', '))
         Assert (Test-MyCodexImageLocked $probe) 'Single-image probe missed a running image'
         Assert (-not (Test-MyCodexImageLocked $readOnly)) 'A read-only file was reported as running'
         $code = Invoke-GuardScript
         Assert ($code -eq 1) "Running installation image did not block: exit $code"
         Assert ((Get-Content $report -Raw).Contains('in_use path=runtime\codex\fixture\codex.exe')) 'Script report missed the running image'
     } finally {
-        foreach ($process in @($running, $elsewhere)) { try { $process.Kill(); $process.WaitForExit() } catch { } ; $process.Dispose() }
+        foreach ($process in @($running, $readOnlyProcess, $elsewhere)) { try { $process.Kill(); $process.WaitForExit() } catch { } ; $process.Dispose() }
     }
     Start-Sleep -Milliseconds 300
     $code = Invoke-GuardScript

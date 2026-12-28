@@ -26,12 +26,14 @@ namespace MyCodex.WinForms.Forms
             await SendCurrentInputAsync(null, true);
         }
 
-        private async Task<ChatWorkbenchSendResult> SendSubAgentInputAsync(ChatSession session, WorkspaceInfo workspace, ChatWorkbenchSendRequest request)
+        private async Task<ChatWorkbenchSendResult> SendSubAgentInputAsync(ChatSession session, ChatWorkbenchSendRequest request)
         {
             if (session == null || string.IsNullOrWhiteSpace(session.ThreadId) || request?.InputItems == null || request.InputItems.Count == 0)
                 return new ChatWorkbenchSendResult(false, false, UiLocalization.Text("SubAgentWorkbenchForm.Status.NoActiveSubAgent", "No active subagent"));
             if (!await EnsureAppServerAvailableForActionAsync(UiLocalization.Text("SubAgentWorkbenchForm.Action.Send", "Send subagent message")))
                 return new ChatWorkbenchSendResult(false, false, UiLocalization.Text("SubAgentWorkbenchForm.Status.AppServerUnavailable", "App Server is unavailable"));
+            if (IsSubAgentDeletionPending(session.ThreadId))
+                return new ChatWorkbenchSendResult(false, false, UiLocalization.Text("SubAgentWorkbenchForm.Status.NoActiveSubAgent", "No active subagent"));
             var client = _appServerClient as MyCodex.Application.Interfaces.IAppServerSubAgentClient;
             if (client == null) throw new NotSupportedException();
             var runtimeVersion = _subAgentRuntimeVersion;
@@ -44,6 +46,13 @@ namespace MyCodex.WinForms.Forms
         private async Task SendCurrentInputAsync(string overrideText, bool includePendingAttachments)
         {
             if (IsTargetExitPreparing || _isExitRequested) return;
+            if (_isRuntimeWindowTransitionInProgress)
+            {
+                SetHighPriorityStatus(UiLocalization.Text("MainForm.Status.SendAfterTransition",
+                    "The target is updating. Your message was not sent. Try again when the update finishes."));
+                return;
+            }
+            using var sending = _backendUpdate.BeginSend();
             var sendWatch = Stopwatch.StartNew();
             EnsureCurrentSessionMatchesInteractionMode();
             var hasOverrideText = overrideText != null;
@@ -56,7 +65,9 @@ namespace MyCodex.WinForms.Forms
                 rawText.Length,
                 BuildSendDiagnosticContext()));
             var planCommand = PlanSlashCommandParser.Parse(rawText);
-            var pendingDraftState = _currentSession == null && !hasOverrideText ? CaptureCurrentComposeDraftState() : null;
+            var attachmentsSnapshot = includePendingAttachments
+                ? _pendingAttachments.ToArray()
+                : Array.Empty<PendingAttachmentItem>();
             var sessionBootstrap = SendInputPreflight.EvaluateSessionBootstrap(_currentSession != null, _currentWorkspace != null);
             if (sessionBootstrap.IsBlocked)
             {
@@ -68,15 +79,12 @@ namespace MyCodex.WinForms.Forms
             if (sessionBootstrap.RequiresNewSession)
             {
                 TraceSendDiagnostic("Bootstrap", "creating new session before send");
-                await CreateNewSessionAsync();
-                if (_currentSession == null)
+                if (!await CreateNewSessionAsync(keepUnboundInput: true))
                 {
                     TraceSendDiagnostic("Blocked", "new session was not created");
                     return;
                 }
 
-                RestoreComposeDraftState(pendingDraftState);
-                ClearCurrentModeUnboundComposeState();
                 TraceSendDiagnostic("Bootstrap", "new session created; " + BuildSendDiagnosticContext());
             }
 
@@ -84,7 +92,7 @@ namespace MyCodex.WinForms.Forms
             {
                 TraceSendDiagnostic("Plan", "plan command toggled without dispatch text");
                 SetSessionPlanMode(_currentSession, true, true);
-                SetInputBoxText(string.Empty, 0, 0);
+                if (!hasOverrideText) ClearSendTargetInputBeforeDispatch(_currentSession, rawText, attachmentsSnapshot);
                 return;
             }
 
@@ -94,9 +102,6 @@ namespace MyCodex.WinForms.Forms
             TraceSendDiagnostic("Context", "captured; " + BuildSendDiagnosticContext());
 
             var dispatchText = planCommand.IsPlanCommand ? planCommand.PromptText : rawText;
-            var attachmentsSnapshot = includePendingAttachments
-                ? _pendingAttachments.ToArray()
-                : new PendingAttachmentItem[0];
             var previewText = OutgoingInputItemBuilder.BuildPreviewText(dispatchText, attachmentsSnapshot);
 
             List<PendingAttachmentItem> unavailableAttachments;
@@ -208,23 +213,21 @@ namespace MyCodex.WinForms.Forms
                 SessionThreadRecreationResult recreation;
                 try
                 {
-                    var toolContext = BuildThreadToolContext(targetSession, targetWorkspace);
                     recreation = await _sessionThreadService.RecreateThreadAsync(
                         targetSession,
                         targetWorkspace,
                         approvalMode,
                         modelId,
                         reasoningEffort,
-                        toolContext, true, preparedSettings);
+                        true, preparedSettings);
                 }
                 catch (Exception ex)
                 {
                     TraceSendDiagnosticError("ThreadRecreate", ex);
+                    if (!hasOverrideText) RecoverUnconfirmedInput(targetSession, rawText, attachmentsSnapshot);
                     AddSendTargetHistoryItem(targetSession, ChatHistoryItemFactory.GetErrorSenderText(), ex.Message);
                     if (ShouldApplySendTargetUi(targetSession))
-                    {
                         SetHighPriorityStatus(UiLocalization.Text("MainForm.Status.SendFailed", "Send failed"));
-                    }
                     return;
                 }
 
@@ -242,6 +245,7 @@ namespace MyCodex.WinForms.Forms
             }
             TraceSendDiagnostic("Timing", string.Format(CultureInfo.InvariantCulture,
                 "phase=thread; elapsedMs={0}; totalMs={1}", sendWatch.ElapsedMilliseconds - threadStarted, sendWatch.ElapsedMilliseconds));
+            var accepted = false;
             var threadWasRecreatedDuringSend = !string.Equals(originalThreadIdBeforeRecreate, targetSession.ThreadId, StringComparison.OrdinalIgnoreCase);
 
             try
@@ -249,7 +253,6 @@ namespace MyCodex.WinForms.Forms
                 var turnModelId = modelId;
                 var turnReasoningEffort = reasoningEffort;
                 var collaborationMode = BuildCollaborationModeForSend(targetSession, targetWorkspace, modelId, reasoningEffort);
-                var toolContext = BuildThreadToolContext(targetSession, targetWorkspace);
                 var dispatchDecision = MainFormSendDispatchPlanner.Choose(new MainFormSendDispatchContext
                 {
                     ThreadId = targetSession.ThreadId,
@@ -270,10 +273,10 @@ namespace MyCodex.WinForms.Forms
                         turnModelId,
                         turnReasoningEffort,
                         collaborationMode,
-                        toolContext,
                         dispatchText,
                         previewText,
                         attachmentsSnapshot);
+                    accepted = true;
                     PlayMessageSentSoundIfEnabled();
                     var queueCompletionPlan = SessionSendCompletionPlanner.Build(
                         new SessionSendResult(),
@@ -306,6 +309,7 @@ namespace MyCodex.WinForms.Forms
                     if (steerResult != null && steerResult.Accepted)
                     {
                         targetSession.LastActiveAt = DateTime.Now;
+                        accepted = true;
                         PlayMessageSentSoundIfEnabled();
                         var steerCompletionPlan = SessionSendCompletionPlanner.Build(new SessionSendResult(), targetSession, targetWorkspace, dispatchText, previewText);
                         await ApplySessionSendCompletionPlanAsync(steerCompletionPlan, targetSession);
@@ -333,7 +337,6 @@ namespace MyCodex.WinForms.Forms
                     turnModelId,
                     turnReasoningEffort,
                     collaborationMode,
-                    toolContext,
                     dispatchText,
                     previewText);
                 var dispatchStarted = sendWatch.ElapsedMilliseconds;
@@ -345,7 +348,8 @@ namespace MyCodex.WinForms.Forms
                     turnModelId,
                     turnReasoningEffort,
                     collaborationMode,
-                    toolContext, preparedSettings, deferMetadata: true);
+                    preparedSettings, deferMetadata: true);
+                accepted = true;
                 TraceSendDiagnostic("Acknowledged", string.Format(CultureInfo.InvariantCulture,
                     "phase=dispatch; elapsedMs={0}; totalMs={1}", sendWatch.ElapsedMilliseconds - dispatchStarted, sendWatch.ElapsedMilliseconds));
                 PlayMessageSentSoundIfEnabled();
@@ -362,6 +366,7 @@ namespace MyCodex.WinForms.Forms
                 ClearPendingInvalidEncryptedContentRetry(targetSession != null ? targetSession.ThreadId : null);
                 ClearLocalDesktopRealtimeTurn(targetSession != null ? targetSession.ThreadId : null);
                 TraceSendDiagnosticError("SendFailed", ex);
+                if (!hasOverrideText && !accepted) RecoverUnconfirmedInput(targetSession, rawText, attachmentsSnapshot);
                 UpdateTurnProgressSummaryState(new AppServerEventArgs(
                     "turn_failed",
                     ex.Message,
@@ -394,30 +399,41 @@ namespace MyCodex.WinForms.Forms
             string capturedInputText,
             IReadOnlyList<PendingAttachmentItem> attachments)
         {
-            if (targetSession == null || string.IsNullOrWhiteSpace(targetSession.Id))
-            {
-                return;
-            }
+            if (string.IsNullOrWhiteSpace(targetSession?.Id)) return;
 
             if (ShouldApplySendTargetUi(targetSession))
             {
-                if (string.Equals(_inputBox.ComposeText, capturedInputText ?? string.Empty, StringComparison.Ordinal))
+                if (string.Equals(_inputBox.ComposeText, capturedInputText ?? string.Empty, StringComparison.Ordinal) &&
+                    ComposeAttachmentState.SameAttachments(_pendingAttachments, attachments))
                 {
                     SetInputBoxText(string.Empty, 0, 0);
                 }
                 return;
             }
 
-            var draft = _composeDraftStore.Get(GetComposeDraftScopeKey(targetSession), targetSession.Id);
-            var draftText = draft != null ? draft.DraftText : capturedInputText;
-            var draftAttachments = draft != null ? draft.Attachments : attachments;
-            _composeDraftStore.Save(
-                GetComposeDraftScopeKey(targetSession),
-                targetSession.Id,
-                string.Equals(draftText ?? string.Empty, capturedInputText ?? string.Empty, StringComparison.Ordinal)
-                    ? string.Empty
-                    : draftText,
-                draftAttachments);
+            var scope = GetComposeDraftScopeKey(targetSession);
+            var draft = _composeDraftStore.Get(scope, targetSession.Id);
+            if (draft != null && draft.DraftText == capturedInputText && ComposeAttachmentState.SameAttachments(draft.Attachments, attachments))
+                _composeDraftStore.Save(scope, targetSession.Id, string.Empty, draft.Attachments);
+        }
+
+        private void RecoverUnconfirmedInput(ChatSession session, string text, IReadOnlyList<PendingAttachmentItem> sent)
+        {
+            if (IsTargetStopping || IsTargetExitPreparing || string.IsNullOrEmpty(text) || !_sessions.Contains(session)) return;
+            var visible = ShouldApplySendTargetUi(session);
+            var scope = GetComposeDraftScopeKey(session);
+            var draft = visible ? CaptureCurrentComposeDraftState() : _composeDraftStore.Get(scope, session.Id);
+            if (string.IsNullOrEmpty(draft?.DraftText) && ComposeAttachmentState.SameAttachments(draft?.Attachments, sent))
+            {
+                _composeDraftStore.Save(scope, session.Id, text, sent);
+                if (visible) ApplyComposeState(session);
+            }
+            if (visible) return;
+            var warning = UiLocalization.Text("MainForm.Status.UnconfirmedSend", "Delivery was not confirmed. Check the conversation before resending.");
+            SetHighPriorityStatus(warning);
+            if (!string.IsNullOrEmpty(draft?.DraftText) && draft.DraftText != text)
+                OpenMainChatMessageDetail(ChatHistoryItemFactory.Create(ChatHistoryItemFactory.GetErrorSenderText(),
+                    warning + Environment.NewLine + text));
         }
 
         private void ClearSendTargetAttachmentsAfterSuccess(
@@ -425,17 +441,14 @@ namespace MyCodex.WinForms.Forms
             IReadOnlyList<PendingAttachmentItem> sentAttachments,
             bool includePendingAttachments)
         {
-            if (!includePendingAttachments || targetSession == null)
-            {
-                return;
-            }
+            if (!includePendingAttachments || targetSession == null) return;
 
             var isVisibleTarget = ShouldApplySendTargetUi(targetSession);
             var draft = isVisibleTarget
                 ? CaptureCurrentComposeDraftState()
                 : _composeDraftStore.Get(GetComposeDraftScopeKey(targetSession), targetSession.Id);
             var retainedAttachments = (draft != null ? draft.Attachments : new PendingAttachmentItem[0])
-                .Where(item => !ContainsSentAttachment(sentAttachments, item))
+                .Where(item => !ComposeAttachmentState.ContainsSentAttachment(sentAttachments, item))
                 .ToArray();
             var draftText = draft != null ? draft.DraftText ?? string.Empty : string.Empty;
             if (isVisibleTarget)
@@ -459,30 +472,6 @@ namespace MyCodex.WinForms.Forms
                 targetSession.Id,
                 draftText,
                 retainedAttachments);
-        }
-
-        private static bool ContainsSentAttachment(
-            IReadOnlyList<PendingAttachmentItem> sentAttachments,
-            PendingAttachmentItem candidate)
-        {
-            if (candidate == null || sentAttachments == null)
-            {
-                return false;
-            }
-
-            for (var i = 0; i < sentAttachments.Count; i++)
-            {
-                var sent = sentAttachments[i];
-                if (sent != null &&
-                    sent.Kind == candidate.Kind &&
-                    string.Equals(sent.LocalPath, candidate.LocalPath, StringComparison.Ordinal) &&
-                    string.Equals(sent.MarkerText, candidate.MarkerText, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private void ApplySendTargetRefresh(ChatSession targetSession)

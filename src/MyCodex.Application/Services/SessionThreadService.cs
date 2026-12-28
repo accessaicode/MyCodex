@@ -49,7 +49,6 @@ namespace MyCodex.Application.Services
             ApprovalMode? approvalMode,
             string modelId,
             string reasoningEffort,
-            AppServerThreadToolContext toolContext = null,
             bool deferMetadata = false,
             SessionDefaultsResolution preparedSettings = null)
         {
@@ -72,7 +71,7 @@ namespace MyCodex.Application.Services
                 approvalMode,
                 modelId,
                 reasoningEffort,
-                toolContext);
+                WorkspaceService.GetAdditionalDirectories(workspace));
             if (string.IsNullOrWhiteSpace(newThreadId))
             {
                 throw new InvalidOperationException(
@@ -113,9 +112,9 @@ namespace MyCodex.Application.Services
             string modelId,
             string reasoningEffort,
             AppServerCollaborationMode collaborationMode = null,
-            AppServerThreadToolContext toolContext = null,
             SessionDefaultsResolution preparedSettings = null,
-            bool deferMetadata = false)
+            bool deferMetadata = false,
+            string requiredThreadId = null)
         {
             if (session == null)
             {
@@ -153,33 +152,26 @@ namespace MyCodex.Application.Services
                 }
             }
 
+            var threadId = session.ThreadId;
+            if (requiredThreadId != null && threadId != requiredThreadId)
+                throw new InvalidOperationException("The goal thread changed.");
+            Task SendAsync(string id) => _appServerClient.SendUserMessageAsync(
+                id, workspace.RootPath, inputItems, approvalMode, modelId, reasoningEffort,
+                collaborationMode, WorkspaceService.GetAdditionalDirectories(workspace));
+
             try
             {
-                await _appServerClient.SendUserMessageAsync(
-                    session.ThreadId,
-                    workspace.RootPath,
-                    inputItems,
-                    approvalMode,
-                    modelId,
-                    reasoningEffort,
-                    collaborationMode);
+                await SendAsync(threadId);
                 session.LastActiveAt = DateTime.Now;
                 return new SessionSendResult();
             }
             catch (Exception ex)
             {
-                if (IsMissingThreadRolloutError(ex))
+                if (requiredThreadId == null && IsMissingThreadRolloutError(ex))
                 {
-                    var recreation = await RecreateThreadAsync(session, workspace, approvalMode, modelId, reasoningEffort, toolContext,
+                    var recreation = await RecreateThreadAsync(session, workspace, approvalMode, modelId, reasoningEffort,
                         deferMetadata, new SessionDefaultsResolution { ModelId = modelId, ReasoningEffort = reasoningEffort });
-                    await _appServerClient.SendUserMessageAsync(
-                        session.ThreadId,
-                        workspace.RootPath,
-                        inputItems,
-                        approvalMode,
-                        modelId,
-                        reasoningEffort,
-                        collaborationMode);
+                    await SendAsync(session.ThreadId);
                     session.LastActiveAt = DateTime.Now;
 
                     return new SessionSendResult
@@ -188,20 +180,19 @@ namespace MyCodex.Application.Services
                     };
                 }
 
-                if (IsInvalidEncryptedContentError(ex))
+                if (IsInvalidEncryptedContentError(ex) && (requiredThreadId == null || session.ThreadId == requiredThreadId))
                 {
-                    await TryUnsubscribeThreadAsync(session.ThreadId);
-                    var repairResult = await TryRepairInvalidEncryptedContentAsync(session);
-                    if (repairResult != null && repairResult.Repaired)
+                    ThreadHistoryRepairResult repairResult;
+                    // The repair can wait for the user; the retry must still reach the provider this was sent to.
+                    // Released before the retry, which may itself need to restart App Server.
+                    using (RuntimeOperationGate.Shared.EnterOperation())
                     {
-                        await _appServerClient.SendUserMessageAsync(
-                            session.ThreadId,
-                            workspace.RootPath,
-                            inputItems,
-                            approvalMode,
-                            modelId,
-                            reasoningEffort,
-                            collaborationMode);
+                        await TryUnsubscribeThreadAsync(session.ThreadId);
+                        repairResult = await TryRepairInvalidEncryptedContentAsync(session);
+                    }
+                    if (repairResult != null && repairResult.Repaired && (requiredThreadId == null || session.ThreadId == requiredThreadId))
+                    {
+                        await SendAsync(requiredThreadId ?? session.ThreadId);
                         session.LastActiveAt = DateTime.Now;
 
                         return new SessionSendResult

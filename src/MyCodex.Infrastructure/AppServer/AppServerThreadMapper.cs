@@ -25,7 +25,7 @@ namespace MyCodex.Infrastructure.AppServer
             var parentThreadId = FirstNonBlank(AppServerJsonValueReader.GetString(thread, "parentThreadId"), legacyParentThreadId);
             var parentConflict = !string.IsNullOrWhiteSpace(legacyParentThreadId) &&
                 !string.Equals(parentThreadId, legacyParentThreadId, StringComparison.Ordinal);
-            var threadSource = AppServerJsonValueReader.GetString(thread, "thread_source");
+            var threadSource = FirstNonBlank(AppServerJsonValueReader.GetString(thread, "threadSource"), AppServerJsonValueReader.GetString(thread, "thread_source"));
             if (string.IsNullOrWhiteSpace(threadSource) && !string.IsNullOrWhiteSpace(parentThreadId))
             {
                 threadSource = "subagent";
@@ -42,13 +42,15 @@ namespace MyCodex.Infrastructure.AppServer
                 Source = ResolveSessionSourceText(thread, threadSource),
                 ThreadSource = threadSource,
                 ParentThreadId = parentThreadId,
-                SubAgentSourceKind = threadSpawn.Count > 0 ? "thread_spawn" :
+                // {"other": "guardian"} is an internal reviewer, not a user agent; keep its kind visible.
+                SubAgentSourceKind = threadSpawn.Count > 0 ? "thread_spawn" : subAgent.ContainsKey("other") ? "other" :
                     FirstNonBlank(AppServerJsonValueReader.GetValue(source, "subAgent") as string, AppServerJsonValueReader.GetValue(source, "subagent") as string),
                 ParentThreadIdConflict = parentConflict,
                 ThreadStatus = AppServerAgentActivityMapper.MapThreadStatus(AppServerJsonValueReader.GetDictionary(thread, "status")),
                 SubagentDepth = AppServerJsonValueReader.GetNullableInt(threadSpawn, "depth"),
                 AgentNickname = FirstNonBlank(AppServerJsonValueReader.GetString(thread, "agentNickname"), AppServerJsonValueReader.GetString(thread, "agent_nickname"), AppServerJsonValueReader.GetString(threadSpawn, "agent_nickname")),
                 AgentRole = FirstNonBlank(AppServerJsonValueReader.GetString(thread, "agentRole"), AppServerJsonValueReader.GetString(thread, "agent_role"), AppServerJsonValueReader.GetString(threadSpawn, "agent_role")),
+                CanAcceptDirectInput = AppServerJsonValueReader.GetNullableBool(thread, "canAcceptDirectInput"),
                 CreatedAt = FromUnixTime(AppServerJsonValueReader.GetNullableLong(thread, "createdAt")),
                 UpdatedAt = FromUnixTime(AppServerJsonValueReader.GetNullableLong(thread, "updatedAt")),
                 SessionPath = MapServerPathToClient(mapServerPathToClient, AppServerJsonValueReader.GetString(thread, "path"))
@@ -76,6 +78,7 @@ namespace MyCodex.Infrastructure.AppServer
                 SubagentDepth = summary.SubagentDepth,
                 AgentNickname = summary.AgentNickname,
                 AgentRole = summary.AgentRole,
+                CanAcceptDirectInput = summary.CanAcceptDirectInput,
                 CreatedAt = summary.CreatedAt,
                 UpdatedAt = summary.UpdatedAt,
                 SessionPath = summary.SessionPath
@@ -96,6 +99,8 @@ namespace MyCodex.Infrastructure.AppServer
                 {
                     details.TurnStatuses[turnId] = AppServerJsonValueReader.GetString(turn, "status");
                 }
+
+                details.ActivityEvents.Add(AppServerNotificationFactory.CreateTurnStarted(summary.ThreadId, turnId));
                 var turnItemIndex = 0;
                 foreach (var itemObject in AppServerJsonValueReader.GetArray(turn, "items"))
                 {
@@ -106,7 +111,13 @@ namespace MyCodex.Infrastructure.AppServer
                         continue;
                     }
 
-                    AppendThreadItem(details, item, summary.ThreadId, turnId, turnIndex, turnItemIndex);
+                    AppendThreadItem(details, item, summary.ThreadId, turnId, turnIndex, turnItemIndex, mapServerPathToClient);
+                }
+
+                var turnEnd = BuildTurnEndEvent(turn, summary.ThreadId, turnId);
+                if (turnEnd != null)
+                {
+                    details.ActivityEvents.Add(turnEnd);
                 }
             }
 
@@ -120,7 +131,8 @@ namespace MyCodex.Infrastructure.AppServer
             string threadId,
             string turnId,
             int turnIndex,
-            int turnItemIndex)
+            int turnItemIndex,
+            Func<string, string> mapServerPathToClient)
         {
             var itemType = AppServerJsonValueReader.GetString(item, "type");
             if (string.IsNullOrWhiteSpace(itemType))
@@ -132,6 +144,15 @@ namespace MyCodex.Infrastructure.AppServer
             if (activity != null)
             {
                 details.Activities.Add(activity);
+                details.ActivityEvents.Add(activity);
+                return;
+            }
+
+            var activityEvent = AppServerCanonicalActivityMapper.Map(item, true, threadId, turnId, mapServerPathToClient) ??
+                AppServerCompletedItemEventMapper.Map(item, threadId, turnId, mapServerPathToClient);
+            if (activityEvent != null)
+            {
+                details.ActivityEvents.Add(activityEvent);
                 return;
             }
 
@@ -178,6 +199,27 @@ namespace MyCodex.Infrastructure.AppServer
             }
         }
 
+        // Mirrors the live turn/completed handling; a turn still in progress has no end event yet.
+        private static AppServerEventArgs BuildTurnEndEvent(IDictionary<string, object> turn, string threadId, string turnId)
+        {
+            var status = AppServerJsonValueReader.GetString(turn, "status");
+            if (string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase))
+            {
+                var error = AppServerJsonValueReader.GetDictionary(turn, "error");
+                return AppServerNotificationFactory.CreateTurnFailed(threadId, turnId,
+                    AppServerJsonValueReader.GetString(error, "message"), AppServerJsonValueReader.GetString(error, "codexErrorInfo"));
+            }
+
+            if (string.Equals(status, "interrupted", StringComparison.OrdinalIgnoreCase))
+            {
+                return AppServerNotificationFactory.CreateTurnInterrupted(threadId, turnId);
+            }
+
+            return string.Equals(status, "completed", StringComparison.OrdinalIgnoreCase)
+                ? AppServerNotificationFactory.CreateTurnCompleted(threadId, turnId)
+                : null;
+        }
+
         private static AppServerThreadMessage CreateMessage(
             string threadId,
             string turnId,
@@ -211,6 +253,7 @@ namespace MyCodex.Infrastructure.AppServer
             var parts = new List<string>();
             var imageNames = new List<string>();
             var fileNames = new List<string>();
+            var references = new List<string>();
 
             foreach (var contentObject in AppServerJsonValueReader.GetArray(item, "content"))
             {
@@ -252,13 +295,18 @@ namespace MyCodex.Infrastructure.AppServer
                         imageNames.Add(ExtractImageDisplayName(url));
                     }
                 }
-                else if (string.Equals(contentType, "mention", StringComparison.OrdinalIgnoreCase))
+                else if (string.Equals(contentType, "mention", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(contentType, "skill", StringComparison.OrdinalIgnoreCase))
                 {
                     var path = AppServerJsonValueReader.GetString(content, "path");
                     var name = AppServerJsonValueReader.GetString(content, "name");
-                    if (IsLikelyFileMention(path))
+                    if (contentType.Equals("mention", StringComparison.OrdinalIgnoreCase) && IsLikelyFileMention(path))
                     {
                         fileNames.Add(ExtractMentionDisplayName(name, path));
+                    }
+                    else if (!string.IsNullOrWhiteSpace(name) || !string.IsNullOrWhiteSpace(path))
+                    {
+                        references.Add(string.IsNullOrWhiteSpace(name) ? path : name);
                     }
                 }
             }
@@ -273,6 +321,7 @@ namespace MyCodex.Infrastructure.AppServer
                 parts.Add(BuildFileAttachmentSummaryText(fileNames));
             }
 
+            if (parts.Count == 0 && references.Count != 0) return string.Join("、", references);
             return parts.Count == 0 ? null : string.Join(Environment.NewLine, parts.ToArray());
         }
 

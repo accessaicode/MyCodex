@@ -7,9 +7,7 @@ using System.Web.Script.Serialization;
 using MyCodex.Application.Interfaces;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
-using MyCodex.Infrastructure.Persistence;
 using MyCodex.Infrastructure.Tts;
-using MyCodex.Infrastructure.ByCtrl;
 using NUnit.Framework;
 
 namespace MyCodex.Application.Tests
@@ -25,10 +23,10 @@ namespace MyCodex.Application.Tests
             var secondTransport = new RecordingChannelTransport();
             var config = new AppConfigSnapshot
             { ScreenReaderProvider = ScreenReaderProviderKind.BaoYiWebApi, ScreenReaderIndependentChannelName = name };
-            var first = new ConfigurableScreenReaderService(new UnavailableScreenReaderService(),
+            var first = new ConfigurableScreenReaderService(
                 new BaoYiWebApiScreenReaderService(firstTransport), new UnavailableScreenReaderService(),
                 new UnavailableScreenReaderService(), config);
-            var second = new ConfigurableScreenReaderService(new UnavailableScreenReaderService(),
+            var second = new ConfigurableScreenReaderService(
                 new BaoYiWebApiScreenReaderService(secondTransport), new UnavailableScreenReaderService(),
                 new UnavailableScreenReaderService(), config);
             try
@@ -38,12 +36,14 @@ namespace MyCodex.Application.Tests
                 Assert.That(first.StopOwnedOutput(), Is.True);
                 Assert.That(firstTransport.LastChannel, Is.EqualTo(expected));
                 Assert.That(firstTransport.StopCount, Is.Zero);
+                DrainOperations(second);
                 Assert.That(secondTransport.LastChannel, Is.EqualTo(expected));
                 Assert.That(secondTransport.StopCount, Is.Zero);
                 first.Dispose();
                 DrainOperations(first);
                 Assert.That(firstTransport.StopCount, Is.Zero);
                 Assert.That(second.Speak("B still reads", true, false, true), Is.True);
+                DrainOperations(second);
                 Assert.That(secondTransport.SpeakCount, Is.EqualTo(2));
             }
             finally
@@ -61,7 +61,7 @@ namespace MyCodex.Application.Tests
             var transport = new RecordingChannelTransport();
             var config = new AppConfigSnapshot
             { ScreenReaderProvider = ScreenReaderProviderKind.BaoYiWebApi, ScreenReaderIndependentChannelName = "Shared replies" };
-            using (var service = new ConfigurableScreenReaderService(new UnavailableScreenReaderService(),
+            using (var service = new ConfigurableScreenReaderService(
                 new BaoYiWebApiScreenReaderService(transport), new UnavailableScreenReaderService(),
                 new UnavailableScreenReaderService(), config))
             {
@@ -104,7 +104,7 @@ namespace MyCodex.Application.Tests
         public void TargetCleanup_DoesNotStopNativeReaderMainChannel()
         {
             var transport = new RecordingChannelTransport();
-            using (var service = new ConfigurableScreenReaderService(new UnavailableScreenReaderService(),
+            using (var service = new ConfigurableScreenReaderService(
                 new BaoYiWebApiScreenReaderService(transport), new UnavailableScreenReaderService(),
                 new UnavailableScreenReaderService(), new AppConfigSnapshot
                 {
@@ -113,6 +113,7 @@ namespace MyCodex.Application.Tests
                 }))
             {
                 Assert.That(service.Speak("manual", false, false, true), Is.True);
+                DrainOperations(service);
                 Assert.That(transport.LastChannel, Is.Null);
                 service.ApplyConfig(new AppConfigSnapshot
                 {
@@ -126,66 +127,42 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        [Test]
-        public void NormalizeProvider_MapsLegacyProviderValueToByCtrl()
+        [TestCase(1)]
+        [TestCase(4)]
+        [TestCase(5)]
+        public void Speak_ExplicitBaoYiUsesOnlyWebApiEvenWhenItFails(int provider)
         {
-            var method = typeof(ConfigurableScreenReaderService).GetMethod(
-                "NormalizeProvider",
-                BindingFlags.Static | BindingFlags.NonPublic);
-
-            Assert.That(method, Is.Not.Null);
-
-            var normalized = (ScreenReaderProviderKind)method.Invoke(
-                null,
-                new object[] { (ScreenReaderProviderKind)1 });
-
-            Assert.That(normalized, Is.EqualTo(ScreenReaderProviderKind.ByCtrl));
+            var baoYi = new RecordingScreenReaderService { SpeakSucceeds = false };
+            var other = new RecordingScreenReaderService();
+            using (var service = CreateService(other, (ScreenReaderProviderKind)provider, baoYi, other))
+            {
+                service.Speak("explicit BaoYi", true, false, true);
+                DrainOperations(service);
+                Assert.That(baoYi.SpeakCount, Is.EqualTo(1));
+                Assert.That(other.SpeakCount, Is.Zero);
+            }
         }
 
         [Test]
-        public void BuildAutomaticProviderOrder_PrefersBaoYiWebApiThenByCtrlAndExcludesLegacyProvider()
+        public void AutomaticReading_TriesBaoYiWebApiThenZdsrThenNvda()
         {
-            var method = typeof(ConfigurableScreenReaderService).GetMethod(
-                "BuildAutomaticProviderOrder",
-                BindingFlags.Static | BindingFlags.NonPublic);
-
-            Assert.That(method, Is.Not.Null);
-
-            var providers = (ScreenReaderProviderKind[])method.Invoke(null, new object[0]);
-
-            Assert.That(providers[0], Is.EqualTo(ScreenReaderProviderKind.BaoYiWebApi));
-            Assert.That(providers[1], Is.EqualTo(ScreenReaderProviderKind.ByCtrl));
-            Assert.That(System.Array.IndexOf(providers, (ScreenReaderProviderKind)1), Is.EqualTo(-1));
-        }
-
-        [Test]
-        public void NormalizeProvider_AcceptsBaoYiWebApi()
-        {
-            var method = typeof(ConfigurableScreenReaderService).GetMethod(
-                "NormalizeProvider",
-                BindingFlags.Static | BindingFlags.NonPublic);
-
-            Assert.That(method, Is.Not.Null);
-
-            var normalized = (ScreenReaderProviderKind)method.Invoke(
-                null,
-                new object[] { ScreenReaderProviderKind.BaoYiWebApi });
-
-            Assert.That(normalized, Is.EqualTo(ScreenReaderProviderKind.BaoYiWebApi));
-        }
-
-        [Test]
-        public void BuildAutomaticProviderOrder_IncludesBaoYiWebApiBeforeByCtrl()
-        {
-            var method = typeof(ConfigurableScreenReaderService).GetMethod(
-                "BuildAutomaticProviderOrder",
-                BindingFlags.Static | BindingFlags.NonPublic);
-
-            Assert.That(method, Is.Not.Null);
-
-            var providers = (ScreenReaderProviderKind[])method.Invoke(null, new object[0]);
-
-            Assert.That(System.Array.IndexOf(providers, ScreenReaderProviderKind.BaoYiWebApi), Is.LessThan(System.Array.IndexOf(providers, ScreenReaderProviderKind.ByCtrl)));
+            var baoYi = new RecordingScreenReaderService();
+            var zdsr = new RecordingScreenReaderService();
+            var nvda = new RecordingScreenReaderService();
+            using (var service = CreateService(zdsr, ScreenReaderProviderKind.Auto, baoYi, nvda))
+            {
+                service.Speak("first", true, false, true);
+                DrainOperations(service);
+                baoYi.Running = false;
+                service.Speak("second", true, false, true);
+                DrainOperations(service);
+                zdsr.Running = false;
+                service.Speak("third", true, false, true);
+                DrainOperations(service);
+                Assert.That(baoYi.LastSpokenText, Is.EqualTo("first"));
+                Assert.That(zdsr.LastSpokenText, Is.EqualTo("second"));
+                Assert.That(nvda.LastSpokenText, Is.EqualTo("third"));
+            }
         }
 
         [Test]
@@ -209,47 +186,51 @@ namespace MyCodex.Application.Tests
         {
             Assert.DoesNotThrow(() =>
             {
-                using (new ConfigurableScreenReaderService(
-                    new AppConfigService(TestContext.CurrentContext.WorkDirectory),
-                    new ThrowingAppConfigStore()))
+                using (new ConfigurableScreenReaderService(new ThrowingAppConfigStore()))
                 {
                 }
             });
         }
 
-        [Test]
-        public void Speak_WithAutoProvider_ReturnsBeforeUnderlyingProviderCompletes()
+        [TestCase(ScreenReaderProviderKind.Auto)]
+        [TestCase(ScreenReaderProviderKind.BaoYiWebApi)]
+        public void Speak_ReturnsBeforeUnderlyingProviderCompletes(ScreenReaderProviderKind provider)
         {
-            var zdsr = new BlockingScreenReaderService();
-            using (var service = CreateService(zdsr, ScreenReaderProviderKind.Auto))
+            var reader = new BlockingScreenReaderService();
+            using (var service = provider == ScreenReaderProviderKind.BaoYiWebApi
+                ? CreateService(new UnavailableScreenReaderService(), provider, reader)
+                : CreateService(reader, provider))
             {
                 var stopwatch = Stopwatch.StartNew();
 
                 var result = service.Speak("hello", true, false, true);
 
                 stopwatch.Stop();
-                zdsr.Release.Set();
+                reader.Release.Set();
                 Assert.That(result, Is.True);
                 Assert.That(stopwatch.ElapsedMilliseconds, Is.LessThan(250));
-                Assert.That(zdsr.SpeakStarted.WaitOne(1000), Is.True);
+                Assert.That(reader.SpeakStarted.WaitOne(1000), Is.True);
             }
         }
 
-        [Test]
-        public void EnsureInitialized_WithZdsrProvider_ReturnsBeforeUnderlyingProviderCompletes()
+        [TestCase(ScreenReaderProviderKind.Zdsr)]
+        [TestCase(ScreenReaderProviderKind.BaoYiWebApi)]
+        public void EnsureInitialized_ReturnsBeforeUnderlyingProviderCompletes(ScreenReaderProviderKind provider)
         {
-            var zdsr = new BlockingScreenReaderService();
-            using (var service = CreateService(zdsr, ScreenReaderProviderKind.Zdsr))
+            var reader = new BlockingScreenReaderService();
+            using (var service = provider == ScreenReaderProviderKind.BaoYiWebApi
+                ? CreateService(new UnavailableScreenReaderService(), provider, reader)
+                : CreateService(reader, provider))
             {
                 var stopwatch = Stopwatch.StartNew();
 
                 var result = service.EnsureInitialized();
 
                 stopwatch.Stop();
-                zdsr.Release.Set();
+                reader.Release.Set();
                 Assert.That(result, Is.True);
                 Assert.That(stopwatch.ElapsedMilliseconds, Is.LessThan(250));
-                Assert.That(zdsr.InitializeStarted.WaitOne(1000), Is.True);
+                Assert.That(reader.InitializeStarted.WaitOne(1000), Is.True);
             }
         }
 
@@ -274,19 +255,16 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        [TestCase(ScreenReaderProviderKind.BaoYiWebApi, ScreenReaderProviderKind.Nvda)]
-        [TestCase(ScreenReaderProviderKind.BaoYiWebApi, ScreenReaderProviderKind.Zdsr)]
-        [TestCase(ScreenReaderProviderKind.ByCtrl, ScreenReaderProviderKind.Nvda)]
-        [TestCase(ScreenReaderProviderKind.ByCtrl, ScreenReaderProviderKind.Zdsr)]
-        public void Speak_AfterBaoYiExits_SwitchesToRunningReader(ScreenReaderProviderKind previousProvider, ScreenReaderProviderKind nextProvider)
+        [TestCase(ScreenReaderProviderKind.Nvda)]
+        [TestCase(ScreenReaderProviderKind.Zdsr)]
+        public void Speak_AfterBaoYiExits_SwitchesToRunningReader(ScreenReaderProviderKind nextProvider)
         {
             var baoYi = new RecordingScreenReaderService();
             var next = new RecordingScreenReaderService { Running = false };
             using (var service = CreateService(
                 nextProvider == ScreenReaderProviderKind.Zdsr ? next : new UnavailableScreenReaderService(),
                 ScreenReaderProviderKind.Auto,
-                byCtrlService: previousProvider == ScreenReaderProviderKind.ByCtrl ? baoYi : null,
-                baoYiWebApiService: previousProvider == ScreenReaderProviderKind.BaoYiWebApi ? baoYi : null,
+                baoYiWebApiService: baoYi,
                 nvdaService: nextProvider == ScreenReaderProviderKind.Nvda ? next : null))
             {
                 Assert.That(service.Speak("before switch", true, false, true), Is.True);
@@ -424,33 +402,14 @@ namespace MyCodex.Application.Tests
         private static ConfigurableScreenReaderService CreateService(
             IScreenReaderService zdsrService,
             ScreenReaderProviderKind provider,
-            IScreenReaderService byCtrlService = null,
             IScreenReaderService baoYiWebApiService = null,
             IScreenReaderService nvdaService = null)
         {
-            var constructor = typeof(ConfigurableScreenReaderService).GetConstructor(
-                BindingFlags.Instance | BindingFlags.NonPublic,
-                null,
-                new[]
-                {
-                    typeof(IScreenReaderService),
-                    typeof(IScreenReaderService),
-                    typeof(IScreenReaderService),
-                    typeof(IScreenReaderService),
-                    typeof(AppConfigSnapshot)
-                },
-                null);
-
-            Assert.That(constructor, Is.Not.Null);
-
-            return (ConfigurableScreenReaderService)constructor.Invoke(new object[]
-            {
-                byCtrlService ?? new UnavailableScreenReaderService(),
+            return new ConfigurableScreenReaderService(
                 baoYiWebApiService ?? new UnavailableScreenReaderService(),
                 zdsrService,
                 nvdaService ?? new UnavailableScreenReaderService(),
-                new AppConfigSnapshot { ScreenReaderProvider = provider }
-            });
+                new AppConfigSnapshot { ScreenReaderProvider = provider });
         }
 
         private sealed class SwitchingBaoYiTransport : IBaoYiWebApiScreenReaderTransport

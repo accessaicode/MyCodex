@@ -172,7 +172,6 @@ namespace MyCodex.Application.Tests
             AssertFieldType<PluginDetailsForm>("_appServerClient", typeof(IAppServerPluginClient));
 
             AssertFieldType<McpManagementForm>("_connectionClient", typeof(IAppServerConnectionClient));
-            AssertFieldType<McpManagementForm>("_configClient", typeof(IAppServerConfigClient));
             AssertFieldType<McpManagementForm>("_mcpClient", typeof(IAppServerMcpClient));
 
             AssertFieldType<SkillsManagementForm>("_connectionClient", typeof(IAppServerConnectionClient));

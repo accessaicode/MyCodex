@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -15,6 +16,29 @@ namespace MyCodex.Application.Tests
     [TestFixture]
     public sealed class AuthenticationHostReleaseTests
     {
+        [Test]
+        public void BundledUnixArchiveRequiresTheEmbeddedTargetAndHash()
+        {
+            const string target = "x86_64-unknown-linux-gnu";
+            var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "mycodex-unix-qa-" + Guid.NewGuid().ToString("N")));
+            try
+            {
+                var file = "mycodex-auth-host-0.6.2-" + target + ".tar.gz";
+                var pin = new JavaScriptSerializer().Serialize(new { archive = file, sha256 = new string('b', 64),
+                    manifest = new { target, vaultProtocolVersion = 1, supportsSyncAll = true, guardedVaultWrites = true, sha256 = new string('c', 64), sourceRevision = new string('a', 40), sourceDirty = false } });
+                Assert.Throws<AuthenticationCenterException>(() => AuthenticationHostRelease.BundledArchive(
+                    pin.Replace("guardedVaultWrites", "legacy"), target, "Linux", "x86_64", root.FullName));
+                var archive = AuthenticationHostRelease.BundledArchive(pin, target, "Linux", "x86_64", root.FullName);
+                Directory.CreateDirectory(Path.GetDirectoryName(archive.BundledPath));
+                File.WriteAllText(archive.BundledPath, "different archive");
+                Assert.ThrowsAsync<AuthenticationCenterException>(async () =>
+                    await AuthenticationHostRelease.ReadVerifiedBase64Async(archive, CancellationToken.None));
+                Assert.Throws<AuthenticationCenterException>(() =>
+                    AuthenticationHostRelease.BundledArchive(pin, "aarch64-apple-darwin", "Darwin", "arm64", root.FullName));
+            }
+            finally { root.Delete(true); }
+        }
+
         [Test]
         public async Task CompletedInstallCleansOnlySamePlatformArchivesUpToTheInstalledVersion()
         {
@@ -88,16 +112,22 @@ namespace MyCodex.Application.Tests
             Assert.That(result.StandardOutput.Trim(), Is.EqualTo("installed"));
         }
 
-        [TestCase("Linux", "x86_64", "x86_64-unknown-linux-gnu", "cf04734efa3c6ce80b2e708fc0468a87304f85a7e6c7215b8e66a07bb1cd65ce")]
-        [TestCase("Linux", "aarch64", "aarch64-unknown-linux-gnu", "640e4c0b58eec66055b8f202f1f0e76e88a3ce22d705e69cfa409f1da5007b9c")]
-        [TestCase("Darwin", "arm64", "aarch64-apple-darwin", "6580f5d9c8fe6f3c5c6508c84002a687cbde6be2ca4a4ee3e987ab5a14a828fd")]
-        public void SupportedTargetsSelectThePinnedGitCodeArchive(string system, string architecture,
+        [TestCase("Linux", "x86_64", "x86_64-unknown-linux-gnu", "fc5065b5e0b1c993c68307f6ef2ec856722ba0de296026995427eb8cff8fe629")]
+        [TestCase("Linux", "aarch64", "aarch64-unknown-linux-gnu", "bf3a7cb754db7eb0c30d3a0e546f8f0040729eb6d2e1d4a5146c1b49f2b3e179")]
+        [TestCase("Darwin", "arm64", "aarch64-apple-darwin", "0fd7c7f50c40795e1faca6606d6426c9ef20214a99822bc52a31f1ab732d5988")]
+        public void SupportedTargetsSelectThePinnedArchive(string system, string architecture,
             string target, string hash)
         {
             var release = AuthenticationHostDeployment.ParseProbe(system + "\n" + architecture + "\n");
             Assert.That(release.Target, Is.EqualTo(target));
+            if (release.BundledPath != null)
+            {
+                using (var file = File.OpenRead(release.BundledPath))
+                using (var sha = SHA256.Create())
+                    hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
+            }
             Assert.That(release.Sha256, Is.EqualTo(hash));
-            Assert.That(release.FileName, Is.EqualTo("mycodex-auth-host-0.5.0-" + target + ".tar.gz"));
+            Assert.That(release.FileName, Is.EqualTo("mycodex-auth-host-0.6.2-" + target + ".tar.gz"));
         }
 
         [TestCase("Linux", "backend_linux_dependencies_missing")]
@@ -131,6 +161,7 @@ namespace MyCodex.Application.Tests
         [TestCase("0.4.0", 3, "85ad4969b3399500baaea9d46b1e08f87aba80e1")]
         [TestCase("0.4.1", 3, "85ad4969b3399500baaea9d46b1e08f87aba80e1")]
         [TestCase("0.4.2", 3, "85ad4969b3399500baaea9d46b1e08f87aba80e1")]
+        [TestCase("0.5.0", 3, "768eec9ca94db629f086e8c01ca91e2f63bb273d")]
         public void DifferentInstalledBuildIsOfferedAnUpdateOnlyWhenItsPackageIsCoherent(string hostVersion, int protocol, string upstream)
         {
             var archive = AuthenticationHostRelease.ForTarget("Linux", "x86_64");
@@ -178,7 +209,7 @@ namespace MyCodex.Application.Tests
             var archive = AuthenticationHostRelease.ForTarget("Linux", "x86_64");
             var manifest = new Dictionary<string, object>
             {
-                { "schemaVersion", 1 }, { "hostVersion", "0.5.0" }, { "protocolVersion", 3 },
+                { "schemaVersion", 1 }, { "hostVersion", "0.6.2" }, { "protocolVersion", 3 },
                 { "upstreamRevision", "768eec9ca94db629f086e8c01ca91e2f63bb273d" },
                 { "sourceRevision", new string('a', 40) }, { "sourceDirty", false },
                 { "target", archive.Target }, { "executable", "mycodex-auth-host" },
@@ -186,7 +217,8 @@ namespace MyCodex.Application.Tests
             };
             var serializer = new JavaScriptSerializer();
             Assert.That(AuthenticationHostRelease.IsInstalledRelease(serializer.Serialize(manifest), archive.ExecutableSha256, archive), Is.False);
-            manifest["sourceRevision"] = AuthenticationHostRelease.SourceRevision;
+            manifest["sourceRevision"] = archive.Revision;
+            manifest["sourceDirty"] = archive.Development;
             Assert.That(AuthenticationHostRelease.IsInstalledRelease(serializer.Serialize(manifest), archive.ExecutableSha256, archive), Is.True);
         }
     }

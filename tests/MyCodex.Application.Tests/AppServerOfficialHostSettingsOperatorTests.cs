@@ -7,6 +7,7 @@ using MyCodex.Application.CodingRemote;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Interfaces;
 using MyCodex.Application.RemoteRelay;
+using MyCodex.Domain.Entities;
 using MyCodex.Infrastructure.RemoteRelay;
 using NUnit.Framework;
 
@@ -15,6 +16,31 @@ namespace MyCodex.Application.Tests
     [TestFixture]
     public sealed class AppServerOfficialHostSettingsOperatorTests
     {
+        [Test]
+        public async Task MixedModelAndApprovalUpdateUsesTheConfigSavedByOptionsDuringTheModelWrite()
+        {
+            var active = new AppConfigSnapshot();
+            active.CustomApprovalSettings.CommandPrefixes.Add("git status");
+            AppConfigSnapshot saved = null;
+            var host = new AppServerHostSettingsOperator(() => active, () => { saved = active; return true; },
+                ct => Task.FromResult<IReadOnlyList<AppServerModelOption>>(new[] { new AppServerModelOption { ModelId = "new" } }),
+                () => new HostSettingsScope(), () => new HostSettingsDefaults { ModelId = "old", ApprovalMode = "auto" },
+                (model, effort) => { }, approval => { }, () => Task.CompletedTask, kind => kind.ToString(),
+                (model, effort) =>
+                {
+                    active = new AppConfigSnapshot { UiFontScalePercent = 125, CustomApprovalSettings = active.CustomApprovalSettings };
+                    return Task.CompletedTask;
+                });
+            var result = await host.UpdateAsync(new HostSettingsUpdateRequest
+            {
+                Defaults = new HostSettingsDefaults { ModelId = "new", ApprovalMode = "auto" },
+                CustomApproval = new HostSettingsCustomApprovalUpdate()
+            }, CancellationToken.None);
+            Assert.That(result.Updated, Is.True);
+            Assert.That(saved.UiFontScalePercent, Is.EqualTo(125));
+            Assert.That(saved.CustomApprovalSettings.CommandPrefixes, Is.Empty);
+        }
+
         [Test]
         public async Task GetAsync_AddsUserSettingsWithoutWritingOrReadingCredentials()
         {

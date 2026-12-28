@@ -40,6 +40,10 @@ namespace MyCodex.Infrastructure.AppServer
             switch (method)
             {
                 case "plugin/installed": return values.Count == 0;
+                case "skills/list":
+                    var roots = AppServerJsonValueReader.GetArray(values, "cwds").ToArray();
+                    return values.Count == 2 && Equals(AppServerJsonValueReader.GetValue(values, "forceReload"), true) &&
+                        roots.Length == 1 && string.Equals(roots[0] as string, scope._root, StringComparison.OrdinalIgnoreCase);
                 case "marketplace/add":
                     return values.Count == 1 && string.Equals(AppServerJsonValueReader.GetString(values, "source"), scope._root, StringComparison.OrdinalIgnoreCase);
                 case "marketplace/remove":

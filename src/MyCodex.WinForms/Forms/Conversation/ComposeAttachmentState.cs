@@ -208,6 +208,30 @@ namespace MyCodex.WinForms.Forms
             return false;
         }
 
+        internal static bool ContainsSentAttachment(
+            IReadOnlyList<PendingAttachmentItem> sentAttachments,
+            PendingAttachmentItem candidate)
+        {
+            if (candidate == null || sentAttachments == null)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < sentAttachments.Count; i++)
+            {
+                var sent = sentAttachments[i];
+                if (sent != null &&
+                    sent.Kind == candidate.Kind &&
+                    string.Equals(sent.LocalPath, candidate.LocalPath, StringComparison.Ordinal) &&
+                    string.Equals(sent.MarkerText, candidate.MarkerText, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         internal static bool SameAttachments(IReadOnlyList<PendingAttachmentItem> first, IReadOnlyList<PendingAttachmentItem> second)
         {
             first = first ?? Array.Empty<PendingAttachmentItem>();

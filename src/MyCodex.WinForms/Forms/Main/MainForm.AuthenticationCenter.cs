@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MyCodex.Application.CodingRemote;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Interfaces;
 using MyCodex.Application.Services;
@@ -21,6 +22,8 @@ namespace MyCodex.WinForms.Forms
         private bool _authenticationReconnectPending;
         private bool _isAuthenticationCenterOpen;
         private CancellationTokenSource _authenticationCaptureCancellation;
+        private readonly AuthenticationBackendUpdate _backendUpdate = new AuthenticationBackendUpdate();
+        private AuthenticationCenterClient _preflightAuthenticationClient;
 
         private async Task EnsureLocalAuthenticationBackendBeforeConnectAsync()
         {
@@ -72,7 +75,7 @@ namespace MyCodex.WinForms.Forms
 
         private void OnAuthenticationCenterMenuItemClick(object sender, EventArgs e)
         {
-            if (_isAuthenticationCenterOpen || _isRuntimeWindowTransitionInProgress || _isRecoveringAppServerConnection ||
+            if (_isAuthenticationCenterOpen || _isRuntimeWindowTransitionInProgress || _appServerRecovery != null ||
                 string.Equals(_connectionStatus, GetConnectionStatusReconnectingText(), StringComparison.Ordinal))
             {
                 SetStatus(UiLocalization.Text("AuthenticationCenter.Error.Busy", "Work or a configuration operation is active. Finish it before applying a provider; no work was stopped."));
@@ -80,9 +83,7 @@ namespace MyCodex.WinForms.Forms
             }
             var client = CreateCurrentAuthenticationCenterClient();
             var backend = client as AuthenticationCenterClient;
-            var coordinator = new AuthenticationApplyCoordinator(client, AcquireAuthenticationTransition, ReconnectAfterAuthenticationAsync,
-                () => _appServerClient.GetAuthenticationStateAsync(false),
-                () => _appServerClient.ReadConfigAsync(_currentWorkspace?.RootPath, false));
+            var coordinator = CreateAuthenticationCoordinator(client);
             var stackCoordinator = new AuthenticationStackCoordinator(AcquireAuthenticationTransition, ReconnectAfterAuthenticationAsync);
             _isAuthenticationCenterOpen = true;
             try
@@ -90,7 +91,7 @@ namespace MyCodex.WinForms.Forms
                 using (var form = new AuthenticationCenterForm(client, _screenReaderService,
                     (provider, token) => TrackAuthenticationMutationAsync(() => coordinator.ApplyAsync(provider, token)),
                     RetryAuthenticationConnectionAsync, GetAuthenticationCenterIdentity, _authenticationReconnectPending,
-                    (provider, token) => DeleteAuthenticationProviderAsync(client, provider, token),
+                    (provider, token) => DeleteAuthenticationProviderAsync(coordinator, provider, token),
                     (edit, token) => TrackAuthenticationMutationAsync(() => coordinator.SaveAsync(edit, token)),
                     (accountId, token) => TrackAuthenticationMutationAsync(() => coordinator.DeleteAccountAsync(accountId, token)),
                     backend != null && backend.CanUpdateBackend
@@ -109,7 +110,7 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
-        // User Center for providers other than ChatGPT accounts: the usage their saved query reports.
+        // Quota and Usage for providers other than ChatGPT accounts: the usage their saved query reports.
         private void ShowProviderUsage()
         {
             using (var form = new ProviderUsageForm(CreateCurrentAuthenticationCenterClient(), _screenReaderService))
@@ -121,16 +122,25 @@ namespace MyCodex.WinForms.Forms
         private async Task UpdateAuthenticationBackendAsync(AuthenticationCenterClient client, CancellationToken token)
         {
             using (AcquireAuthenticationTransition())
+            {
+                _authenticationCaptureCancellation?.Cancel();
                 await client.UpdateBackendAsync(token);
+                ResetSessionHistoryResumeRepair();
+            }
         }
+
+        private AuthenticationApplyCoordinator CreateAuthenticationCoordinator(IAuthenticationCenterClient client) =>
+            new AuthenticationApplyCoordinator(client, AcquireAuthenticationTransition, ReconnectAfterAuthenticationAsync,
+                () => _appServerClient.GetAuthenticationStateAsync(false),
+                () => _appServerClient.ReadConfigAsync(_currentWorkspace?.RootPath, false));
 
         private IAuthenticationCenterClient CreateCurrentAuthenticationCenterClient()
         {
             var runtimeSource = _appConfigSnapshot?.CodexRuntimeSource;
             if (string.Equals(runtimeSource, CodexRuntimeSources.Wsl, StringComparison.OrdinalIgnoreCase))
-                return AuthenticationCenterClient.CreateWsl(GetCurrentWslConfig());
+                return AuthenticationCenterClient.CreateWsl(RuntimeProfileService.CloneWslAppServerConfig(GetCurrentWslConfig()));
             if (CodexRuntimeSources.IsRemoteUnixSsh(runtimeSource))
-                return AuthenticationCenterClient.CreateRemote(GetCurrentRemoteMacConfig());
+                return AuthenticationCenterClient.CreateRemote(RuntimeProfileService.CloneRemoteMacSshConfig(GetCurrentRemoteMacConfig()));
             return AuthenticationCenterClient.CreateLocal(runtimeSource,
                 token => _appServerClient.ReadConfigAsync(null, true, token), _appConfigService.GetSharedDataDirectory());
         }
@@ -145,11 +155,13 @@ namespace MyCodex.WinForms.Forms
                 var profile = _runtimeProfileService.GetCurrentRuntimeProfileId(_appConfigSnapshot);
                 try
                 {
-                    await AuthenticationCaptureOnConnect.RunAsync(CreateCurrentAuthenticationCenterClient(),
-                        () => !IsTargetStopping && !IsTargetExitPreparing && IsConnectedStatus() &&
-                            ReferenceEquals(_authenticationCaptureCancellation, cancellation) &&
-                            string.Equals(profile, _runtimeProfileService.GetCurrentRuntimeProfileId(_appConfigSnapshot), StringComparison.Ordinal),
-                        SetLowPriorityStatus, cancellation.Token);
+                    var client = Interlocked.Exchange(ref _preflightAuthenticationClient, null) ??
+                        (AuthenticationCenterClient)CreateCurrentAuthenticationCenterClient();
+                    bool Current() => !IsTargetStopping && !IsTargetExitPreparing && IsConnectedStatus() &&
+                        ReferenceEquals(_authenticationCaptureCancellation, cancellation) &&
+                        string.Equals(profile, _runtimeProfileService.GetCurrentRuntimeProfileId(_appConfigSnapshot), StringComparison.Ordinal);
+                    await AuthenticationCaptureOnConnect.RunAsync(client, Current, SetLowPriorityStatus, cancellation.Token,
+                        () => TryUpdateAuthenticationOnConnectAsync(client, Current, cancellation), client.BackendUpdateRequired);
                 }
                 catch (Exception error)
                 {
@@ -165,50 +177,69 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
+        private async Task<bool> TryUpdateAuthenticationOnConnectAsync(AuthenticationCenterClient client,
+            Func<bool> current, CancellationTokenSource cancellation)
+        {
+            var token = cancellation.Token;
+            var install = await Task.Run(() => client.PrepareAutomaticUpdateAsync(token), token);
+            if (install == null) return false;
+            // Time out I/O, not time spent in onboarding, a long turn or a draft.
+            cancellation.CancelAfter(Timeout.Infinite);
+            return await _backendUpdate.RunWhenIdleAsync(current,
+                () => _targetStartupComplete && _marketplaceBootstrap == null,
+                () => !_isAuthenticationCenterOpen && !_targetEditBusy && _targetExitDecision == null &&
+                    !_followUpMessageQueue.HasWork && !_inputBox.HasInput && _pendingAttachments.Count == 0,
+                AcquireAuthenticationTransition, async () =>
+                {
+                    cancellation.CancelAfter(TimeSpan.FromMinutes(2));
+                    SetLowPriorityStatus(UiLocalization.Text("AuthenticationCenter.Status.UpdatingBackend",
+                        "Checking active requests and updating the target backend…"));
+                    await install();
+                    ResetSessionHistoryResumeRepair();
+                    if (current()) SetLowPriorityStatus(UiLocalization.Text(
+                        "AuthenticationCenter.Status.BackendUpdated", "The authentication backend is up to date."));
+                }, token);
+        }
+
         private async Task<T> TrackAuthenticationMutationAsync<T>(Func<Task<T>> action)
         {
             try { return await action(); }
-            catch (AuthenticationCenterException error) when (error.Code == "operation_unknown")
+            catch (AuthenticationCenterException error) when (error.Code == "operation_unknown" || error.Code == "account_delete_recovery_required")
             {
                 _authenticationReconnectPending = true;
                 _connectionStatus = GetConnectionStatusDisconnectedText();
                 RefreshHeader();
                 RefreshInputState();
+                if (error.Code == "account_delete_recovery_required") SetHighPriorityStatus(AuthenticationCenterUiText.Error(error));
                 throw;
             }
         }
 
         private async Task<AuthenticationDeleteResult> DeleteAuthenticationProviderAsync(
-            IAuthenticationCenterClient client, AuthenticationProvider provider, CancellationToken cancellationToken)
+            AuthenticationApplyCoordinator coordinator, AuthenticationProvider provider, CancellationToken cancellationToken)
         {
-            using (AcquireAuthenticationTransition())
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                bool accountRemoved;
-                try
-                {
-                    accountRemoved = await client.DeleteAsync(provider, cancellationToken);
-                }
-                catch (AuthenticationCenterException error) when (error.Code == "account_delete_recovery_required")
-                {
-                    _authenticationReconnectPending = true;
-                    _connectionStatus = GetConnectionStatusDisconnectedText();
-                    RefreshHeader();
-                    RefreshInputState();
-                    SetHighPriorityStatus(AuthenticationCenterUiText.Error(error));
-                    throw;
-                }
-                var reconnected = !accountRemoved || await ReconnectAfterAuthenticationAsync();
-                if (accountRemoved)
-                {
-                    var message = reconnected
-                        ? UiLocalization.Text("AuthenticationCenter.Status.AccountSignedOut", "Configuration deleted. The account was signed out and its saved credentials were removed.")
-                        : UiLocalization.Text("AuthenticationCenter.Status.AccountReconnectFailed", "Configuration and account deleted, but MyCodex could not reconnect. Retry the connection.");
-                    if (reconnected) SetStatus(message);
-                    else SetHighPriorityStatus(message);
-                }
-                return new AuthenticationDeleteResult { AccountRemoved = accountRemoved, Reconnected = reconnected };
-            }
+            var result = await TrackAuthenticationMutationAsync(() => coordinator.DeleteProviderAsync(provider, cancellationToken));
+            if (result.AccountRemoved && result.Reconnected)
+                SetStatus(UiLocalization.Text("AuthenticationCenter.Status.AccountSignedOut", "Configuration deleted. The account was signed out and its saved credentials were removed."));
+            else if (result.AccountRemoved)
+                SetHighPriorityStatus(UiLocalization.Text("AuthenticationCenter.Status.AccountReconnectFailed", "Configuration and account deleted, but MyCodex could not reconnect. Retry the connection."));
+            return result;
+        }
+
+        private RemoteAuthenticationProviders CreateRemoteAuthenticationProviders() => new RemoteAuthenticationProviders(
+            CreateCurrentAuthenticationCenterClient, (provider, token) => OnModelConfigurationUiAsync(() => ApplyRemoteProviderAsync(provider, token)),
+            () => _authenticationReconnectPending && !_isRuntimeWindowTransitionInProgress);
+
+        // The menu is out of reach while these windows are open; the phone is not. A message already submitted for the
+        // current provider, still being prepared or queued, must not reach another one.
+        private Task<AuthenticationApplyResult> ApplyRemoteProviderAsync(AuthenticationProvider provider, CancellationToken token)
+        {
+            if (_isAuthenticationCenterOpen || IsOptionsBusy) throw new AuthenticationCenterException("settings_window_open");
+            if (token.IsCancellationRequested || !_targetStartupComplete || _isExitRequested || _targetEditBusy || _isRuntimeWindowTransitionInProgress ||
+                _backendUpdate.IsSending || _followUpMessageQueue.HasWork || _voiceChat?.IsBusy == true) throw new AuthenticationCenterException("runtime_busy");
+            if (_authenticationReconnectPending) throw new AuthenticationCenterException("reconnect_required");
+            return TrackAuthenticationMutationAsync(() =>
+                CreateAuthenticationCoordinator(CreateCurrentAuthenticationCenterClient()).ApplyAsync(provider, CancellationToken.None));
         }
 
         private IDisposable AcquireAuthenticationTransition()
@@ -222,9 +253,9 @@ namespace MyCodex.WinForms.Forms
             try
             {
                 var actualClient = _appServerClient as AppServerClient;
-                if (_isRuntimeWindowTransitionInProgress || _isRecoveringAppServerConnection ||
+                if (_isRuntimeWindowTransitionInProgress || _appServerRecovery != null || _backendUpdate.IsSending ||
                     string.Equals(_connectionStatus, GetConnectionStatusReconnectingText(), StringComparison.Ordinal) ||
-                    _isAuthenticationBootstrapOpen || _busyThreadIds.Count != 0 || _isCommandRunning ||
+                    _isAuthenticationBootstrapOpen || _activeDeletion != null || _busyThreadIds.Count != 0 || _isCommandRunning ||
                     _threadOperationStateTracker.HasActiveCompaction ||
                     (actualClient != null && actualClient.HasAuthenticationTransitionWork) ||
                     _sessionCommandTerminals.Values.Any(item => item != null && item.HasActiveCommand) ||
@@ -278,6 +309,7 @@ namespace MyCodex.WinForms.Forms
                 // Restart the existing target without loading another profile,
                 // replacing session collections, or interrupting any work.
                 ResetSessionHistoryResumeRepair();
+                _marketplaceBootstrap?.Cancel();
                 await _appServerClient.RestartAsync();
                 stage = "account/read";
                 _authenticationState = await _appServerClient.GetAuthenticationStateAsync(false);

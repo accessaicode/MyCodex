@@ -15,7 +15,6 @@ namespace MyCodex.WinForms.Forms
         private readonly ListView _detailsListView;
         private readonly Label _statusLabel;
         private readonly Button _refreshButton;
-        private readonly Button _closeButton;
 
         public SessionStatisticsForm(ChatSession session)
             : this(session, null)
@@ -53,21 +52,9 @@ namespace MyCodex.WinForms.Forms
                 TabIndex = 1
             };
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
-            _closeButton = new Button
-            {
-                Text = UiLocalization.Text("SessionStatisticsForm.Button.Close", "&Close"),
-                AccessibleName = UiLocalization.Text("SessionStatisticsForm.Accessible.Close", "Close"),
-                Width = 96,
-                Height = 32,
-                DialogResult = DialogResult.Cancel,
-                UseMnemonic = true,
-                TabIndex = 2
-            };
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
 
             _refreshButton.Click += OnRefreshButtonClick;
-            CancelButton = _closeButton;
 
             BuildLayout();
             RefreshDetailsList(false);
@@ -96,7 +83,8 @@ namespace MyCodex.WinForms.Forms
             var buttonsPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Right,
-                Width = 208,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = false,
                 BackColor = UiTheme.WindowBackColor,
@@ -104,7 +92,6 @@ namespace MyCodex.WinForms.Forms
             };
 
             buttonsPanel.Controls.Add(_refreshButton);
-            buttonsPanel.Controls.Add(_closeButton);
             footerPanel.Controls.Add(buttonsPanel);
             footerPanel.Controls.Add(_statusLabel);
 

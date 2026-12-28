@@ -53,13 +53,15 @@ namespace MyCodex.Application.Tests
         [Test]
         public void RecoveryProbe_RefusesLiveRecordedRelayAndOccupiedPorts()
         {
-            var config = new SharedRelayConfigStore(_root);
-            var snapshot = config.Load();
+            var config = new JsonRemoteServiceConfigStore(
+                Path.Combine(_root, "config", "relay-service.json"),
+                Path.Combine(_root, "target", "remote-service.json"));
+            var snapshot = config.LoadShared();
             snapshot.EmbeddedRelayProcessId = 42;
             snapshot.EmbeddedRelayProcessExecutablePath = "custom-relay.exe";
             snapshot.EmbeddedRelayProcessStartTimeUtcTicks = 123;
             snapshot.EmbeddedRelayInternalPort = 41234;
-            config.Save(snapshot);
+            config.SaveShared(snapshot);
             Assert.That(SharedRelayOwnershipRecovery.GetBlockReason(_root, name => false, identity => true,
                 () => new int[0]), Is.EqualTo("RecordedRelayAlive"));
             foreach (var port in new[] { 38443, 41234 })
@@ -176,33 +178,6 @@ namespace MyCodex.Application.Tests
             Assert.That(store.WithLock(state => state.Leases.Count, CancellationToken.None), Is.EqualTo(1));
         }
 
-        [Test]
-        public async Task Service_CorruptionBecomesFailedStatusAndStartResultAndDoesNotBreakDisposal()
-        {
-            File.WriteAllText(_path, "\0x", new UTF8Encoding(false));
-            var service = new SharedEmbeddedRelayService(new AppConfigService(_root));
-            try
-            {
-                var status = service.GetStatus(null);
-                Assert.That(status.State, Is.EqualTo(EmbeddedRelayRunState.Failed));
-                Assert.That(status.Message, Is.Not.Empty);
-                Assert.That(service.GetDiagnostics(null).Status.State, Is.EqualTo(EmbeddedRelayRunState.Failed));
-                var result = await service.StartAsync(null, CancellationToken.None);
-                Assert.That(result.Success, Is.False);
-                Assert.That(result.ErrorMessage, Is.EqualTo(status.Message));
-                Assert.ThrowsAsync<InvalidDataException>(async () => await service.StopAsync(CancellationToken.None));
-                Assert.DoesNotThrow(() => service.Dispose());
-                Assert.DoesNotThrow(() => service.Dispose());
-                Assert.That(File.ReadAllBytes(_path), Is.EqualTo(new byte[] { 0, 120 }));
-            }
-            finally
-            {
-                // The pre-fix implementation cannot dispose while the evidence is corrupt.
-                File.Delete(_path);
-                service.Dispose();
-            }
-        }
-
         [TestCase("\0private-token-do-not-log", 1, "U+0000")]
         [TestCase("{\"Error\":\"private-token-do-not-log\",", 0, "U+007B")]
         public void Ownership_DiagnosticsDescribeCorruptionWithoutLoggingFileContents(string contents, int nulCount, string firstCodePoint)
@@ -230,51 +205,6 @@ namespace MyCodex.Application.Tests
                 {
                     Trace.Listeners.Remove(listener);
                 }
-            }
-        }
-
-        [Test]
-        public void Service_CancelledStartPreservesCancellationEvenWhenCleanupCannotReadOwnership()
-        {
-            File.WriteAllText(_path, "\0x", new UTF8Encoding(false));
-            var service = new SharedEmbeddedRelayService(new AppConfigService(_root));
-            try
-            {
-                using (var cancellation = new CancellationTokenSource())
-                {
-                    cancellation.Cancel();
-                    Assert.CatchAsync<OperationCanceledException>(async () => await service.StartAsync(null, cancellation.Token));
-                    Assert.That(File.ReadAllBytes(_path), Is.EqualTo(new byte[] { 0, 120 }));
-                }
-            }
-            finally
-            {
-                File.Delete(_path);
-                service.Dispose();
-            }
-        }
-
-        [Test]
-        [Apartment(ApartmentState.STA)]
-        public void PhoneConnection_OpensWithVisibleFailureWhenOwnershipIsCorrupt()
-        {
-            File.WriteAllText(_path, "\0x", new UTF8Encoding(false));
-            var config = new AppConfigService(_root);
-            var service = new SharedEmbeddedRelayService(config);
-            try
-            {
-                using (var form = new RemoteServiceManagementForm(new JsonRemoteServiceConfigStore(config),
-                    new RelayHostClient(), null, embeddedRelayService: service,
-                    bindingStore: new JsonRemoteBindingStore(Path.Combine(_root, "bindings.json")), targetOnly: true))
-                {
-                    Assert.That(form.ServerStateTextForTests, Is.EqualTo(service.GetStatus(null).Message));
-                    Assert.That(form.InitialFocusControlForTests.AccessibleName, Is.Not.Empty);
-                }
-            }
-            finally
-            {
-                File.Delete(_path);
-                service.Dispose();
             }
         }
     }

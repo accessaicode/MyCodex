@@ -216,6 +216,10 @@ namespace MyCodex.WinForms.Forms
 
         private async void LocalSubAgentThreadSyncTimer_Tick(object sender, EventArgs e)
         {
+            // Spawn events list new agents at once; polling backs them up only while a turn could spawn one.
+            var threadId = _currentSession?.ThreadId;
+            if (!IsThreadBusy(threadId) && string.Equals(threadId, _subAgentState.ListedIdleParentThreadId, StringComparison.OrdinalIgnoreCase)) return;
+            _subAgentState.ListedIdleParentThreadId = IsThreadBusy(threadId) ? null : threadId;
             await RunLocalCurrentSubAgentThreadSyncAsync();
         }
 
@@ -299,10 +303,8 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            _currentWorkspace = targetWorkspace;
-            _currentSession = mergeResult.FirstAssociatedSession;
             SortSessions();
-            ApplyComposeState(_currentSession);
+            SelectImportedSession(targetWorkspace, mergeResult.FirstAssociatedSession);
             ApplyMainFormRefreshPreset(MainFormRefreshPreset.WorkspaceSessionHeaderInputPersist);
             SetLowPriorityStatus(string.Format(
                 UiLocalization.Text("MainForm.Status.SessionsImported.Template", "Imported {0} session(s) into current workspace"),
@@ -366,11 +368,6 @@ namespace MyCodex.WinForms.Forms
         {
             ApplyMainFormRefreshPreset(MainFormRefreshPreset.WorkspaceSessionHeaderInputPersist);
 
-            if (_currentSession == null)
-            {
-                RestoreCurrentSession();
-            }
-
             if (loadCurrentSessionHistory && _currentSession != null)
             {
                 await LoadSessionHistoryAsync(_currentSession, true);
@@ -431,11 +428,8 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            var selectedWorkspaceId = _currentWorkspace != null ? _currentWorkspace.Id : null;
-            var selectedSessionId = _currentSession != null ? _currentSession.Id : null;
-
             await PreloadThreadWorkspaceGitInfoAsync(restoreResult.RestorableThreads);
-            ImportThreads(restoreResult.RestorableThreads, true);
+            ImportThreads(restoreResult.RestorableThreads, true, preserveSelection: restoreResult.RestorableThreads.Count > 1);
             RefreshWorkspaceView();
 
             if (restoreResult.RestorableThreads.Count == 1)
@@ -458,7 +452,6 @@ namespace MyCodex.WinForms.Forms
             }
             else
             {
-                RestoreSelection(selectedWorkspaceId, selectedSessionId);
                 await RefreshAfterImportedThreadsAsync(false);
             }
 
@@ -530,21 +523,17 @@ namespace MyCodex.WinForms.Forms
                 .ToLower(CultureInfo.InvariantCulture);
         }
 
-        private void RestoreSelection(string workspaceId, string sessionId)
+        private void SelectImportedSession(WorkspaceInfo workspace, ChatSession session)
         {
-            var selection = SessionSelectionResolver.RestoreSelection(
-                _recentWorkspaces,
-                _sessions,
-                _currentWorkspace,
-                _currentSession,
-                workspaceId,
-                sessionId);
-            _currentWorkspace = selection.Workspace;
-            _currentSession = selection.Session;
-            UpdateCurrentModeSessionSelection(_currentSession);
+            var changed = !ReferenceEquals(_currentSession, session);
+            if (changed) SaveCurrentComposeState();
+            _currentWorkspace = workspace;
+            _currentSession = session;
+            UpdateCurrentModeSessionSelection(session);
+            if (changed) ApplyComposeState(session);
         }
 
-        private void ImportThreads(List<AppServerThreadSummary> threads, bool allowMissingWorkspaces = false)
+        private void ImportThreads(List<AppServerThreadSummary> threads, bool allowMissingWorkspaces = false, bool preserveSelection = false)
         {
             if (threads == null)
             {
@@ -552,6 +541,8 @@ namespace MyCodex.WinForms.Forms
             }
 
             threads = FilterImportedProjectInstructionHelperThreads(threads);
+            if (_subAgentState.DeletedThreads.Count != 0)
+                threads = threads.Where(thread => thread != null && !_subAgentState.DeletedThreads.Contains(thread.ThreadId)).ToList();
             if (threads.Count == 0)
             {
                 return;
@@ -563,33 +554,38 @@ namespace MyCodex.WinForms.Forms
                 _workspaceService,
                 _sessionService,
                 IsWorkspacePathAvailable,
-                UpsertRecentWorkspace,
+                workspace => UpsertRecentWorkspace(workspace),
                 allowMissingWorkspaces,
                 CreateWorkspaceForHistoryImport,
                 _currentInteractionMode,
                 ResolveOfficeRootPathForHistorySync(),
-                CreateAutomationThreadTitleFallbackResolver());
+                CreateAutomationThreadTitleFallbackResolver(),
+                HasDraftForImport);
             EnsureActiveOfficeSessionScopes();
 
             RestoreAutomationSessionModelSettings(_sessions);
 
             SortSessions();
-            if (_currentWorkspace == null && mergeResult.PreferredWorkspace != null)
+            // A new task can already have text and attachments before its first session exists.
+            if (HasUnboundComposeInput()) return;
+            if (preserveSelection && _currentWorkspace != null)
             {
-                _currentWorkspace = mergeResult.PreferredWorkspace;
+                var selection = SessionSelectionResolver.RestoreSelection(_recentWorkspaces, _sessions,
+                    _currentWorkspace, _currentSession, _currentWorkspace.Id, _currentSession?.Id);
+                SelectImportedSession(selection.Workspace, selection.Session);
+                return;
             }
 
-            if (_currentWorkspace != null && GetWorkspaceSessionCount(_currentWorkspace.Id) > 0)
+            var workspace = _currentWorkspace ?? FindWorkspaceById(mergeResult.PreferredWorkspace?.Id);
+            if (workspace != null && GetWorkspaceSessionCount(workspace.Id) > 0)
             {
-                RestoreCurrentSession();
+                SelectImportedSession(workspace, SessionSelectionResolver.ResolveCurrentSession(
+                    workspace, _currentSession, _sessions, _currentInteractionMode));
             }
             else if (mergeResult.HasPreferredSelection)
             {
-                _currentWorkspace = mergeResult.PreferredWorkspace;
-                _currentSession = mergeResult.PreferredSession;
-                UpdateCurrentModeSessionSelection(_currentSession);
+                SelectImportedSession(FindWorkspaceById(mergeResult.PreferredWorkspace.Id), mergeResult.PreferredSession);
             }
-            ApplyComposeState(_currentSession);
         }
 
         private Func<AppServerThreadSummary, string> CreateAutomationThreadTitleFallbackResolver()
@@ -641,8 +637,7 @@ namespace MyCodex.WinForms.Forms
                     target.RuntimeScopeId,
                     target.HostPlatform,
                     officeRootPath,
-                    path,
-                    _recentWorkspaces);
+                    path);
                 return defaultWorkspace != null &&
                     string.Equals(workspace.Id, defaultWorkspace.Id, StringComparison.OrdinalIgnoreCase)
                     ? defaultWorkspace
@@ -679,145 +674,63 @@ namespace MyCodex.WinForms.Forms
             PersistState();
         }
 
-        private async Task PreloadThreadWorkspaceGitInfoAsync(IEnumerable<AppServerThreadSummary> threads)
+        private Task PreloadThreadWorkspaceGitInfoAsync(IEnumerable<AppServerThreadSummary> threads)
         {
-            if (threads == null || !IsUnixRemoteRuntimeEnabled())
-            {
-                return;
-            }
+            return RefreshUnixWorkspaceGitInfoCacheAsync(threads?.Select(thread => thread?.WorkingDirectory), false);
+        }
 
-            var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var thread in threads)
-            {
-                if (thread == null || string.IsNullOrWhiteSpace(thread.WorkingDirectory))
-                {
-                    continue;
-                }
+        private Task RefreshKnownUnixWorkspaceGitInfoAsync()
+        {
+            return RefreshUnixWorkspaceGitInfoCacheAsync(_recentWorkspaces.Select(workspace => workspace?.RootPath), true);
+        }
 
-                string normalizedPath;
+        private async Task RefreshUnixWorkspaceGitInfoCacheAsync(IEnumerable<string> workspacePaths, bool refreshView)
+        {
+            if (workspacePaths == null || !IsUnixRemoteRuntimeEnabled()) return;
+            var scope = GetActiveOfficeRuntimeTarget().RuntimeScopeId;
+            var changed = false;
+            var scanned = false;
+            foreach (var batch in WorkspaceGitMetadataRefreshPlanner.PlanUnixBatches(workspacePaths, _workspaceService))
+            {
+                if (!await WaitForTargetExitDecisionAsync() || scope != GetActiveOfficeRuntimeTarget().RuntimeScopeId) return;
+                scanned = true;
                 try
                 {
-                    normalizedPath = _workspaceService.NormalizeWorkspacePath(thread.WorkingDirectory);
+                    var results = IsRemoteMacRuntimeEnabled()
+                        ? await _remoteMacFileSystemBridge.ReadWorkspaceGitInfoBatchAsync(GetCurrentRemoteMacConfig(), batch)
+                        : await _wslFileSystemBridge.ReadWorkspaceGitInfoBatchAsync(GetCurrentWslConfig(), batch);
+                    if (!await WaitForTargetExitDecisionAsync() || scope != GetActiveOfficeRuntimeTarget().RuntimeScopeId) return;
+                    for (var i = 0; i < batch.Length; i++)
+                    {
+                        var info = results[i];
+                        SetWorkspaceAvailabilityCache(batch[i], info != null);
+                        if (info == null)
+                    {
+                        _workspaceGitInfoCache.Remove(BuildWorkspaceGitInfoCacheKey(batch[i]));
+                        continue;
+                    }
+                        SetWorkspaceGitInfoCache(batch[i], info);
+                        changed |= UpdateWorkspaceGitBranchFromSnapshot(batch[i], info);
+                    }
                 }
-                catch
+                catch (Exception ex)
                 {
-                    continue;
-                }
-
-                if (WorkspacePathUtilities.LooksLikeUnixAbsolutePath(normalizedPath))
-                {
-                    paths.Add(normalizedPath);
+                    if (!await WaitForTargetExitDecisionAsync()) return;
+                    AppendLog(UiLocalization.Text("MainForm.Log.WorkspaceGitRefreshFailedPrefix", "Workspace Git refresh failed: ") + ex.Message);
                 }
             }
-
-            foreach (var path in paths)
-            {
-                if (!await WaitForTargetExitDecisionAsync()) return;
-                await RefreshUnixWorkspaceGitInfoCacheAsync(path);
-                if (!await WaitForTargetExitDecisionAsync()) return;
-            }
+            if (refreshView && scanned)
+                ApplyMainFormRefreshPreset(changed ? MainFormRefreshPreset.WorkspaceSessionHeaderInputPersist : MainFormRefreshPreset.WorkspaceSessionHeaderInput);
         }
 
-        private async Task RefreshKnownUnixWorkspaceGitInfoAsync()
+        private bool UpdateWorkspaceGitBranchFromSnapshot(string workspacePath, WorkspaceGitInfoSnapshot gitInfo)
         {
-            if (!IsUnixRemoteRuntimeEnabled())
-            {
-                return;
-            }
-
-            var paths = new List<string>();
-            foreach (var workspace in _recentWorkspaces)
-            {
-                if (workspace == null || string.IsNullOrWhiteSpace(workspace.RootPath))
-                {
-                    continue;
-                }
-
-                string normalizedPath;
-                try
-                {
-                    normalizedPath = _workspaceService.NormalizeWorkspacePath(workspace.RootPath);
-                }
-                catch
-                {
-                    continue;
-                }
-
-                if (WorkspacePathUtilities.LooksLikeUnixAbsolutePath(normalizedPath) &&
-                    !paths.Contains(normalizedPath, StringComparer.OrdinalIgnoreCase))
-                {
-                    paths.Add(normalizedPath);
-                }
-            }
-
-            foreach (var path in paths)
-            {
-                if (!await WaitForTargetExitDecisionAsync()) return;
-                await RefreshUnixWorkspaceGitInfoCacheAsync(path);
-                if (!await WaitForTargetExitDecisionAsync()) return;
-            }
-
-            if (paths.Count > 0)
-            {
-                ApplyMainFormRefreshPreset(MainFormRefreshPreset.WorkspaceSessionHeaderInputPersist);
-            }
-        }
-
-        private async Task RefreshUnixWorkspaceGitInfoCacheAsync(string normalizedPath)
-        {
-            if (string.IsNullOrWhiteSpace(normalizedPath) ||
-                !IsUnixRuntimePath(normalizedPath))
-            {
-                return;
-            }
-
-            try
-            {
-                var exists = IsRemoteMacRuntimeEnabled()
-                    ? await _remoteMacFileSystemBridge.DirectoryExistsAsync(GetCurrentRemoteMacConfig(), normalizedPath)
-                    : await _wslFileSystemBridge.DirectoryExistsAsync(GetCurrentWslConfig(), normalizedPath);
-                if (!await WaitForTargetExitDecisionAsync()) return;
-                SetWorkspaceAvailabilityCache(normalizedPath, exists);
-                if (!exists)
-                {
-                    return;
-                }
-
-                var gitInfo = IsRemoteMacRuntimeEnabled()
-                    ? await _remoteMacFileSystemBridge.ReadGitInfoAsync(GetCurrentRemoteMacConfig(), normalizedPath)
-                    : await _wslFileSystemBridge.ReadGitInfoAsync(GetCurrentWslConfig(), normalizedPath);
-                if (!await WaitForTargetExitDecisionAsync()) return;
-                SetWorkspaceGitInfoCache(normalizedPath, gitInfo);
-                UpdateWorkspaceGitBranchFromSnapshot(normalizedPath, gitInfo);
-            }
-            catch (Exception ex)
-            {
-                AppendLog(UiLocalization.Text("MainForm.Log.WorkspaceGitRefreshFailedPrefix", "Workspace Git refresh failed: ") + ex.Message);
-            }
-        }
-
-        private void UpdateWorkspaceGitBranchFromSnapshot(string workspacePath, WorkspaceGitInfoSnapshot gitInfo)
-        {
-            if (string.IsNullOrWhiteSpace(workspacePath))
-            {
-                return;
-            }
-
             var workspace = FindWorkspaceById(BuildWorkspaceId(workspacePath));
-            if (workspace == null)
-            {
-                return;
-            }
+            if (workspace == null) return false;
 
-            var refreshedWorkspace = _workspaceService.CreateFromPath(
-                workspacePath,
-                false,
-                _ => true,
-                _ => gitInfo ?? new WorkspaceGitInfoSnapshot());
+            var refreshedWorkspace = _workspaceService.CreateFromPath(workspacePath, false, _ => true, _ => gitInfo);
             if (string.Equals(workspace.GitBranch, refreshedWorkspace.GitBranch, StringComparison.Ordinal))
-            {
-                return;
-            }
+                return false;
 
             workspace.GitBranch = refreshedWorkspace.GitBranch;
             if (_currentWorkspace != null &&
@@ -825,6 +738,7 @@ namespace MyCodex.WinForms.Forms
             {
                 _currentWorkspace.GitBranch = refreshedWorkspace.GitBranch;
             }
+            return true;
         }
 
         private async Task RunAutomaticThreadSyncAsync(bool reportNoNewThreads = true, bool forceFullThreadScan = false)
@@ -877,14 +791,11 @@ namespace MyCodex.WinForms.Forms
                         ApplySyncedThreadTitles(syncResult.ThreadSummaries);
                         if (syncResult.HasNewThreads)
                         {
-                            var selectedWorkspaceId = _currentWorkspace != null ? _currentWorkspace.Id : null;
-                            var selectedSessionId = _currentSession != null ? _currentSession.Id : null;
-
                             await PreloadThreadWorkspaceGitInfoAsync(syncResult.NewThreads);
                             if (!await WaitForTargetExitDecisionAsync()) return;
-                            ImportThreads(syncResult.NewThreads);
-                            RestoreSelection(selectedWorkspaceId, selectedSessionId);
-                            await RefreshAfterImportedThreadsAsync(false);
+                            ImportThreads(syncResult.NewThreads, preserveSelection: true);
+                            ApplyMainFormRefreshPreset(MainFormRefreshPreset.WorkspaceSessionHeaderInput);
+                            await SaveBackgroundStateAsync();
                             if (!await WaitForTargetExitDecisionAsync()) return;
                             if (syncResult.CompletionPlan != null)
                             {
@@ -939,7 +850,7 @@ namespace MyCodex.WinForms.Forms
                 RefreshDisplayedSessionTitle(_currentSession);
             }
 
-            PersistState();
+            _backgroundStateSave.Request();
         }
     }
 }

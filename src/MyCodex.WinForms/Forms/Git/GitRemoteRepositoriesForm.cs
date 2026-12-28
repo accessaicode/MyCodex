@@ -15,7 +15,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class GitRemoteRepositoriesForm : Form, IRuntimeTransitionWindow
+    internal sealed class GitRemoteRepositoriesForm : DismissibleDialog, IRuntimeTransitionWindow
     {
         bool IRuntimeTransitionWindow.IsBusyForRuntimeTransition => _providerStatesByTab.Values.Any(state => state.RefreshCancellation != null);
 
@@ -100,7 +100,6 @@ namespace MyCodex.WinForms.Forms
         private readonly TextBox _githubFilterTextBox;
         private readonly Button _refreshButton;
         private readonly Button _createRepositoryButton;
-        private readonly Button _closeButton;
         private readonly Label _statusLabel;
         private readonly ListView _repositoryListView;
         private readonly ContextMenu _repositoryContextMenu;
@@ -162,14 +161,13 @@ namespace MyCodex.WinForms.Forms
             _githubFilterTextBox = UiControlFactory.CreateFillTextBox(UiLocalization.Text("GitRemoteRepositoriesForm.Accessible.Filter", "Filter"), 3);
             _refreshButton = UiControlFactory.CreateActionButton(UiLocalization.Text("GitRemoteRepositoriesForm.Button.Refresh", "Refresh(&R)"), UiLocalization.Text("GitRemoteRepositoriesForm.Accessible.Refresh", "Refresh"), 2, 112);
             _createRepositoryButton = UiControlFactory.CreateActionButton(UiLocalization.Text("GitRemoteRepositoriesForm.Button.CreateRepository", "Create Repository(&C)"), UiLocalization.Text("GitRemoteRepositoriesForm.Accessible.CreateRepository", "Create repository"), 1, 160);
-            _closeButton = UiControlFactory.CreateActionButton(UiLocalization.Text("GitRemoteRepositoriesForm.Button.Close", "Close"), UiLocalization.Text("GitRemoteRepositoriesForm.Accessible.Close", "Close"), 7, 112);
             _visibilityFilterComboBox = CreateFilterComboBox();
             _visibilityFilterComboBox.Items.Add(UiLocalization.Text("GitRemoteRepositoriesForm.Filter.All", "All"));
             _visibilityFilterComboBox.Items.Add(UiLocalization.Text("GitRemoteRepositoriesForm.Filter.Visibility.Public", "Public"));
             _visibilityFilterComboBox.Items.Add(UiLocalization.Text("GitRemoteRepositoriesForm.Filter.Visibility.Private", "Private"));
             _visibilityFilterComboBox.SelectedIndex = 0;
             _showOnlyForksCheckBox = CreateFilterCheckBox(
-                UiLocalization.Text("GitRemoteRepositoriesForm.CheckBox.OnlyForks", "Fork(&F)"),
+                UiLocalization.Text("GitRemoteRepositoriesForm.CheckBox.OnlyForks", "Fork(&K)"),
                 UiLocalization.Text("GitRemoteRepositoriesForm.Accessible.OnlyForks", "Forked repositories"),
                 5);
             _showOnlyArchivedCheckBox = CreateFilterCheckBox(
@@ -183,6 +181,7 @@ namespace MyCodex.WinForms.Forms
                 Text = UiLocalization.Text("GitRemoteRepositoriesForm.Status.Ready", "Remote repositories are not loaded."),
                 ForeColor = UiTheme.MutedTextColor,
                 TextAlign = ContentAlignment.MiddleLeft,
+                UseMnemonic = false,
                 TabStop = false
             };
             UiTheme.ApplyLabel(_statusLabel, true);
@@ -198,7 +197,7 @@ namespace MyCodex.WinForms.Forms
             _changeVisibilityMenuItem = new MenuItem(UiLocalization.Text("GitRemoteRepositoriesForm.Menu.ChangeVisibility", "Change Visibility(&V)"));
             _archiveRepositoryMenuItem = new MenuItem(UiLocalization.Text("GitRemoteRepositoriesForm.Menu.ArchiveRepository", "Archive Repository(&A)"));
             _unarchiveRepositoryMenuItem = new MenuItem(UiLocalization.Text("GitRemoteRepositoriesForm.Menu.UnarchiveRepository", "Unarchive Repository(&U)"));
-            _deleteRepositoryMenuItem = new MenuItem(UiLocalization.Text("GitRemoteRepositoriesForm.Menu.DeleteRepository", "Delete Repository(&D)"));
+            _deleteRepositoryMenuItem = new MenuItem(UiLocalization.Text("GitRemoteRepositoriesForm.Menu.DeleteRepository", "Delete Repository(&X)"));
             _copyHttpsUrlMenuItem = new MenuItem(UiLocalization.Text("GitRemoteRepositoriesForm.Menu.CopyHttpsUrl", "Copy HTTPS URL(&H)"));
             _copySshUrlMenuItem = new MenuItem(UiLocalization.Text("GitRemoteRepositoriesForm.Menu.CopySshUrl", "Copy SSH URL(&S)"));
             _copyFullNameMenuItem = new MenuItem(UiLocalization.Text("GitRemoteRepositoriesForm.Menu.CopyFullName", "Copy Full Name(&N)"));
@@ -207,7 +206,6 @@ namespace MyCodex.WinForms.Forms
 
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
             UiTheme.ApplyButton(_createRepositoryButton, UiGlyph.NewSession);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _refreshButton.Click += async (sender, e) => await RefreshRepositoriesAsync(_activeProviderState, false);
             _createRepositoryButton.Click += async (sender, e) => await CreateRepositoryAsync(_activeProviderState);
@@ -246,7 +244,6 @@ namespace MyCodex.WinForms.Forms
             _repositoryContextMenu.Popup += (sender, e) => RefreshRepositoryContextMenu(_activeProviderState);
             _repositoryListView.KeyDown += RepositoryListView_KeyDown;
             _repositoryListView.ColumnClick += RepositoryListView_ColumnClick;
-            _closeButton.Click += (sender, e) => Close();
             _githubFilterTextBox.KeyDown += async (sender, e) =>
             {
                 if (e.KeyCode == Keys.Enter)
@@ -311,7 +308,6 @@ namespace MyCodex.WinForms.Forms
             }
 
             BuildLayout();
-            CancelButton = _closeButton;
             RefreshActionButtons(_activeProviderState);
         }
 
@@ -1721,7 +1717,7 @@ namespace MyCodex.WinForms.Forms
 
             root.Controls.Add(CreateHeading(), 0, 0);
             root.Controls.Add(_platformTabControl, 0, 1);
-            root.Controls.Add(BuildFooter(), 0, 2);
+            root.Controls.Add(_statusLabel, 0, 2);
             Controls.Add(root);
         }
 
@@ -1779,7 +1775,9 @@ namespace MyCodex.WinForms.Forms
             primaryFilterRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             primaryFilterRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             primaryFilterRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            primaryFilterRow.Controls.Add(UiControlFactory.CreateMutedLabel(UiLocalization.Text("GitRemoteRepositoriesForm.Label.Filter", "Filter")), 0, 0);
+            var filterLabel = UiControlFactory.CreateMutedLabel(UiLocalization.Text("GitRemoteRepositoriesForm.Label.Filter", "&Filter"));
+            filterLabel.TabIndex = _githubFilterTextBox.TabIndex;
+            primaryFilterRow.Controls.Add(filterLabel, 0, 0);
             primaryFilterRow.Controls.Add(_githubFilterTextBox, 1, 0);
             primaryFilterRow.Controls.Add(_refreshButton, 2, 0);
             primaryFilterRow.Controls.Add(_createRepositoryButton, 3, 0);
@@ -1810,26 +1808,6 @@ namespace MyCodex.WinForms.Forms
             root.Controls.Add(filterRow, 0, 0);
             root.Controls.Add(_repositoryListView, 0, 1);
             return root;
-        }
-
-        private Control BuildFooter()
-        {
-            var footer = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 1,
-                BackColor = UiTheme.WindowBackColor,
-                TabStop = false
-            };
-            footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            footer.Controls.Add(_statusLabel, 0, 0);
-
-            var buttons = UiControlFactory.CreateDialogButtonBar(UiTheme.WindowBackColor);
-            buttons.Controls.Add(_closeButton);
-            footer.Controls.Add(buttons, 1, 0);
-            return footer;
         }
 
         private static ListView CreateRepositoryListView()
@@ -2080,7 +2058,7 @@ namespace MyCodex.WinForms.Forms
                     1,
                     UiGlyph.Ok);
                 _cancelButton = CreateDialogButton(
-                    UiLocalization.Text("Common.Cancel", "Cancel(&A)"),
+                    UiLocalization.Text("Common.Cancel", "&Cancel"),
                     UiLocalization.Text("Common.Accessible.Cancel", "Cancel"),
                     2,
                     UiGlyph.Cancel);
@@ -2186,7 +2164,7 @@ namespace MyCodex.WinForms.Forms
                     2,
                     UiGlyph.Ok);
                 _cancelButton = CreateDialogButton(
-                    UiLocalization.Text("Common.Cancel", "Cancel(&A)"),
+                    UiLocalization.Text("Common.Cancel", "&Cancel"),
                     UiLocalization.Text("Common.Accessible.Cancel", "Cancel"),
                     3,
                     UiGlyph.Cancel);
@@ -2323,7 +2301,7 @@ namespace MyCodex.WinForms.Forms
                     1,
                     UiGlyph.Ok);
                 _cancelButton = CreateDialogButton(
-                    UiLocalization.Text("Common.Cancel", "Cancel(&A)"),
+                    UiLocalization.Text("Common.Cancel", "&Cancel"),
                     UiLocalization.Text("Common.Accessible.Cancel", "Cancel"),
                     2,
                     UiGlyph.Cancel);
@@ -2423,7 +2401,7 @@ namespace MyCodex.WinForms.Forms
                     1,
                     UiGlyph.Ok);
                 _cancelButton = CreateDialogButton(
-                    UiLocalization.Text("Common.Cancel", "Cancel(&A)"),
+                    UiLocalization.Text("Common.Cancel", "&Cancel"),
                     UiLocalization.Text("Common.Accessible.Cancel", "Cancel"),
                     2,
                     UiGlyph.Cancel);
@@ -2514,7 +2492,7 @@ namespace MyCodex.WinForms.Forms
 
                 _cancelButton = new Button
                 {
-                    Text = UiLocalization.Text("Common.Cancel", "Cancel(&A)"),
+                    Text = UiLocalization.Text("Common.Cancel", "&Cancel"),
                     AccessibleName = UiLocalization.Text("Common.Accessible.Cancel", "Cancel"),
                     Width = 112,
                     Height = UiTheme.ButtonHeight,

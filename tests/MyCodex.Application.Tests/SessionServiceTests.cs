@@ -16,7 +16,7 @@ namespace MyCodex.Application.Tests
             var service = new SessionService();
             var workspace = CreateWorkspace("workspace-1", "Demo");
 
-            var session = service.CreateSession(workspace, 3, "  Custom Title  ");
+            var session = service.CreateSession(workspace, "  Custom Title  ");
 
             Assert.That(session.WorkspaceId, Is.EqualTo("workspace-1"));
             Assert.That(session.Title, Is.EqualTo("Custom Title"));
@@ -30,7 +30,7 @@ namespace MyCodex.Application.Tests
             var service = new SessionService();
             var workspace = CreateWorkspace("workspace-2", "Demo");
 
-            var session = service.CreateSession(workspace, 5, " ");
+            var session = service.CreateSession(workspace, " ");
 
             Assert.That(session.Title, Is.EqualTo("Demo"));
             Assert.That(session.Mode, Is.EqualTo(AppInteractionMode.Coding));
@@ -43,7 +43,7 @@ namespace MyCodex.Application.Tests
             var workspace = CreateWorkspace("office-workspace", "Office");
             workspace.Kind = WorkspaceKind.Office;
 
-            var session = service.CreateSession(workspace, 1);
+            var session = service.CreateSession(workspace);
 
             Assert.That(session.WorkspaceId, Is.EqualTo("office-workspace"));
             Assert.That(session.Title, Is.EqualTo("Office"));

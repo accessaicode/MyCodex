@@ -7,10 +7,20 @@ namespace MyCodex.WinForms.Controls
     {
         public static string NormalizeMultilineText(string text)
         {
-            return (text ?? string.Empty)
-                .Replace("\r\n", "\n")
-                .Replace('\r', '\n')
-                .Replace("\n", Environment.NewLine);
+            text = text ?? string.Empty;
+            for (var i = 0; i < text.Length; i++)
+            {
+                if (text[i] == '\r' && i + 1 < text.Length && text[i + 1] == '\n')
+                {
+                    i++;
+                }
+                else if (text[i] == '\r' || text[i] == '\n')
+                {
+                    return text.Replace("\r\n", "\n").Replace('\r', '\n').Replace("\n", Environment.NewLine);
+                }
+            }
+
+            return text;
         }
 
         public static bool NormalizeTextBox(TextBox textBox)

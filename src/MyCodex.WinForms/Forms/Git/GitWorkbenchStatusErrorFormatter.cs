@@ -31,7 +31,7 @@ namespace MyCodex.WinForms.Forms
                 NormalizeGitPath(workspacePath));
         }
 
-        internal static string BuildWorktreePlaceholderText(string workspacePath, string statusErrorMessage)
+        internal static string BuildWorktreePlaceholderText(string statusErrorMessage)
         {
             if (IsSafeDirectoryOwnershipError(statusErrorMessage))
             {

@@ -106,6 +106,7 @@ namespace MyCodex.WinForms.Forms
 
             switch ((e.EventType ?? string.Empty).Trim())
             {
+                case "user_message_changed":
                 case "assistant":
                 case "command_completed":
                 case "error":
@@ -148,6 +149,8 @@ namespace MyCodex.WinForms.Forms
                 return false;
             }
 
+            // A phone can add input to a turn that was started on the desktop.
+            if (e.EventType == "user_message_changed") return true;
             if (isLocalDesktopRealtimeTurn)
             {
                 return false;

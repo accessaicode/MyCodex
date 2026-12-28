@@ -14,6 +14,6 @@ namespace MyCodex.Infrastructure.Codex
 
         public bool IsUpdateAvailable => !string.IsNullOrWhiteSpace(LatestVersion) &&
             (string.IsNullOrWhiteSpace(InstalledVersion) ||
-                Updates.UpdateVersionComparer.Compare(LatestVersion, InstalledVersion) > 0);
+                Persistence.AppConfigService.CompareCodexRuntimeVersions(LatestVersion, InstalledVersion) > 0);
     }
 }

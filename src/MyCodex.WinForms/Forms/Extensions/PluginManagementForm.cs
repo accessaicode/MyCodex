@@ -17,7 +17,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    public sealed partial class PluginManagementForm : Form
+    public sealed partial class PluginManagementForm : DismissibleDialog
     {
         private readonly IAppServerClient _appServerClient;
         private readonly IPluginMarketCatalogClient _pluginMarketCatalogClient;
@@ -38,7 +38,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _uninstallButton;
         private readonly Button _openAuthButton;
         private readonly Button _openFolderButton;
-        private readonly Button _closeButton;
         private readonly ContextMenu _pluginContextMenu;
         private readonly MenuItem _registerMarketplaceMenuItem;
         private readonly MenuItem _installMenuItem;
@@ -59,6 +58,8 @@ namespace MyCodex.WinForms.Forms
         private PluginMarketCatalogSnapshot _remoteMarketCatalog;
         private PluginMarketBrowseScope _currentMarketScope;
         private string _currentMarketKeyword;
+
+        protected override bool CanCloseOnEscape => !_isBusy;
 
         public PluginManagementForm(
             IAppServerClient appServerClient,
@@ -139,10 +140,6 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("PluginManagementForm.Button.OpenFolder", "Open F&older"),
                 UiLocalization.Text("PluginManagementForm.Accessible.OpenFolder", "Open Folder"),
                 6);
-            _closeButton = UiControlFactory.CreateListActionButton(
-                UiLocalization.Text("PluginManagementForm.Button.Close", "&Close"),
-                UiLocalization.Text("PluginManagementForm.Accessible.Close", "Close"),
-                7);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             FormInteractionConventions.ConfigureRefreshButton(_refreshMarketplaceButton);
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
@@ -152,7 +149,6 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_uninstallButton, UiGlyph.Cancel);
             UiTheme.ApplyButton(_openAuthButton, UiGlyph.Account);
             UiTheme.ApplyButton(_openFolderButton, UiGlyph.Workspace);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _pluginContextMenu = new ContextMenu();
             _registerMarketplaceMenuItem = new MenuItem(UiLocalization.Text("PluginManagementForm.Menu.RegisterMarketplace", "Re&gister Marketplace"));
@@ -208,7 +204,6 @@ namespace MyCodex.WinForms.Forms
             _uninstallButton.Click += UninstallButton_Click;
             _openAuthButton.Click += OpenAuthButton_Click;
             _openFolderButton.Click += OpenFolderButton_Click;
-            _closeButton.Click += CloseButton_Click;
             _registerMarketplaceMenuItem.Click += RegisterMarketplaceButton_Click;
             _installMenuItem.Click += InstallButton_Click;
             _uninstallMenuItem.Click += UninstallButton_Click;
@@ -219,7 +214,6 @@ namespace MyCodex.WinForms.Forms
             KeyDown += PluginManagementForm_KeyDown;
 
             BuildLayout();
-            CancelButton = _closeButton;
             SetStatus(UiLocalization.Text("PluginManagementForm.Status.PreparingLoadList", "Preparing to load plugin list."));
             RefreshActionButtons();
         }
@@ -311,12 +305,6 @@ namespace MyCodex.WinForms.Forms
         private void OpenFolderButton_Click(object sender, EventArgs e)
         {
             OpenSelectedPluginFolder();
-        }
-
-        private void CloseButton_Click(object sender, EventArgs e)
-        {
-            DialogResult = DialogResult.Cancel;
-            Close();
         }
 
         private void PluginListView_SelectedIndexChanged(object sender, EventArgs e)
@@ -1231,8 +1219,8 @@ namespace MyCodex.WinForms.Forms
                     return i;
                 }
 
-                if (!HasMarketplaceQualifier(candidateKey) &&
-                    !HasMarketplaceQualifier(GetPluginKey(plugin)) &&
+                if (!AppServerPluginIdentity.HasMarketplaceQualifier(candidateKey) &&
+                    !AppServerPluginIdentity.HasMarketplaceQualifier(GetPluginKey(plugin)) &&
                     !string.IsNullOrWhiteSpace(candidateDisplayKey) &&
                     string.Equals(GetPluginDisplayKey(plugin), candidateDisplayKey, StringComparison.OrdinalIgnoreCase))
                 {
@@ -1306,7 +1294,7 @@ namespace MyCodex.WinForms.Forms
             }
 
             var pluginId = string.IsNullOrWhiteSpace(item.PluginId) ? null : item.PluginId.Trim();
-            if (string.IsNullOrWhiteSpace(pluginId) || HasMarketplaceQualifier(pluginId))
+            if (string.IsNullOrWhiteSpace(pluginId) || AppServerPluginIdentity.HasMarketplaceQualifier(pluginId))
             {
                 return pluginId;
             }
@@ -1350,7 +1338,7 @@ namespace MyCodex.WinForms.Forms
         private void RebuildMarketSourceTreeForScope(PluginMarketBrowseScope selectedScope)
         {
             var selectedKey = (selectedScope ?? PluginMarketBrowseScope.All()).Key;
-            var sourceNames = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);
+            var sourceNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var market in GetRemoteMarketSummaries())
             {
                 var marketName = GetMarketDisplayName(market);
@@ -1413,7 +1401,7 @@ namespace MyCodex.WinForms.Forms
                 .Where(item => item != null && string.Equals(item.MarketName, marketName, StringComparison.OrdinalIgnoreCase))
                 .Select(GetMarketItemCategory)
                 .Where(item => !string.IsNullOrWhiteSpace(item))
-                .Distinct(StringComparer.CurrentCultureIgnoreCase)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(item => item, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
         }
@@ -1538,7 +1526,7 @@ namespace MyCodex.WinForms.Forms
             var visibleSources = pluginRows
                 .Select(item => item.SubItems.Count > 2 ? item.SubItems[2].Text : string.Empty)
                 .Where(item => !string.IsNullOrWhiteSpace(item))
-                .Distinct(StringComparer.CurrentCultureIgnoreCase)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Count();
 
             SetStatus(string.Format(
@@ -1842,7 +1830,6 @@ namespace MyCodex.WinForms.Forms
                 (authApps.Any(item => item != null && !string.IsNullOrWhiteSpace(item.InstallUrl)) ||
                  CanRefreshPluginAuthorization(plugin));
             _openFolderButton.Enabled = !_isBusy && isInstalledTab && plugin != null && !string.IsNullOrWhiteSpace(ResolveSelectedPluginFolderPath(plugin));
-            _closeButton.Enabled = !_isBusy;
         }
 
         private void RefreshContextMenuItems()
@@ -1886,36 +1873,18 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
-        private async System.Threading.Tasks.Task<bool> EnsureAppServerAvailableForActionAsync(string actionName)
+        private System.Threading.Tasks.Task<bool> EnsureAppServerAvailableForActionAsync(string actionName)
         {
-            try
-            {
-                await _appServerClient.ConnectAsync();
-                if (!AppServerProtocolFeatureSupport.IsSupported(
-                        _appServerClient.ProtocolCapabilities,
-                        AppServerProtocolFeature.PluginManagement))
-                {
-                    var featureName = UiLocalization.Text("PluginManagementForm.Feature.PluginManagement", "Plugin management");
-                    var message = string.Format(
-                        UiLocalization.Text(
-                            "ProtocolCapabilities.Message.FeatureNotSupported.Template",
-                            "Current Codex runtime does not support {0}. Switch to a standard or newer runtime to use this feature."),
-                        featureName);
-                    SetStatus(message);
-                    MessageBox.Show(this, message, AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return false;
-                }
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                SetStatus(string.Format(
+            return AppServerFeatureAvailabilityGuard.EnsureAsync(
+                this,
+                _appServerClient,
+                AppServerProtocolFeature.PluginManagement,
+                UiLocalization.Text("PluginManagementForm.Feature.PluginManagement", "Plugin management"),
+                string.Format(
                     UiLocalization.Text("PluginManagementForm.Status.ActionFailedDisconnected.Template", "{0} failed because App Server is not connected."),
-                    actionName));
-                MessageBox.Show(this, ex.Message, AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return false;
-            }
+                    actionName),
+                SetStatus,
+                _lifetimeCancellation.Token);
         }
 
         private bool IsInstalledTabActive()
@@ -2129,7 +2098,7 @@ namespace MyCodex.WinForms.Forms
             }
 
             var identityKey = string.IsNullOrWhiteSpace(pluginId) ? null : pluginId.Trim();
-            var baseKey = GetPluginBaseKey(identityKey);
+            var baseKey = AppServerPluginIdentity.GetBaseName(identityKey);
             var displayKey = GetPluginDisplayKey(displayName);
             if (string.IsNullOrWhiteSpace(identityKey) &&
                 string.IsNullOrWhiteSpace(baseKey) &&
@@ -2138,7 +2107,7 @@ namespace MyCodex.WinForms.Forms
                 return false;
             }
 
-            if (HasMarketplaceQualifier(identityKey))
+            if (AppServerPluginIdentity.HasMarketplaceQualifier(identityKey))
             {
                 if (!keys.Add(identityKey))
                 {
@@ -2199,7 +2168,7 @@ namespace MyCodex.WinForms.Forms
             }
 
             var target = pluginId.Trim();
-            var targetBase = GetPluginBaseKey(target);
+            var targetBase = AppServerPluginIdentity.GetBaseName(target);
             var targetDisplay = GetPluginDisplayKey(target);
             var pluginKey = GetPluginKey(plugin);
             var pluginBase = GetPluginBaseKey(plugin);
@@ -2209,7 +2178,7 @@ namespace MyCodex.WinForms.Forms
                 return true;
             }
 
-            if (HasMarketplaceQualifier(pluginKey) && HasMarketplaceQualifier(target))
+            if (AppServerPluginIdentity.HasMarketplaceQualifier(pluginKey) && AppServerPluginIdentity.HasMarketplaceQualifier(target))
             {
                 return false;
             }
@@ -2234,31 +2203,7 @@ namespace MyCodex.WinForms.Forms
                 return plugin.Name.Trim();
             }
 
-            return GetPluginBaseKey(GetPluginKey(plugin));
-        }
-
-        private static string GetPluginBaseKey(string pluginId)
-        {
-            if (string.IsNullOrWhiteSpace(pluginId))
-            {
-                return null;
-            }
-
-            var text = pluginId.Trim();
-            var separatorIndex = text.IndexOf('@');
-            return separatorIndex > 0 ? text.Substring(0, separatorIndex) : text;
-        }
-
-        private static bool HasMarketplaceQualifier(string pluginId)
-        {
-            if (string.IsNullOrWhiteSpace(pluginId))
-            {
-                return false;
-            }
-
-            var text = pluginId.Trim();
-            var separatorIndex = text.IndexOf('@');
-            return separatorIndex > 0 && separatorIndex < text.Length - 1;
+            return AppServerPluginIdentity.GetBaseName(GetPluginKey(plugin));
         }
 
         private static string GetPluginDisplayKey(AppServerPluginSummary plugin)

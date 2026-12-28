@@ -15,6 +15,21 @@ namespace MyCodex.Application.Tests
         private static readonly Regex MnemonicPattern = new Regex(@"\(&(?<key>[A-Za-z0-9])\)", RegexOptions.Compiled);
 
         [Category(SourceGuardCategory.Assets)]
+        [TestCase("WorkspaceContextMenu", new[]
+        {
+            "MainForm.Workspace.New", "MainForm.Workspace.OpenWsl", "MainForm.Workspace.AppServerFiles",
+            "MainForm.Workspace.Directories", "MainForm.Workspace.ProjectInstructions", "MainForm.Workspace.CreateAutomation",
+            "MainForm.ImportSync.Menu", "MainForm.Workspace.RestoreArchivedThreads", "MainForm.Workspace.ShowHistoricalRepo",
+            "MainForm.Workspace.Delete", "MainForm.Workspace.Archive"
+        })]
+        [TestCase("AppUpdateDownloadForm", new[]
+        {
+            "TargetExitAllForm.Button.Update", "Common.Cancel"
+        })]
+        [TestCase("WorkspaceDirectoriesForm", new[]
+        {
+            "WorkspaceDirectories.Button.Add", "WorkspaceDirectories.Button.Remove", "Common.OK", "Common.Cancel"
+        })]
         [TestCase("GuardianDeniedActionApprovalForm", new[]
         {
             "GuardianDeniedActionApprovalForm.Button.Approve",
@@ -42,12 +57,12 @@ namespace MyCodex.Application.Tests
             "GitCloneForm.Button.CopyOutput",
             "GitCloneForm.Button.OpenWorkspace",
             "GitCloneForm.Button.OpenGitWorkbench",
-            "GitCloneForm.Button.Close",
             "GitCloneForm.Check.RecurseSubmodules",
             "GitCloneForm.Check.UseSshCloneUrl"
         })]
         [TestCase("ActivitySettingsForm", new[]
         {
+            "Common.OK", "Common.Cancel",
             "ActivitySettingsForm.Check.Thinking",
             "ActivitySettingsForm.Check.Plan",
             "ActivitySettingsForm.Check.Tool",
@@ -64,6 +79,7 @@ namespace MyCodex.Application.Tests
         })]
         [TestCase("NotificationSettingsForm", new[]
         {
+            "Common.OK", "Common.Cancel",
             "NotificationSettingsForm.Check.TurnCompletedSound",
             "NotificationSettingsForm.Check.SubAgentTurnCompletedSound",
             "NotificationSettingsForm.Check.ApprovalRequestSound",
@@ -141,10 +157,12 @@ namespace MyCodex.Application.Tests
         })]
         [TestCase("GitRemoteRepositoriesForm", new[]
         {
+            "GitRemoteRepositoriesForm.Label.Visibility",
+            "GitRemoteRepositoriesForm.CheckBox.OnlyForks",
+            "GitRemoteRepositoriesForm.CheckBox.OnlyArchived",
             "GitRemoteRepositoriesForm.Label.Filter",
             "GitRemoteRepositoriesForm.Button.Refresh",
-            "GitRemoteRepositoriesForm.Button.CreateRepository",
-            "GitRemoteRepositoriesForm.Button.Close"
+            "GitRemoteRepositoriesForm.Button.CreateRepository"
         })]
         [TestCase("GitEnvironmentForm", new[]
         {
@@ -152,12 +170,7 @@ namespace MyCodex.Application.Tests
             "GitEnvironmentForm.Button.SetName",
             "GitEnvironmentForm.Button.SetEmail",
             "GitEnvironmentForm.Button.CopySummary",
-            "GitEnvironmentForm.Button.CopyDetails",
-            "GitEnvironmentForm.Button.Close"
-        })]
-        [TestCase("GitRemoteCredentialsForm", new[]
-        {
-            "GitRemoteCredentialsForm.Button.Close"
+            "GitEnvironmentForm.Button.CopyDetails"
         })]
         [TestCase("AuthenticationBootstrapForm", new[]
         {
@@ -165,8 +178,7 @@ namespace MyCodex.Application.Tests
             "AuthenticationBootstrapForm.Button.DeviceCode",
             "AuthenticationBootstrapForm.Button.ApiKey",
             "AuthenticationBootstrapForm.Button.Refresh",
-            "AuthenticationBootstrapForm.Button.CancelLogin",
-            "AuthenticationBootstrapForm.Button.Close"
+            "AuthenticationBootstrapForm.Button.CancelLogin"
         })]
         [TestCase("BrowserControlOptionsPage.Install", new[]
         {
@@ -192,8 +204,7 @@ namespace MyCodex.Application.Tests
         })]
         [TestCase("PluginDetailsForm", new[]
         {
-            "PluginDetailsForm.Button.PreviewSkill",
-            "PluginDetailsForm.Button.Close"
+            "PluginDetailsForm.Button.PreviewSkill"
         })]
         [TestCase("PluginSkillPreviewForm", new[]
         {
@@ -209,6 +220,8 @@ namespace MyCodex.Application.Tests
             "SkillsManagementForm.Button.OpenFolder",
             "SkillsManagementForm.Button.Errors"
         })]
+        [TestCase("ProjectTrustForm", new[] { "ProjectTrust.Button.Trust", "ProjectTrust.Button.Later" })]
+        [TestCase("SessionTitleForm", new[] { "ProjectTrust.Button.CreateSession", "ProjectTrust.Button.CreateOnly", "SessionTitleForm.Button.Cancel" })]
         [TestCase("HookReviewForm", new[]
         {
             "HookReviewForm.Button.TrustAll",
@@ -224,8 +237,7 @@ namespace MyCodex.Application.Tests
             "HooksManagementForm.Button.Disable",
             "HooksManagementForm.Button.OpenSource",
             "HooksManagementForm.Button.New",
-            "HooksManagementForm.Button.Delete",
-            "HooksManagementForm.Button.Close"
+            "HooksManagementForm.Button.Delete"
         })]
         [TestCase("HookEditForm", new[]
         {
@@ -251,7 +263,7 @@ namespace MyCodex.Application.Tests
             "McpManagementForm.Button.Enable",
             "McpManagementForm.Button.Disable",
             "McpManagementForm.Button.Delete",
-            "McpManagementForm.Native.Import",
+            "McpManagementForm.Native.Applications",
             "McpManagementForm.Native.Reload"
         })]
         [TestCase("ThreadImportForm", new[]
@@ -268,8 +280,7 @@ namespace MyCodex.Application.Tests
             "ThreadAssociationForm.Button.Refresh",
             "ThreadAssociationForm.Button.SelectAll",
             "ThreadAssociationForm.Button.ClearSelection",
-            "ThreadAssociationForm.Button.Associate",
-            "ThreadAssociationForm.Button.Close"
+            "ThreadAssociationForm.Button.Associate"
         })]
         [TestCase("ExternalAgentConfigImportForm", new[]
         {
@@ -278,36 +289,14 @@ namespace MyCodex.Application.Tests
             "ExternalAgentConfigImportForm.Button.Detect",
             "ExternalAgentConfigImportForm.Button.SelectAll",
             "ExternalAgentConfigImportForm.Button.ClearSelection",
-            "ExternalAgentConfigImportForm.Button.Import",
-            "ExternalAgentConfigImportForm.Button.Close"
+            "ExternalAgentConfigImportForm.Button.Import"
         })]
-        [TestCase("MainForm.PhoneConnection", new[]
+        [TestCase("MainForm.Account", new[]
         {
-            "Settings.Menu.Options",
-            "Settings.Menu.Targets",
-            "Settings.Menu.Extensions",
-            "Settings.Menu.RemoteService"
-        })]
-        [TestCase("PhoneConnection.Actions", new[]
-        {
-            "RemoteServiceManagementForm.Button.EnableTarget",
-            "RemoteServiceManagementForm.Button.GeneratePairingCode",
-            "RemoteServiceManagementForm.Button.ServerSettings",
-            "RemoteServiceManagementForm.Button.RefreshDevices",
-            "RemoteServiceManagementForm.Button.Diagnostics",
-            "RemoteServiceManagementForm.Button.Close"
-        })]
-        [TestCase("PhoneConnectionSettings.Embedded", new[]
-        {
-            "SharedRemoteService.Button.Apply",
-            "SharedRemoteService.Button.Close",
-            "SharedRemoteService.Button.Firewall"
-        })]
-        [TestCase("EmbeddedRelayFirewallForm", new[]
-        {
-            "TargetManagerForm.Button.Refresh",
-            "RemoteServiceManagementForm.Button.AllowFirewall",
-            "SharedRemoteService.Button.Close"
+            "MainMenu.AccountServices",
+            "MainMenu.DeviceConnections",
+            "MainMenu.UserCenter",
+            "MainMenu.AuthenticationCenter"
         })]
         [TestCase("TargetManagerForm", new[]
         {
@@ -315,8 +304,7 @@ namespace MyCodex.Application.Tests
             "TargetManagerForm.Button.AddWsl",
             "TargetManagerForm.Button.AddSsh",
             "TargetManagerForm.Button.Edit",
-            "TargetManagerForm.Removal.Button.Remove",
-            "TargetManagerForm.Button.Close"
+            "TargetManagerForm.Removal.Button.Remove"
         })]
         [TestCase("TargetSettingsForm.Wsl", new[]
         {
@@ -380,11 +368,11 @@ namespace MyCodex.Application.Tests
             "AppServerFilePreviewForm.Button.FindNext",
             "AppServerFilePreviewForm.Button.Replace",
             "AppServerFilePreviewForm.Button.ReplaceAll",
-            "AppServerFilePreviewForm.Button.GoToLine",
-            "AppServerFilePreviewForm.Button.Close"
+            "AppServerFilePreviewForm.Button.GoToLine"
         })]
         [TestCase("LocalSessionDeleteConfirmationForm", new[]
         {
+            "Common.Cancel",
             "LocalSessionDeleteConfirmationForm.Check.DeleteLocalHistory",
             "LocalSessionDeleteConfirmationForm.Button.Delete"
         })]
@@ -402,6 +390,9 @@ namespace MyCodex.Application.Tests
         })]
         [TestCase("MainForm.PendingAsyncInput", new[]
         {
+            "MainMenu.File", "Menu.Settings", "MainMenu.Git", "MainMenu.Account", "MainMenu.Help",
+            "MainForm.Button.DiffWorkbench", "MainForm.Button.Command", "MainForm.Button.NewWorkspace",
+            "MainForm.Button.NewSession",
             "MainForm.Button.Attach",
             "MainForm.Button.Send",
             "MainForm.Button.Stop",
@@ -421,10 +412,11 @@ namespace MyCodex.Application.Tests
         })]
         [TestCase("Settings.Menu", new[]
         {
+            "MainForm.SessionSettings.Menu.DefaultModel.Template",
+            "MainForm.SessionSettings.Menu.DefaultPermission.Template",
             "Settings.Menu.Options",
             "Settings.Menu.Targets",
-            "Settings.Menu.Extensions",
-            "Settings.Menu.RemoteService"
+            "Settings.Menu.Extensions"
         })]
         [TestCase("ApprovalRequestForm.DeleteButtons", new[]
         {
@@ -465,6 +457,8 @@ namespace MyCodex.Application.Tests
         })]
         [TestCase("AutomationEditForm", new[]
         {
+            "AutomationEditForm.Label.Model", "AutomationEditForm.Label.ReasoningEffort",
+            "AutomationEditForm.Label.ApprovalMode", "Common.OK", "Common.Cancel",
             "AutomationEditForm.Label.Name",
             "AutomationEditForm.Label.Kind",
             "AutomationEditForm.Label.ScheduleKind",
@@ -482,54 +476,57 @@ namespace MyCodex.Application.Tests
             "AutomationRunDetailsForm.Button.Refresh",
             "AutomationRunDetailsForm.Button.OpenThread",
             "AutomationRunDetailsForm.Button.OpenWorkspace",
-            "AutomationRunDetailsForm.Button.Close"
         })]
         [TestCase("GitHubStoreForm", new[]
         {
+            "GitHubStoreForm.Check.ShowAdvanced", "GitHubStoreForm.Label.License",
+            "GitHubStoreForm.Label.MinStars", "GitHubStoreForm.Label.MaxStars",
+            "GitHubStoreForm.Label.MinForks", "GitHubStoreForm.Label.MaxForks",
+            "GitHubStoreForm.Label.MinOpenIssues", "GitHubStoreForm.Label.MaxOpenIssues",
             "GitHubStoreForm.Label.Keyword",
             "GitHubStoreForm.Label.Language",
             "GitHubStoreForm.Label.Topic",
             "GitHubStoreForm.Label.Sort",
             "GitHubStoreForm.Label.Limit",
-            "GitHubStoreForm.Label.Preset",
             "GitHubStoreForm.Button.Search",
-            "GitHubStoreForm.Button.Close",
             "GitHubStoreForm.Check.PublicOnly"
         })]
         [TestCase("GitHubCommentForm", new[]
         {
+            "GitHubCommentForm.Label.Body",
             "GitHubCommentForm.Button.OK",
             "GitHubCommentForm.Button.Cancel"
         })]
         [TestCase("GitHubDiscussionForm", new[]
         {
             "GitHubDiscussionForm.Button.Refresh",
-            "GitHubDiscussionForm.Button.Comment",
-            "GitHubDiscussionForm.Button.Close"
+            "GitHubDiscussionForm.Button.Comment"
         })]
         [TestCase("GitHubReleaseDetailsForm", new[]
         {
-            "GitHubReleaseDetailsForm.Button.Refresh",
-            "GitHubReleaseDetailsForm.Button.Close"
+            "GitHubReleaseDetailsForm.Button.Refresh"
         })]
         [TestCase("GitHubRepositoryDetailsForm", new[]
         {
-            "GitHubRepositoryDetailsForm.Button.Refresh",
-            "GitHubRepositoryDetailsForm.Button.Close"
+            "GitHubRepositoryDetailsForm.Button.Refresh"
         })]
         [TestCase("GitHubIssueCreateForm", new[]
         {
+            "GitHubIssueCreateForm.Label.Title", "GitHubIssueCreateForm.Label.Body",
             "GitHubIssueCreateForm.Button.OK",
             "GitHubIssueCreateForm.Button.Cancel"
         })]
         [TestCase("GitHubPullRequestCreateForm", new[]
         {
+            "GitHubPullRequestCreateForm.Label.Title", "GitHubPullRequestCreateForm.Label.BaseBranch",
+            "GitHubPullRequestCreateForm.Label.Body",
             "GitHubPullRequestCreateForm.Button.OK",
             "GitHubPullRequestCreateForm.CheckBox.Draft",
             "GitHubPullRequestCreateForm.Button.Cancel"
         })]
         [TestCase("ScreenReaderSettingsForm.Options", new[]
         {
+            "Common.OK", "Common.Cancel",
             "ScreenReaderSettingsForm.Option.ManualBrowseUseMainChannel"
         })]
         [TestCase("StartupModeOnboardingForm", new[]
@@ -550,16 +547,16 @@ namespace MyCodex.Application.Tests
         {
             "AuthenticationUsage.Enabled", "AuthenticationUsage.Template", "AuthenticationUsage.BaseUrl", "AuthenticationUsage.ApiKey",
             "AuthenticationUsage.ClearApiKey", "AuthenticationUsage.AccessToken", "AuthenticationUsage.ClearAccessToken", "AuthenticationUsage.UserId",
-            "AuthenticationUsage.Timeout", "AuthenticationUsage.Interval", "AuthenticationUsage.Code", "AuthenticationUsage.Save", "AuthenticationUsage.Close",
+            "AuthenticationUsage.Timeout", "AuthenticationUsage.Interval", "AuthenticationUsage.Code", "AuthenticationUsage.Save",
             "AuthenticationUsage.ZhipuTeam", "AuthenticationUsage.TeamOrganizationId", "AuthenticationUsage.TeamProjectId",
             "AuthenticationUsage.AccessKeyId", "AuthenticationUsage.SecretAccessKey", "AuthenticationUsage.ClearAccessKey"
         })]
-        [TestCase("ProviderUsageForm", new[] { "UserCenterForm.Button.Refresh", "ProviderUsage.Button.Settings", "UserCenterForm.Button.Close" })]
+        [TestCase("ProviderUsageForm", new[] { "UserCenterForm.Button.Refresh", "ProviderUsage.Button.Settings" })]
         [TestCase("AuthenticationCenterForm", new[]
         {
             "AuthenticationCenter.Button.Add", "AuthenticationCenter.Button.Edit",
             "AuthenticationCenter.Button.Copy", "AuthenticationCenter.Button.Delete",
-            "AuthenticationCenter.Button.Refresh", "AuthenticationCenter.Button.Close",
+            "AuthenticationCenter.Button.Refresh",
             "AuthenticationCenter.Button.Enable", "AuthenticationCenter.Button.RetryConnection", "AuthenticationCenter.Button.Reauthenticate", "AuthenticationCenter.Button.Accounts",
             "AuthenticationCenter.Button.MoveUp", "AuthenticationCenter.Button.MoveDown", "AuthenticationCenter.Button.Usage",
             "SessionHistory.Unified", "SessionHistory.Button.Retry"
@@ -572,7 +569,7 @@ namespace MyCodex.Application.Tests
         })]
         [TestCase("AuthenticationAccountsForm", new[]
         {
-            "AuthenticationSavedAccounts.Select", "AuthenticationCenter.Button.Delete", "AuthenticationCenter.Button.Refresh", "AuthenticationCenter.Button.Close"
+            "AuthenticationSavedAccounts.Select", "AuthenticationCenter.Button.Delete", "AuthenticationCenter.Button.Refresh"
         })]
         [TestCase("AuthenticationProviderSinglePage", new[]
         {
@@ -625,40 +622,192 @@ namespace MyCodex.Application.Tests
             "AuthenticationAdvanced.AddHeader", "AuthenticationAdvanced.AddBody",
             "AuthenticationProviderEdit.Button.Save", "AuthenticationProviderEdit.Button.Cancel"
         })]
-        public void ActiveChineseMnemonics_AreUniqueWithinForm(string formName, string[] keys)
+        [TestCase("MainForm.Help", new[]
         {
-            var values = LoadResourceValues("Strings.zh-CN.resx", keys);
-            var duplicates = values
-                .Select(pair => new { pair.Key, Mnemonic = ExtractMnemonic(pair.Value) })
-                .Where(item => !string.IsNullOrWhiteSpace(item.Mnemonic))
-                .GroupBy(item => item.Mnemonic, StringComparer.OrdinalIgnoreCase)
-                .Where(group => group.Count() > 1)
-                .Select(group => group.Key + ": " + string.Join(", ", group.Select(item => item.Key)))
-                .ToArray();
+            "MainMenu.UserManual", "MainMenu.OfficialWebsite", "MainMenu.CheckUpdates",
+            "MainMenu.OpenLogDirectory", "MainMenu.DonateSupport", "MainMenu.About"
+        })]
+        [TestCase("Settings.Extensions", new[]
+        {
+            "Settings.Menu.PluginManagement", "Settings.Menu.SkillsManagement",
+            "Settings.Menu.McpManagement", "Settings.Menu.HooksManagement"
+        })]
+        [TestCase("SessionContextMenu", new[]
+        {
+            "MainForm.Session.New", "MainForm.Session.OpenInWindow", "MainForm.Session.Rename",
+            "MainForm.Session.Statistics", "MainForm.Session.SubAgents",
+            "MainForm.SessionMenu.CreateAutomation", "MainForm.Session.Delete",
+            "MainForm.Session.Archive", "MainForm.SessionSettings.Menu.SessionModel.Template",
+            "MainForm.SessionSettings.Menu.SessionPermission.Template", "Settings.Menu.SessionReset"
+        })]
+        [TestCase("SessionTitleForm.CreatePainting", new[]
+        {
+            "MainForm.SessionTitle.CreatePainting.ConfirmButton", "SessionTitleForm.Button.Cancel"
+        })]
+        [TestCase("SessionGoalForm", new[]
+        {
+            "SessionGoalForm.Label.Objective", "SessionGoalForm.Label.TokenBudget",
+            "SessionGoalForm.Button.Set", "SessionGoalForm.Button.Cancel"
+        })]
+        [TestCase("ArchivedThreadRestoreForm", new[]
+        {
+            "ArchivedThreadRestoreForm.Button.SelectAll",
+            "ArchivedThreadRestoreForm.Button.ClearSelection",
+            "ArchivedThreadRestoreForm.Button.CurrentWorkspace",
+            "ArchivedThreadRestoreForm.Button.Restore", "ArchivedThreadRestoreForm.Button.Cancel"
+        })]
+        [TestCase("GitStashBranchCreateForm", new[]
+        {
+            "GitStashBranchCreateForm.Label.BranchName", "GitStashBranchCreateForm.Button.Create",
+            "GitStashBranchCreateForm.Button.Cancel"
+        })]
+        [TestCase("GitWorktreeCreateForm", new[]
+        {
+            "GitWorktreeCreateForm.Label.TargetPath", "GitWorktreeCreateForm.Label.BranchName",
+            "GitWorktreeCreateForm.Label.StartPoint", "GitWorktreeCreateForm.Button.Browse",
+            "GitWorktreeCreateForm.Button.Create", "GitWorktreeCreateForm.Button.Cancel"
+        })]
+        [TestCase("ProjectInstructionsForm.Create", new[]
+        {
+            "ProjectInstructionsForm.Label.Content", "ProjectInstructionsForm.Label.Path",
+            "ProjectInstructionsForm.Button.UseTemplate", "ProjectInstructionsForm.Button.Generate",
+            "ProjectInstructionsForm.Button.Create", "ProjectInstructionsForm.Button.Cancel"
+        })]
+        [TestCase("ProjectInstructionsForm.Update", new[]
+        {
+            "ProjectInstructionsForm.Label.Content", "ProjectInstructionsForm.Label.Path",
+            "ProjectInstructionsForm.Button.UseTemplate", "ProjectInstructionsForm.Button.Update",
+            "ProjectInstructionsForm.Button.Save", "ProjectInstructionsForm.Button.CancelGeneration"
+        })]
+        [TestCase("GitHubStoreForm.Rankings", new[]
+        {
+            "GitHubStoreForm.Label.Ranking", "GitHubStoreForm.Label.RankingLanguage",
+            "GitHubStoreForm.Label.RankingLimit", "GitHubStoreForm.Button.RefreshRanking"
+        })]
+        [TestCase("GitHubStoreForm.Menu", new[]
+        {
+            "GitHubStoreForm.Menu.ViewDetails", "GitHubStoreForm.Menu.OpenRepository",
+            "GitHubStoreForm.Menu.CopyHttpsUrl", "GitHubStoreForm.Menu.CopyFullName",
+            "GitHubStoreForm.Menu.Clone", "GitHubStoreForm.Menu.ForkAndClone",
+            "GitHubStoreForm.Menu.Fetch", "GitHubStoreForm.Menu.Pull"
+        })]
+        [TestCase("GitRemoteRepositoriesForm.Menu", new[]
+        {
+            "GitRemoteRepositoriesForm.Menu.ViewDetails",
+            "GitRemoteRepositoriesForm.Menu.OpenRepository",
+            "GitRemoteRepositoriesForm.Menu.OpenReleases",
+            "GitRemoteRepositoriesForm.Menu.OpenContributors",
+            "GitRemoteRepositoriesForm.Menu.RenameRepository",
+            "GitRemoteRepositoriesForm.Menu.EditRepositoryMetadata",
+            "GitRemoteRepositoriesForm.Menu.SetDefaultBranch",
+            "GitRemoteRepositoriesForm.Menu.ChangeVisibility",
+            "GitRemoteRepositoriesForm.Menu.ArchiveRepository",
+            "GitRemoteRepositoriesForm.Menu.UnarchiveRepository",
+            "GitRemoteRepositoriesForm.Menu.DeleteRepository",
+            "GitRemoteRepositoriesForm.Menu.CopyHttpsUrl", "GitRemoteRepositoriesForm.Menu.CopySshUrl",
+            "GitRemoteRepositoriesForm.Menu.CopyFullName"
+        })]
+        [TestCase("GitWorkbenchForm.WorktreeMenu", new[]
+        {
+            "GitWorkbenchForm.Menu.SwitchWorktree", "GitWorkbenchForm.Menu.IntegrateWorktreeBranch",
+            "GitWorkbenchForm.Menu.CreateWorktree", "GitWorkbenchForm.Menu.RemoveWorktree",
+            "GitWorkbenchForm.Menu.PruneWorktrees", "GitWorkbenchForm.Menu.CopyWorktreePath",
+            "GitWorkbenchForm.Menu.RefreshWorktrees"
+        })]
+        [TestCase("GitWorkbenchForm.FileMenu", new[]
+        {
+            "GitWorkbenchForm.Menu.Stage", "GitWorkbenchForm.Menu.StageAll",
+            "GitWorkbenchForm.Menu.Unstage", "GitWorkbenchForm.Menu.UnstageAll",
+            "GitWorkbenchForm.Menu.Discard", "GitWorkbenchForm.Menu.DeleteUntracked",
+            "GitWorkbenchForm.Menu.StashSelected", "GitWorkbenchForm.Menu.ViewConflict",
+            "GitWorkbenchForm.Menu.MarkConflictResolved", "GitWorkbenchForm.Menu.LoadDiff",
+            "GitWorkbenchForm.Menu.OpenFile", "GitWorkbenchForm.Menu.CopyDiff",
+            "GitWorkbenchForm.Menu.CopyPath", "GitWorkbenchForm.Menu.CopySummary",
+            "GitWorkbenchForm.Menu.CopyOperationLog"
+        })]
+        [TestCase("GitCommitHistoryForm.BranchMenu", new[]
+        {
+            "GitCommitHistoryForm.Menu.LoadBranchHistory", "GitCommitHistoryForm.Menu.CheckoutBranch",
+            "GitCommitHistoryForm.Menu.Fetch", "GitCommitHistoryForm.Menu.PullCurrent",
+            "GitCommitHistoryForm.Menu.PushCurrent", "GitCommitHistoryForm.Menu.ForcePushCurrent",
+            "GitCommitHistoryForm.Menu.PublishCurrent", "GitCommitHistoryForm.Menu.SetUpstream",
+            "GitCommitHistoryForm.Menu.UnsetUpstream", "GitCommitHistoryForm.Menu.NewBranch",
+            "GitCommitHistoryForm.Menu.DeleteBranch", "GitCommitHistoryForm.Menu.ForceDeleteBranch",
+            "GitCommitHistoryForm.Menu.DeleteRemoteBranch", "GitCommitHistoryForm.Menu.RefreshBranches",
+            "GitCommitHistoryForm.Menu.CopyBranchName", "GitCommitHistoryForm.Menu.CopyBranchUpstream",
+            "GitCommitHistoryForm.Menu.CompareWithCurrent",
+            "GitCommitHistoryForm.Menu.IntegrateWithCurrent",
+            "GitCommitHistoryForm.Menu.RenameCurrentBranch"
+        })]
+        public void ActiveMnemonics_AreUniqueWithinForm(string formName, string[] keys)
+        {
+            foreach (var fileName in new[] { "Strings.zh-CN.resx", "Strings.resx" })
+            {
+                var used = new Dictionary<string, string>();
+                foreach (var pair in LoadResourceValues(fileName, keys))
+                {
+                    var mnemonic = fileName == "Strings.zh-CN.resx"
+                        ? ExtractMnemonic(pair.Value)
+                        : ExtractMenuMnemonic(pair.Value);
+                    var context = fileName + " " + formName + " " + pair.Key;
+                    Assert.That(mnemonic, Is.Not.Null, context);
+                    Assert.That(used.TryGetValue(mnemonic, out var previous), Is.False, context + " " + previous);
+                    used.Add(mnemonic, pair.Key);
+                }
+            }
+        }
 
-            var missing = values
-                .Where(pair => ExtractMnemonic(pair.Value) == null)
-                .Select(pair => pair.Key)
-                .ToArray();
+        [Category(SourceGuardCategory.Assets)]
+        [TestCase("Strings.resx")]
+        [TestCase("Strings.zh-CN.resx")]
+        public void ParenthesizedMnemonics_FollowTheCompleteCaption(string fileName)
+        {
+            foreach (var pair in LoadResourceValues(fileName, null))
+            {
+                var match = MnemonicPattern.Match(pair.Value);
+                if (match.Success)
+                {
+                    var suffix = pair.Value.Substring(match.Index + match.Length);
+                    Assert.That(suffix.Trim(' ', '.', '…', ':', '：'), Is.Empty, pair.Key);
+                }
+            }
+        }
 
-            Assert.That(missing, Is.Empty, formName + " 缺少助记符。");
-            Assert.That(duplicates, Is.Empty, formName + " 存在助记符重复。");
+        [Category(SourceGuardCategory.Assets)]
+        [TestCase("确定", "O")]
+        [TestCase("取消", "C")]
+        public void DialogButtons_KeepStandardMnemonicsInBothLanguages(string caption, string expected)
+        {
+            var chinese = LoadResourceValues("Strings.zh-CN.resx", null);
+            var keys = chinese.Where(pair => !pair.Key.Contains("Accessible") &&
+                    MnemonicPattern.Replace(pair.Value, string.Empty) == caption)
+                .Select(pair => pair.Key).ToArray();
+            Assert.That(keys, Is.Not.Empty);
+            foreach (var pair in LoadResourceValues("Strings.resx", keys))
+            {
+                Assert.That(ExtractMnemonic(chinese[pair.Key]), Is.EqualTo(expected), pair.Key);
+                Assert.That(ExtractMenuMnemonic(pair.Value), Is.EqualTo(expected), pair.Key);
+            }
         }
 
         [Category(SourceGuardCategory.Assets)]
         [Test]
-        public void MainForm_AccountAttachmentAndUserCenterMnemonicsAreDistinct()
+        public void MainForm_ChineseAccountMenuAndAttachmentKeepTheirMnemonics()
         {
             var values = LoadResourceValues("Strings.zh-CN.resx", new[]
             {
                 "MainMenu.Account",
                 "MainForm.Button.Attach",
-                "MainMenu.UserCenter"
+                "MainMenu.AccountServices",
+                "MainMenu.UserCenter",
+                "MainMenu.AuthenticationCenter"
             });
 
             Assert.That(ExtractMnemonic(values["MainMenu.Account"]), Is.EqualTo("C"));
             Assert.That(ExtractMnemonic(values["MainForm.Button.Attach"]), Is.EqualTo("A"));
-            Assert.That(ExtractMnemonic(values["MainMenu.UserCenter"]), Is.EqualTo("U"));
+            Assert.That(values["MainMenu.AccountServices"], Is.EqualTo("账号与云服务(&M)"));
+            Assert.That(values["MainMenu.UserCenter"], Is.EqualTo("额度与用量(&U)"));
+            Assert.That(values["MainMenu.AuthenticationCenter"], Is.EqualTo("认证中心(&A)"));
         }
 
         [Category(SourceGuardCategory.SourceBehavior)]
@@ -754,21 +903,14 @@ namespace MyCodex.Application.Tests
                 "ApprovalRequestForm.Button.Decline.Move",
                 "AutomationRunDetailsForm.Button.OpenThread",
                 "AutomationRunDetailsForm.Button.OpenWorkspace",
-                "AutomationRunDetailsForm.Button.Close",
                 "AutomationsForm.Button.Details",
                 "AutomationsForm.Button.OpenThread",
-                "GitCloneForm.Button.Close",
-                "GitEnvironmentForm.Button.Close",
+                "TargetMigrationForm.Button.Exit",
                 "GitHubCommentForm.Button.OK",
                 "GitHubCommentForm.Button.Cancel",
-                "GitHubDiscussionForm.Button.Close",
                 "GitHubIssueCreateForm.Button.Cancel",
                 "GitHubPullRequestCreateForm.Button.Cancel",
-                "GitHubReleaseDetailsForm.Button.Close",
-                "GitHubRepositoryDetailsForm.Button.Close",
-                "GitRemoteCredentialsForm.Button.Close",
                 "PluginDetailsForm.Button.PreviewSkill",
-                "PluginDetailsForm.Button.Close",
                 "PluginSkillPreviewForm.Button.OK",
                 "OptionsForm.Button.RestoreDefaultOfficeRootPath"
             };
@@ -814,7 +956,6 @@ namespace MyCodex.Application.Tests
                 "GitHubStoreForm.Label.Topic",
                 "GitHubStoreForm.Label.Sort",
                 "GitHubStoreForm.Label.Limit",
-                "GitHubStoreForm.Label.Preset",
                 "GitHubStoreForm.Check.PublicOnly"
             };
 
@@ -839,7 +980,7 @@ namespace MyCodex.Application.Tests
                     Name = (string)element.Attribute("name"),
                     Value = (string)element.Element("value") ?? string.Empty
                 })
-                .Where(item => item.Name != null && requested.Contains(item.Name))
+                .Where(item => item.Name != null && (keys == null || requested.Contains(item.Name)))
                 .ToDictionary(item => item.Name, item => item.Value, StringComparer.Ordinal);
 
             var missingKeys = requested.Where(key => !values.ContainsKey(key)).ToArray();

@@ -22,7 +22,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _refreshButton;
         private readonly ComboBox _resetCreditComboBox;
         private readonly Button _resetQuotaButton;
-        private readonly Button _closeButton;
 
         private AppServerAuthenticationState _authenticationState;
         private AppServerRateLimitsSnapshot _rateLimitsSnapshot;
@@ -59,7 +58,7 @@ namespace MyCodex.WinForms.Forms
             _rateLimitsSnapshot = new AppServerRateLimitsSnapshot();
             _tokenUsageSnapshot = null;
 
-            Text = UiLocalization.Text("UserCenterForm.Title", "User Center");
+            Text = UiLocalization.Text("UserCenterForm.Title", "Quota and Usage");
             StartPosition = FormStartPosition.CenterParent;
             MinimumSize = new Size(760, 520);
             Size = new Size(860, 620);
@@ -97,22 +96,10 @@ namespace MyCodex.WinForms.Forms
                 TabIndex = 3
             };
             UiTheme.ApplyButton(_resetQuotaButton, UiGlyph.Refresh);
-            _closeButton = new Button
-            {
-                Text = UiLocalization.Text("UserCenterForm.Button.Close", "&Close"),
-                AccessibleName = UiLocalization.Text("UserCenterForm.Accessible.Close", "Close"),
-                Width = 96,
-                Height = 32,
-                DialogResult = DialogResult.Cancel,
-                UseMnemonic = true,
-                TabIndex = 4
-            };
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
 
             _refreshButton.Click += OnRefreshButtonClick;
             _resetQuotaButton.Click += OnResetQuotaButtonClick;
-            CancelButton = _closeButton;
             KeyDown += UserCenterForm_KeyDown;
 
             BuildLayout();
@@ -161,7 +148,8 @@ namespace MyCodex.WinForms.Forms
             var buttonsPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Right,
-                Width = 680,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = false,
                 BackColor = UiTheme.WindowBackColor,
@@ -171,7 +159,6 @@ namespace MyCodex.WinForms.Forms
             buttonsPanel.Controls.Add(_refreshButton);
             buttonsPanel.Controls.Add(_resetCreditComboBox);
             buttonsPanel.Controls.Add(_resetQuotaButton);
-            buttonsPanel.Controls.Add(_closeButton);
             footerPanel.Controls.Add(buttonsPanel);
             footerPanel.Controls.Add(_statusLabel);
 
@@ -240,7 +227,7 @@ namespace MyCodex.WinForms.Forms
                     RefreshDetailsList();
                     SetStatusAndSpeak(UiLocalization.Text(
                         "UserCenterForm.Status.UnavailableForApi",
-                        "User Center is only available when signed in with a ChatGPT account."));
+                        "Sign in with a ChatGPT account to view its quota and usage."));
                     return;
                 }
 
@@ -250,7 +237,7 @@ namespace MyCodex.WinForms.Forms
                 }
                 catch (Exception ex)
                 {
-                    Trace.TraceWarning("Failed to refresh user center rate limits: {0}", ex.Message);
+                    Trace.TraceWarning("Failed to refresh account rate limits: {0}", ex.Message);
                     _rateLimitsSnapshot = new AppServerRateLimitsSnapshot();
                     _tokenUsageSnapshot = null;
                     RefreshDetailsList();
@@ -266,7 +253,7 @@ namespace MyCodex.WinForms.Forms
                 }
                 catch (Exception ex)
                 {
-                    Trace.TraceWarning("Failed to refresh user center token usage: {0}", ex.Message);
+                    Trace.TraceWarning("Failed to refresh account token usage: {0}", ex.Message);
                     _tokenUsageSnapshot = null;
                 }
 
@@ -372,14 +359,6 @@ namespace MyCodex.WinForms.Forms
         private static List<string> BuildDetailLines(
             AppServerAuthenticationState authenticationState,
             AppServerRateLimitsSnapshot rateLimitsSnapshot,
-            AppServerAccountTokenUsageSnapshot tokenUsageSnapshot)
-        {
-            return BuildDetailLines(authenticationState, rateLimitsSnapshot, tokenUsageSnapshot, DateTime.Now);
-        }
-
-        private static List<string> BuildDetailLines(
-            AppServerAuthenticationState authenticationState,
-            AppServerRateLimitsSnapshot rateLimitsSnapshot,
             AppServerAccountTokenUsageSnapshot tokenUsageSnapshot,
             DateTime now)
         {
@@ -419,7 +398,7 @@ namespace MyCodex.WinForms.Forms
                         : "UserCenterForm.Details.UnavailableForApi",
                     isChatGptAuthActive
                         ? "(No quota information yet)"
-                        : "Current authentication is an API profile. User Center is only available for ChatGPT accounts."));
+                        : "The current API profile cannot report quota and usage for a ChatGPT account."));
             }
 
             if (isChatGptAuthActive)
@@ -625,6 +604,31 @@ namespace MyCodex.WinForms.Forms
             return state != null &&
                    state.IsAuthenticated &&
                    !string.Equals(state.AuthMode, "apikey", StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal static bool IsKnownApiProvider(AppServerAuthenticationState state)
+        {
+            if (state == null) return false;
+            if (state.IsAuthenticated)
+                return string.Equals(state.AuthMode ?? state.AccountType, "apikey", StringComparison.OrdinalIgnoreCase);
+            // Custom endpoints report no OpenAI account. Only an explicit false distinguishes them from an unknown state.
+            return !state.HasAccount && state.RequiresOpenAiAuth == false;
+        }
+
+        // The cached state is empty until startup reads it and stale after an account change elsewhere,
+        // so the menu chooses its window from a fresh read; null means the read failed.
+        internal static async System.Threading.Tasks.Task<AppServerAuthenticationState> TryReadAuthenticationStateAsync(
+            IAppServerAuthenticationClient client)
+        {
+            try
+            {
+                return await client.GetAuthenticationStateAsync(false);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning("User Center could not read the authentication state: {0}", ex.Message);
+                return null;
+            }
         }
 
         private static string GetPlanTypeForDisplay(AppServerAuthenticationState state, AppServerRateLimitsSnapshot rateLimitsSnapshot)

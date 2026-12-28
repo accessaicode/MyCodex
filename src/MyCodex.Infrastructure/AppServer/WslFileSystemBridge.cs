@@ -112,6 +112,11 @@ namespace MyCodex.Infrastructure.AppServer
             return _core.ReadGitInfoAsync(Invoker(config), workspacePath);
         }
 
+        public Task<IReadOnlyList<WorkspaceGitInfoSnapshot>> ReadWorkspaceGitInfoBatchAsync(WslAppServerConfigSnapshot config, string[] workspacePaths)
+        {
+            return _core.ReadWorkspaceGitInfoBatchAsync(Invoker(config), workspacePaths);
+        }
+
         private UnixCommandInvoker Invoker(WslAppServerConfigSnapshot config)
         {
             return UnixCommandInvokers.ForWsl(config, _executor);

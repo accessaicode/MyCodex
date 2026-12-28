@@ -19,6 +19,28 @@ namespace MyCodex.Application.Services
             _runtimeProfileService = runtimeProfileService ?? throw new ArgumentNullException(nameof(runtimeProfileService));
         }
 
+        // A phone message changes activity without requesting a full UI reload. Structural changes
+        // still go through the normal restore path so a removed or moved session cannot be resurrected.
+        public static bool TryMergeRemoteActivity(AppStateSnapshot loaded, AppStateSnapshot latest)
+        {
+            if (loaded == null || loaded.StoreRevision < latest.LastStructuralRevision) return false;
+            var sessions = new Dictionary<string, ChatSession>(StringComparer.OrdinalIgnoreCase);
+            foreach (var session in loaded.Sessions)
+                if (!string.IsNullOrEmpty(session?.Id)) sessions[session.Id] = session;
+
+            foreach (var newer in latest.Sessions)
+            {
+                if (!string.IsNullOrEmpty(newer?.Id) && sessions.TryGetValue(newer.Id, out var local) &&
+                    newer.ThreadId == local.ThreadId && newer.LastActiveAt > local.LastActiveAt)
+                {
+                    local.Preview = newer.Preview;
+                    local.LastActiveAt = newer.LastActiveAt;
+                }
+            }
+            loaded.StoreRevision = latest.StoreRevision;
+            return true;
+        }
+
         public List<ChatSession> BuildPersistedSessions(
             IReadOnlyCollection<ChatSession> activeSessions,
             IReadOnlyCollection<ChatSession> inactiveRuntimeSessions,

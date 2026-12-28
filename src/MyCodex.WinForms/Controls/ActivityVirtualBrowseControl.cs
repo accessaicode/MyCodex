@@ -159,8 +159,6 @@ namespace MyCodex.WinForms.Controls
             var items = _state.Items;
             using (var borderPen = new Pen(UiTheme.BorderColor))
             using (var selectedBrush = new SolidBrush(UiTheme.SelectedBackColor))
-            using (var selectedTextBrush = new SolidBrush(UiTheme.SelectedTextColor))
-            using (var textBrush = new SolidBrush(ForeColor))
             using (var accentBrush = new SolidBrush(UiTheme.AccentColor))
             {
                 e.Graphics.DrawRectangle(borderPen, 0, 0, Math.Max(0, Width - 1), Math.Max(0, Height - 1));

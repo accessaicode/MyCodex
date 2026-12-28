@@ -12,6 +12,7 @@ using MyCodex.Application.Interfaces;
 using MyCodex.Application.Services;
 using MyCodex.Infrastructure.AppServer;
 using MyCodex.Infrastructure.Persistence;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Infrastructure.AuthenticationCenter
 {
@@ -140,12 +141,12 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
                     entries.Add(new ModelMetadataEntry
                     {
                         Key = model.Key, ModelId = fields.TryGetValue("id", out var id) ? id as string : null,
-                        ContextWindow = PositiveInteger(Value(Dictionary(fields, "limit"), "context")),
+                        ContextWindow = PositiveInteger(JsonValueReader.GetValue(Dictionary(fields, "limit"), "context")),
                         ReasoningEfforts = Efforts(fields),
-                        CanonicalModelId = Value(fields, "canonical_model_id") as string
+                        CanonicalModelId = JsonValueReader.GetValue(fields, "canonical_model_id") as string
                     });
                 }
-                providers.Add(new ModelMetadataProvider(provider.Key, Value(values, "api") as string, entries));
+                providers.Add(new ModelMetadataProvider(provider.Key, JsonValueReader.GetValue(values, "api") as string, entries));
             }
             return new ModelMetadataCatalog(providers);
         }
@@ -162,16 +163,16 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
                 {
                     if (!(model.Value is IDictionary<string, object> fields)) continue;
                     var slim = new Dictionary<string, object>(StringComparer.Ordinal);
-                    if (Value(fields, "id") is string id) slim["id"] = id;
-                    var context = PositiveInteger(Value(Dictionary(fields, "limit"), "context"));
+                    if (JsonValueReader.GetValue(fields, "id") is string id) slim["id"] = id;
+                    var context = PositiveInteger(JsonValueReader.GetValue(Dictionary(fields, "limit"), "context"));
                     if (context.HasValue) slim["limit"] = new Dictionary<string, object> { { "context", context.Value } };
                     var efforts = Efforts(fields);
                     if (efforts != null) slim["reasoning_options"] = new object[] { new Dictionary<string, object> { { "type", "effort" }, { "values", efforts } } };
-                    if (Value(fields, "canonical_model_id") is string canonical) slim["canonical_model_id"] = canonical;
+                    if (JsonValueReader.GetValue(fields, "canonical_model_id") is string canonical) slim["canonical_model_id"] = canonical;
                     models[model.Key] = slim;
                 }
                 var entry = new Dictionary<string, object> { { "models", models } };
-                if (Value(values, "api") is string api) entry["api"] = api;
+                if (JsonValueReader.GetValue(values, "api") is string api) entry["api"] = api;
                 result[provider.Key] = entry;
             }
             return result;
@@ -179,12 +180,12 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
 
         private static IReadOnlyList<string> Efforts(IDictionary<string, object> fields)
         {
-            if (!(Value(fields, "reasoning_options") is IEnumerable options) || options is string) return null;
+            if (!(JsonValueReader.GetValue(fields, "reasoning_options") is IEnumerable options) || options is string) return null;
             var values = new List<string>();
             foreach (var option in options)
             {
-                if (!(option is IDictionary<string, object> entry) || !Equals(Value(entry, "type"), "effort")) continue;
-                if (!(Value(entry, "values") is IEnumerable items) || items is string) continue;
+                if (!(option is IDictionary<string, object> entry) || !Equals(JsonValueReader.GetValue(entry, "type"), "effort")) continue;
+                if (!(JsonValueReader.GetValue(entry, "values") is IEnumerable items) || items is string) continue;
                 values.AddRange(items.OfType<string>().Select(item => item.Trim().ToLowerInvariant()).Where(item => item.Length > 0));
             }
             var distinct = values.Distinct(StringComparer.Ordinal).ToList();
@@ -207,12 +208,7 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
 
         private static IDictionary<string, object> Dictionary(IDictionary<string, object> values, string key)
         {
-            return Value(values, key) as IDictionary<string, object> ?? new Dictionary<string, object>();
-        }
-
-        private static object Value(IDictionary<string, object> values, string key)
-        {
-            return values != null && values.TryGetValue(key, out var value) ? value : null;
+            return JsonValueReader.GetValue(values, key) as IDictionary<string, object> ?? new Dictionary<string, object>();
         }
 
         private static async Task<string> DownloadAsync(CancellationToken cancellationToken)

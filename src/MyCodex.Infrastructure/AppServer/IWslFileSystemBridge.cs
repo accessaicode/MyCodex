@@ -19,5 +19,8 @@ namespace MyCodex.Infrastructure.AppServer
         Task DeleteCodexSessionPathAsync(WslAppServerConfigSnapshot config, string sessionPath);
 
         Task<WorkspaceGitInfoSnapshot> ReadGitInfoAsync(WslAppServerConfigSnapshot config, string workspacePath);
+
+        // One result per requested path, with null for directories that do not exist.
+        Task<IReadOnlyList<WorkspaceGitInfoSnapshot>> ReadWorkspaceGitInfoBatchAsync(WslAppServerConfigSnapshot config, string[] workspacePaths);
     }
 }

@@ -16,6 +16,18 @@ namespace MyCodex.Application.Tests.SourceGuards
     {
         private static readonly string[] RetiredIdentifiers =
         {
+            "ByCtrlScreenReaderService",
+            "ScreenReaderProviderKind.ByCtrl",
+            "MainForm.ScreenReader.ManualItemPreviewSuffix",
+            // Retired desktop executor; browser lifecycle now belongs to BrowserUse.
+            "MyCodex.Infrastructure.ComputerUse",
+            "ComputerUseDesktopLease",
+            "ComputerUsePluginPreparation",
+            "ComputerUsePolicyWriter",
+            "ComputerUseComponentResolver",
+            "ComputerUseToolRoutingInstructionComposer",
+            "IsComputerUseApplication",
+            "AppServerClient.McpApproval.AlwaysApp",
             // App Server client: authentication materialization and shared Codex home
             "AuthenticationMaterialization",
             "AppServerRuntimeConfigMaterializer",
@@ -111,6 +123,17 @@ namespace MyCodex.Application.Tests.SourceGuards
             "office/create_document",
             "office/read_document",
             "office/edit_document",
+            "OfficeDocumentEngine",
+
+            // Internal tools registered as App Server dynamic tools
+            "MyCodex.Application.InternalTools",
+            "InternalToolRegistry",
+            "InternalToolExecutor",
+            "InternalToolExecutionContext",
+            "AppServerThreadToolContext",
+            "AppServerDynamicToolSpec",
+            "BuildThreadToolContext",
+            "internal_tool",
 
             // Main menu and shortcuts
             "MainMenu.RuntimeFileExplorer",
@@ -246,7 +269,60 @@ namespace MyCodex.Application.Tests.SourceGuards
             "VerifyRemoteMacCodexAsync",
             "GetBundledRequiredVersion",
             "AutoCompactRemainingPercentMigrationRuntimeProfileIds",
-            "ShowProcessingChatMessages"
+            "ShowProcessingChatMessages",
+
+            // Embedded Relay hosting and remote path dialogs
+            "EmbeddedRelayService",
+            "EmbeddedRelayFirewall",
+            "SharedEmbeddedRelayHost",
+            "EmbeddedRelayBinaryLocator",
+            "EmbeddedRelayCertificateValidator",
+            "EmbeddedRelayCliClient",
+            "EmbeddedRelayHealthClient",
+            "SecureRemotePairingWorkflow",
+            "RelayServerInfoParser",
+            "RemoteServiceConnectionWorkflow",
+            "RemoteServicePairingInfoFormatter",
+            "SharedRemoteServiceSettingsStore",
+            "RemotePairingConfirmationForm",
+            "RemoteServiceDiagnosticsForm",
+            "RemoteServiceManagementForm",
+            "RemoteServiceSettingsForm",
+            "RemoteHostServiceController",
+            "MyCodex.WinForms.RemoteHost",
+            "RemotePathInputForm",
+            "SaveSharedForManagement",
+            "RemoteServiceConfigurationComparer",
+            "WslWorkspacePathForm",
+
+            // Reasoning summary chat messages, never enabled; thinking stays in the activity timeline
+            "ReasoningSummaryMessageSegmenter",
+            "ReasoningSummaryMessageState",
+            "ShouldAppendReasoningSummaryToChat",
+            "HandleReasoningSummaryChatMessageEvent",
+
+            // Relay v1 pairing, the unused realtime client and process controller, and shared config saving
+            "EmbeddedRelayProcessController",
+            "IEmbeddedRelayProcessAccess",
+            "RelayHostRealtimeClient",
+            "RelayRealtimeConnectionStatusEventArgs",
+            "RelayRealtimeConnectionState",
+            "SharedRelayConfigStore",
+            "SaveSharedFromService",
+            "RelayPairingInvite",
+            "RelayDeviceSummary",
+            "RelayHostRegistrationResult",
+            "PairingApprovalRequest",
+            "CreatePairingInviteAsync",
+            "EnrollHostAsync",
+            "ListPairingClaimsAsync",
+            "ComputeShortCode",
+            "EncodePairingPackage",
+            "ActivePairingInvite",
+            "VerifiedPairingClaim",
+            "OpaquePairingClaim",
+            "ListGrantsAsync",
+            "ShouldFocusContentAfterLoad"
         };
 
         private static readonly string[] RetiredSourceFileNames =
@@ -296,11 +372,28 @@ namespace MyCodex.Application.Tests.SourceGuards
             "IGitDiffCommandRunner.cs",
             "GitDiffCommandRunner.cs",
             "RemoteSkillAgentFileAction.cs",
-            "SessionPathResolutionExecutor.cs"
+            "SessionPathResolutionExecutor.cs",
+
+            // Internal tools registered as App Server dynamic tools
+            "MainForm.InternalTools.cs",
+            "InternalToolThreadContextBuilder.cs",
+            "AppServerDynamicToolCallMapper.cs",
+
+            // Relay v1 pairing, realtime client, process controller and shared config store
+            "EmbeddedRelayProcessController.cs",
+            "RelayHostRealtimeClient.cs",
+            "IRelayHostRealtimeClient.cs",
+            "RelayRealtimeConnectionStatus.cs",
+            "SharedRelayConfigStore.cs",
+            "RelayPairingInvite.cs",
+            "RelayDeviceSummary.cs",
+            "RelayHostRegistrationResult.cs",
+            "PairingApprovalRequest.cs"
         };
 
         private static readonly string[][] RetiredRepositoryFiles =
         {
+            new[] { "tts", "byctrl", "byctrl-x64.dll" },
             new[] { "tools", "installer", "Update-AuthenticationHosts.ps1" },
             // Startup composition and retired stores
             new[] { "tools", "runtime", "node-runtime.sha256" },
@@ -309,7 +402,15 @@ namespace MyCodex.Application.Tests.SourceGuards
 
             // Update installer launch
             new[] { "tools", "update", "Invoke-DeferredMyCodexUpdate.ps1" },
-            new[] { "tests", "tools", "DeferredUpdateInstaller.Tests.ps1" }
+            new[] { "tests", "tools", "DeferredUpdateInstaller.Tests.ps1" },
+
+            // Embedded Relay hosting
+            new[] { "tools", "runtime", "prepare-relay-runtime.ps1" },
+            new[] { "tools", "runtime", "relay-runtime.sha256" },
+            new[] { "tools", "runtime", "relay-runtime.version" },
+            new[] { "tests", "tools", "PrepareRelayRuntime.Tests.ps1" },
+            new[] { "tests", "tools", "SharedRelayHost.Tests.ps1" },
+            new[] { "tests", "tools", "ReleasedRelayRouting.Tests.ps1" }
         };
 
         [Test]

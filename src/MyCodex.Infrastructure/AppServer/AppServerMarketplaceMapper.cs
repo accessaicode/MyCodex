@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using MyCodex.Application.DTOs;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Infrastructure.AppServer
 {
@@ -9,7 +10,7 @@ namespace MyCodex.Infrastructure.AppServer
         {
             return new AppServerMarketplaceAddResult
             {
-                MarketplaceName = EmptyIfNull(GetFirstNonEmptyString(result, "marketplaceName", "name")),
+                MarketplaceName = TextValueHelper.TrimToEmpty(GetFirstNonEmptyString(result, "marketplaceName", "name")),
                 AlreadyAdded = AppServerJsonValueReader.GetNullableBool(result, "alreadyAdded") ?? false
             };
         }
@@ -18,7 +19,7 @@ namespace MyCodex.Infrastructure.AppServer
             IDictionary<string, object> result,
             string requestedMarketplaceName)
         {
-            var marketplace = AppServerJsonValue.GetDictionary(result, "marketplace");
+            var marketplace = AppServerJsonValueReader.GetDictionary(result, "marketplace");
             var firstSelectedMarketplace = GetFirstArrayString(result, "selectedMarketplaces");
             var firstError = GetFirstDictionary(result, "errors");
             var marketplaceName = GetFirstNonEmptyString(
@@ -34,12 +35,12 @@ namespace MyCodex.Infrastructure.AppServer
 
             return new AppServerMarketplaceUpgradeResult
             {
-                MarketplaceName = EmptyIfNull(marketplaceName),
+                MarketplaceName = TextValueHelper.TrimToEmpty(marketplaceName),
                 Success = AppServerJsonValueReader.GetNullableBool(result, "success") ??
                           AppServerJsonValueReader.GetNullableBool(result, "updated") ??
                           AppServerJsonValueReader.GetNullableBool(marketplace, "success") ??
                           string.IsNullOrWhiteSpace(errorMessage),
-                Message = EmptyIfNull(GetFirstNonEmptyString(result, "message", "details", "status") ??
+                Message = TextValueHelper.TrimToEmpty(GetFirstNonEmptyString(result, "message", "details", "status") ??
                                       GetFirstNonEmptyString(marketplace, "message", "details", "status") ??
                                       errorMessage)
             };
@@ -99,26 +100,7 @@ namespace MyCodex.Infrastructure.AppServer
 
         private static string GetFirstNonEmptyString(IDictionary<string, object> source, params string[] keys)
         {
-            if (keys == null)
-            {
-                return null;
-            }
-
-            for (var i = 0; i < keys.Length; i++)
-            {
-                var value = AppServerJsonValue.GetString(source, keys[i]);
-                if (!string.IsNullOrWhiteSpace(value))
-                {
-                    return value.Trim();
-                }
-            }
-
-            return null;
-        }
-
-        private static string EmptyIfNull(string value)
-        {
-            return string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
+            return AppServerJsonValueReader.GetFirstNonEmptyString(source, keys)?.Trim();
         }
     }
 }

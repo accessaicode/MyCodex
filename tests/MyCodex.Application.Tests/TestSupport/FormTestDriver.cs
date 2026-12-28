@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using NUnit.Framework;
@@ -16,6 +17,19 @@ namespace MyCodex.Application.Tests.TestSupport
     {
         private const BindingFlags InstanceMembers = BindingFlags.Instance | BindingFlags.NonPublic;
         private const BindingFlags StaticMembers = BindingFlags.Static | BindingFlags.NonPublic;
+
+        public static void DetachShown(Form form, string handler)
+        {
+            form.Shown -= (EventHandler)Delegate.CreateDelegate(typeof(EventHandler), form, handler);
+        }
+
+        public static void AttachOfflineMainForm(Control parent, Form form)
+        {
+            DetachShown(form, "OnShown");
+            form.Activated -= (EventHandler)Delegate.CreateDelegate(typeof(EventHandler), form, "OnModelConfigurationActivated");
+            form.TopLevel = false;
+            parent.Controls.Add(form);
+        }
 
         public static T Field<T>(object instance, string name)
         {
@@ -48,6 +62,35 @@ namespace MyCodex.Application.Tests.TestSupport
         public static T InvokeStatic<T>(Type type, string methodName, params object[] args)
         {
             return (T)FindMethod(type, methodName, StaticMembers).Invoke(null, args);
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetKeyboardState([Out] byte[] state);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetKeyboardState(byte[] state);
+
+        public static PreProcessControlState PreprocessPlainEnter(Control control)
+        {
+            return PreprocessPlainKey(control, Keys.Enter);
+        }
+
+        public static PreProcessControlState PreprocessPlainKey(Control control, Keys keyCode)
+        {
+            // WinForms adds the test thread's current modifiers to synthetic key messages.
+            var saved = new byte[256];
+            Assert.That(GetKeyboardState(saved), Is.True);
+            var plain = (byte[])saved.Clone();
+            foreach (var key in new[] { Keys.ShiftKey, Keys.ControlKey, Keys.Menu, Keys.LShiftKey, Keys.RShiftKey,
+                Keys.LControlKey, Keys.RControlKey, Keys.LMenu, Keys.RMenu })
+                plain[(int)key] = 0;
+            Assert.That(SetKeyboardState(plain), Is.True);
+            try
+            {
+                var message = Message.Create(control.Handle, 0x100, (IntPtr)keyCode, IntPtr.Zero);
+                return control.PreProcessControlMessage(ref message);
+            }
+            finally { Assert.That(SetKeyboardState(saved), Is.True); }
         }
 
         public static bool ProcessCmdKey(Form form, Keys keyData)

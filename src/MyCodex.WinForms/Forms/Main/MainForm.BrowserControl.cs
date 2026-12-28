@@ -10,11 +10,6 @@ namespace MyCodex.WinForms.Forms
     {
         private BrowserControlOptionsCoordinator _browserControlOptions;
 
-        private async Task AddBrowserControlOptionsAsync(OptionsForm form)
-        {
-            form.AddBrowserControlPage(await GetBrowserControlOptions().CreatePageAsync(_appConfigSnapshot.BrowserControlEnabled));
-        }
-
         private BrowserControlOptionsCoordinator GetBrowserControlOptions()
         {
             if (_browserControlOptions == null)

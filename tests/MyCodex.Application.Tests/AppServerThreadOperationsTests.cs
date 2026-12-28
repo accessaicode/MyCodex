@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -104,6 +105,45 @@ namespace MyCodex.Application.Tests
                 : new[] { "thread/read+turns" }));
         }
 
+        [TestCase("legacy-parent", false)]
+        [TestCase("ready", false)]
+        [TestCase("active", false)]
+        [TestCase("missing-status", true)]
+        [TestCase("missing-parent", true)]
+        [TestCase("unsupported", true)]
+        public async Task SubAgentDeletion_ReadsOnlyMetadataUnlessIncomplete(string scenario, bool fallback)
+        {
+            var reads = new List<bool>();
+            var operations = CreateOperations(new AppServerProtocolCapabilities(), (method, args, token, timeout) =>
+            {
+                Assert.That(method, Is.EqualTo("thread/read"));
+                var request = (IDictionary<string, object>)args;
+                Assert.That(request["threadId"], Is.EqualTo("child"));
+                var full = (bool)request["includeTurns"];
+                reads.Add(full);
+                if (!full && scenario == "unsupported") throw new InvalidOperationException("unsupported includeTurns");
+                var thread = new Dictionary<string, object> { { "id", "child" }, { "name", "agent" } };
+                if (scenario == "legacy-parent" && !full)
+                    thread["source"] = new Dictionary<string, object>
+                    {
+                        ["subAgent"] = new Dictionary<string, object>
+                        {
+                            ["thread_spawn"] = new Dictionary<string, object> { ["parent_thread_id"] = "parent" }
+                        }
+                    };
+                else if (full || scenario != "missing-parent") thread["parentThreadId"] = "parent";
+                if (full || scenario != "missing-status")
+                    thread["status"] = new Dictionary<string, object> { { "type", scenario == "active" ? "active" : "idle" } };
+                return Task.FromResult<IDictionary<string, object>>(new Dictionary<string, object> { { "thread", thread } });
+            });
+
+            var result = await operations.ReadSubAgentForDeletionAsync("child");
+            Assert.That(reads, Is.EqualTo(fallback ? new[] { false, true } : new[] { false }));
+            Assert.That(result.ThreadId, Is.EqualTo("child"));
+            Assert.That(result.ParentThreadId, Is.EqualTo("parent"));
+            Assert.That(result.ThreadStatus.Type, Is.EqualTo(scenario == "active" ? "active" : "idle"));
+        }
+
         [Test]
         public void ForkThreadAsync_WithUnsupportedLastTurnId_FailsBeforeTransport()
         {
@@ -146,6 +186,45 @@ namespace MyCodex.Application.Tests
             Assert.That(sent.ContainsKey("effort"), Is.False);
             Assert.That(sent.ContainsKey("experimentalRawEvents"), Is.False);
             Assert.That(sent.ContainsKey("persistExtendedHistory"), Is.False);
+        }
+
+        [Test]
+        public async Task Fork_MapsEveryDirectoryAndKeepsThePrimaryWorkingDirectory()
+        {
+            IDictionary<string, object> sent = null;
+            var mapper = new AppServerPathMappingPolicy(new WindowsMountedDriveWslPathMapper());
+            var operations = CreateOperations(new AppServerProtocolCapabilities(),
+                (method, parameters, ct, timeout) => { sent = (IDictionary<string, object>)parameters; return ForkResult("fork-1"); },
+                mapPath: path => mapper.MapRequiredClientPathToServer(path, "workspace"));
+            await operations.ForkThreadAsync("source", null, @"E:\project", null, null, null,
+                new[] { @"D:\lib", "/mnt/d/lib", "/srv/Shared", "/srv/shared", "/mnt/e/project/" });
+            Assert.That(sent["cwd"], Is.EqualTo("/mnt/e/project"));
+            Assert.That(sent["runtimeWorkspaceRoots"], Is.EqualTo(new[] { "/mnt/e/project", "/mnt/d/lib", "/srv/Shared", "/srv/shared" }));
+        }
+
+        [TestCase(MyCodex.Domain.Enums.AppServerHostPlatform.Wsl)]
+        [TestCase(MyCodex.Domain.Enums.AppServerHostPlatform.RemoteMac)]
+        public void UnixDirectoryNamesStayLiteralInWorkspaceAndWritableRoots(MyCodex.Domain.Enums.AppServerHostPlatform host)
+        {
+            var mapper = AppServerPathMappingPolicy.ForHostPlatform(host);
+            var parameters = new Dictionary<string, object> { { "cwd", "/srv/app" } };
+            var paths = new[] { @"/srv/shared/archive\..", @"/srv/shared/archive\2026", "/srv/shared/archive ", "/srv/shared/archive" };
+            var roots = AppServerThreadStartParameterBuilder.ApplyRoots(parameters, paths, mapper.MapRequiredClientPathToServer);
+            Assert.That(parameters["runtimeWorkspaceRoots"], Is.EqualTo(new[] { "/srv/app" }.Concat(paths)));
+            Assert.That(AppServerThreadStartParameterBuilder.BuildSandboxPolicy(MyCodex.Domain.Enums.ApprovalMode.Auto, roots)["writableRoots"],
+                Is.EqualTo(parameters["runtimeWorkspaceRoots"]));
+        }
+
+        [TestCase("../relative")]
+        [TestCase("/srv/shared/../..")]
+        [TestCase(null)]
+        public void InvalidAdditionalDirectoryCannotBeExpandedByThePathMapper(string path)
+        {
+            var mapper = AppServerPathMappingPolicy.ForHostPlatform(MyCodex.Domain.Enums.AppServerHostPlatform.RemoteMac);
+            var parameters = new Dictionary<string, object> { { "cwd", "/srv/app" } };
+            Assert.Throws<ArgumentException>(() => AppServerThreadStartParameterBuilder.ApplyRoots(
+                parameters, new[] { path }, mapper.MapRequiredClientPathToServer));
+            Assert.That(parameters.ContainsKey("runtimeWorkspaceRoots"), Is.False);
         }
 
         [Test]

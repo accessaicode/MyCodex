@@ -120,8 +120,7 @@ namespace MyCodex.Application.Tests
                 "wsl|ubuntu",
                 AppServerHostPlatform.Wsl,
                 "/home/alice/Office",
-                "/home/alice/Office/generated/assets",
-                Array.Empty<WorkspaceInfo>());
+                "/home/alice/Office/generated/assets");
 
             Assert.That(workspace.Id, Is.EqualTo("office:wsl|ubuntu"));
             Assert.That(workspace.RootPath, Is.EqualTo("/home/alice/Office"));
@@ -137,14 +136,12 @@ namespace MyCodex.Application.Tests
                 "windows",
                 AppServerHostPlatform.Windows,
                 windowsRoot,
-                Path.Combine(windowsRoot.ToUpperInvariant(), "Child"),
-                Array.Empty<WorkspaceInfo>()));
+                Path.Combine(windowsRoot.ToUpperInvariant(), "Child")));
             Assert.Throws<ArgumentException>(() => service.ResolveOfficeWorkspaceForImport(
                 "wsl|ubuntu",
                 AppServerHostPlatform.Wsl,
                 "/Office",
-                "/office/Child",
-                Array.Empty<WorkspaceInfo>()));
+                "/office/Child"));
         }
 
         [Test]
@@ -157,8 +154,7 @@ namespace MyCodex.Application.Tests
                 "windows",
                 AppServerHostPlatform.Windows,
                 driveRoot,
-                Path.Combine(driveRoot, "OfficeChild"),
-                Array.Empty<WorkspaceInfo>()));
+                Path.Combine(driveRoot, "OfficeChild")));
         }
 
         private static OfficeWorkspaceService CreateWindowsService(string documentsPath)

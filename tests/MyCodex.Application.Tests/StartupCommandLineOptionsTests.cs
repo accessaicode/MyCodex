@@ -35,6 +35,17 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void Parse_ReadsTrayStartOnlyWhenRequested()
+        {
+            var options = StartupCommandLineOptions.Parse(new[] { "--channel", "Dev", "--target", "windows", "--in-tray" });
+
+            Assert.That(options.StartInTray, Is.True);
+            Assert.That(options.TargetId, Is.EqualTo("windows"));
+            Assert.That(options.HasWorkspacePath, Is.False);
+            Assert.That(StartupCommandLineOptions.Parse(new[] { "--target", "windows" }).StartInTray, Is.False);
+        }
+
+        [Test]
         public void Parse_IgnoresEmptyAndOptionOnlyArguments()
         {
             var options = StartupCommandLineOptions.Parse(new[] { "", "--channel=Dev", "--unknown" });

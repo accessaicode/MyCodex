@@ -22,5 +22,12 @@ namespace MyCodex.Application.RemoteRelay
         public string OperationId { get; set; }
 
         public Dictionary<string, object> Payload { get; set; }
+
+        // The Cloud task reminder (push notification) only: the conversation title and the text
+        // to show, such as the final reply. Controllers never receive these two fields, because
+        // RemoteRelayPayloadJsonSerializer.SerializeEvent lists the fields it sends.
+        public string NoticeTitle { get; set; }
+
+        public string NoticeText { get; set; }
     }
 }

@@ -45,6 +45,7 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        [SetUICulture("zh-CN")]
         public void MigrationControls_HaveNamesTabOrderAndResizableLayout()
         {
             using (var form = new TargetMigrationForm(() => new TargetCatalogSnapshot()))
@@ -53,6 +54,9 @@ namespace MyCodex.Application.Tests
                 Assert.That(form.MinimumSize.Width, Is.GreaterThanOrEqualTo(560));
                 Assert.That(form.MinimumSize.Height, Is.GreaterThanOrEqualTo(280));
                 Assert.That(form.Controls.OfType<ListBox>().Single().AccessibleName, Is.Not.Empty);
+                var exit = (Button)form.CancelButton;
+                Assert.That(exit.Text, Is.EqualTo("退出(&X)"));
+                Assert.That(exit.AccessibleName, Is.EqualTo("退出"));
                 var panel = form.Controls.OfType<FlowLayoutPanel>().Single();
                 Assert.That(panel.TabStop, Is.False);
                 Assert.That(panel.Controls.OfType<Button>().Select(b => b.TabIndex), Is.EqualTo(new[] { 1, 2, 3 }));

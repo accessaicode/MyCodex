@@ -18,7 +18,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    public sealed class TargetManagerForm : Form
+    public sealed class TargetManagerForm : DismissibleDialog
     {
         private readonly TargetCatalogStore _catalog;
         private readonly string _channelId;
@@ -33,7 +33,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _addSsh;
         private readonly Button _edit;
         private readonly Button _remove;
-        private readonly Button _close;
         private IReadOnlyList<TargetInstanceReply> _instances = new TargetInstanceReply[0];
         private bool _busy;
 
@@ -62,27 +61,24 @@ namespace MyCodex.WinForms.Forms
             _targets.Columns.Add(UiLocalization.Text("TargetManagerForm.Column.Name", "Name"), 220);
             _targets.Columns.Add(UiLocalization.Text("TargetManagerForm.Column.Platform", "Platform"), 100);
             _targets.Columns.Add(UiLocalization.Text("TargetManagerForm.Column.State", "State"), 220);
-            _status = new Label { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(8), TabStop = false, Text = initialError ?? string.Empty };
+            _status = new Label { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(8), TabStop = false, UseMnemonic = false, Text = initialError ?? string.Empty };
             _refresh = CreateButton("TargetManagerForm.Button.Refresh", "Refresh(&R)", "TargetManagerForm.Accessible.Button.Refresh", "Refresh", 0);
             _addWsl = CreateButton("TargetManagerForm.Button.AddWsl", "Add WSL(&W)...", "TargetManagerForm.Accessible.Button.AddWsl", "Add WSL", 1);
             _addSsh = CreateButton("TargetManagerForm.Button.AddSsh", "Add SSH(&S)...", "TargetManagerForm.Accessible.Button.AddSsh", "Add SSH", 2);
             _edit = CreateButton("TargetManagerForm.Button.Edit", "Edit(&E)...", "TargetManagerForm.Accessible.Button.Edit", "Edit", 3);
             _remove = CreateButton("TargetManagerForm.Removal.Button.Remove", "Remove(&D)...", "TargetManagerForm.Removal.Accessible.Remove", "Remove target", 4);
-            _close = CreateButton("TargetManagerForm.Button.Close", "Close(&C)", "TargetManagerForm.Accessible.Button.Close", "Close", 5);
             FormInteractionConventions.ConfigureRefreshButton(_refresh);
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(8), TabStop = false, TabIndex = 1 };
-            buttons.Controls.AddRange(new Control[] { _refresh, _addWsl, _addSsh, _edit, _remove, _close });
+            buttons.Controls.AddRange(new Control[] { _refresh, _addWsl, _addSsh, _edit, _remove });
             Controls.Add(_targets);
             Controls.Add(_status);
             Controls.Add(buttons);
-            CancelButton = _close;
             _targets.SelectedIndexChanged += (s, e) => UpdateSelectionActions();
             _refresh.Click += async (s, e) => await RefreshTargetsAsync();
             _edit.Click += async (s, e) => await EditTargetAsync(SelectedTarget, false);
             _remove.Click += async (s, e) => await RemoveTargetAsync(SelectedTarget);
             _addWsl.Click += async (s, e) => await EditTargetAsync(new TargetProfileSnapshot { Kind = "Wsl" }, true);
             _addSsh.Click += async (s, e) => await EditTargetAsync(new TargetProfileSnapshot { Kind = "Ssh" }, true);
-            _close.Click += (s, e) => Close();
             Shown += async (s, e) =>
             {
                 _targets.Focus();
@@ -189,7 +185,8 @@ namespace MyCodex.WinForms.Forms
             var message = new Label
             {
                 Text = string.Format(UiLocalization.Text("TargetManagerForm.Removal.Message", "Remove {0}? This removes its MyCodex local settings and pairing information. Projects, Git repositories, remote Codex data and Office documents are kept. Remove the old device entry on your phone manually. A running target must exit normally first; cancellation keeps this target."), DisplayName(target)),
-                Dock = DockStyle.Fill, Padding = new Padding(16), TabStop = false
+                Dock = DockStyle.Fill, Padding = new Padding(16), UseMnemonic = false,
+                TabStop = false
             };
             UiTheme.ApplyLabel(message, false);
             var remove = CreateButton("TargetManagerForm.Removal.Button.Confirm", "Remove this target(&D)", "TargetManagerForm.Removal.Accessible.Remove", "Remove target", 0);
@@ -234,7 +231,7 @@ namespace MyCodex.WinForms.Forms
                             TargetInstanceReply result;
                             if (isNew)
                             {
-                                var created = target.Kind == "Wsl" ? _catalog.AddWsl(next.Name, next.WslAppServer) : _catalog.AddSsh(next.Name, next.RemoteSsh);
+                                var created = target.Kind == "Wsl" ? _catalog.AddWsl(next.Name, next.WslAppServer, next.AllowRemoteControl != false) : _catalog.AddSsh(next.Name, next.RemoteSsh, next.AllowRemoteControl != false);
                                 selectedId = created.Id;
                                 // Retain the saved identity if a later settings operation needs retrying.
                                 target = created;
@@ -265,7 +262,7 @@ namespace MyCodex.WinForms.Forms
         private void SetBusy(bool busy)
         {
             _busy = busy;
-            _refresh.Enabled = _addWsl.Enabled = _addSsh.Enabled = _close.Enabled = !busy;
+            _refresh.Enabled = _addWsl.Enabled = _addSsh.Enabled = !busy;
             UpdateSelectionActions();
         }
 

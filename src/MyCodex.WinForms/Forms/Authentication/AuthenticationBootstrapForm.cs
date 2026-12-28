@@ -9,7 +9,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    public sealed class AuthenticationBootstrapForm : Form
+    public sealed class AuthenticationBootstrapForm : DismissibleDialog
     {
         private readonly IAppServerAuthenticationClient _authenticationClient;
         private readonly Action<string> _openExternalUrl;
@@ -21,21 +21,17 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _apiKeyButton;
         private readonly Button _refreshButton;
         private readonly Button _cancelButton;
-        private readonly Button _closeButton;
         private string _loginId;
         private Control _loginFocusControl;
         private bool _isBusy;
 
-        public AuthenticationBootstrapForm(
-            IAppServerAuthenticationClient authenticationClient,
-            IScreenReaderService screenReaderService)
-            : this(authenticationClient, screenReaderService, ExternalUrlLauncher.Open)
+        public AuthenticationBootstrapForm(IAppServerAuthenticationClient authenticationClient)
+            : this(authenticationClient, ExternalUrlLauncher.Open)
         {
         }
 
         internal AuthenticationBootstrapForm(
             IAppServerAuthenticationClient authenticationClient,
-            IScreenReaderService screenReaderService,
             Action<string> openExternalUrl)
         {
             _authenticationClient = authenticationClient ?? throw new ArgumentNullException(nameof(authenticationClient));
@@ -69,11 +65,8 @@ namespace MyCodex.WinForms.Forms
             };
             UiTheme.ApplyTextBox(_apiKeyTextBox, false, false);
             _apiKeyButton = CreateButton("AuthenticationBootstrapForm.Button.ApiKey", "Use &API key", "AuthenticationBootstrapForm.Accessible.ApiKeySubmit", "Use API key", 4);
-            _refreshButton = CreateButton("AuthenticationBootstrapForm.Button.Refresh", "&Check sign-in", "AuthenticationBootstrapForm.Accessible.Refresh", "Check sign-in", 5);
+            _refreshButton = CreateButton("AuthenticationBootstrapForm.Button.Refresh", "Check sign-in(&R)", "AuthenticationBootstrapForm.Accessible.Refresh", "Check sign-in", 5);
             _cancelButton = CreateButton("AuthenticationBootstrapForm.Button.CancelLogin", "Cancel sign-&in", "AuthenticationBootstrapForm.Accessible.CancelLogin", "Cancel sign-in", 6);
-            _closeButton = CreateButton("AuthenticationBootstrapForm.Button.Close", "&Close", "AuthenticationBootstrapForm.Accessible.Close", "Close", 7);
-            _closeButton.DialogResult = DialogResult.Cancel;
-            CancelButton = _closeButton;
 
             _statusLabel = new Label
             {
@@ -160,7 +153,6 @@ namespace MyCodex.WinForms.Forms
             };
             buttons.Controls.Add(_refreshButton);
             buttons.Controls.Add(_cancelButton);
-            buttons.Controls.Add(_closeButton);
             mainPanel.SetColumnSpan(buttons, 2);
             mainPanel.Controls.Add(buttons, 0, 5);
             Controls.Add(mainPanel);
@@ -199,6 +191,7 @@ namespace MyCodex.WinForms.Forms
 
             _isBusy = true;
             RefreshActionState();
+            Control nextFocus = null;
             SetStatus(UiLocalization.Text("AuthenticationBootstrapForm.Status.Starting", "Starting official sign-in..."));
             try
             {
@@ -225,6 +218,7 @@ namespace MyCodex.WinForms.Forms
                     try
                     {
                         _openExternalUrl(result == null ? null : result.AuthUrl);
+                        nextFocus = _refreshButton;
                     }
                     catch
                     {
@@ -241,6 +235,7 @@ namespace MyCodex.WinForms.Forms
                     _deviceCodeTextBox.TabStop = true;
                     _deviceCodeTextBox.Focus();
                     _deviceCodeTextBox.SelectAll();
+                    nextFocus = _deviceCodeTextBox;
                     var verificationUrl = result == null ? string.Empty : result.VerificationUrl ?? string.Empty;
                     var instructions = string.Format(
                         CultureInfo.CurrentCulture,
@@ -285,7 +280,7 @@ namespace MyCodex.WinForms.Forms
             finally
             {
                 _isBusy = false;
-                RefreshActionState();
+                RefreshActionState(nextFocus ?? _loginFocusControl);
             }
         }
 
@@ -324,7 +319,7 @@ namespace MyCodex.WinForms.Forms
             finally
             {
                 _isBusy = wasBusy;
-                RefreshActionState();
+                RefreshActionState(_refreshButton);
             }
         }
 
@@ -352,8 +347,7 @@ namespace MyCodex.WinForms.Forms
             finally
             {
                 _isBusy = false;
-                RefreshActionState();
-                (canceled ? _loginFocusControl ?? _chatGptButton : _cancelButton).Focus();
+                RefreshActionState(canceled ? _loginFocusControl ?? _chatGptButton : _cancelButton);
             }
         }
 
@@ -381,7 +375,7 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
-        private void RefreshActionState()
+        private void RefreshActionState(Control nextFocus = null)
         {
             _chatGptButton.Enabled = !_isBusy;
             _deviceCodeButton.Enabled = !_isBusy;
@@ -389,6 +383,8 @@ namespace MyCodex.WinForms.Forms
             _apiKeyButton.Enabled = !_isBusy;
             _refreshButton.Enabled = !_isBusy;
             _cancelButton.Enabled = !_isBusy && !string.IsNullOrWhiteSpace(_loginId);
+            if (!_isBusy && nextFocus != null)
+                FormInteractionConventions.RestoreDialogFocus(this, nextFocus);
         }
 
         private void SetStatus(string text)

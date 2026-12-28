@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 using MyCodex.Application.DTOs;
@@ -20,13 +21,15 @@ namespace MyCodex.Application.Tests
         private FakeRegistration _registration;
         private BrowserExtensionBridgeInstaller _installer;
         private readonly byte[] _host = { 1, 2, 3, 4 };
+        private BrowserExtensionHostBundle.Pin _pin;
 
         [SetUp]
         public void SetUp()
         {
             _root = Path.Combine(TestContext.CurrentContext.WorkDirectory, "bridge-install-" + Guid.NewGuid().ToString("N"));
             _registration = new FakeRegistration();
-            _installer = new BrowserExtensionBridgeInstaller(_root, () => _host, _registration);
+            _pin = Pin("h5", _host);
+            _installer = new BrowserExtensionBridgeInstaller(_root, () => _host, _registration, _pin);
         }
 
         [TestCase(BrowserExtensionBrowser.Edge)]
@@ -61,7 +64,8 @@ namespace MyCodex.Application.Tests
             var first = (string)_registration.Read(BrowserExtensionBrowser.Edge).Data;
             var exe = (string)ReadJson(first)["path"];
             using (File.Open(exe, FileMode.Open, FileAccess.Read, FileShare.Read))
-                _installer.Install(BrowserExtensionBrowser.Edge, CancellationToken.None);
+                new BrowserExtensionBridgeInstaller(_root, () => new byte[] { 5, 6 }, _registration, Pin("h6", new byte[] { 5, 6 }))
+                    .Install(BrowserExtensionBrowser.Edge, CancellationToken.None);
             Assert.That(_registration.Read(BrowserExtensionBrowser.Edge).Data, Is.Not.EqualTo(first));
             Assert.That(File.ReadAllBytes(exe), Is.EqualTo(_host));
         }
@@ -85,6 +89,145 @@ namespace MyCodex.Application.Tests
             Assert.Throws<IOException>(() => _installer.Install(BrowserExtensionBrowser.Edge, CancellationToken.None));
             Assert.That(_registration.Writes, Is.Zero);
             Assert.That(_registration.Read(BrowserExtensionBrowser.Edge).Data, Is.EqualTo("concurrent-client.json"));
+        }
+
+        [TestCase(BrowserExtensionBrowser.Edge)]
+        [TestCase(BrowserExtensionBrowser.Chrome)]
+        public void OldManagedBridgeUpdatesOnceAndKeepsTheOldGeneration(BrowserExtensionBrowser browser)
+        {
+            var oldBytes = new byte[] { 0, 1 };
+            new BrowserExtensionBridgeInstaller(_root, () => oldBytes, _registration, Pin("h1", oldBytes)).Install(browser, CancellationToken.None);
+            var original = _registration.Read(browser);
+            var oldExe = (string)ReadJson((string)original.Data)["path"];
+            Assert.That(Inspect(browser).State, Is.EqualTo(BrowserExtensionBridgeState.UpdateAvailable));
+            Assert.That(Inspect(browser).Source, Is.EqualTo(BrowserExtensionBridgeSource.MyCodex));
+            var backup = _installer.Install(browser, CancellationToken.None);
+            Assert.That(ReadJson(backup)["value"], Is.EqualTo(original.Data));
+            Assert.That(File.ReadAllBytes(oldExe), Is.EqualTo(oldBytes));
+            Assert.That((string)_registration.Read(browser).Data, Does.Contain(Path.Combine("browser-host", "h5")));
+            Assert.That(Inspect(browser).State, Is.EqualTo(BrowserExtensionBridgeState.Registered));
+            var writes = _registration.Writes;
+            Assert.That(_installer.Install(browser, CancellationToken.None), Is.Null);
+            Assert.That(_registration.Writes, Is.EqualTo(writes));
+        }
+
+        [TestCase(BrowserExtensionBrowser.Edge)]
+        [TestCase(BrowserExtensionBrowser.Chrome)]
+        public void ValidForeignBridgeIsPreservedEvenWithDifferentBytes(BrowserExtensionBrowser browser)
+        {
+            var foreign = ForeignManifest();
+            _registration.Values[browser] = new BrowserNativeMessagingValue { Exists = true, Data = foreign, Kind = RegistryValueKind.String };
+            Assert.That(Inspect(browser).Source, Is.EqualTo(BrowserExtensionBridgeSource.OtherApplication));
+            Assert.That(_installer.Install(browser, CancellationToken.None), Is.Null);
+            Assert.That(_registration.Writes, Is.Zero);
+            Assert.That(_registration.Read(browser).Data, Is.EqualTo(foreign));
+        }
+
+        [Test]
+        public void EdgePreservesValidChromeFallbackInsteadOfTakingItOver()
+        {
+            _registration.Values[BrowserExtensionBrowser.Chrome] = new BrowserNativeMessagingValue
+                { Exists = true, Data = ForeignManifest(), Kind = RegistryValueKind.String };
+            Assert.That(_installer.Install(BrowserExtensionBrowser.Edge, CancellationToken.None), Is.Null);
+            Assert.That(_registration.Read(BrowserExtensionBrowser.Edge).Exists, Is.False);
+            Assert.That(_registration.Writes, Is.Zero);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OlderApplicationNeverReplacesANewerManagedGeneration(bool missingExecutable)
+        {
+            var host = new byte[] { 7, 8 };
+            new BrowserExtensionBridgeInstaller(_root, () => host, _registration, Pin("h6", host))
+                .Install(BrowserExtensionBrowser.Edge, CancellationToken.None);
+            var original = _registration.Read(BrowserExtensionBrowser.Edge);
+            if (missingExecutable) File.Delete((string)ReadJson((string)original.Data)["path"]);
+            if (missingExecutable) Assert.Throws<IOException>(() => _installer.Install(BrowserExtensionBrowser.Edge, CancellationToken.None));
+            else
+            {
+                Assert.That(Inspect(BrowserExtensionBrowser.Edge).State, Is.EqualTo(BrowserExtensionBridgeState.NewerVersion));
+                Assert.That(_installer.Install(BrowserExtensionBrowser.Edge, CancellationToken.None), Is.Null);
+            }
+            Assert.That(_registration.Read(BrowserExtensionBrowser.Edge).Matches(original), Is.True);
+            Assert.That(_registration.Writes, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SameContentInLegacyDirectoryIsAlreadyCurrent()
+        {
+            new BrowserExtensionBridgeInstaller(_root, () => _host, _registration, Pin("h1", _host))
+                .Install(BrowserExtensionBrowser.Edge, CancellationToken.None);
+            Assert.That(_installer.Install(BrowserExtensionBrowser.Edge, CancellationToken.None), Is.Null);
+            Assert.That(_registration.Writes, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ConcurrentPreparationsPublishOnlyOneGeneration()
+        {
+            var results = new string[2];
+            Parallel.Invoke(() => results[0] = _installer.Install(BrowserExtensionBrowser.Edge, CancellationToken.None),
+                () => results[1] = _installer.Install(BrowserExtensionBrowser.Edge, CancellationToken.None));
+            Assert.That(results.Count(value => value != null), Is.EqualTo(1));
+            Assert.That(_registration.Writes, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ManagedManifestPointingOutsideItsGenerationIsNotClaimed()
+        {
+            _installer.Install(BrowserExtensionBrowser.Edge, CancellationToken.None);
+            var file = (string)_registration.Read(BrowserExtensionBrowser.Edge).Data;
+            File.WriteAllText(file, File.ReadAllText(ForeignManifest()));
+            Assert.That(Inspect(BrowserExtensionBrowser.Edge).Source, Is.EqualTo(BrowserExtensionBridgeSource.OtherApplication));
+            Assert.That(_installer.Install(BrowserExtensionBrowser.Edge, CancellationToken.None), Is.Null);
+            Assert.That(_registration.Writes, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ConcurrentRepairOfForeignHostAtTheSamePathIsPreserved()
+        {
+            var manifest = ForeignManifest();
+            var exe = (string)ReadJson(manifest)["path"];
+            File.Delete(exe);
+            _registration.Values[BrowserExtensionBrowser.Edge] = new BrowserNativeMessagingValue
+                { Exists = true, Data = manifest, Kind = RegistryValueKind.String };
+            _registration.OnRead = count => { if (count == 3) File.WriteAllBytes(exe, new byte[] { 9 }); };
+            Assert.Throws<IOException>(() => _installer.Install(BrowserExtensionBrowser.Edge, CancellationToken.None));
+            Assert.That(_registration.Writes, Is.Zero);
+            Assert.That(_registration.Read(BrowserExtensionBrowser.Edge).Data, Is.EqualTo(manifest));
+        }
+
+        private BrowserExtensionBridgeInspector.Result Inspect(BrowserExtensionBrowser browser)
+        {
+            return new BrowserExtensionBridgeInspector(_root, key =>
+            {
+                foreach (var family in new[] { BrowserExtensionBrowser.Edge, BrowserExtensionBrowser.Chrome })
+                    if (key == "HKEY_CURRENT_USER\\" + BrowserNativeMessagingRegistration.KeyPath(family)) return _registration.Read(family).Data as string;
+                return null;
+            }, _pin).Read(browser);
+        }
+
+        private string ForeignManifest()
+        {
+            var directory = Path.Combine(_root, "official-client");
+            Directory.CreateDirectory(directory);
+            var exe = Path.Combine(directory, "extension-host.exe");
+            File.WriteAllBytes(exe, new byte[] { 9 });
+            var path = Path.Combine(directory, "host.json");
+            File.WriteAllText(path, new JavaScriptSerializer().Serialize(new Dictionary<string, object>
+            {
+                { "name", "com.openai.codexextension" }, { "type", "stdio" }, { "path", exe },
+                { "allowed_origins", WindowsBrowserExtensionSetupService.ExtensionIds.Select(id => "chrome-extension://" + id + "/").ToArray() }
+            }));
+            return path;
+        }
+
+        private static BrowserExtensionHostBundle.Pin Pin(string id, byte[] bytes)
+        {
+            using (var hash = SHA256.Create()) return new BrowserExtensionHostBundle.Pin
+            {
+                bundleId = id, fileName = "extension-host.exe", size = bytes.Length,
+                sha256 = BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "")
+            };
         }
 
         [Test]
@@ -131,13 +274,16 @@ namespace MyCodex.Application.Tests
         {
             internal readonly Dictionary<BrowserExtensionBrowser, BrowserNativeMessagingValue> Values = new Dictionary<BrowserExtensionBrowser, BrowserNativeMessagingValue>();
             internal Action BeforeWrite;
+            internal Action<int> OnRead;
             internal bool FailAfterNextWrite, ChangeOnSecondRead;
             internal int Writes;
             private int _reads;
 
             public BrowserNativeMessagingValue Read(BrowserExtensionBrowser browser)
             {
-                if (++_reads == 2 && ChangeOnSecondRead)
+                _reads++;
+                OnRead?.Invoke(_reads);
+                if (_reads == 2 && ChangeOnSecondRead)
                     Values[browser] = new BrowserNativeMessagingValue { Exists = true, Data = "concurrent-client.json", Kind = RegistryValueKind.String };
                 return Values.TryGetValue(browser, out var value) ? value : new BrowserNativeMessagingValue();
             }

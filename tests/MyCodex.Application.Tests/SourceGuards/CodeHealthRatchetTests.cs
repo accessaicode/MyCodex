@@ -16,12 +16,12 @@ namespace MyCodex.Application.Tests.SourceGuards
     [Category(SourceGuardCategory.Placement)]
     public sealed class CodeHealthRatchetTests
     {
-        // +1 each: startup repeats a silent browser control setup failure after later status messages.
-        private const int MainFormPartialNonEmptyLinesCeiling = 22528;
-        private const int MainFormCoreFileNonEmptyLinesCeiling = 2879;
-        private const int MainFormFieldCeiling = 363;
-        private const int MethodsOver150LinesCeiling = 13;
-        private const int FilesOver1200LinesCeiling = 23;
+        // Includes phone session insights, goal events and the startup hook for opening in the tray.
+        private const int MainFormPartialNonEmptyLinesCeiling = 21884;
+        private const int MainFormCoreFileNonEmptyLinesCeiling = 2794;
+        private const int MainFormFieldCeiling = 350;
+        private const int MethodsOver150LinesCeiling = 12;
+        private const int FilesOver1200LinesCeiling = 22;
 
         private const int LongMethodLineLimit = 150;
         private const int LargeFileLineLimit = 1200;
@@ -37,11 +37,11 @@ namespace MyCodex.Application.Tests.SourceGuards
 
         private static readonly DuplicateHelper[] DuplicateHelpers =
         {
-            new DuplicateHelper("CreateButton", @"^\s+(?:private|internal|public|protected)\s+(?:static\s+)?Button\s+CreateButton\s*\(", null, 18),
+            new DuplicateHelper("CreateButton", @"^\s+(?:private|internal|public|protected)\s+(?:static\s+)?Button\s+CreateButton\s*\(", null, 15),
             new DuplicateHelper("CreateLabel", @"^\s+(?:private|internal|public|protected)\s+(?:static\s+)?Label\s+CreateLabel\s*\(", null, 5),
             new DuplicateHelper("CreateTextBox", @"^\s+(?:private|internal|public|protected)\s+(?:static\s+)?\w*TextBox\s+CreateTextBox\s*\(", null, 6),
             new DuplicateHelper("CreateComboBox", @"^\s+(?:private|internal|public|protected)\s+(?:static\s+)?ComboBox\s+CreateComboBox\s*\(", null, 2),
-            new DuplicateHelper("Infrastructure JSON GetString", @"^\s+private\s+static\s+string\s+GetString\s*\(", "MyCodex.Infrastructure", 6),
+            new DuplicateHelper("Infrastructure JSON GetString", @"^\s+private\s+static\s+string\s+GetString\s*\(", "MyCodex.Infrastructure", 1),
             new DuplicateHelper("TrimToNull", @"^\s+(?:private|internal)\s+static\s+string\s+TrimToNull\s*\(", null, 0),
             new DuplicateHelper("FirstNonEmpty", @"^\s+(?:private|internal)\s+static\s+string\s+FirstNonEmpty\s*\(", null, 0),
             new DuplicateHelper("Localization alias L", @"^\s+(?:private|internal)\s+static\s+string\s+L\s*\(", null, 0)

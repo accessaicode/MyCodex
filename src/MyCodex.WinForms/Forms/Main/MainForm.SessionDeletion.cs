@@ -1,145 +1,102 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using MyCodex.Application.DTOs;
-using MyCodex.Application.Interfaces;
 using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
-using MyCodex.Shared.Constants;
 using MyCodex.WinForms.Localization;
 
 namespace MyCodex.WinForms.Forms
 {
     public partial class MainForm
     {
-        private HashSet<string> _confirmedDeletionThreadIds;
-        private bool _permanentDeletionInProgress;
-        private AppServerProtocolCapabilities _permanentDeletionCapabilities;
-        private async Task DeleteSubAgentsAsync(IReadOnlyList<ChatSession> sessions)
+        private SessionDeletionBatch _activeDeletion;
+
+        private Task<int> DeleteSubAgentsAsync(Form owner, IReadOnlyList<ChatSession> sessions)
         {
-            var targets = NormalizeSubAgentDeletionTargets(sessions);
-            if (targets.Count > 0) await DeleteSessionFilesAsync(targets);
+            var targets = SubAgentWorkbenchForm.NormalizeDeleteTargets(
+                sessions?.Where(session => session != null && SessionListProjection.IsSubAgent(session)));
+            return targets.Count > 0 ? DeleteSessionFilesAsync(targets, owner) : Task.FromResult(0);
         }
 
-        private async Task<SessionPermanentDeletionPlan> ResolvePermanentDeletionPlanAsync(List<ChatSession> sessions, int version)
-        {
-            var client = _appServerClient as IAppServerSubAgentClient;
-            var summaries = new List<AppServerThreadSummary>();
-            var missing = new HashSet<string>(StringComparer.Ordinal);
-            var catalog = _appServerClient as IAppServerLocalThreadCatalogClient;
-            var targets = sessions.Where(session => !string.IsNullOrWhiteSpace(session.ThreadId)).ToList();
-            foreach (var session in targets)
-            {
-                if (client == null || _permanentDeletionCapabilities?.SupportsSubagentThreadFilters != true || (!string.IsNullOrWhiteSpace(session.RuntimeProfileId) &&
-                    !_runtimeProfileService.IsSameRuntimeProfile(session.RuntimeProfileId, GetConfiguredRuntimeProfileId())))
-                    throw new InvalidOperationException(UiLocalization.Text("PermanentDeletion.ScopeUnavailable", "The complete deletion scope is unavailable. Nothing was deleted."));
-                var descendants = await client.ListSubAgentThreadsAsync(session.ThreadId, CancellationToken.None, true);
-                var root = await SessionPermanentDeletionPlanner.ReadDeletionRootAsync(session, descendants,
-                    _appServerClient.ReadThreadAsync, catalog == null ? (Func<string, string, Task<bool>>)null : catalog.ConfirmThreadMissingAsync);
-                if (!IsPermanentDeletionContextCurrent(version)) throw new OperationCanceledException();
-                if (root == null)
-                {
-                    missing.Add(session.ThreadId);
-                    root = new AppServerThreadDetails { ThreadId = session.ThreadId, Title = session.Title,
-                        ThreadStatus = new AppServerThreadStatus { Type = "notLoaded" } };
-                }
-                if (!string.Equals(root.ThreadId, session.ThreadId, StringComparison.Ordinal))
-                    throw new InvalidOperationException(UiLocalization.Text("PermanentDeletion.ScopeUnavailable", "The complete deletion scope is unavailable. Nothing was deleted."));
-                try { SessionPermanentDeletionPlanner.EnsureCompleteDescendants(root, descendants); }
-                catch (InvalidOperationException)
-                {
-                    throw new InvalidOperationException(UiLocalization.Text("PermanentDeletion.ScopeUnavailable", "The complete deletion scope is unavailable. Nothing was deleted."));
-                }
-                summaries.AddRange(descendants);
-                summaries.Add(root);
-            }
-            try
-            {
-                var plan = SessionPermanentDeletionPlanner.Build(targets, summaries);
-                plan.MissingThreadIds.UnionWith(missing);
-                return plan;
-            }
-            catch (InvalidOperationException)
-            {
-                throw new InvalidOperationException(UiLocalization.Text("PermanentDeletion.ScopeUnavailable", "The complete deletion scope is unavailable or contains active/unknown threads. Nothing was deleted."));
-            }
-        }
+        private bool IsSubAgentDeletionPending(string id) =>
+            !string.IsNullOrWhiteSpace(id) && (_activeDeletion?.Pending.Contains(id) == true || _subAgentState.DeletedThreads.Contains(id));
 
-        private bool IsPermanentDeletionContextCurrent(int version)
+        private bool IsPermanentDeletionContextCurrent(int version, string profile)
         {
-            return !IsDisposed && !_isRuntimeWindowTransitionInProgress &&
+            return !IsTargetStopping && !IsDisposed && !_isRuntimeWindowTransitionInProgress &&
                 version == _subAgentRuntimeVersion && IsConnectedStatus() &&
-                ReferenceEquals(_permanentDeletionCapabilities, _appServerClient.ProtocolCapabilities);
+                _runtimeProfileService.IsSameRuntimeProfile(profile, GetConfiguredRuntimeProfileId()) &&
+                ReferenceEquals(_activeDeletion.Capabilities, _appServerClient.ProtocolCapabilities);
         }
 
-        private async Task<int> DeleteSessionFilesAsync(List<ChatSession> sessions)
+        private async Task<int> DeleteSessionFilesAsync(List<ChatSession> sessions, Form owner = null)
         {
-            if (_permanentDeletionInProgress) throw new InvalidOperationException(UiLocalization.Text("PermanentDeletion.ScopeUnavailable", "The deletion scope is unavailable or busy. Nothing was deleted."));
-            _permanentDeletionInProgress = true;
-            try { return await DeleteSessionFilesCoreAsync(sessions); }
-            finally { _permanentDeletionInProgress = false; _permanentDeletionCapabilities = null; }
+            if (_activeDeletion != null || IsTargetExitPreparing || IsTargetStopping || _targetEditBusy ||
+                _targetReconnectPending || _isRuntimeWindowTransitionInProgress)
+                throw new InvalidOperationException(UiLocalization.Text("PermanentDeletion.ScopeUnavailable", "The deletion scope is unavailable or busy. Nothing was deleted."));
+            var batch = new SessionDeletionBatch(_appServerClient, owner is SubAgentWorkbenchForm);
+            _activeDeletion = batch;
+            try { return await DeleteSessionFilesCoreAsync(sessions, owner ?? this); }
+            finally
+            {
+                try
+                {
+                    if (batch.IsSubAgentDeletion && !IsDisposed && !IsTargetStopping)
+                        await FlushSubAgentDeletionAsync(batch);
+                }
+                finally { _activeDeletion = null; }
+            }
         }
 
-        private async Task<int> DeleteSessionFilesCoreAsync(List<ChatSession> sessions)
+        private async Task<int> DeleteSessionFilesCoreAsync(List<ChatSession> sessions, Form owner)
         {
             if (!await EnsureAppServerAvailableForActionAsync(UiLocalization.Text("MainForm.Action.DeleteSession", "Delete session")))
                 throw new InvalidOperationException(UiLocalization.Text("MainForm.Exception.AppServerDisconnectedCannotDeleteSession", "App Server is not connected. Unable to delete session."));
             var targets = (sessions ?? new List<ChatSession>()).Where(session => session != null).ToList();
             if (targets.Count == 0) throw new InvalidOperationException(UiLocalization.Text("MainForm.Exception.NoSessionFilesToDeleteInWorkspace", "No session files available for permanent deletion in current workspace."));
+            var profile = GetConfiguredRuntimeProfileId();
             if (targets.Any(session => !string.IsNullOrWhiteSpace(session.RuntimeProfileId) &&
-                !_runtimeProfileService.IsSameRuntimeProfile(session.RuntimeProfileId, GetConfiguredRuntimeProfileId())))
+                !_runtimeProfileService.IsSameRuntimeProfile(session.RuntimeProfileId, profile)))
                 throw new InvalidOperationException(UiLocalization.Text("PermanentDeletion.ScopeUnavailable", "The deletion scope is unavailable or busy. Nothing was deleted."));
-            _permanentDeletionCapabilities = _appServerClient.ProtocolCapabilities;
+            var batch = _activeDeletion;
+            batch.Capabilities = _appServerClient.ProtocolCapabilities;
             var version = _subAgentRuntimeVersion;
-            var plan = await ResolvePermanentDeletionPlanAsync(targets, version);
+            bool Current() => IsPermanentDeletionContextCurrent(version, profile);
+            batch.Pending.UnionWith(targets.Select(session => session.ThreadId).Where(id => !string.IsNullOrWhiteSpace(id)));
+            var plan = await batch.ResolveAsync(targets, () => !owner.IsDisposed && !owner.Disposing && Current(), false);
             var files = SessionStorageOperationPlanner.SelectFileDeletionSessions(targets);
             if (plan.Threads.Count == 0 && files.Count == 0)
                 throw new InvalidOperationException(UiLocalization.Text("MainForm.Exception.NoSessionFilesToDeleteInWorkspace", "No session files available for permanent deletion in current workspace."));
-            var names = plan.Threads.Select(thread => (thread.Title ?? thread.AgentNickname ?? thread.ThreadId) + " [" + thread.ThreadId + "]")
-                .Concat(files.Select(session => session.Title + " [" + session.SessionPath + "]"));
-            var confirmation = string.Format(UiLocalization.Text("PermanentDeletion.Confirm.Template",
-                "Permanently delete these {0} threads/files, including all spawned descendants? This cannot be undone.{1}{1}{2}"),
-                plan.Threads.Count + files.Count, Environment.NewLine, string.Join(Environment.NewLine, names));
-            if (MessageBox.Show(this, confirmation, AppConstants.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
-                MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 0;
-            var verified = await ResolvePermanentDeletionPlanAsync(targets, version);
+            if (!Current() || !SessionDeletionBatch.Confirm(owner, plan, files)) return 0;
+            batch.Pending.UnionWith(plan.Threads.Select(thread => thread.ThreadId));
+            var verified = await batch.ResolveAsync(targets, Current, true);
             if (!SessionPermanentDeletionPlanner.SameScope(plan, verified))
                 throw new InvalidOperationException(UiLocalization.Text("PermanentDeletion.ScopeChanged", "The deletion scope changed. Review it again before deleting."));
-            var confirmedIds = new HashSet<string>(StringComparer.Ordinal);
-            _confirmedDeletionThreadIds = confirmedIds;
-            SessionPermanentDeletionResult result;
-            try
-            {
-                result = await SessionPermanentDeletionPlanner.ExecuteAsync(verified, _appServerClient.DeleteThreadAsync,
-                    ids => { foreach (var id in ids) HandleConfirmedThreadDeletion(id); },
-                    () => IsPermanentDeletionContextCurrent(version), confirmedIds.Contains);
-            }
-            finally
-            {
-                if (ReferenceEquals(_confirmedDeletionThreadIds, confirmedIds)) _confirmedDeletionThreadIds = null;
-            }
+            var result = await SessionPermanentDeletionPlanner.ExecuteAsync(verified, batch.DeleteThreadAsync,
+                ids => { foreach (var id in ids) HandleConfirmedThreadDeletion(id); }, Current, batch.Confirmed.Contains);
             var deletedFiles = new List<string>();
             var failedFiles = new List<string>();
             foreach (var session in files)
             {
                 try
                 {
-                    if (!IsPermanentDeletionContextCurrent(version)) throw new OperationCanceledException();
+                    if (!Current()) throw new OperationCanceledException();
                     await DeleteSessionFileAsync(session);
-                    if (!IsPermanentDeletionContextCurrent(version)) throw new OperationCanceledException();
+                    if (!Current()) throw new OperationCanceledException();
                     RemoveConfirmedSessionLocally(session);
+                    if (batch.IsSubAgentDeletion) batch.NeedsRefresh = true;
                     deletedFiles.Add(session.SessionPath);
                 }
                 catch { failedFiles.Add(session.SessionPath); }
             }
-            if (IsPermanentDeletionContextCurrent(version)) ApplyMainFormRefreshPreset(MainFormRefreshPreset.SessionHeaderPersist);
+            if (Current() && !batch.IsSubAgentDeletion) ApplyMainFormRefreshPreset(MainFormRefreshPreset.SessionHeaderPersist);
             var deleted = result.DeletedThreadIds.Count + deletedFiles.Count;
             var failed = result.FailedThreadIds.Count + failedFiles.Count;
             var status = LocalSessionRemovalTextPlanner.BuildPermanentDeletionResultText(result, deletedFiles, failedFiles);
-            if (IsPermanentDeletionContextCurrent(version)) SetHighPriorityStatus(status);
+            if (Current()) SetHighPriorityStatus(status);
             if (failed > 0) throw new InvalidOperationException(status);
             return deleted;
         }
@@ -153,21 +110,44 @@ namespace MyCodex.WinForms.Forms
 
         private void HandleConfirmedThreadDeletion(string threadId)
         {
-            _confirmedDeletionThreadIds?.Add(threadId);
-            RemoveConfirmedThreadLocally(threadId);
+            if (string.IsNullOrWhiteSpace(threadId)) return;
+            var batch = _activeDeletion;
+            var inScope = batch?.Pending.Contains(threadId) == true;
+            if (inScope && !batch.Confirmed.Add(threadId)) return;
+            if (!_subAgentState.DeletedThreads.Add(threadId)) return;
+            RemoveConfirmedThreadLocally(threadId, inScope && batch.IsSubAgentDeletion);
         }
 
-        private void RemoveConfirmedThreadLocally(string threadId)
+        private void RemoveConfirmedThreadLocally(string threadId, bool deferRefresh = false)
         {
             var deletedCurrentSession = _currentSession != null && string.Equals(_currentSession.ThreadId, threadId, StringComparison.Ordinal);
             foreach (var session in _sessions.Where(item => string.Equals(item.ThreadId, threadId, StringComparison.Ordinal)).ToArray())
                 RemoveConfirmedSessionLocally(session);
-            _subAgentSummaries.Remove(threadId);
-            _subAgentRecentWork.Remove(threadId);
-            _subAgentStatuses.Remove(threadId);
-            _subAgentPrimedParents.Remove(threadId);
+            _subAgentState.Forget(threadId);
+            ClearThreadBusy(threadId);
             if (deletedCurrentSession) FinalizeDeletionUiState();
+            else if (deferRefresh) _activeDeletion.NeedsRefresh = true;
             else ApplyMainFormRefreshPreset(MainFormRefreshPreset.SessionHeaderPersist);
+        }
+
+        private async Task FlushSubAgentDeletionAsync(SessionDeletionBatch batch)
+        {
+            batch.Pending.Clear();
+            if (!batch.NeedsRefresh)
+            {
+                foreach (var workbench in _subAgentWorkbenches.Values.ToArray())
+                    if (!workbench.IsDisposed) workbench.RefreshActionState();
+                return;
+            }
+
+            var watch = Stopwatch.StartNew();
+            RefreshSessionList();
+            RefreshHeader();
+            var refreshMs = watch.ElapsedMilliseconds;
+            _backgroundStateSave.Cancel();
+            await SaveBackgroundStateAsync();
+            Trace.TraceInformation("[SessionDeletionTiming] Phase=apply; Count={0}; RefreshMs={1}; SaveMs={2}",
+                batch.Confirmed.Count, refreshMs, watch.ElapsedMilliseconds - refreshMs);
         }
 
         private void RemoveConfirmedSessionLocally(ChatSession session)

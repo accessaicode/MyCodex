@@ -52,7 +52,8 @@ namespace MyCodexInstaller
                     if (windows.Count == 0) continue;
                     // No close request was sent yet. Keep a blocked old window distinct
                     // from a save/cancel refusal (3), which must never be overridden.
-                    if (windows.Count != 1 || !IsWindowEnabled(windows[0])) return 5;
+                    if (windows.Count != 1 || !IsWindowEnabled(windows[0]))
+                        return targets.Exists(other => other != process && !other.HasExited) ? 3 : 5;
                     var window = windows[0];
                     uint owner;
                     GetWindowThreadProcessId(window, out owner);

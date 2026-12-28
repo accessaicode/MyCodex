@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Services;
@@ -19,6 +21,7 @@ namespace MyCodex.Application.Tests
     {
         [TestCase(CodexRuntimeSources.Bundled, "windows", "C:\\code\\retained")]
         [TestCase(CodexRuntimeSources.Wsl, "wsl|ubuntu", "/home/me/retained")]
+        [TestCase(CodexRuntimeSources.Wsl, "wsl|ubuntu", @"E:\code\mounted")]
         [TestCase(CodexRuntimeSources.RemoteMacSsh, "remote-unix|server", "/Users/me/retained")]
         [TestCase(CodexRuntimeSources.RemoteUnixSsh, "remote-unix|server", "/srv/retained")]
         public async Task Load_LegacyBranchMetadataPreservesSessionAndContinuesExistingThread(
@@ -55,6 +58,9 @@ namespace MyCodex.Application.Tests
                         CreateRuntimeProfile(profileId, "workspace", session.Id, workspacePath)
                     }
                 };
+                var extra = runtimeSource == CodexRuntimeSources.Wsl ? "/home/me/shared" : workspacePath + "-shared";
+                snapshot.RecentWorkspaces.Single().AdditionalDirectories = new List<string> { extra };
+                snapshot.RuntimeProfiles.Single().RecentWorkspaces.Single().AdditionalDirectories = new List<string> { extra };
                 store.Save(snapshot, config);
                 string json;
                 if (runtimeStore.UseRuntimeEndpoint)
@@ -95,8 +101,15 @@ namespace MyCodex.Application.Tests
                     ApprovalMode.ReadOnly, null, null);
                 Assert.That(client.ThreadId, Is.EqualTo(session.ThreadId));
                 Assert.That(client.WorkspacePath, Is.EqualTo(workspacePath));
+                Assert.That(client.Directories, Is.EqualTo(new[] { extra }));
+                Assert.That(loaded.RuntimeProfiles.Single().RecentWorkspaces.Single().AdditionalDirectories, Is.EqualTo(client.Directories));
+                loaded.RecentWorkspaces.Single().AdditionalDirectories.Clear();
+                loaded.RuntimeProfiles.Single().RecentWorkspaces.Single().AdditionalDirectories.Clear();
                 store.Save(loaded, config);
-                Assert.That(store.Load(config).Sessions.Single().ThreadId, Is.EqualTo(session.ThreadId));
+                var cleared = store.Load(config);
+                Assert.That(cleared.Sessions.Single().ThreadId, Is.EqualTo(session.ThreadId));
+                Assert.That(cleared.RecentWorkspaces.Single().AdditionalDirectories, Is.Empty);
+                Assert.That(cleared.RuntimeProfiles.Single().RecentWorkspaces.Single().AdditionalDirectories, Is.Empty);
             }
             finally
             {
@@ -108,15 +121,225 @@ namespace MyCodex.Application.Tests
         {
             public string ThreadId { get; private set; }
             public string WorkspacePath { get; private set; }
+            public string[] Directories { get; private set; }
 
             public override Task SendUserMessageAsync(string threadId, string workspacePath,
                 IReadOnlyCollection<AppServerUserInputItem> inputItems, ApprovalMode? approvalMode,
-                string modelId, string reasoningEffort, AppServerCollaborationMode collaborationMode = null)
+                string modelId, string reasoningEffort, AppServerCollaborationMode collaborationMode = null, string[] additionalDirectories = null)
             {
                 ThreadId = threadId;
                 WorkspacePath = workspacePath;
+                Directories = additionalDirectories;
                 return Task.CompletedTask;
             }
+        }
+
+        [Test]
+        public async Task BackgroundSaveFreezesSessionDataAndCannotOverwriteALaterExitSave()
+        {
+            var root = CreateTempDirectory();
+            try
+            {
+                var config = new AppConfigSnapshot { CodexRuntimeSource = CodexRuntimeSources.Wsl };
+                config.WslAppServer.DistributionName = "Ubuntu";
+                var runtime = new FakeRuntimeScopedConfigFileStore { UseRuntimeEndpoint = true };
+                var store = new JsonAppStateStore(new AppConfigService(root), null, runtime);
+                var session = CreateSession("session", "workspace", "wsl|ubuntu");
+                var snapshot = new AppStateSnapshot { Sessions = new List<ChatSession> { session } };
+                var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                using (var release = new ManualResetEventSlim())
+                {
+                    runtime.BeforeWrite = () =>
+                    {
+                        entered.TrySetResult(true);
+                        if (!release.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException();
+                    };
+                    var first = store.SaveAsync(snapshot, config);
+                    try
+                    {
+                        Assert.That(entered.Task.Wait(TimeSpan.FromSeconds(3)), Is.True);
+                        Assert.That(first.IsCompleted, Is.False);
+                        session.Title = "queued";
+                        var next = store.SaveAsync(snapshot, config);
+                        session.Title = "edited";
+                        config.WslAppServer.DistributionName = "Debian";
+                        release.Set();
+                        await Task.WhenAll(first, next);
+                        Assert.That(runtime.WrittenDistribution, Is.EqualTo("Ubuntu"));
+                        config.WslAppServer.DistributionName = "Ubuntu";
+                        Assert.That(store.Load(config).Sessions.Single().Title, Is.EqualTo("queued"));
+                        var background = store.SaveAsync(snapshot, config);
+                        session.Title = "final";
+                        store.Save(snapshot, config);
+                        await background;
+                        Assert.That(store.Load(config).Sessions.Single().Title, Is.EqualTo("final"));
+                    }
+                    finally { release.Set(); }
+                }
+            }
+            finally { DeleteDirectory(root); }
+        }
+
+        [Test]
+        public async Task PhoneActivityDoesNotSuppressLaterBackgroundImportsOrReplaceNewerPreviews()
+        {
+            var root = CreateTempDirectory();
+            try
+            {
+                var store = new JsonAppStateStore(new AppConfigService(root));
+                var config = new AppConfigSnapshot();
+                var session = CreateSession("shared", "workspace", "windows");
+                session.LastActiveAt = DateTime.Now.AddMinutes(-10);
+                store.Save(new AppStateSnapshot { Sessions = new List<ChatSession> { session } }, config);
+                var desktop = store.Load(config);
+                var phone = store.Load(config);
+                phone.Sessions.Single().Preview = "phone";
+                phone.Sessions.Single().LastActiveAt = DateTime.Now;
+                store.SaveMessageActivity(phone.Sessions.Single());
+                desktop.Sessions.Single().Title = "desktop title";
+                var imported = CreateSession("import", "workspace", "windows");
+                desktop.Sessions.Single().ThreadTokenUsageTotalTokens = 42;
+                var pending = new AppStateSnapshot
+                {
+                    Sessions = new List<ChatSession> { desktop.Sessions.Single(), imported },
+                    StoreRevision = desktop.StoreRevision
+                };
+                var conflict = await store.SaveAsync(pending, config);
+                Assert.That(conflict, Is.Not.Null);
+                Assert.That(PersistedSessionService.TryMergeRemoteActivity(desktop, conflict), Is.True);
+                pending.StoreRevision = desktop.StoreRevision;
+                Assert.That(await store.SaveAsync(pending, config), Is.Null);
+                var saved = store.Load(config);
+                Assert.That(saved.Sessions.Select(s => s.Id), Is.EquivalentTo(new[] { "shared", "import" }));
+                Assert.That(saved.Sessions.Single(s => s.Id == "shared").Preview, Is.EqualTo("phone"));
+                Assert.That(saved.Sessions.Single(s => s.Id == "shared").Title, Is.EqualTo("desktop title"));
+                Assert.That(saved.Sessions.Single(s => s.Id == "shared").ThreadTokenUsageTotalTokens, Is.EqualTo(42));
+            }
+            finally { DeleteDirectory(root); }
+        }
+
+        [Test]
+        public async Task PhoneRenameFollowedByMessageStillRequiresAFullRefresh()
+        {
+            var root = CreateTempDirectory();
+            try
+            {
+                var store = new JsonAppStateStore(new AppConfigService(root));
+                var config = new AppConfigSnapshot();
+                store.Save(new AppStateSnapshot { Sessions = { CreateSession("shared", "workspace", "windows") } }, config);
+                var desktop = store.Load(config);
+                var phone = store.Load(config);
+                var renamed = store.Load(config);
+                renamed.Sessions.Single().Title = "renamed";
+                store.Save(renamed, config);
+                phone.Sessions.Single().Preview = "phone";
+                phone.Sessions.Single().LastActiveAt = DateTime.Now;
+                store.SaveMessageActivity(phone.Sessions.Single());
+                var latest = await store.SaveAsync(desktop, config);
+                Assert.That(PersistedSessionService.TryMergeRemoteActivity(desktop, latest), Is.False);
+                Assert.That(latest.Sessions.Single().Title, Is.EqualTo("renamed"));
+            }
+            finally { DeleteDirectory(root); }
+        }
+
+        [Test]
+        public async Task DeferredDesktopSaveCannotRemoveASessionCreatedRemotelyBeforeReload()
+        {
+            var root = CreateTempDirectory();
+            try
+            {
+                var config = new AppConfigSnapshot { CodexRuntimeSource = CodexRuntimeSources.Wsl };
+                config.WslAppServer.DistributionName = "Ubuntu";
+                var runtime = new FakeRuntimeScopedConfigFileStore { UseRuntimeEndpoint = true };
+                var store = new JsonAppStateStore(new AppConfigService(root), null, runtime);
+                var desktop = store.Load(config);
+                var mobile = store.Load(config);
+                mobile.Sessions.Add(CreateSession("mobile", "workspace", "wsl|ubuntu"));
+                using (var entered = new ManualResetEventSlim())
+                using (var release = new ManualResetEventSlim())
+                {
+                    runtime.BeforeWrite = () =>
+                    {
+                        entered.Set();
+                        if (!release.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException();
+                    };
+                    var creating = Task.Run(() => store.Save(mobile, config));
+                    Task<AppStateSnapshot> saving;
+                    try
+                    {
+                        Assert.That(entered.Wait(TimeSpan.FromSeconds(3)), Is.True);
+                        desktop.ThreadSyncSummary = "updated";
+                        saving = store.SaveAsync(desktop, config);
+                    }
+                    finally { release.Set(); }
+                    await Task.WhenAll(creating, saving);
+                    Assert.That(PersistedSessionService.TryMergeRemoteActivity(desktop, await saving), Is.False);
+                    Assert.That(store.Load(config).Sessions.Select(s => s.Id), Is.EqualTo(new[] { "mobile" }));
+                }
+            }
+            finally { DeleteDirectory(root); }
+        }
+
+        [Test]
+        public void SubAgentMetadataIsRepairedOnLoadOnly()
+        {
+            var root = CreateTempDirectory();
+            try
+            {
+                var paths = new AppConfigService(root);
+                var store = new JsonAppStateStore(paths);
+                var session = CreateSession("child", "workspace", "windows", Path.Combine(root, "child.jsonl"));
+                session.ThreadId = "thread";
+                session.IsSubAgent = true;
+                File.WriteAllText(session.SessionPath,
+                    "{\"type\":\"session_meta\",\"payload\":{\"id\":\"thread\",\"agent_nickname\":\"AgentFromHistory\"}}");
+                store.Save(new AppStateSnapshot { Sessions = new List<ChatSession> { session } });
+                Assert.That(File.ReadAllText(paths.GetAppStateFilePath()), Does.Not.Contain("AgentFromHistory"));
+                var restored = store.Load();
+                Assert.That(restored.Sessions.Single().SubAgentNickname, Is.EqualTo("AgentFromHistory"));
+                File.Delete(session.SessionPath);
+                store.Save(restored);
+                Assert.That(store.Load().Sessions.Single().SubAgentNickname, Is.EqualTo("AgentFromHistory"));
+            }
+            finally { DeleteDirectory(root); }
+        }
+
+        [Test]
+        public void CloneSession_CopiesEveryProperty()
+        {
+            var source = new ChatSession();
+            var index = 1;
+            foreach (var property in typeof(ChatSession).GetProperties().Where(item => item.CanWrite))
+            {
+                property.SetValue(source, CreateDistinctValue(property.PropertyType, index++));
+            }
+
+            var method = typeof(JsonAppStateStore).GetMethod("CloneSession", BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.That(method, Is.Not.Null, "CloneSession should exist.");
+
+            var clone = (ChatSession)method.Invoke(null, new object[] { source, source.RuntimeProfileId });
+
+            foreach (var property in typeof(ChatSession).GetProperties().Where(item => item.CanWrite))
+            {
+                Assert.That(property.GetValue(clone), Is.EqualTo(property.GetValue(source)), property.Name);
+            }
+        }
+
+        private static object CreateDistinctValue(Type type, int index)
+        {
+            var valueType = Nullable.GetUnderlyingType(type) ?? type;
+            if (valueType == typeof(string)) return "value-" + index;
+            if (valueType == typeof(bool)) return true;
+            if (valueType == typeof(int)) return index;
+            if (valueType == typeof(long)) return 1000L + index;
+            if (valueType == typeof(DateTime)) return new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(index);
+            if (valueType.IsEnum)
+            {
+                var values = Enum.GetValues(valueType);
+                return values.GetValue(values.Length - 1);
+            }
+
+            throw new NotSupportedException("Add a distinct value for " + type.Name + ".");
         }
 
         [Test]
@@ -515,7 +738,9 @@ namespace MyCodex.Application.Tests
 
             public Exception ReadError { get; set; }
 
+            public Action BeforeWrite { get; set; }
             public string WrittenPath { get; private set; }
+            public string WrittenDistribution { get; private set; }
 
             public bool TryGetRuntimeAppStateFilePathForAsyncAccess(AppConfigSnapshot config, out string path)
             {
@@ -547,6 +772,8 @@ namespace MyCodex.Application.Tests
 
             public void WriteTextFile(AppConfigSnapshot config, string path, string content)
             {
+                BeforeWrite?.Invoke();
+                WrittenDistribution = config.WslAppServer?.DistributionName;
                 WrittenPath = path;
                 _content = content;
             }

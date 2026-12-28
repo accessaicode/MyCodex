@@ -196,8 +196,8 @@ namespace MyCodex.Infrastructure.AppServer
                 results[parts[0]] = new GitCommandResult
                 {
                     ExitCode = exitCode,
-                    StandardOutput = GitOutputSanitizer.RedactSensitiveText(DecodeBase64(parts[2])),
-                    StandardError = GitOutputSanitizer.RedactSensitiveText(DecodeBase64(parts[3]))
+                    StandardOutput = GitOutputSanitizer.RedactSensitiveText(UnixFileSystemBridgeParsers.DecodeBase64Field(parts[2])),
+                    StandardError = GitOutputSanitizer.RedactSensitiveText(UnixFileSystemBridgeParsers.DecodeBase64Field(parts[3]))
                 };
             }
 
@@ -292,23 +292,6 @@ namespace MyCodex.Infrastructure.AppServer
             }
 
             return true;
-        }
-
-        private static string DecodeBase64(string value)
-        {
-            if (string.IsNullOrEmpty(value))
-            {
-                return string.Empty;
-            }
-
-            try
-            {
-                return Encoding.UTF8.GetString(Convert.FromBase64String(value));
-            }
-            catch (FormatException)
-            {
-                return string.Empty;
-            }
         }
 
         private sealed class StatusBatchCache

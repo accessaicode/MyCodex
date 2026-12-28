@@ -107,8 +107,13 @@ function ConvertTo-WindowsLineEndings {
 }
 
 . (Join-Path $repoRoot 'tools\authentication-center\Test-AuthenticationHostPackage.ps1')
-Test-AuthenticationInstallerReceipt -InstallerPath $InstallerPath
-$installerAsset = Get-FileAsset -Path $InstallerPath
+. (Join-Path $repoRoot 'tools\installer\WindowsSigning.ps1')
+$file = [IO.File]::OpenRead((Resolve-Path -LiteralPath $InstallerPath).ProviderPath)
+try {
+    Test-AuthenticationInstallerReceipt -InstallerPath $file.Name
+    Assert-MyCodexInstallerSignature $file.Name $Version
+    $installerAsset = Get-FileAsset -Path $file.Name
+} finally { $file.Dispose() }
 $runtimes = [System.Collections.ArrayList]::new()
 Add-RuntimePackage -Runtimes $runtimes -Source "Bundled" -RuntimeVersion $StandardRuntimeVersion -Path $StandardRuntimePath
 if ($PreserveExistingRuntimes -and $runtimes.Count -eq 0 -and (Test-Path -LiteralPath $OutputPath)) {

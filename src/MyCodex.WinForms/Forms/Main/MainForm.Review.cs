@@ -75,7 +75,7 @@ namespace MyCodex.WinForms.Forms
                 var result = await _sessionThreadOperationWorkflow.StartDetachedReviewAsync(sourceSession, workspace,
                     GetEffectiveApprovalMode(sourceSession), settings.ModelId, settings.ReasoningEffort, settings.ModelId, target);
                 var resolution = await _sessionThreadOperationWorkflow.ResolveReviewSessionAsync(sourceSession, workspace,
-                    result, FindSessionByThreadId, sourceSession.ApprovalMode, sourceSession.ModelId, sourceSession.ReasoningEffort);
+                    result, FindSessionByThreadId);
                 if (resolution == null || resolution.Session == null) return;
                 if (resolution.IsNewSession) _sessions.Insert(0, resolution.Session);
                 ReplayReviewStartEvents();
@@ -92,7 +92,7 @@ namespace MyCodex.WinForms.Forms
             catch (AppServerReviewStartException ex)
             {
                 var recovery = await _sessionThreadOperationWorkflow.ResolveReviewSessionAsync(sourceSession, workspace,
-                    ex.CreatedReview, FindSessionByThreadId, sourceSession.ApprovalMode, sourceSession.ModelId, sourceSession.ReasoningEffort);
+                    ex.CreatedReview, FindSessionByThreadId);
                 if (recovery.Session != null)
                 {
                     if (recovery.IsNewSession) _sessions.Insert(0, recovery.Session);

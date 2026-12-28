@@ -1,4 +1,5 @@
 using MyCodex.Application.DTOs;
+using MyCodex.WinForms.Localization;
 
 namespace MyCodex.WinForms.Forms
 {
@@ -7,8 +8,6 @@ namespace MyCodex.WinForms.Forms
         public bool AppServerRuntimeSettingsVisible { get; set; }
 
         public bool AppServerRuntimeSettingsEnabled { get; set; }
-
-        public bool OptionsEnabled { get; set; }
 
         public bool McpManagementEnabled { get; set; }
 
@@ -43,18 +42,16 @@ namespace MyCodex.WinForms.Forms
         {
             return authenticationState != null &&
                    !authenticationState.HasAccount &&
-                   authenticationState.RequiresOpenAiAuth;
+                   authenticationState.RequiresOpenAiAuth == true;
         }
 
         internal static MainFormSettingsMenuState BuildSettingsMenuState(
-            bool isOfficeMode,
             bool isWorkspaceAvailable)
         {
             return new MainFormSettingsMenuState
             {
                 AppServerRuntimeSettingsVisible = true,
                 AppServerRuntimeSettingsEnabled = true,
-                OptionsEnabled = true,
                 McpManagementEnabled = true,
                 SkillsManagementEnabled = isWorkspaceAvailable,
                 PluginManagementEnabled = true
@@ -90,13 +87,13 @@ namespace MyCodex.WinForms.Forms
         {
             return new MainFormSessionSettingsMenuText
             {
-                DefaultModelText = string.Format(defaultModelTemplate, defaultModelSummary),
-                DefaultPermissionText = string.Format(defaultPermissionTemplate, defaultPermissionSummary),
+                DefaultModelText = UiLocalization.FormatMenuText(defaultModelTemplate, defaultModelSummary),
+                DefaultPermissionText = UiLocalization.FormatMenuText(defaultPermissionTemplate, defaultPermissionSummary),
                 SessionModelText = hasSession
-                    ? string.Format(sessionModelTemplate, sessionModelSummary)
+                    ? UiLocalization.FormatMenuText(sessionModelTemplate, sessionModelSummary)
                     : sessionModelBaseText,
                 SessionPermissionText = hasSession
-                    ? string.Format(sessionPermissionTemplate, sessionPermissionSummary)
+                    ? UiLocalization.FormatMenuText(sessionPermissionTemplate, sessionPermissionSummary)
                     : sessionPermissionBaseText
             };
         }

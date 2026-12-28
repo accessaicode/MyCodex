@@ -15,7 +15,8 @@ namespace MyCodex.WinForms.Forms
         private readonly AppUpdateCheckResult _checkResult;
         private readonly Label _statusLabel;
         private readonly ProgressBar _progressBar;
-        private readonly Button _actionButton;
+        private readonly Button _installButton;
+        private readonly Button _cancelButton;
         private readonly CancellationTokenSource _cancellationTokenSource;
         private bool _isCompleted;
 
@@ -27,21 +28,15 @@ namespace MyCodex.WinForms.Forms
 
             Text = UiLocalization.Text("AppUpdateDownloadForm.Title", "Downloading Update");
             StartPosition = FormStartPosition.CenterParent;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MinimumSize = new Size(480, 220);
             MinimizeBox = false;
             MaximizeBox = false;
             ShowInTaskbar = false;
-            ClientSize = new Size(520, 170);
+            Size = new Size(560, 240);
             UiTheme.ApplyForm(this);
 
-            _statusLabel = new Label
-            {
-                AutoSize = false,
-                Dock = DockStyle.Fill,
-                Text = UiLocalization.Text("AppUpdateDownloadForm.Status.Starting", "Preparing download..."),
-                TextAlign = ContentAlignment.MiddleLeft
-            };
-            UiTheme.ApplyLabel(_statusLabel, true);
+            _statusLabel = UiControlFactory.CreateMutedLabel(
+                UiLocalization.Text("AppUpdateDownloadForm.Status.Starting", "Preparing download..."));
 
             _progressBar = new ThemedProgressBar
             {
@@ -53,29 +48,26 @@ namespace MyCodex.WinForms.Forms
                 TabStop = false
             };
 
-            _actionButton = new Button
-            {
-                Text = UiLocalization.Text("Common.Cancel", "&Cancel"),
-                AccessibleName = UiLocalization.Text("Common.Accessible.Cancel", "Cancel"),
-                TabIndex = 0
-            };
-            UiTheme.ApplyDialogButton(_actionButton, UiGlyph.Cancel);
-            _actionButton.Click += ActionButton_Click;
+            _installButton = UiControlFactory.CreateDialogButton(
+                UiLocalization.Text("TargetExitAllForm.Button.Update", "Exit all and install update(&X)"),
+                UiLocalization.Text("AppUpdateDownloadForm.Accessible.Install", "Exit all and install update"),
+                0, UiGlyph.Ok, DialogResult.OK);
+            _installButton.Enabled = false;
+            _installButton.Visible = false;
+            _cancelButton = UiControlFactory.CreateDialogButton(
+                UiLocalization.Text("Common.Cancel", "&Cancel"),
+                UiLocalization.Text("Common.Accessible.Cancel", "Cancel"), 1, UiGlyph.Cancel);
+            _cancelButton.Click += CancelButton_Click;
 
-            var buttonPanel = new FlowLayoutPanel
-            {
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false
-            };
-            buttonPanel.Controls.Add(_actionButton);
+            var buttonPanel = UiControlFactory.CreateDialogButtonBar();
+            buttonPanel.Controls.Add(_cancelButton);
+            buttonPanel.Controls.Add(_installButton);
 
             var layout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 Padding = new Padding(12),
+                TabStop = false,
                 ColumnCount = 1,
                 RowCount = 3
             };
@@ -87,7 +79,8 @@ namespace MyCodex.WinForms.Forms
             layout.Controls.Add(buttonPanel, 0, 2);
             Controls.Add(layout);
 
-            CancelButton = _actionButton;
+            CancelButton = _cancelButton;
+            _cancelButton.DialogResult = DialogResult.None;
             Shown += AppUpdateDownloadForm_Shown;
             FormClosing += AppUpdateDownloadForm_FormClosing;
         }
@@ -101,27 +94,18 @@ namespace MyCodex.WinForms.Forms
 
         private async Task DownloadAsync()
         {
+            var token = _cancellationTokenSource.Token;
             var progress = new Progress<UpdateDownloadProgress>(UpdateProgress);
             try
             {
-                DownloadResult = await _service.DownloadAsync(
-                    _checkResult,
-                    progress,
-                    _cancellationTokenSource.Token);
-                _isCompleted = true;
-                _progressBar.Value = 100;
-                _statusLabel.Text = UiLocalization.Text(
-                    "AppUpdateDownloadForm.Status.Completed",
-                    "Download completed. Press OK to start the installer.");
-                _actionButton.Text = UiLocalization.Text("Common.OK", "&OK");
-                _actionButton.AccessibleName = UiLocalization.Text("Common.Accessible.OK", "OK");
-                _actionButton.DialogResult = DialogResult.OK;
-                AcceptButton = _actionButton;
-                CancelButton = null;
-                _actionButton.Focus();
+                var download = await _service.DownloadAsync(_checkResult, progress, token);
+                if (IsDisposed) return;
+                token.ThrowIfCancellationRequested();
+                ShowInstallConfirmation(download);
             }
-            catch (OperationCanceledException)
+            catch (Exception ex) when (ex is OperationCanceledException || token.IsCancellationRequested || IsDisposed)
             {
+                if (IsDisposed) return;
                 DialogResult = DialogResult.Cancel;
                 Close();
             }
@@ -134,9 +118,26 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
+        private void ShowInstallConfirmation(AppUpdateDownloadResult download)
+        {
+            DownloadResult = download;
+            _isCompleted = true;
+            _progressBar.Value = 100;
+            Text = UiLocalization.Text("AppUpdatePromptForm.Title", "MyCodex Update");
+            _statusLabel.Text = UiLocalization.Text(
+                "AppUpdateDownloadForm.Status.Completed",
+                "Download complete. Setup will save and close all MyCodex targets using this installation, including those in the system tray. Running tasks will be interrupted.");
+            _installButton.AccessibleDescription = _cancelButton.AccessibleDescription = _statusLabel.Text;
+            _installButton.Enabled = true;
+            _installButton.Visible = true;
+            _cancelButton.DialogResult = DialogResult.Cancel;
+            AcceptButton = _installButton;
+            ActiveControl = _installButton;
+        }
+
         private void UpdateProgress(UpdateDownloadProgress progress)
         {
-            if (progress == null)
+            if (progress == null || IsDisposed || _isCompleted || _cancellationTokenSource.IsCancellationRequested)
             {
                 return;
             }
@@ -152,17 +153,11 @@ namespace MyCodex.WinForms.Forms
                 progress.TotalBytesToReceive > 0 ? FormatBytes(progress.TotalBytesToReceive) : "?");
         }
 
-        private void ActionButton_Click(object sender, EventArgs e)
+        private void CancelButton_Click(object sender, EventArgs e)
         {
-            if (_isCompleted)
-            {
-                DialogResult = DialogResult.OK;
-                Close();
-                return;
-            }
-
+            if (_isCompleted) return;
             _cancellationTokenSource.Cancel();
-            _actionButton.Enabled = false;
+            _cancelButton.Enabled = false;
             _statusLabel.Text = UiLocalization.Text("AppUpdateDownloadForm.Status.Cancelling", "Cancelling download...");
         }
 

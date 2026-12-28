@@ -6,6 +6,8 @@ namespace MyCodex.WinForms.Controls
 {
     internal sealed class AccessibleStaticTextControl : Control
     {
+        private const TextFormatFlags TextFlags = TextFormatFlags.WordBreak | TextFormatFlags.Left | TextFormatFlags.NoPrefix;
+
         public AccessibleStaticTextControl()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer, true);
@@ -25,7 +27,7 @@ namespace MyCodex.WinForms.Controls
                 Text ?? string.Empty,
                 Font,
                 new Size(textWidth, int.MaxValue),
-                TextFormatFlags.WordBreak | TextFormatFlags.Left);
+                TextFlags);
             var height = measured.Height + Padding.Vertical;
             if (MaximumSize.Height > 0)
             {
@@ -65,7 +67,7 @@ namespace MyCodex.WinForms.Controls
                 Text ?? string.Empty,
                 Font,
                 new Size(Math.Max(Width, 1), int.MaxValue),
-                TextFormatFlags.WordBreak | TextFormatFlags.Left).Height;
+                TextFlags).Height;
             // Text that does not fit starts at the top and ends with an ellipsis instead of losing both ends.
             var alignment = needed <= Height
                 ? TextFormatFlags.VerticalCenter
@@ -77,7 +79,7 @@ namespace MyCodex.WinForms.Controls
                 bounds,
                 ForeColor,
                 BackColor,
-                TextFormatFlags.WordBreak | TextFormatFlags.Left | alignment);
+                TextFlags | alignment);
 
             if (Focused)
             {

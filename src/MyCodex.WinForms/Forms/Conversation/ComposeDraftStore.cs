@@ -39,6 +39,13 @@ namespace MyCodex.WinForms.Forms
             _sessionPendingAttachments[key] = clonedAttachments;
         }
 
+        internal bool HasDraft(string scopeKey, string sessionId)
+        {
+            var key = BuildKey(scopeKey, sessionId);
+            return _sessionPendingAttachments.ContainsKey(key) ||
+                (_sessionDraftTexts.TryGetValue(key, out var text) && !string.IsNullOrEmpty(text));
+        }
+
         internal ComposeDraftState Get(string sessionId)
         {
             return Get(string.Empty, sessionId);

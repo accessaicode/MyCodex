@@ -8,7 +8,7 @@ namespace MyCodex.Application.Services
 {
     public class SessionService
     {
-        public ChatSession CreateSession(WorkspaceInfo workspace, int index, string title = null)
+        public ChatSession CreateSession(WorkspaceInfo workspace, string title = null)
         {
             if (workspace == null)
             {
@@ -23,14 +23,14 @@ namespace MyCodex.Application.Services
                 Mode = workspace.Kind == WorkspaceKind.Office ? AppInteractionMode.Office : AppInteractionMode.Coding,
                 ThreadId = string.Empty,
                 Title = string.IsNullOrWhiteSpace(title)
-                    ? BuildDefaultSessionTitle(workspace, index)
+                    ? BuildDefaultSessionTitle(workspace)
                     : title.Trim(),
                 CreatedAt = now,
                 LastActiveAt = now
             };
         }
 
-        public string BuildDefaultSessionTitle(WorkspaceInfo workspace, int index)
+        public string BuildDefaultSessionTitle(WorkspaceInfo workspace)
         {
             if (workspace == null)
             {

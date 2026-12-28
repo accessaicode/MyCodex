@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Interfaces;
-using MyCodex.Application.Tests.SourceGuards;
 using MyCodex.Application.Tests.TestSupport;
 using MyCodex.WinForms.Forms;
 using NUnit.Framework;
@@ -148,14 +147,10 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
         [Apartment(ApartmentState.STA)]
         public void UserCenterForm_OffersAccessibleManualQuotaResetControls()
         {
-            var source = RepositorySource.ReadSourceFile("UserCenterForm.cs");
-
-            Assert.That(source, Does.Contain("TokenCountFormatter.Format(value)"));
             using (var form = new UserCenterForm(
                        new RecordingAuthenticationClient(),
                        new RecordingAuthenticationClient(),
@@ -163,7 +158,6 @@ namespace MyCodex.Application.Tests
             {
                 var creditSelector = FormTestDriver.Field<ComboBox>(form, "_resetCreditComboBox");
                 var resetButton = FormTestDriver.Field<Button>(form, "_resetQuotaButton");
-                var closeButton = FormTestDriver.Field<Button>(form, "_closeButton");
 
                 Assert.That(creditSelector.DropDownStyle, Is.EqualTo(ComboBoxStyle.DropDownList));
                 Assert.That(creditSelector.AccessibleName, Is.Not.Empty);
@@ -172,7 +166,7 @@ namespace MyCodex.Application.Tests
                 Assert.That(resetButton.UseMnemonic, Is.True);
                 Assert.That(resetButton.Text, Does.Contain("&"));
                 Assert.That(resetButton.TabIndex, Is.EqualTo(3));
-                Assert.That(closeButton.TabIndex, Is.EqualTo(4));
+                Assert.That(FormTestDriver.Descendants<Button>(form).Where(button => button.TabStop), Is.EquivalentTo(new[] { resetButton }));
             }
         }
 

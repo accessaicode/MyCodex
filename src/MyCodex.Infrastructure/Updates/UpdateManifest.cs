@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 
 namespace MyCodex.Infrastructure.Updates
 {
@@ -53,7 +52,7 @@ namespace MyCodex.Infrastructure.Updates
         private static string Normalize(string version)
         {
             var value = (version ?? string.Empty).Trim();
-            if (value.StartsWith("v", true, CultureInfo.InvariantCulture))
+            if (value.StartsWith("v", StringComparison.OrdinalIgnoreCase))
             {
                 value = value.Substring(1);
             }

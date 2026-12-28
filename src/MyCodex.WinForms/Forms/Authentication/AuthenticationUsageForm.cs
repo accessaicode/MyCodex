@@ -15,7 +15,7 @@ using MyCodex.WinForms.Theming;
 namespace MyCodex.WinForms.Forms
 {
     // Usage (quota) query settings of one saved provider. Saving tests the query and shows the result.
-    public sealed class AuthenticationUsageForm : Form
+    public sealed class AuthenticationUsageForm : DismissibleDialog
     {
         private readonly IAuthenticationCenterClient _client;
         private readonly string _providerId;
@@ -109,10 +109,8 @@ namespace MyCodex.WinForms.Forms
                 AccessibleName = UiLocalization.Text("AuthenticationUsage.Status", "Usage query status") };
             UiTheme.ApplyTextBox(_status, false, false);
             _save = AuthenticationCenterUiText.Button(UiLocalization.Text("AuthenticationUsage.Save", "S&ave and test"), 0);
-            var close = AuthenticationCenterUiText.Button(UiLocalization.Text("AuthenticationUsage.Close", "&Close"), 1);
-            close.DialogResult = DialogResult.Cancel;
             var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, TabStop = false, TabIndex = 2 };
-            actions.Controls.AddRange(new Control[] { _save, close });
+            actions.Controls.Add(_save);
             var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, TabStop = false };
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -121,7 +119,6 @@ namespace MyCodex.WinForms.Forms
             root.Controls.Add(_status, 0, 1);
             root.Controls.Add(actions, 0, 2);
             Controls.Add(root);
-            CancelButton = close;
             _save.Click += async (sender, args) => await SaveAsync();
             Display(settings);
             var hint = settings.PlanProvider == "volcengine"
@@ -145,7 +142,7 @@ namespace MyCodex.WinForms.Forms
             fields.Controls.Add(label, 0, row);
             control.Dock = DockStyle.Top;
             control.TabIndex = row * 2 + 1;
-            control.AccessibleName = AuthenticationCenterUiText.Name(caption);
+            control.AccessibleName = UiLocalization.WithoutMnemonic(caption);
             fields.Controls.Add(control, 1, row);
             _captions[control] = label;
         }
@@ -155,7 +152,7 @@ namespace MyCodex.WinForms.Forms
             box.Text = caption;
             UiTheme.ApplyCheckBox(box);
             Add(fields, string.Empty, box);
-            box.AccessibleName = AuthenticationCenterUiText.Name(caption);
+            box.AccessibleName = UiLocalization.WithoutMnemonic(caption);
         }
 
         private void Display(AuthenticationUsageSettings settings)

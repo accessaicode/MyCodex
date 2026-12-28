@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using MyCodex.Infrastructure.Persistence;
 using MyCodex.Infrastructure.Updates;
-using MyCodex.Shared.Constants;
 using MyCodex.Shared.Helpers;
 using MyCodex.Shared.Localization;
 
@@ -39,13 +38,8 @@ namespace MyCodex.Infrastructure.Codex
 
         public CodexRuntimeUpdateInfo GetInstalledInfo()
         {
-            return GetInstalledInfo(CodexRuntimeSources.Bundled);
-        }
-
-        public CodexRuntimeUpdateInfo GetInstalledInfo(string runtimeSource)
-        {
-            var targetTriple = GetCurrentTargetTriple();
-            var installedVersion = ResolveInstalledVersion(runtimeSource, targetTriple);
+            var targetTriple = _appConfigService.GetBundledCodexTargetTriple();
+            var installedVersion = ResolveInstalledVersion(targetTriple);
             return new CodexRuntimeUpdateInfo
             {
                 TargetTriple = targetTriple,
@@ -57,15 +51,10 @@ namespace MyCodex.Infrastructure.Codex
 
         public async Task<CodexRuntimeUpdateInfo> CheckLatestAsync(CancellationToken cancellationToken)
         {
-            return await CheckLatestAsync(CodexRuntimeSources.Bundled, cancellationToken).ConfigureAwait(false);
-        }
-
-        public async Task<CodexRuntimeUpdateInfo> CheckLatestAsync(string runtimeSource, CancellationToken cancellationToken)
-        {
-            var targetTriple = GetCurrentTargetTriple();
+            var targetTriple = _appConfigService.GetBundledCodexTargetTriple();
             var package = await _packages.CheckLatestAsync(targetTriple, cancellationToken).ConfigureAwait(false);
             var latestVersion = package.Version;
-            var installedVersion = ResolveInstalledVersion(runtimeSource, targetTriple);
+            var installedVersion = ResolveInstalledVersion(targetTriple);
 
             return new CodexRuntimeUpdateInfo
             {
@@ -82,45 +71,26 @@ namespace MyCodex.Infrastructure.Codex
             IProgress<string> progress,
             CancellationToken cancellationToken)
         {
-            return await InstallLatestAsync(CodexRuntimeSources.Bundled, progress, cancellationToken).ConfigureAwait(false);
-        }
-
-        public async Task<CodexRuntimeUpdateResult> InstallLatestAsync(
-            string runtimeSource,
-            IProgress<string> progress,
-            CancellationToken cancellationToken)
-        {
-            return await InstallLatestAsync(runtimeSource, progress, cancellationToken, false).ConfigureAwait(false);
-        }
-
-        public async Task<CodexRuntimeUpdateResult> InstallLatestAsync(
-            string runtimeSource,
-            IProgress<string> progress,
-            CancellationToken cancellationToken,
-            bool forceReinstall)
-        {
             cancellationToken.ThrowIfCancellationRequested();
             using (var reservation = new SharedRuntimeMutationReservation(_appConfigService.GetBundledCodexDirectory(), _runningExecutablePaths))
-                return await InstallLatestCoreAsync(runtimeSource, progress, cancellationToken, forceReinstall, reservation).ConfigureAwait(false);
+                return await InstallLatestCoreAsync(progress, cancellationToken, reservation).ConfigureAwait(false);
         }
 
         public async Task<CodexRuntimeUpdateResult> InstallCheckedAsync(CodexRuntimeUpdateInfo info,
             IProgress<string> progress, IProgress<UpdateDownloadProgress> downloadProgress, CancellationToken cancellationToken)
         {
             if (info == null) throw new ArgumentNullException(nameof(info));
-            if (info.TargetTriple != GetCurrentTargetTriple() || string.IsNullOrWhiteSpace(info.LatestVersion))
+            if (info.TargetTriple != _appConfigService.GetBundledCodexTargetTriple() || string.IsNullOrWhiteSpace(info.LatestVersion))
                 throw new ArgumentException("The checked runtime package does not match this platform.", nameof(info));
             cancellationToken.ThrowIfCancellationRequested();
             using (var reservation = new SharedRuntimeMutationReservation(_appConfigService.GetBundledCodexDirectory(), _runningExecutablePaths))
-                return await InstallLatestCoreAsync(CodexRuntimeSources.Bundled, progress, cancellationToken, false,
+                return await InstallLatestCoreAsync(progress, cancellationToken,
                     reservation, info, downloadProgress).ConfigureAwait(false);
         }
 
         private async Task<CodexRuntimeUpdateResult> InstallLatestCoreAsync(
-            string runtimeSource,
             IProgress<string> progress,
             CancellationToken cancellationToken,
-            bool forceReinstall,
             SharedRuntimeMutationReservation reservation,
             CodexRuntimeUpdateInfo checkedInfo = null,
             IProgress<UpdateDownloadProgress> downloadProgress = null)
@@ -129,20 +99,17 @@ namespace MyCodex.Infrastructure.Codex
                 "CodexRuntimeUpdate.Progress.CheckingLatest",
                 "Checking latest Codex runtime..."));
 
-            var info = checkedInfo ?? await CheckLatestAsync(runtimeSource, cancellationToken).ConfigureAwait(false);
-            if (!forceReinstall)
-            {
-                // Another window may have published the package while this one was waiting.
-                var installed = GetInstalledInfo(runtimeSource);
-                if (!string.IsNullOrWhiteSpace(installed.InstalledVersion) &&
-                    UpdateVersionComparer.Compare(installed.InstalledVersion, info.LatestVersion) >= 0)
-                    return new CodexRuntimeUpdateResult
-                    {
-                        TargetTriple = installed.TargetTriple, Version = installed.InstalledVersion,
-                        ExecutablePath = _appConfigService.GetBundledCodexExecutablePath(installed.InstalledVersion, installed.TargetTriple),
-                        PreviousVersion = info.InstalledVersion
-                    };
-            }
+            var info = checkedInfo ?? await CheckLatestAsync(cancellationToken).ConfigureAwait(false);
+            // Another window may have published the package while this one was waiting.
+            var installed = GetInstalledInfo();
+            if (!string.IsNullOrWhiteSpace(installed.InstalledVersion) &&
+                AppConfigService.CompareCodexRuntimeVersions(installed.InstalledVersion, info.LatestVersion) >= 0)
+                return new CodexRuntimeUpdateResult
+                {
+                    TargetTriple = installed.TargetTriple, Version = installed.InstalledVersion,
+                    ExecutablePath = _appConfigService.GetBundledCodexExecutablePath(installed.InstalledVersion, installed.TargetTriple),
+                    PreviousVersion = info.InstalledVersion
+                };
             var metadata = info.Package;
             if (metadata == null || metadata.Version != info.LatestVersion || metadata.TargetTriple != info.TargetTriple)
                 throw new InvalidOperationException(SharedLocalization.Text("CodexRuntimeUpdate.Error.PackageChanged",
@@ -183,7 +150,7 @@ namespace MyCodex.Infrastructure.Codex
                 Report(progress, SharedLocalization.Text(
                     "CodexRuntimeUpdate.Progress.Installing",
                     "Installing Codex runtime..."));
-                var updated = reservation.PublishPackage(packageRoot, destinationPath, info.TargetTriple, forceReinstall, cancellationToken);
+                var updated = reservation.PublishPackage(packageRoot, destinationPath, info.TargetTriple, false, cancellationToken);
 
                 return new CodexRuntimeUpdateResult
                 {
@@ -200,7 +167,7 @@ namespace MyCodex.Infrastructure.Codex
             }
         }
 
-        private string ResolveInstalledVersion(string runtimeSource, string targetTriple)
+        private string ResolveInstalledVersion(string targetTriple)
         {
             return _appConfigService.GetLatestInstalledBundledCodexVersion(targetTriple);
         }
@@ -243,8 +210,8 @@ namespace MyCodex.Infrastructure.Codex
             {
                 var versionName = Path.GetFileName(versionDirectory);
                 if (!AppConfigService.TryValidateRuntimePathSegment(versionName, out versionName) ||
-                    string.Equals(versionName, keepVersion, StringComparison.OrdinalIgnoreCase) ||
-                    UpdateVersionComparer.Compare(versionName, keepVersion) > 0)
+                    AppConfigService.ParseCodexRuntimeVersion(versionName) == null ||
+                    AppConfigService.CompareCodexRuntimeVersions(versionName, keepVersion) >= 0)
                 {
                     continue;
                 }
@@ -411,19 +378,6 @@ namespace MyCodex.Infrastructure.Codex
             }
 
             return true;
-        }
-
-        private static string GetCurrentTargetTriple()
-        {
-            var primaryArchitecture = (Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE") ?? string.Empty).Trim();
-            var redirectedArchitecture = (Environment.GetEnvironmentVariable("PROCESSOR_ARCHITEW6432") ?? string.Empty).Trim();
-            if (string.Equals(primaryArchitecture, "ARM64", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(redirectedArchitecture, "ARM64", StringComparison.OrdinalIgnoreCase))
-            {
-                return "aarch64-pc-windows-msvc";
-            }
-
-            return "x86_64-pc-windows-msvc";
         }
 
         private static string QuoteArgument(string argument)

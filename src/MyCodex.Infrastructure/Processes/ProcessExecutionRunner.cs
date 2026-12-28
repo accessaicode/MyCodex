@@ -32,7 +32,7 @@ namespace MyCodex.Infrastructure.Processes
                 var syncRoot = new object();
                 var stdoutBuilder = new StringBuilder();
                 var stderrBuilder = new StringBuilder();
-                using (request.CancellationToken.Register(() => TryKill(process)))
+                using (request.CancellationToken.Register(() => ProcessTreeTerminator.TryKill(process)))
                 {
                     var stdinTask = request.StandardInput != null
                         ? WriteInputAsync(process, request.StandardInput)
@@ -46,7 +46,7 @@ namespace MyCodex.Infrastructure.Processes
                     var timeout = request.TimeoutMilliseconds > 0 ? request.TimeoutMilliseconds : 15000;
                     if (!process.WaitForExit(timeout))
                     {
-                        TryKill(process);
+                        ProcessTreeTerminator.TryKill(process);
                         WaitForKilledProcess(process, request.KillWaitMilliseconds);
                         WaitForStreams(stdoutTask, stderrTask, request.KillWaitMilliseconds);
                         throw new TimeoutException(string.IsNullOrWhiteSpace(request.TimeoutMessage)
@@ -159,11 +159,6 @@ namespace MyCodex.Infrastructure.Processes
             catch
             {
             }
-        }
-
-        private static void TryKill(Process process)
-        {
-            MyCodex.Infrastructure.Processes.ProcessTreeTerminator.TryKill(process);
         }
     }
 }

@@ -18,12 +18,12 @@ namespace MyCodex.Infrastructure.AppServer
             IDictionary<string, object> parameters,
             Func<string, string> mapServerPathToClient)
         {
-            var threadId = AppServerJsonValue.GetString(parameters, "threadId");
-            var turnId = AppServerJsonValue.GetString(parameters, "turnId");
-            var itemId = AppServerJsonValue.GetString(parameters, "itemId");
-            var reason = AppServerJsonValue.GetString(parameters, "reason");
-            var workingDirectory = MapServerPathToClient(mapServerPathToClient, AppServerJsonValue.GetString(parameters, "cwd"));
-            var commandText = AppServerJsonValue.GetString(parameters, "command");
+            var threadId = AppServerJsonValueReader.GetString(parameters, "threadId");
+            var turnId = AppServerJsonValueReader.GetString(parameters, "turnId");
+            var itemId = AppServerJsonValueReader.GetString(parameters, "itemId");
+            var reason = AppServerJsonValueReader.GetString(parameters, "reason");
+            var workingDirectory = MapServerPathToClient(mapServerPathToClient, AppServerJsonValueReader.GetString(parameters, "cwd"));
+            var commandText = AppServerJsonValueReader.GetString(parameters, "command");
             var details = BuildApprovalDetails(kind, parameters);
             var content = BuildApprovalRequestMessage(kind, commandText, reason);
             var classification = ApprovalRequestClassifier.Classify(kind, commandText, details);
@@ -52,9 +52,9 @@ namespace MyCodex.Infrastructure.AppServer
             string requestId,
             IDictionary<string, object> parameters)
         {
-            var threadId = AppServerJsonValue.GetString(parameters, "threadId");
-            var turnId = AppServerJsonValue.GetString(parameters, "turnId");
-            var itemId = AppServerJsonValue.GetString(parameters, "itemId");
+            var threadId = AppServerJsonValueReader.GetString(parameters, "threadId");
+            var turnId = AppServerJsonValueReader.GetString(parameters, "turnId");
+            var itemId = AppServerJsonValueReader.GetString(parameters, "itemId");
             var questions = BuildToolUserInputQuestions(parameters);
             var content = BuildToolUserInputMessage(questions);
 
@@ -79,7 +79,7 @@ namespace MyCodex.Infrastructure.AppServer
             foreach (var questionObject in AppServerJsonValueReader.GetArray(item, "questions"))
             {
                 var question = questionObject as IDictionary<string, object>;
-                var title = AppServerJsonValue.GetString(question, "title");
+                var title = AppServerJsonValueReader.GetString(question, "title");
                 if (string.IsNullOrWhiteSpace(title))
                 {
                     continue;
@@ -116,25 +116,25 @@ namespace MyCodex.Infrastructure.AppServer
             string requestId,
             IDictionary<string, object> parameters)
         {
-            var threadId = AppServerJsonValue.GetString(parameters, "threadId");
-            var turnId = AppServerJsonValue.GetString(parameters, "turnId");
-            var mode = (AppServerJsonValue.GetString(parameters, "mode") ?? string.Empty).Trim().ToLowerInvariant();
-            var serverName = AppServerJsonValue.GetString(parameters, "serverName");
-            var message = AppServerJsonValue.GetString(parameters, "message");
-            var url = AppServerJsonValue.GetString(parameters, "url");
+            var threadId = AppServerJsonValueReader.GetString(parameters, "threadId");
+            var turnId = AppServerJsonValueReader.GetString(parameters, "turnId");
+            var mode = (AppServerJsonValueReader.GetString(parameters, "mode") ?? string.Empty).Trim().ToLowerInvariant();
+            var serverName = AppServerJsonValueReader.GetString(parameters, "serverName");
+            var message = AppServerJsonValueReader.GetString(parameters, "message");
+            var url = AppServerJsonValueReader.GetString(parameters, "url");
             var questions = string.Equals(mode, "form", StringComparison.Ordinal)
                 ? BuildMcpElicitationQuestions(parameters)
                 : new List<AppServerToolUserInputQuestion>();
-            var requestedSchema = AppServerJsonValue.GetDictionary(parameters, "requestedSchema");
+            var requestedSchema = AppServerJsonValueReader.GetDictionary(parameters, "requestedSchema");
             object requestedSchemaValue;
             var hasRequestedSchema = parameters != null &&
                 parameters.TryGetValue("requestedSchema", out requestedSchemaValue) &&
                 requestedSchemaValue != null;
-            var requestedSchemaType = (AppServerJsonValue.GetString(requestedSchema, "type") ?? string.Empty).Trim();
+            var requestedSchemaType = (AppServerJsonValueReader.GetString(requestedSchema, "type") ?? string.Empty).Trim();
             var isConfirmation = string.Equals(mode, "form", StringComparison.Ordinal) &&
                 (!hasRequestedSchema ||
                     (string.Equals(requestedSchemaType, "object", StringComparison.OrdinalIgnoreCase) &&
-                    AppServerJsonValue.GetDictionary(requestedSchema, "properties").Count == 0));
+                    AppServerJsonValueReader.GetDictionary(requestedSchema, "properties").Count == 0));
 
             return new AppServerPendingToolUserInputRequest
             {
@@ -310,7 +310,7 @@ namespace MyCodex.Infrastructure.AppServer
         {
             return new Dictionary<string, object>
             {
-                { "permissions", AppServerJsonValue.GetDictionary(parameters, "permissions") },
+                { "permissions", AppServerJsonValueReader.GetDictionary(parameters, "permissions") },
                 { "scope", decision == AppServerApprovalDecision.AllowForSession ? "session" : "turn" }
             };
         }
@@ -374,7 +374,7 @@ namespace MyCodex.Infrastructure.AppServer
                 case AppServerApprovalRequestKind.FileChange:
                     return BuildFileChangeApprovalDetails(parameters);
                 case AppServerApprovalRequestKind.Permissions:
-                    return BuildPermissionsDetails(AppServerJsonValue.GetDictionary(parameters, "permissions"));
+                    return BuildPermissionsDetails(AppServerJsonValueReader.GetDictionary(parameters, "permissions"));
                 default:
                     return string.Empty;
             }
@@ -400,7 +400,7 @@ namespace MyCodex.Infrastructure.AppServer
                 lines.Add(SharedLocalization.Text("AppServerClient.FileChange.MoreFiles.Prefix", "And ") + remaining + SharedLocalization.Text("AppServerClient.FileChange.MoreFiles.Suffix", " more files"));
             }
 
-            var grantRoot = AppServerJsonValue.GetString(parameters, "grantRoot");
+            var grantRoot = AppServerJsonValueReader.GetString(parameters, "grantRoot");
             if (!string.IsNullOrWhiteSpace(grantRoot))
             {
                 lines.Add(SharedLocalization.Text("AppServerClient.Approval.WriteRoot.Prefix", "Write root: ") + grantRoot);
@@ -524,7 +524,7 @@ namespace MyCodex.Infrastructure.AppServer
                     continue;
                 }
 
-                var id = AppServerJsonValue.GetString(question, "id");
+                var id = AppServerJsonValueReader.GetString(question, "id");
                 if (string.IsNullOrWhiteSpace(id))
                 {
                     continue;
@@ -533,8 +533,8 @@ namespace MyCodex.Infrastructure.AppServer
                 var item = new AppServerToolUserInputQuestion
                 {
                     Id = id,
-                    Header = AppServerJsonValue.GetString(question, "header"),
-                    Question = AppServerJsonValue.GetString(question, "question"),
+                    Header = AppServerJsonValueReader.GetString(question, "header"),
+                    Question = AppServerJsonValueReader.GetString(question, "question"),
                     Description = AppServerJsonValueReader.GetFirstNonEmptyString(question, "description", "summary", "details"),
                     IsOther = AppServerJsonValueReader.GetNullableBool(question, "isOther").GetValueOrDefault(),
                     IsSecret = AppServerJsonValueReader.GetNullableBool(question, "isSecret").GetValueOrDefault()
@@ -548,7 +548,7 @@ namespace MyCodex.Infrastructure.AppServer
                         continue;
                     }
 
-                    var label = AppServerJsonValue.GetString(option, "label");
+                    var label = AppServerJsonValueReader.GetString(option, "label");
                     if (string.IsNullOrWhiteSpace(label))
                     {
                         continue;
@@ -557,8 +557,8 @@ namespace MyCodex.Infrastructure.AppServer
                     item.Options.Add(new AppServerToolUserInputOption
                     {
                         Label = label,
-                        Value = AppServerJsonValue.GetString(option, "value"),
-                        Description = AppServerJsonValue.GetString(option, "description")
+                        Value = AppServerJsonValueReader.GetString(option, "value"),
+                        Description = AppServerJsonValueReader.GetString(option, "description")
                     });
                 }
 
@@ -571,8 +571,8 @@ namespace MyCodex.Infrastructure.AppServer
         private static List<AppServerToolUserInputQuestion> BuildMcpElicitationQuestions(IDictionary<string, object> parameters)
         {
             var result = new List<AppServerToolUserInputQuestion>();
-            var requestedSchema = AppServerJsonValue.GetDictionary(parameters, "requestedSchema");
-            var properties = AppServerJsonValue.GetDictionary(requestedSchema, "properties");
+            var requestedSchema = AppServerJsonValueReader.GetDictionary(parameters, "requestedSchema");
+            var properties = AppServerJsonValueReader.GetDictionary(requestedSchema, "properties");
             var required = new HashSet<string>(StringComparer.Ordinal);
             var requiredValues = GetList(requestedSchema, "required");
             if (requiredValues != null)
@@ -596,17 +596,22 @@ namespace MyCodex.Infrastructure.AppServer
                 }
 
                 var title = AppServerJsonValueReader.GetFirstNonEmptyString(propertySchema, "title") ?? pair.Key;
-                var description = BuildMcpElicitationQuestionDescription(propertySchema, required.Contains(pair.Key));
+                var isRequired = required.Contains(pair.Key);
+                if (isRequired)
+                {
+                    title = LF("AppServerClient.McpElicitation.RequiredField.Template", "{0} (required)", title);
+                }
+
                 var question = new AppServerToolUserInputQuestion
                 {
                     Id = pair.Key,
                     Header = title,
                     Question = title,
-                    Description = description,
-                    IsOptional = !required.Contains(pair.Key)
+                    Description = BuildMcpElicitationQuestionDescription(propertySchema),
+                    IsOptional = !isRequired
                 };
 
-                var type = (AppServerJsonValue.GetString(propertySchema, "type") ?? string.Empty).Trim().ToLowerInvariant();
+                var type = (AppServerJsonValueReader.GetString(propertySchema, "type") ?? string.Empty).Trim().ToLowerInvariant();
                 if (string.Equals(type, "boolean", StringComparison.Ordinal))
                 {
                     question.Options.Add(new AppServerToolUserInputOption
@@ -631,24 +636,19 @@ namespace MyCodex.Infrastructure.AppServer
             return result;
         }
 
-        private static string BuildMcpElicitationQuestionDescription(IDictionary<string, object> schema, bool required)
+        private static string BuildMcpElicitationQuestionDescription(IDictionary<string, object> schema)
         {
             var parts = new List<string>();
-            var description = AppServerJsonValue.GetString(schema, "description");
+            var description = AppServerJsonValueReader.GetString(schema, "description");
             if (!string.IsNullOrWhiteSpace(description))
             {
                 parts.Add(description.Trim());
             }
 
-            if (required)
-            {
-                parts.Add(SharedLocalization.Text("AppServerClient.McpElicitation.Required", "Required."));
-            }
-
-            var type = (AppServerJsonValue.GetString(schema, "type") ?? string.Empty).Trim().ToLowerInvariant();
+            var type = (AppServerJsonValueReader.GetString(schema, "type") ?? string.Empty).Trim().ToLowerInvariant();
             if (string.Equals(type, "array", StringComparison.Ordinal))
             {
-                var allowedValues = GetMcpElicitationAllowedValues(AppServerJsonValue.GetDictionary(schema, "items"));
+                var allowedValues = GetMcpElicitationAllowedValues(AppServerJsonValueReader.GetDictionary(schema, "items"));
                 if (allowedValues.Count > 0)
                 {
                     parts.Add(SharedLocalization.Text("AppServerClient.McpElicitation.AllowedValues.Prefix", "Allowed values: ") + string.Join("; ", allowedValues.ToArray()));
@@ -681,7 +681,7 @@ namespace MyCodex.Infrastructure.AppServer
                     continue;
                 }
 
-                var value = AppServerJsonValue.GetString(itemSchema, "const");
+                var value = AppServerJsonValueReader.GetString(itemSchema, "const");
                 if (string.IsNullOrWhiteSpace(value))
                 {
                     continue;
@@ -691,7 +691,7 @@ namespace MyCodex.Infrastructure.AppServer
                 {
                     Label = AppServerJsonValueReader.GetFirstNonEmptyString(itemSchema, "title") ?? value,
                     Value = value,
-                    Description = AppServerJsonValue.GetString(itemSchema, "description")
+                    Description = AppServerJsonValueReader.GetString(itemSchema, "description")
                 });
             }
 
@@ -748,8 +748,8 @@ namespace MyCodex.Infrastructure.AppServer
             IDictionary<string, string[]> answers)
         {
             var content = new Dictionary<string, object>(StringComparer.Ordinal);
-            var requestedSchema = AppServerJsonValue.GetDictionary(pendingRequest.Parameters, "requestedSchema");
-            var properties = AppServerJsonValue.GetDictionary(requestedSchema, "properties");
+            var requestedSchema = AppServerJsonValueReader.GetDictionary(pendingRequest.Parameters, "requestedSchema");
+            var properties = AppServerJsonValueReader.GetDictionary(requestedSchema, "properties");
             if (answers == null)
             {
                 return content;
@@ -774,11 +774,11 @@ namespace MyCodex.Infrastructure.AppServer
         private static object ConvertMcpElicitationValue(IDictionary<string, object> schema, string[] values)
         {
             var normalizedValues = values ?? Array.Empty<string>();
-            var type = (schema == null ? null : AppServerJsonValue.GetString(schema, "type") ?? string.Empty).Trim().ToLowerInvariant();
+            var type = (schema == null ? null : AppServerJsonValueReader.GetString(schema, "type") ?? string.Empty).Trim().ToLowerInvariant();
             if (string.Equals(type, "array", StringComparison.Ordinal))
             {
                 var result = new List<object>();
-                var itemSchema = AppServerJsonValue.GetDictionary(schema, "items");
+                var itemSchema = AppServerJsonValueReader.GetDictionary(schema, "items");
                 foreach (var value in SplitMcpElicitationArrayValues(normalizedValues))
                 {
                     result.Add(ConvertMcpElicitationSingleValue(itemSchema, value));
@@ -793,7 +793,7 @@ namespace MyCodex.Infrastructure.AppServer
 
         private static object ConvertMcpElicitationSingleValue(IDictionary<string, object> schema, string value)
         {
-            var type = (schema == null ? null : AppServerJsonValue.GetString(schema, "type") ?? string.Empty).Trim().ToLowerInvariant();
+            var type = (schema == null ? null : AppServerJsonValueReader.GetString(schema, "type") ?? string.Empty).Trim().ToLowerInvariant();
             if (string.Equals(type, "integer", StringComparison.Ordinal))
             {
                 long integerValue;
@@ -906,8 +906,8 @@ namespace MyCodex.Infrastructure.AppServer
             }
 
             var builder = new StringBuilder();
-            var fileSystem = AppServerJsonValue.GetDictionary(permissions, "fileSystem");
-            var network = AppServerJsonValue.GetDictionary(permissions, "network");
+            var fileSystem = AppServerJsonValueReader.GetDictionary(permissions, "fileSystem");
+            var network = AppServerJsonValueReader.GetDictionary(permissions, "network");
             if (fileSystem.Count > 0)
             {
                 var readRoots = GetList(fileSystem, "read");

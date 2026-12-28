@@ -30,7 +30,7 @@ namespace MyCodex.WinForms.Forms
                    string.Equals(title, workspace.Name, StringComparison.OrdinalIgnoreCase);
         }
 
-        internal static string BuildForkTitle(string sourceTitle, int forkIndex)
+        internal static string BuildForkTitle(string sourceTitle)
         {
             return ExtractBaseTitle(sourceTitle);
         }

@@ -114,9 +114,7 @@ namespace MyCodex.WinForms.Forms
                 await _webView.EnsureCoreWebView2Async(null).ConfigureAwait(true);
                 ConfigureWebView();
                 _isLoadingLocalDocument = true;
-                _webView.NavigateToString(MessageMarkdownHtmlRenderer.RenderDocument(
-                    GetViewerText(_item),
-                    UiLocalization.Text("WebMessageViewerForm.Accessible.Content", "Message content")));
+                _webView.NavigateToString(MessageMarkdownHtmlRenderer.RenderDocument(GetViewerText(_item)));
             }
             catch (Exception ex)
             {
@@ -179,21 +177,13 @@ namespace MyCodex.WinForms.Forms
                 _isLoadingLocalDocument = false;
                 _webView.Visible = true;
                 _webView.TabStop = true;
-                if (ShouldFocusContentAfterLoad())
-                {
-                    _webView.Focus();
-                    await _webView.CoreWebView2.ExecuteScriptAsync(BuildInitialContentFocusScript()).ConfigureAwait(true);
-                }
+                _webView.Focus();
+                await _webView.CoreWebView2.ExecuteScriptAsync(BuildInitialContentFocusScript()).ConfigureAwait(true);
             }
             catch (Exception ex)
             {
                 StructuredMessageViewerForm.MessageViewerDiagnostics.LogException("Focusing WebView2 message content failed.", ex);
             }
-        }
-
-        private static bool ShouldFocusContentAfterLoad()
-        {
-            return true;
         }
 
         private static string BuildInitialContentFocusScript()
@@ -205,7 +195,7 @@ namespace MyCodex.WinForms.Forms
                    "if(content){content.focus({preventScroll:true});}";
         }
 
-        private void CoreWebView2_WebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        private async void CoreWebView2_WebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
             try
             {
@@ -226,7 +216,12 @@ namespace MyCodex.WinForms.Forms
                 if (string.Equals(copyMessage.Kind, "copyCode", StringComparison.Ordinal) &&
                     !string.IsNullOrEmpty(copyMessage.Text))
                 {
-                    Clipboard.SetText(copyMessage.Text);
+                    // Leave the WebView2 callback before opening a modal retry dialog.
+                    await Task.Yield();
+                    if (!IsDisposed && !Disposing)
+                    {
+                        MessageClipboard.Copy(this, copyMessage.Text);
+                    }
                 }
             }
             catch (Exception ex)

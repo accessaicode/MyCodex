@@ -1,7 +1,6 @@
 """Owned Codex thread/MCP configuration probe; no turns, models, browser, or UI."""
 import argparse
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -11,16 +10,16 @@ import threading
 import time
 import uuid
 
-from computer_use_probe_windows import Job
+from browser_probe_support import Job, Rpc
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location('owned_cua_probe', Path(__file__).with_name('Probe-ComputerUse.py'))
-probe = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(probe)
 
 FAKE_MCP = r'''import json,os,sys
 from pathlib import Path
-Path(sys.argv[1]).write_text(json.dumps({'sentinel':os.environ.get('MYCODEX_BINDING_SENTINEL')}),encoding='utf-8')
+marker = Path(sys.argv[1])
+temporary = marker.with_suffix('.tmp')
+temporary.write_text(json.dumps({'sentinel':os.environ.get('MYCODEX_BINDING_SENTINEL')}),encoding='utf-8')
+temporary.replace(marker)
 for line in sys.stdin:
  try:
   message=json.loads(line)
@@ -100,7 +99,7 @@ def main():
             for _ in child.stderr:
                 pass
         threading.Thread(target=drain_stderr, daemon=True).start()
-        rpc = probe.Rpc(child)
+        rpc = Rpc(child)
         rpc.request('initialize', {'clientInfo': {'name': 'owned-browser-binding-probe', 'version': '1'},
             'capabilities': {'experimentalApi': True}})
         rpc.send({'method': 'initialized', 'params': {}})

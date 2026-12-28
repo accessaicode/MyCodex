@@ -12,7 +12,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class GitRepositoryDiagnosticsForm : Form, IRuntimeTransitionWindow
+    internal sealed class GitRepositoryDiagnosticsForm : DismissibleDialog, IRuntimeTransitionWindow
     {
         bool IRuntimeTransitionWindow.IsBusyForRuntimeTransition => _isLoading || _isRunningMaintenance;
 
@@ -26,7 +26,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _refreshButton;
         private readonly Button _integrityCheckButton;
         private readonly Button _maintenanceButton;
-        private readonly Button _closeButton;
         private bool _isLoading;
         private bool _isRunningMaintenance;
 
@@ -76,21 +75,14 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("GitRepositoryDiagnosticsForm.Accessible.Maintenance", "Run maintenance"),
                 2,
                 150);
-            _closeButton = UiControlFactory.CreateActionButton(
-                UiLocalization.Text("GitRepositoryDiagnosticsForm.Button.Close", "Close(&E)"),
-                UiLocalization.Text("GitRepositoryDiagnosticsForm.Accessible.Close", "Close"),
-                2,
-                118);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
             UiTheme.ApplyButton(_integrityCheckButton, UiGlyph.Info);
             UiTheme.ApplyButton(_maintenanceButton, UiGlyph.Refresh);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _refreshButton.Click += async (sender, e) => await LoadDiagnosticsAsync();
             _integrityCheckButton.Click += async (sender, e) => await RunIntegrityCheckAsync();
             _maintenanceButton.Click += async (sender, e) => await RunMaintenanceAsync();
-            _closeButton.Click += (sender, e) => Close();
             _diagnosticListView.SelectedIndexChanged += (sender, e) => UpdateDetailsText();
             KeyDown += GitRepositoryDiagnosticsForm_KeyDown;
             Shown += async (sender, e) =>
@@ -100,11 +92,16 @@ namespace MyCodex.WinForms.Forms
             };
 
             BuildLayout();
-            CancelButton = _closeButton;
             SetStatus(UiLocalization.Text("GitRepositoryDiagnosticsForm.Status.Preparing", "Preparing diagnostics..."));
             TextBoxCaretHelper.SetTextAndMoveToStart(
                 _maintenanceOutputTextBox,
                 UiLocalization.Text("GitRepositoryDiagnosticsForm.Value.InitialMaintenanceOutput", "No maintenance action has run yet."));
+        }
+
+        protected override bool ProcessDialogKey(Keys keyData)
+        {
+            if (keyData == Keys.Escape && (_isLoading || _isRunningMaintenance)) return true;
+            return base.ProcessDialogKey(keyData);
         }
 
         private async void GitRepositoryDiagnosticsForm_KeyDown(object sender, KeyEventArgs e)
@@ -216,7 +213,6 @@ namespace MyCodex.WinForms.Forms
             _refreshButton.Enabled = !_isLoading && !_isRunningMaintenance && IsDiagnosticsTabSelected();
             _integrityCheckButton.Enabled = !_isLoading && !_isRunningMaintenance;
             _maintenanceButton.Enabled = !_isLoading && !_isRunningMaintenance;
-            _closeButton.Enabled = !_isLoading && !_isRunningMaintenance;
             _diagnosticListView.Enabled = !_isLoading || _diagnosticListView.Items.Count > 0;
             _detailsTextBox.Enabled = true;
             _maintenanceOutputTextBox.Enabled = true;
@@ -238,9 +234,9 @@ namespace MyCodex.WinForms.Forms
                     return;
                 }
 
-                if (_closeButton.CanFocus)
+                if (_detailsTextBox.CanFocus)
                 {
-                    _closeButton.Focus();
+                    _detailsTextBox.Focus();
                 }
             });
         }
@@ -365,7 +361,6 @@ namespace MyCodex.WinForms.Forms
                 TabStop = false
             };
             footer.Controls.Add(_refreshButton);
-            footer.Controls.Add(_closeButton);
 
             root.Controls.Add(_statusLabel, 0, 0);
             root.Controls.Add(_tabControl, 0, 1);

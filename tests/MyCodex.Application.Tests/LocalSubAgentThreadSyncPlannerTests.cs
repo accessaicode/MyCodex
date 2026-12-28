@@ -42,6 +42,22 @@ namespace MyCodex.Application.Tests
             Assert.That(result.Select(thread => thread.ThreadId), Is.EquivalentTo(new[] { "child", "grandchild" }));
         }
 
+        [TestCase("thread_spawn", "subagent", true)]
+        [TestCase(null, "subagent", true)]
+        [TestCase("review", "subagent", false)]
+        [TestCase("compact", "subagent", false)]
+        [TestCase("memory_consolidation", "subagent", false)]
+        [TestCase("other", "guardian_review", false)]
+        [TestCase(null, "guardian_review", false)]
+        public void IsUserSubAgent_KeepsOnlySpawnedAgents(string kind, string threadSource, bool expected)
+        {
+            var thread = Thread("agent", "parent");
+            thread.SubAgentSourceKind = kind;
+            thread.ThreadSource = threadSource;
+
+            Assert.That(LocalSubAgentThreadSyncPlanner.IsUserSubAgent(thread), Is.EqualTo(expected));
+        }
+
         private static AppServerThreadSummary Thread(string threadId, string parentThreadId)
         {
             return new AppServerThreadSummary

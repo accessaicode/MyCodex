@@ -44,16 +44,16 @@ namespace MyCodex.WinForms.Forms
             _targets.Columns.Add(UiLocalization.Text("TargetManagerForm.Column.Name", "Name"), 260);
             _targets.Columns.Add(UiLocalization.Text("TargetManagerForm.Column.State", "State"), 400);
             _status = new Label { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(8), TabStop = false };
-            _exit = CreateButton(installingUpdate
+            _exit = UiControlFactory.CreateDialogButton(installingUpdate
                 ? UiLocalization.Text("TargetExitAllForm.Button.Update", "Exit all and install update(&X)")
                 : UiLocalization.Text("TargetExitAllForm.Button.Exit", "Exit all(&X)"),
-                UiLocalization.Text("TargetExitAllForm.Accessible.Exit", "Exit all"), 0);
+                UiLocalization.Text("TargetExitAllForm.Accessible.Exit", "Exit all"), 0, UiGlyph.Ok);
             _exit.Enabled = false;
-            _wait = CreateButton(UiLocalization.Text("TargetExitAllForm.Button.Wait", "Continue waiting(&W)"),
-                UiLocalization.Text("TargetExitAllForm.Accessible.Wait", "Continue waiting"), 1);
+            _wait = UiControlFactory.CreateDialogButton(UiLocalization.Text("TargetExitAllForm.Button.Wait", "Continue waiting(&W)"),
+                UiLocalization.Text("TargetExitAllForm.Accessible.Wait", "Continue waiting"), 1, UiGlyph.Ok);
             _wait.Visible = false;
-            _cancel = CreateButton(UiLocalization.Text("TargetExitAllForm.Button.Cancel", "Cancel(&C)"),
-                UiLocalization.Text("TargetExitAllForm.Accessible.Cancel", "Cancel"), 2);
+            _cancel = UiControlFactory.CreateDialogButton(UiLocalization.Text("TargetExitAllForm.Button.Cancel", "Cancel(&C)"),
+                UiLocalization.Text("TargetExitAllForm.Accessible.Cancel", "Cancel"), 2, UiGlyph.Ok);
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(8), TabIndex = 1, TabStop = false };
             buttons.Controls.AddRange(new Control[] { _exit, _wait, _cancel });
             Controls.Add(_targets);
@@ -73,13 +73,6 @@ namespace MyCodex.WinForms.Forms
             };
             UiTheme.ApplyForm(this);
             UiTheme.ApplyListView(_targets);
-        }
-
-        private static Button CreateButton(string text, string name, int index)
-        {
-            var button = new Button { AutoSize = true, Text = text, AccessibleName = name, TabIndex = index };
-            UiTheme.ApplyDialogButton(button, UiGlyph.Ok);
-            return button;
         }
 
         private async Task LoadScopeAsync()

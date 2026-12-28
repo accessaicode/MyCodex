@@ -65,6 +65,40 @@ namespace MyCodex.Application.Services
             return userLayer == null ? null : HookSourceFileEditor.GetSiblingPath(userLayer.FilePath, "hooks.json");
         }
 
+        public async Task<AppServerConfigSnapshot> GetProjectConfigAsync(string workspacePath)
+        {
+            if (string.IsNullOrWhiteSpace(workspacePath)) return null;
+            return await _configClient.ReadConfigAsync(workspacePath, true).ConfigureAwait(false);
+        }
+
+        public async Task<bool> TrustProjectAsync(string workspacePath, string reviewedProject, bool selectedFolderOnly = false)
+        {
+            if (string.IsNullOrWhiteSpace(workspacePath) || string.IsNullOrWhiteSpace(reviewedProject)) return false;
+            var config = await _configClient.ReadConfigAsync(workspacePath, true).ConfigureAwait(false);
+            if (!string.Equals(config?.ProjectToTrust, reviewedProject, StringComparison.Ordinal)) return false;
+
+            if (selectedFolderOnly && (!config.TrustMatchesRequestedWorkspace || config.ProjectExplicitlyUntrusted)) return false;
+
+            var edits = new[]
+            {
+                new AppServerConfigWriteEdit
+                {
+                    KeyPath = "projects",
+                    MergeStrategy = "upsert",
+                    Value = new Dictionary<string, object>
+                    {
+                        { reviewedProject, new Dictionary<string, object> { { "trust_level", "trusted" } } }
+                    }
+                }
+            };
+            var guard = AppServerConfigWriteGuard.EvaluateUserConfig(config, edits);
+            if (!guard.CanWrite) return false;
+
+            await _configClient.WriteConfigBatchAsync(edits, expectedVersion: guard.ExpectedVersion, reloadUserConfig: true).ConfigureAwait(false);
+            var after = await _configClient.ReadConfigAsync(workspacePath, true).ConfigureAwait(false);
+            return after != null && !string.Equals(after.ProjectToTrust, reviewedProject, StringComparison.Ordinal);
+        }
+
         public async Task<byte[]> ReadSourceAsync(string path)
         {
             var result = await RequireFileClient().ReadFileAsync(path).ConfigureAwait(false);

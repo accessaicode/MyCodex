@@ -64,6 +64,46 @@ namespace MyCodex.Application.Tests
             Assert.That(sink.Events, Is.Empty);
         }
 
+        [Test]
+        public async Task CompletedTurn_CarriesTitleAndFinalReplyForTheTaskReminder()
+        {
+            var sink = new RecordingRemoteRealtimeEventSink();
+            var session = new ChatSession { Id = "session-a", ThreadId = "thread-a", Title = "修复登录", Mode = AppInteractionMode.Coding };
+            var forwarder = new RemoteAppServerEventForwarder(threadId => session, sink);
+
+            await forwarder.ForwardAsync(new AppServerEventArgs("turn_started", "", threadId: "thread-a", turnId: "turn-a"), CancellationToken.None);
+            await forwarder.ForwardAsync(new AppServerEventArgs("assistant", "先看一下日志。", threadId: "thread-a", turnId: "turn-a", itemId: "m1"), CancellationToken.None);
+            await forwarder.ForwardAsync(new AppServerEventArgs("assistant", "已修复，登录恢复正常。", threadId: "thread-a", turnId: "turn-a", itemId: "m2"), CancellationToken.None);
+            await forwarder.ForwardAsync(new AppServerEventArgs("turn_completed", "done", threadId: "thread-a", turnId: "turn-a"), CancellationToken.None);
+
+            var completed = sink.Events.Find(e => e.EventType == RemoteEventTypes.CodingMessageCompleted);
+            Assert.That(completed, Is.Not.Null);
+            Assert.That(completed.NoticeTitle, Is.EqualTo("修复登录"));
+            Assert.That(completed.NoticeText, Is.EqualTo("已修复，登录恢复正常。"), "The last finished reply of the turn");
+            var sentToControllers = RemoteRelayPayloadJsonSerializer.SerializeEvent(completed);
+            Assert.That(sentToControllers, Does.Not.Contain("修复登录").And.Not.Contain("登录恢复正常"),
+                "Controllers do not receive the reminder title or text");
+        }
+
+        [Test]
+        public async Task CompletedTurn_HasNoTextFromAnEarlierOrFailedTurn()
+        {
+            var sink = new RecordingRemoteRealtimeEventSink();
+            var session = new ChatSession { Id = "session-a", ThreadId = "thread-a", Mode = AppInteractionMode.Coding };
+            var forwarder = new RemoteAppServerEventForwarder(threadId => session, sink);
+
+            await forwarder.ForwardAsync(new AppServerEventArgs("assistant", "old answer", threadId: "thread-a", turnId: "turn-a"), CancellationToken.None);
+            await forwarder.ForwardAsync(new AppServerEventArgs("turn_completed", "done", threadId: "thread-a", turnId: "turn-b"), CancellationToken.None);
+            await forwarder.ForwardAsync(new AppServerEventArgs("assistant", "partial", threadId: "thread-a", turnId: "turn-c"), CancellationToken.None);
+            await forwarder.ForwardAsync(new AppServerEventArgs("turn_failed", "failed", threadId: "thread-a", turnId: "turn-c"), CancellationToken.None);
+            await forwarder.ForwardAsync(new AppServerEventArgs("turn_completed", "done", threadId: "thread-a", turnId: "turn-c"), CancellationToken.None);
+
+            var completed = sink.Events.FindAll(e => e.EventType == RemoteEventTypes.CodingMessageCompleted);
+            Assert.That(completed, Has.Count.EqualTo(2));
+            Assert.That(completed[0].NoticeText, Is.Null, "A reply from another turn is not this turn's answer");
+            Assert.That(completed[1].NoticeText, Is.Null, "A failed turn's partial reply is dropped");
+        }
+
         private sealed class RecordingRemoteRealtimeEventSink : IRemoteRealtimeEventSink
         {
             public RecordingRemoteRealtimeEventSink()

@@ -22,17 +22,17 @@ namespace MyCodex.Infrastructure.AppServer
                 if (remaining <= 0) throw timeoutFactory("thread/resume", timeoutMs);
                 return send(method, values, cancellationToken, (int)remaining);
             };
-            var overrides = AppServerJsonValue.GetDictionary(parameters, "config");
+            var overrides = AppServerJsonValueReader.GetDictionary(parameters, "config");
             if (!parameters.ContainsKey("modelProvider") && !overrides.ContainsKey("model_provider"))
             {
-                var cwd = AppServerJsonValue.GetString(parameters, "cwd");
+                var cwd = AppServerJsonValueReader.GetString(parameters, "cwd");
                 if (string.IsNullOrWhiteSpace(cwd))
                 {
                     var thread = await request("thread/read", new Dictionary<string, object>
                     {
-                        { "threadId", AppServerJsonValue.GetString(parameters, "threadId") }, { "includeTurns", false }
+                        { "threadId", AppServerJsonValueReader.GetString(parameters, "threadId") }, { "includeTurns", false }
                     }).ConfigureAwait(false);
-                    cwd = AppServerJsonValue.GetString(AppServerJsonValue.GetDictionary(thread, "thread"), "cwd");
+                    cwd = AppServerJsonValueReader.GetString(AppServerJsonValueReader.GetDictionary(thread, "thread"), "cwd");
                     if (string.IsNullOrWhiteSpace(cwd)) throw ConfigurationUnavailable();
                 }
                 var read = new Dictionary<string, object> { { "cwd", cwd }, { "includeLayers", false } };

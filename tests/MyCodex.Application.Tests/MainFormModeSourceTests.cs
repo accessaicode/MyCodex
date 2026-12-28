@@ -227,24 +227,6 @@ namespace MyCodex.Application.Tests
 
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void PersistedState_LoadsCodingAndOfficeContextsForActiveRuntime()
-        {
-            var mainFormSource = RepositorySource.ReadSourceFile("MainForm.cs");
-            var officeRuntimeSource = RepositorySource.ReadSourceFile("MainForm.OfficeRuntime.cs");
-
-            Assert.That(mainFormSource, Does.Contain("var activeOfficeTarget = GetActiveOfficeRuntimeTarget();"));
-            Assert.That(mainFormSource, Does.Contain("var activeOfficeState = _officeRuntimeStateService.MigrateLegacyState("));
-            Assert.That(mainFormSource, Does.Contain("AddActiveRuntimeWorkspaces(activeCodingWorkspaces, activeOfficeState.RecentWorkspaces);"));
-            Assert.That(mainFormSource, Does.Contain("SessionCollectionQueries.IsSessionInActiveRuntimeContexts("));
-            Assert.That(mainFormSource, Does.Contain("activeOfficeState.CurrentWorkspaceId"));
-            Assert.That(mainFormSource, Does.Contain("activeOfficeState.CurrentSessionId"));
-            Assert.That(mainFormSource, Does.Contain("OfficeRuntimeStates = BuildOfficeRuntimeStates(activeOfficeTarget.RuntimeScopeId)"));
-            Assert.That(officeRuntimeSource, Does.Contain("CloneCodingWorkspaces"));
-            Assert.That(officeRuntimeSource, Does.Contain("CloneOfficeWorkspaces"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
         public void SendPath_IncludesOfficeDeveloperInstructions()
         {
             var source = RepositorySource.ReadSourceFile("MainForm.cs");
@@ -254,18 +236,6 @@ namespace MyCodex.Application.Tests
             Assert.That(source, Does.Contain("officeRootPath"));
             Assert.That(source, Does.Contain("officeWorkspacePath"));
             Assert.That(source, Does.Contain("session.Mode == AppInteractionMode.Office"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void InternalToolContext_SkipsOfficeSessions()
-        {
-            var source = RepositorySource.ReadSourceFile("MainForm.InternalTools.cs");
-
-            Assert.That(source, Does.Contain("session.Mode == AppInteractionMode.Office"));
-            Assert.That(source, Does.Contain("return null;"));
-            Assert.That(source, Does.Contain("InternalToolThreadContextBuilder.BuildForSession"));
-            Assert.That(source, Does.Not.Contain("OfficialOfficeCapabilityEnabled"));
         }
 
         [Category(SourceGuardCategory.SourceBehavior)]
@@ -294,7 +264,6 @@ namespace MyCodex.Application.Tests
             Assert.That(send, Does.Contain("EnsurePendingAttachmentsReadyForSendAsync(attachmentsSnapshot)"));
             Assert.That(send, Does.Contain("IsWorkspaceAvailable(targetWorkspace)"));
             Assert.That(send, Does.Contain("BuildCollaborationModeForSend(targetSession, targetWorkspace"));
-            Assert.That(send, Does.Contain("BuildThreadToolContext(targetSession, targetWorkspace)"));
             Assert.That(send, Does.Contain("IsThreadCurrentlyRunning(targetSession.ThreadId)"));
             Assert.That(send, Does.Contain("ApplySessionSendCompletionPlanAsync(completionPlan, targetSession)"));
             Assert.That(send, Does.Contain("ClearSendTargetAttachmentsAfterSuccess(targetSession, attachmentsSnapshot, includePendingAttachments)"));
@@ -380,30 +349,11 @@ namespace MyCodex.Application.Tests
 
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void ModeTabActivation_RestoresIndependentMessageHistoryAndViewport()
+        public void OpeningASelectedSessionChecksForPendingHistory()
         {
-            var source = RepositorySource.ReadSourceFile("MainForm.Modes.cs");
-            var sessionsSource = RepositorySource.ReadSourceFile("MainForm.Sessions.cs");
-            var activation = RepositorySource.ExtractMethod(source, "private void ActivateSelectedModeTab");
-            var capture = RepositorySource.ExtractMethod(source, "private void CaptureCurrentModeHistoryViewState");
-            var restore = RepositorySource.ExtractMethod(source, "private bool RestoreCurrentModeHistoryViewState");
-            var matches = RepositorySource.ExtractMethod(source, "private bool MatchesCurrentModeHistoryViewState");
-            var openSelectedSession = RepositorySource.ExtractMethod(sessionsSource, "private async Task OpenSelectedSessionFromListAsync");
-
-            Assert.That(activation, Does.Contain("CaptureCurrentModeHistoryViewState();"));
-            Assert.That(
-                activation.IndexOf("CaptureCurrentModeHistoryViewState();", StringComparison.Ordinal),
-                Is.LessThan(activation.IndexOf("_currentInteractionMode = nextMode;", StringComparison.Ordinal)));
-            Assert.That(activation, Does.Contain("if (!RestoreCurrentModeHistoryViewState())"));
-            Assert.That(capture, Does.Contain("_allChatHistoryItems.ToArray()"));
-            Assert.That(capture, Does.Contain("ChatHistorySelectionSnapshot.Capture("));
-            Assert.That(capture, Does.Contain("_chatHistoryListBox.TopIndex"));
-            Assert.That(restore, Does.Contain("ReplaceChatHistoryItems(state.HistoryItems, false);"));
-            Assert.That(restore, Does.Contain("state.ResolveSelectedIndex(visibleItems)"));
-            Assert.That(restore, Does.Contain("state.ResolveTopIndex(visibleItems)"));
-            Assert.That(matches, Does.Contain("_currentSession == null || state.HistoryItems.Length > 0"));
-            Assert.That(activation, Does.Contain("MarkPendingHistoryReload(_currentSession);"));
-            Assert.That(openSelectedSession, Does.Contain("HasPendingHistoryReload(_currentSession) || _allChatHistoryItems.Count == 0"));
+            var source = RepositorySource.ReadSourceFile("MainForm.Sessions.cs");
+            var open = RepositorySource.ExtractMethod(source, "private async Task OpenSelectedSessionFromListAsync");
+            Assert.That(open, Does.Contain("HasPendingHistoryReload(_currentSession) || _allChatHistoryItems.Count == 0"));
         }
 
         [Category(SourceGuardCategory.SourceBehavior)]
@@ -641,7 +591,7 @@ namespace MyCodex.Application.Tests
             var runtimeWindows = RepositorySource.ReadSourceFile("MainForm.RuntimeWindows.cs");
             var appServerEvents = RepositorySource.ReadSourceFile("MainForm.AppServerEvents.cs");
             var finalize = RepositorySource.ExtractMethod(runtimeWindows, "private void FinalizeRuntimeTransitionState");
-            var disconnected = RepositorySource.ExtractMethod(appServerEvents, "private void HandleAppServerDisconnected");
+            var disconnected = RepositorySource.ExtractMethod(appServerEvents, "private async Task ReconnectAfterDisconnectAsync");
 
             Assert.That(finalize, Does.Contain("ClearAllThreadBusy();"));
             Assert.That(finalize, Does.Contain("ClearAllInFlightThreadStates();"));
@@ -947,20 +897,6 @@ namespace MyCodex.Application.Tests
 
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void SendBootstrap_ClearsUnboundDraftAfterRestoringItToNewSession()
-        {
-            var messageSendingSource = RepositorySource.ReadSourceFile("MainForm.MessageSending.cs");
-            var modesSource = RepositorySource.ReadSourceFile("MainForm.Modes.cs");
-            var sendStart = messageSendingSource.IndexOf("RestoreComposeDraftState(pendingDraftState);", StringComparison.Ordinal);
-            var sendEnd = messageSendingSource.IndexOf("TraceSendDiagnostic(\"Bootstrap\"", sendStart, StringComparison.Ordinal);
-            var sendBootstrap = messageSendingSource.Substring(sendStart, sendEnd - sendStart);
-
-            Assert.That(modesSource, Does.Contain("ClearCurrentModeUnboundComposeState"));
-            Assert.That(sendBootstrap, Does.Contain("ClearCurrentModeUnboundComposeState();"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
         public void SessionCreationAndActivation_UpdatePerModeSessionSelection()
         {
             var sessionsSource = RepositorySource.ReadSourceFile("MainForm.Sessions.cs");
@@ -989,7 +925,7 @@ namespace MyCodex.Application.Tests
             Assert.That(officeRuntimeSource, Does.Contain("RecentWorkspaces = CloneOfficeWorkspaces(_recentWorkspaces)"));
             Assert.That(mainFormSource, Does.Contain("RestoreOfficeSelectionAfterStateLoad();"));
             Assert.That(mainFormSource, Does.Contain("if (_currentInteractionMode == AppInteractionMode.Office)"));
-            Assert.That(runtimeConnectionSource, Does.Contain("await LoadWorkspaceAsync(startupWorkspacePath, false, true);"));
+            Assert.That(runtimeConnectionSource, Does.Contain("await LoadWorkspaceAsync(startupWorkspacePath, false, true, reuseStartupScan: true);"));
         }
 
         [Category(SourceGuardCategory.Placement)]

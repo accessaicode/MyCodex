@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -8,6 +7,7 @@ using System.Windows.Forms;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Interfaces;
 using MyCodex.Infrastructure.GitHosting;
+using MyCodex.Application.Tests.TestSupport;
 using MyCodex.WinForms.Forms;
 using NUnit.Framework;
 
@@ -20,7 +20,7 @@ namespace MyCodex.Application.Tests
     {
         [TestCase(false)]
         [TestCase(true)]
-        public void SettingsAreTargetOwnedResizableModalDialogsWithAccessibleClose(bool credentials)
+        public void SettingsAreTargetOwnedResizableModalDialogsDismissedByEscape(bool credentials)
         {
             using (var owner = new Form())
             using (var group = new TargetWindowGroup(owner, () => "Ubuntu"))
@@ -42,13 +42,12 @@ namespace MyCodex.Application.Tests
                         Assert.That(form.FormBorderStyle, Is.EqualTo(FormBorderStyle.Sizable));
                         Assert.That(form.MinimumSize.Width, Is.GreaterThan(0));
                         Assert.That(form.MinimumSize.Height, Is.GreaterThan(0));
-                        var close = form.CancelButton as Button;
-                        Assert.That(close, Is.Not.Null);
-                        Assert.That(close.AccessibleName, Is.Not.Empty);
-                        Assert.That(close.TabStop, Is.True);
-                        Assert.That(Controls(form).OfType<Button>().Where(button => button.TabStop)
+                        Assert.That(form.CancelButton, Is.Null);
+                        Assert.That(FormTestDriver.Descendants<Button>(form).Where(button => button.TabStop)
                             .All(button => !string.IsNullOrWhiteSpace(button.AccessibleName)), Is.True);
-                        close.PerformClick();
+                        Assert.That(FormTestDriver.PreprocessPlainKey(form.ActiveControl ?? form, Keys.Escape),
+                            Is.EqualTo(PreProcessControlState.MessageProcessed));
+                        Assert.That(form.DialogResult, Is.EqualTo(DialogResult.Cancel));
                     }
                     catch (Exception ex) { failure = ex; }
                     finally { if (form.Visible) form.Close(); }
@@ -62,15 +61,6 @@ namespace MyCodex.Application.Tests
 
         [DllImport("user32.dll")]
         private static extern bool IsWindowEnabled(IntPtr window);
-
-        private static IEnumerable<Control> Controls(Control parent)
-        {
-            foreach (Control child in parent.Controls)
-            {
-                yield return child;
-                foreach (var descendant in Controls(child)) yield return descendant;
-            }
-        }
 
         private sealed class OfflineEnvironment : IGitEnvironmentService
         {

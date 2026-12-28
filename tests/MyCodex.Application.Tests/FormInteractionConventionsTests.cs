@@ -31,29 +31,5 @@ namespace MyCodex.Application.Tests
 
             Assert.That(button.TabStop, Is.True);
         }
-
-        [Test]
-        public void ApplyMnemonic_AddsRequestedMnemonicWhenMissing()
-        {
-            var text = FormInteractionConventions.ApplyMnemonic("加载仓库", 'L');
-
-            Assert.That(text, Is.EqualTo("加载仓库(&L)"));
-        }
-
-        [Test]
-        public void ApplyMnemonic_ReplacesExistingMnemonicWhenDifferent()
-        {
-            var text = FormInteractionConventions.ApplyMnemonic("刷新仓库(&R)", 'L');
-
-            Assert.That(text, Is.EqualTo("刷新仓库(&L)"));
-        }
-
-        [Test]
-        public void ApplyMnemonic_LeavesTextUnchangedWhenMnemonicAlreadyMatches()
-        {
-            var text = FormInteractionConventions.ApplyMnemonic("刷新(&R)", 'R');
-
-            Assert.That(text, Is.EqualTo("刷新(&R)"));
-        }
     }
 }

@@ -88,7 +88,7 @@ namespace MyCodex.WinForms.Forms
             {
                 Dock = DockStyle.Fill,
                 AccessibleName = UiLocalization.Text("ForkSessionForm.Accessible.Name", "Name"),
-                Text = SessionTitleStrategy.BuildForkTitle(sourceTitle, forkIndex)
+                Text = SessionTitleStrategy.BuildForkTitle(sourceTitle)
             };
             UiTheme.ApplyTextBox(_nameTextBox, false, false);
 

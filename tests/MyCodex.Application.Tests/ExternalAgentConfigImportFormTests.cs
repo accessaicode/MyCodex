@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -5,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Interfaces;
+using MyCodex.Application.Tests.TestSupport;
 using MyCodex.WinForms.Forms;
 using NUnit.Framework;
 
@@ -44,6 +46,26 @@ namespace MyCodex.Application.Tests
                 Assert.That(client.ImportCalls, Is.EqualTo(0));
                 Assert.That(client.LastWorkingDirectories, Is.EqualTo(new[] { @"E:\Repo" }));
                 Assert.That(client.LastIncludeHome, Is.True);
+                Assert.That(form.CancelButton, Is.Null);
+                Assert.That(DismissWithEscape(form), Is.EqualTo(DialogResult.Cancel));
+            }
+        }
+
+        [Test]
+        public async Task EmptyDetection_RestoresKeyboardFocusAndEscapeDismisses()
+        {
+            using (var form = new ExternalAgentConfigImportForm(new FakeExternalAgentConfigClient(), null))
+            {
+                form.Show();
+                var detect = FormTestDriver.Field<Button>(form, "_detectButton");
+                detect.Focus();
+                await form.LoadMigrationItemsForTestsAsync();
+
+                Assert.That(form.MigrationItemCountForTests, Is.Zero);
+                Assert.That(form.ActiveControl, Is.SameAs(detect));
+                Assert.That(detect.Focused, Is.True);
+                FormTestDriver.PreprocessPlainKey(detect, Keys.Escape);
+                Assert.That(form.IsDisposed, Is.True);
             }
         }
 
@@ -67,6 +89,8 @@ namespace MyCodex.Application.Tests
                 Assert.That(client.ImportCalls, Is.EqualTo(1));
                 Assert.That(client.ImportedItems.Single().RawItemType, Is.EqualTo("COMMANDS"));
                 Assert.That(form.ImportCompleted, Is.True);
+                Assert.That(form.DialogResult, Is.EqualTo(DialogResult.OK));
+                Assert.That(DismissWithEscape(form), Is.EqualTo(DialogResult.OK));
             }
         }
 
@@ -144,6 +168,26 @@ namespace MyCodex.Application.Tests
                 Assert.That(controls.Select(control => control.TabIndex), Is.Unique);
                 Assert.That(FindControls(form).OfType<Label>(), Has.All.Matches<Label>(label => !label.TabStop));
             }
+        }
+
+        private static DialogResult DismissWithEscape(ExternalAgentConfigImportForm form)
+        {
+            var list = FormTestDriver.Single<ListView>(form);
+            Exception failure = null;
+            form.Shown += (sender, e) =>
+            {
+                try
+                {
+                    list.Focus();
+                    Assert.That(FormTestDriver.PreprocessPlainKey(list, Keys.Escape), Is.EqualTo(PreProcessControlState.MessageProcessed));
+                    Assert.That(form.DialogResult, Is.Not.EqualTo(DialogResult.None));
+                }
+                catch (Exception ex) { failure = ex; }
+                finally { if (form.DialogResult == DialogResult.None) form.Close(); }
+            };
+            var result = form.ShowDialog();
+            Assert.That(failure, Is.Null);
+            return result;
         }
 
         private sealed class FakeExternalAgentConfigClient : IAppServerExternalAgentConfigClient

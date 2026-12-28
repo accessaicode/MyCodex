@@ -53,9 +53,12 @@ namespace MyCodex.WinForms.Forms
                 _ = _remoteAppServerEventForwarder.ForwardAsync(e, System.Threading.CancellationToken.None);
             }
 
+            // Late notifications must not rediscover deleted threads. Interactive requests still need a response.
+            if (e != null && string.IsNullOrEmpty(e.RequestId) && _subAgentState.DeletedThreads.Contains(e.ThreadId)) return;
             TrackSubAgentWork(e);
-            if (e != null && string.Equals(e.EventType, "thread_deleted", StringComparison.Ordinal))
-                HandleConfirmedThreadDeletion(e.ThreadId);
+            var deleted = e?.EventType == "thread_deleted";
+            var batchDeletion = deleted && _activeDeletion?.Pending.Contains(e.ThreadId) == true;
+            if (deleted) HandleConfirmedThreadDeletion(e.ThreadId);
             if (e != null && string.Equals(e.EventType, "thread_archived", StringComparison.Ordinal))
                 RemoveConfirmedThreadLocally(e.ThreadId);
             ForwardAppServerEventToSubAgentWorkbenches(e);
@@ -69,7 +72,7 @@ namespace MyCodex.WinForms.Forms
                 case AppServerEventRoute.AuthenticationChanged:
                     // The transition/recovery flow refreshes these itself. A second model
                     // refresh would invalidate the in-flight read used to confirm reconnect.
-                    if (!_isRuntimeWindowTransitionInProgress && !_isRecoveringAppServerConnection)
+                    if (!_isRuntimeWindowTransitionInProgress && _appServerRecovery == null)
                     {
                         _ = RefreshAuthenticationStateAsync(false);
                         _ = LoadAvailableModelsAsync(true);
@@ -130,11 +133,10 @@ namespace MyCodex.WinForms.Forms
                 UpdateTurnProgressSummaryState(e);
             }
 
-            HandleReasoningSummaryChatMessageEvent(e, route);
             if (route == AppServerEventRoute.ThreadStarted && !e.IsHistorical)
                 _ = _hookReviewPrompt.CheckAsync(true); // A new thread may load project hooks the workspace view missed.
 
-            if (ThreadDiscoveryRefreshPlanner.ShouldRequestThreadListRefresh(route, e != null ? e.ThreadId : null, IsKnownThreadId))
+            if (!batchDeletion && ThreadDiscoveryRefreshPlanner.ShouldRequestThreadListRefresh(route, e != null ? e.ThreadId : null, IsKnownThreadId))
             {
                 if (ShouldScheduleAutomaticThreadSyncFollowUp(route, e))
                 {
@@ -154,6 +156,7 @@ namespace MyCodex.WinForms.Forms
             {
                 InvalidateSessionHistoryCache(e.ThreadId);
                 ScheduleRealtimeCurrentSessionHistoryReload(e);
+                if (e.EventType == "user_message_changed") return;
             }
 
             if (route == AppServerEventRoute.TurnStarted)
@@ -266,7 +269,7 @@ namespace MyCodex.WinForms.Forms
 
                     if (string.IsNullOrWhiteSpace(e.ThreadId)) ApplyCurrentActivityTimelineEvent(e);
                     AddThreadEventHistoryItem(e, GetErrorSenderText(), e.Content, ChatHistoryCategory.ProtocolWarning);
-                    SetAppServerStatus(e, true);
+                    SetHighPriorityStatus(e.Content);
                     return;
                 case AppServerEventRoute.ProtocolNotice:
                     if (!ShouldDisplayThreadEvent(e))
@@ -322,8 +325,8 @@ namespace MyCodex.WinForms.Forms
                 case AppServerEventRoute.CommandTerminalInteraction:
                     HandleCommandTerminalInteractionEvent(e);
                     return;
-                case AppServerEventRoute.InternalToolStatus:
-                    HandleInternalToolStatusEvent(e);
+                case AppServerEventRoute.GuardianApprovalReview:
+                    HandleGuardianApprovalReview(e);
                     return;
             }
 
@@ -365,10 +368,7 @@ namespace MyCodex.WinForms.Forms
             }
 
             AddThreadEventHistoryItem(e, GetStatusSenderText(), e.Content, AppServerEventRouting.GetFallbackCategory(route));
-            var statusText = route == AppServerEventRoute.CommandCompleted
-                ? ActivityCommandTextFormatter.CompactCompletionText(e.Content, e.CommandText, e.WorkingDirectory)
-                : e.Content;
-            SetAppServerStatus(e, false, statusText);
+            SetStatus(MainFormStatusPresenter.GetEventStatusText(route, e));
         }
 
         private void ForwardAppServerEventToSubAgentWorkbenches(AppServerEventArgs e)
@@ -599,11 +599,8 @@ namespace MyCodex.WinForms.Forms
             _subAgentRuntimeVersion++;
             _approvalRequestDialogQueue.Clear();
             _remoteInteractionDialogs.CloseAll();
-            _subAgentEventVersions.Clear();
+            _subAgentState.ResetConnection();
             ClearGuardianApprovals();
-            _subAgentSummaries.Clear();
-            _subAgentStatuses.Clear();
-            _subAgentPrimedParents.Clear();
             _isLocalSubAgentThreadSyncRunning = false;
             ClearAppServerFileWindowWatches();
 
@@ -620,6 +617,16 @@ namespace MyCodex.WinForms.Forms
             RefreshInputState();
             AppendLog(message);
             ApplyCurrentActivityTimelineEvent(new AppServerEventArgs("app_server_disconnected", message));
+            _ = ReconnectAfterDisconnectAsync(message);
+        }
+
+        private async Task ReconnectAfterDisconnectAsync(string message)
+        {
+            if (!_backendUpdate.Completion.IsCompleted)
+            {
+                await _backendUpdate.Completion;
+                if (IsTargetStopping || IsTargetExitPreparing || IsConnectedStatus() || _singleTargetExitInProgress) return;
+            }
             if (_isRuntimeWindowTransitionInProgress)
             {
                 SetHighPriorityStatus(message);
@@ -627,7 +634,7 @@ namespace MyCodex.WinForms.Forms
             }
 
             SetHighPriorityStatus(message + UiLocalization.Text("MainForm.Status.TryingReconnectSuffix", " Trying to reconnect..."));
-            _ = TryRecoverAppServerConnectionAsync(
+            await TryRecoverAppServerConnectionAsync(
                 UiLocalization.Text("MainForm.Status.ReconnectingAppServer", "Reconnecting to App Server..."),
                 UiLocalization.Text("MainForm.Status.AppServerDisconnectedRetryLater", "App Server disconnected. Please try again later."),
                 true);
@@ -713,8 +720,8 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            PersistState();
-            RefreshLiveWorkStatus();
+            _backgroundStateSave.Request();
+            RefreshWindowTitle();
             RefreshSessionWorkbenches();
         }
 
@@ -870,7 +877,6 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            ClearReasoningSummaryMessageStates(threadId);
             var state = EnsureThreadTurnSummaryState(threadId);
             TurnProgressSummaryReducer.PrepareForSend(state, skillNames);
 
@@ -889,6 +895,7 @@ namespace MyCodex.WinForms.Forms
 
             var state = EnsureThreadTurnSummaryState(e.ThreadId);
             var timelineChanged = EnsureThreadActivityTimelineState(e.ThreadId).ApplyEvent(e, _appConfigSnapshot);
+            var diffRevision = state.DiffRevision;
             if (!TurnProgressSummaryReducer.ApplyEvent(state, e))
             {
                 TraceTurnProgressSummaryDiagnostic(e, state, false, false);
@@ -906,7 +913,7 @@ namespace MyCodex.WinForms.Forms
             }
 
             timelineChanged = SyncFinalizedTurnSummaryActivityTimelineItem(e.ThreadId, state) || timelineChanged;
-            CheckTurnEncodingSafety(e.ThreadId, state.TurnId, state.DiffText, state.ChangedFiles);
+            if (state.DiffRevision != diffRevision) CheckTurnEncodingSafety(e.ThreadId, state.TurnId, state.DiffText, state.ChangedFiles);
 
             var isCurrentSessionThread = IsCurrentSessionThread(e.ThreadId);
             TraceTurnProgressSummaryDiagnostic(e, state, true, isCurrentSessionThread);
@@ -978,153 +985,6 @@ namespace MyCodex.WinForms.Forms
             _activitySummaryText = TurnProgressSummaryReducer.BuildSummaryText(state);
             TraceActivitySummaryDisplayDiagnostic(_currentSession.ThreadId, state, _activitySummaryText);
             RefreshActivityDisplay();
-        }
-
-        private void HandleReasoningSummaryChatMessageEvent(AppServerEventArgs e, AppServerEventRoute route)
-        {
-            if (e == null || string.IsNullOrWhiteSpace(e.ThreadId))
-            {
-                return;
-            }
-
-            var eventType = (e.EventType ?? string.Empty).Trim();
-            if (string.Equals(eventType, "reasoning_started", StringComparison.OrdinalIgnoreCase))
-            {
-                ResetReasoningSummaryMessageState(e);
-                return;
-            }
-
-            if (IsTurnTerminalReasoningSummaryEvent(route))
-            {
-                FlushReasoningSummaryMessageStates(e);
-                ClearReasoningSummaryMessageStates(e.ThreadId, e.TurnId);
-                return;
-            }
-
-            if (!string.Equals(eventType, "reasoning_summary_delta", StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(eventType, "reasoning_completed", StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
-
-            if (!ShouldAppendReasoningSummaryToChat(e))
-            {
-                return;
-            }
-
-            var state = EnsureReasoningSummaryMessageState(e);
-            var forceFlush = string.Equals(eventType, "reasoning_completed", StringComparison.OrdinalIgnoreCase);
-            AppendReasoningSummaryChatSegments(e, state, e.Content, forceFlush);
-        }
-
-        private bool ShouldAppendReasoningSummaryToChat(AppServerEventArgs e)
-        {
-            return false;
-        }
-
-        private static bool IsTurnTerminalReasoningSummaryEvent(AppServerEventRoute route)
-        {
-            return route == AppServerEventRoute.TurnCompleted ||
-                   route == AppServerEventRoute.TurnInterrupted ||
-                   route == AppServerEventRoute.TurnFailed;
-        }
-
-        private ReasoningSummaryMessageState EnsureReasoningSummaryMessageState(AppServerEventArgs e)
-        {
-            var key = BuildReasoningSummaryMessageStateKey(e);
-            ReasoningSummaryMessageState state;
-            if (!_reasoningSummaryMessageStates.TryGetValue(key, out state))
-            {
-                state = new ReasoningSummaryMessageState();
-                _reasoningSummaryMessageStates[key] = state;
-            }
-
-            return state;
-        }
-
-        private void ResetReasoningSummaryMessageState(AppServerEventArgs e)
-        {
-            if (e == null || string.IsNullOrWhiteSpace(e.ThreadId))
-            {
-                return;
-            }
-
-            _reasoningSummaryMessageStates[BuildReasoningSummaryMessageStateKey(e)] = new ReasoningSummaryMessageState();
-        }
-
-        private void FlushReasoningSummaryMessageStates(AppServerEventArgs e)
-        {
-            if (!ShouldAppendReasoningSummaryToChat(e))
-            {
-                return;
-            }
-
-            var keys = GetReasoningSummaryMessageStateKeys(e.ThreadId, e.TurnId);
-            for (var i = 0; i < keys.Count; i++)
-            {
-                ReasoningSummaryMessageState state;
-                if (_reasoningSummaryMessageStates.TryGetValue(keys[i], out state))
-                {
-                    AppendReasoningSummaryChatSegments(e, state, null, true);
-                }
-            }
-        }
-
-        private void AppendReasoningSummaryChatSegments(
-            AppServerEventArgs e,
-            ReasoningSummaryMessageState state,
-            string summaryText,
-            bool forceFlush)
-        {
-            var segments = ReasoningSummaryMessageSegmenter.Append(state, summaryText, forceFlush);
-            for (var i = 0; i < segments.Count; i++)
-            {
-                AddThreadEventHistoryItem(e, ChatHistoryItemFactory.GetCodexSenderText(), segments[i], ChatHistoryCategory.ReasoningSummary);
-            }
-        }
-
-        private void ClearReasoningSummaryMessageStates(string threadId, string turnId = null)
-        {
-            var keys = GetReasoningSummaryMessageStateKeys(threadId, turnId);
-            for (var i = 0; i < keys.Count; i++)
-            {
-                _reasoningSummaryMessageStates.Remove(keys[i]);
-            }
-        }
-
-        private List<string> GetReasoningSummaryMessageStateKeys(string threadId, string turnId)
-        {
-            var result = new List<string>();
-            if (string.IsNullOrWhiteSpace(threadId))
-            {
-                return result;
-            }
-
-            var prefix = BuildReasoningSummaryMessageStatePrefix(threadId, turnId);
-            foreach (var key in _reasoningSummaryMessageStates.Keys)
-            {
-                if (key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                {
-                    result.Add(key);
-                }
-            }
-
-            return result;
-        }
-
-        private static string BuildReasoningSummaryMessageStateKey(AppServerEventArgs e)
-        {
-            var threadId = e != null ? e.ThreadId : null;
-            var turnId = e != null ? e.TurnId : null;
-            var itemId = e != null ? e.ItemId : null;
-            return BuildReasoningSummaryMessageStatePrefix(threadId, turnId) +
-                   (string.IsNullOrWhiteSpace(itemId) ? "default" : itemId.Trim());
-        }
-
-        private static string BuildReasoningSummaryMessageStatePrefix(string threadId, string turnId)
-        {
-            return (threadId ?? string.Empty).Trim() + "|" +
-                   (turnId ?? string.Empty).Trim() + "|";
         }
 
         private static void TraceTurnProgressSummaryDiagnostic(
@@ -1436,6 +1296,7 @@ namespace MyCodex.WinForms.Forms
 
         private string BuildNotificationTargetText(string threadId)
         {
+            if (GetSubAgentRequesterName(threadId) is string agent) return SubAgentDisplayPlanner.BuildRequesterLabel(agent);
             var session = FindSessionByThreadId(threadId);
             if (session == null)
             {
@@ -1710,7 +1571,7 @@ namespace MyCodex.WinForms.Forms
                 }
 
                 var displayRequest = ApprovalRequestDisplayRequestBuilder.Build(approvalRequest, turnState);
-                using (var form = new ApprovalRequestForm(displayRequest))
+                using (var form = new ApprovalRequestForm(displayRequest, GetSubAgentRequesterName(approvalRequest.ThreadId)))
                 {
                     var registration = _remoteInteractionDialogs.Register(approvalRequest.RequestId, delegate
                     {

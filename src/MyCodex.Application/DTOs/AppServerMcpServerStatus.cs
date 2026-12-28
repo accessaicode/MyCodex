@@ -34,6 +34,14 @@ namespace MyCodex.Application.DTOs
 
         public Dictionary<string, object> ConfigValues { get; set; }
 
+        /// <summary>Plugin that provides this server, when the runtime reports one.</summary>
+        public string PluginId { get; set; }
+
+        /// <summary>Config layer type that defines this server (user, project, system, ...); null when it is not in the config.</summary>
+        public string ConfigSourceType { get; set; }
+
+        public string ConfigSourceText { get; set; }
+
         public bool SupportsOAuth { get; set; }
 
         public bool? IsRequired { get; set; }

@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using MyCodex.Application.Services;
+using MyCodex.Shared.Helpers;
 using MyCodex.Shared.Localization;
 
 namespace MyCodex.Infrastructure.Office
@@ -698,10 +699,10 @@ namespace MyCodex.Infrastructure.Office
                 }
 
                 var manifest = new MirrorManifest();
-                manifest.Version = GetString(root, "version");
+                manifest.Version = JsonValueReader.GetInvariantString(root, "version");
                 if (string.IsNullOrWhiteSpace(manifest.Version))
                 {
-                    manifest.Version = TrimVersionPrefix(GetString(root, "tag"));
+                    manifest.Version = TrimVersionPrefix(JsonValueReader.GetInvariantString(root, "tag"));
                 }
 
                 var assets = GetDictionary(root, "assets");
@@ -717,7 +718,7 @@ namespace MyCodex.Infrastructure.Office
                     }
                 }
 
-                manifest.Skill = MirrorAsset.FromObject(GetValue(root, "skill"));
+                manifest.Skill = MirrorAsset.FromObject(JsonValueReader.GetValue(root, "skill"));
                 if (string.IsNullOrWhiteSpace(manifest.Version) || manifest.Assets.Count == 0)
                 {
                     throw new InvalidOperationException(SharedLocalization.Text(
@@ -757,33 +758,16 @@ namespace MyCodex.Infrastructure.Office
 
                 return new MirrorAsset
                 {
-                    FileName = GetString(dictionary, "fileName"),
-                    Url = GetString(dictionary, "url"),
-                    Sha256 = GetString(dictionary, "sha256")
+                    FileName = JsonValueReader.GetInvariantString(dictionary, "fileName"),
+                    Url = JsonValueReader.GetInvariantString(dictionary, "url"),
+                    Sha256 = JsonValueReader.GetInvariantString(dictionary, "sha256")
                 };
             }
         }
 
-        private static object GetValue(IDictionary<string, object> dictionary, string key)
-        {
-            if (dictionary == null || string.IsNullOrWhiteSpace(key))
-            {
-                return null;
-            }
-
-            object value;
-            return dictionary.TryGetValue(key, out value) ? value : null;
-        }
-
         private static Dictionary<string, object> GetDictionary(IDictionary<string, object> dictionary, string key)
         {
-            return GetValue(dictionary, key) as Dictionary<string, object>;
-        }
-
-        private static string GetString(IDictionary<string, object> dictionary, string key)
-        {
-            var value = GetValue(dictionary, key);
-            return value == null ? null : Convert.ToString(value, CultureInfo.InvariantCulture);
+            return JsonValueReader.GetValue(dictionary, key) as Dictionary<string, object>;
         }
     }
 }

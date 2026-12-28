@@ -8,31 +8,31 @@ namespace MyCodex.Infrastructure.AppServer
     {
         internal static void Apply(AppServerConfigSnapshot snapshot, IDictionary<string, object> result)
         {
-            var config = AppServerJsonValue.GetDictionary(result, "config");
+            var config = AppServerJsonValueReader.GetDictionary(result, "config");
             snapshot.CredentialReferenceScope = "effective_config";
             var layers = result != null && result.TryGetValue("layers", out var rawLayers) && rawLayers is IEnumerable sequence ? sequence : new object[0];
             foreach (var item in layers)
             {
                 var layer = item as IDictionary<string, object>;
                 if (layer == null) continue;
-                var name = AppServerJsonValue.GetDictionary(layer, "name");
-                if (AppServerJsonValue.GetString(name, "type") == "user" &&
-                    string.IsNullOrEmpty(AppServerJsonValue.GetString(layer, "disabledReason")) &&
+                var name = AppServerJsonValueReader.GetDictionary(layer, "name");
+                if (AppServerJsonValueReader.GetString(name, "type") == "user" &&
+                    string.IsNullOrEmpty(AppServerJsonValueReader.GetString(layer, "disabledReason")) &&
                     layer.TryGetValue("config", out var value) && value is IDictionary<string, object> user)
                 {
                     config = user;
                     snapshot.CredentialReferenceScope = "user_layer";
-                    snapshot.CredentialReferenceFilePath = AppServerJsonValue.GetString(name, "file");
+                    snapshot.CredentialReferenceFilePath = AppServerJsonValueReader.GetString(name, "file");
                     break;
                 }
             }
-            var provider = AppServerJsonValue.GetString(config, "model_provider") ?? "openai";
+            var provider = AppServerJsonValueReader.GetString(config, "model_provider") ?? "openai";
             snapshot.CredentialReferenceProviderId = provider;
             snapshot.CredentialReferenceHasProfile = config.ContainsKey("profile");
-            var table = AppServerJsonValue.GetDictionary(AppServerJsonValue.GetDictionary(config, "model_providers"), provider);
+            var table = AppServerJsonValueReader.GetDictionary(AppServerJsonValueReader.GetDictionary(config, "model_providers"), provider);
             if (table.ContainsKey("env_key"))
                 Add(snapshot, "env_key", table["env_key"] as string);
-            foreach (var header in AppServerJsonValue.GetDictionary(table, "env_http_headers"))
+            foreach (var header in AppServerJsonValueReader.GetDictionary(table, "env_http_headers"))
                 Add(snapshot, "env_http_headers", header.Value as string);
         }
 

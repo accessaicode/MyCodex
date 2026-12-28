@@ -56,7 +56,6 @@ namespace MyCodex.Application.Tests
         {
             var requiredKeys = new[]
             {
-                "AppServerClient.Approval.Source.FullAccessMode",
                 "AppServerClient.Approval.Source.CustomPermission",
                 "AppServerClient.Approval.Source.CustomCommandPrefix"
             };

@@ -1,15 +1,113 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using MyCodex.Application.DTOs;
 using MyCodex.Domain.Entities;
+using MyCodex.Domain.Enums;
 using MyCodex.Shared.Localization;
 
 namespace MyCodex.Application.Services
 {
     public class WorkspaceService
     {
+        public static WorkspaceInfo CloneWorkspace(WorkspaceInfo workspace)
+        {
+            return new WorkspaceInfo
+            {
+                Id = workspace.Id,
+                Name = workspace.Name,
+                RootPath = workspace.RootPath,
+                AdditionalDirectories = workspace.AdditionalDirectories?.ToList(),
+                GitBranch = workspace.GitBranch,
+                Kind = workspace.Kind,
+                LastOpenedAt = workspace.LastOpenedAt
+            };
+        }
+
+        public static List<WorkspaceInfo> CloneWorkspaces(IEnumerable<WorkspaceInfo> workspaces, WorkspaceKind? kind = null)
+        {
+            var result = new List<WorkspaceInfo>();
+            if (workspaces == null) return result;
+            foreach (var workspace in workspaces)
+            {
+                if (workspace != null && (!kind.HasValue || workspace.Kind == kind.Value))
+                    result.Add(CloneWorkspace(workspace));
+            }
+            return result;
+        }
+
+        public static WorkspaceInfo UpsertRecent(List<WorkspaceInfo> recent, WorkspaceInfo workspace)
+        {
+            if (workspace == null) return null;
+
+            workspace = ReuseCodingWorkspace(recent, workspace);
+            recent.RemoveAll(item => string.Equals(item.Id, workspace.Id, StringComparison.OrdinalIgnoreCase));
+            recent.Insert(0, workspace);
+            return workspace;
+        }
+
+        public static WorkspaceInfo ReuseCodingWorkspace(IEnumerable<WorkspaceInfo> recent, WorkspaceInfo workspace)
+        {
+            var previous = SessionCollectionQueries.FindWorkspaceById(recent, workspace.Id);
+            if (previous == null || previous.Kind != WorkspaceKind.Coding || workspace.Kind != WorkspaceKind.Coding ||
+                string.IsNullOrEmpty(workspace.RootPath) || !SameDirectory(previous.RootPath, workspace.RootPath))
+                return workspace;
+
+            // Queued turns, open session windows and the directory editor keep this instance across reloads.
+            previous.Name = workspace.Name;
+            previous.RootPath = workspace.RootPath;
+            previous.GitBranch = workspace.GitBranch;
+            previous.LastOpenedAt = workspace.LastOpenedAt;
+            return previous;
+        }
+
+        public static bool SaveDirectories(WorkspaceInfo workspace, List<string> directories, Func<bool> persist)
+        {
+            var previous = workspace.AdditionalDirectories;
+            // Even an empty confirmation must clear roots retained by App Server for an older client.
+            if (previous != null && previous.SequenceEqual(directories)) return false;
+
+            workspace.AdditionalDirectories = directories;
+            var saved = false;
+            try
+            {
+                saved = persist();
+                return saved;
+            }
+            finally
+            {
+                if (!saved) workspace.AdditionalDirectories = previous;
+            }
+        }
+
+        public static string[] GetAdditionalDirectories(WorkspaceInfo workspace)
+        {
+            return workspace.Kind == WorkspaceKind.Coding ? workspace.AdditionalDirectories?.ToArray() : null;
+        }
+
+        public static void ValidateDirectory(string path, bool? unix = null)
+        {
+            var isUnix = path != null && path.StartsWith("/", StringComparison.Ordinal);
+            if ((unix.HasValue && unix.Value != isUnix) ||
+                (!isUnix && !WorkspacePathUtilities.LooksLikeWindowsDriveAbsolutePath(path) &&
+                    !WorkspacePathUtilities.LooksLikeWindowsUncAbsolutePath(path)) ||
+                (isUnix ? path.Split('/') : path.Split('/', '\\')).Contains("..") || path.IndexOf('\0') >= 0)
+            {
+                throw new ArgumentException(SharedLocalization.Text("WorkspaceService.Error.InvalidDirectory",
+                    "Select an absolute directory on the current target."));
+            }
+        }
+
+        public static bool SameDirectory(string left, string right)
+        {
+            return WorkspacePathUtilities.LooksLikeUnixAbsolutePath(left)
+                ? string.Equals(left.TrimEnd('/'), right?.TrimEnd('/'), StringComparison.Ordinal)
+                : string.Equals(left?.TrimEnd('\\', '/'), right?.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+        }
+
         public WorkspaceInfo CreateFromPath(string workspacePath)
         {
             return CreateFromPath(workspacePath, true);

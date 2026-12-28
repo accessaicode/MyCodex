@@ -349,9 +349,16 @@ namespace MyCodex.Infrastructure.Instances
                     offset += count;
                 }
                 if (stream.ReadByte() != -1) throw new InvalidDataException("Instance record changed while being read.");
-                var record = Serializer().Deserialize<TargetInstanceRecord>(new UTF8Encoding(false, true).GetString(data));
-                if (record == null) throw new InvalidDataException("Invalid instance record.");
-                return record;
+                try
+                {
+                    return Serializer().Deserialize<TargetInstanceRecord>(new UTF8Encoding(false, true).GetString(data))
+                        ?? throw new InvalidDataException("Invalid instance record.");
+                }
+                catch (Exception error) when (error.GetBaseException() is FormatException ||
+                    error.GetBaseException() is OverflowException || error.GetBaseException() is InvalidCastException)
+                {
+                    throw new InvalidDataException("Invalid instance record.", error);
+                }
             }
         }
 
@@ -360,11 +367,19 @@ namespace MyCodex.Infrastructure.Instances
             AtomicFileWriter.WriteText(path, Serializer().Serialize(record));
         }
 
+        // Callers hold the target gate, so no live owner still holds it. Only a confirmed live process
+        // (it released the gate but is still exiting) may block; an unreadable or uninspectable record
+        // is stale, e.g. a crashed owner's PID now reused by a SYSTEM service that denies queries.
         private static void EnsurePreviousOwnerExited(string path)
         {
             if (!File.Exists(path)) return;
-            if (TargetInstanceSecurity.IsAlive(ReadRecord(path)) != false)
-                throw new InvalidOperationException("The previous target owner has not exited or cannot be verified. Retry after it exits normally.");
+            TargetInstanceRecord record = null;
+            try { record = ReadRecord(path); }
+            catch (Exception exception) when (exception is InvalidDataException || exception is EndOfStreamException ||
+                exception is ArgumentException || exception is InvalidOperationException) { }
+            if (record != null && TargetInstanceSecurity.IsAlive(record) == true)
+                throw new InvalidOperationException("The previous target owner has not exited. Retry after it exits normally.");
+            File.Delete(path);
         }
 
         private static bool MatchesRoute(TargetInstanceRecord record, string channelId, string targetId)

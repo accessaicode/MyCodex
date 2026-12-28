@@ -9,6 +9,8 @@ internal static class AuthenticationMaintenanceProbe
     private static int Main(string[] args)
     {
         var root = AppDomain.CurrentDomain.BaseDirectory;
+        int installerExitCode;
+        if (MyCodex.Infrastructure.Updates.InstallerMaintenance.TryRun(args, out installerExitCode)) return installerExitCode;
         if (args.Length > 0 && args[0] == "--authentication-maintenance")
         {
             if (args.Length == 4 && args[1] == "Finalize" && File.Exists(Path.Combine(args[2], "abort-finalize"))) return -1;

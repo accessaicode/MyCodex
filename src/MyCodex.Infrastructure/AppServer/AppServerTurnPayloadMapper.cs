@@ -26,7 +26,7 @@ namespace MyCodex.Infrastructure.AppServer
                 steps.Add(new AppServerTurnPlanStep
                 {
                     Step = stepText,
-                    Status = AppServerJsonValue.GetString(plan, "status")
+                    Status = AppServerJsonValueReader.GetString(plan, "status")
                 });
             }
 
@@ -41,7 +41,7 @@ namespace MyCodex.Infrastructure.AppServer
                 return deltaText;
             }
 
-            var item = AppServerJsonValue.GetDictionary(parameters, "item");
+            var item = AppServerJsonValueReader.GetDictionary(parameters, "item");
             return AppServerJsonValueReader.GetFirstNonEmptyString(item, "delta", "text", "content");
         }
 

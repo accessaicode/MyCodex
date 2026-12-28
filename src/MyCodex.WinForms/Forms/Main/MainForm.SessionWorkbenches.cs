@@ -91,7 +91,7 @@ namespace MyCodex.WinForms.Forms
                 _appConfigSnapshot,
                 runtimeProfileId,
                 session.Mode);
-            var draftScopeKey = GetComposeDraftScopeKey(session);
+            var draftScopeKey = GetComposeDraftScopeKey(session) + ":window";
             var context = new SessionWorkbenchContext(session, workspace, runtimeScope, draftScopeKey);
             SessionWorkbenchForm form = null;
             form = new SessionWorkbenchForm(
@@ -151,6 +151,7 @@ namespace MyCodex.WinForms.Forms
                 PasteAttachmentsAsync = () => PasteSessionWorkbenchAttachmentsAsync(context, formProvider),
                 ValidateAttachmentsAsync = ValidateSubAgentWorkbenchAttachmentsAsync,
                 ReadImageBytes = GetImageAttachmentBytes,
+                BeginSend = _backendUpdate.BeginSend,
                 OpenMessageDetail = item => OpenSessionWorkbenchMessageDetail(formProvider, item),
                 GetSendMessageShortcutMode = GetConfiguredSendMessageShortcutMode,
                 DeleteTemporaryAttachment = DeleteTemporaryAttachmentFile
@@ -517,12 +518,11 @@ namespace MyCodex.WinForms.Forms
                     approvalMode,
                     modelId,
                     reasoningEffort,
-                    BuildThreadToolContext(session, workspace), true, preparedSettings);
+                    true, preparedSettings);
                 ResetThreadVolatileState(previousThreadId);
             }
 
             var collaborationMode = BuildCollaborationModeForSend(session, workspace, modelId, reasoningEffort);
-            var toolContext = BuildThreadToolContext(session, workspace);
             var decision = MainFormSendDispatchPlanner.Choose(new MainFormSendDispatchContext
             {
                 ThreadId = session.ThreadId,
@@ -543,7 +543,6 @@ namespace MyCodex.WinForms.Forms
                     modelId,
                     reasoningEffort,
                     collaborationMode,
-                    toolContext,
                     dispatchText,
                     request.PreviewText,
                     request.Attachments);
@@ -582,7 +581,6 @@ namespace MyCodex.WinForms.Forms
                 modelId,
                 reasoningEffort,
                 collaborationMode,
-                toolContext,
                 dispatchText,
                 request.PreviewText);
             var result = await _sessionThreadService.SendUserMessageAsync(
@@ -593,7 +591,7 @@ namespace MyCodex.WinForms.Forms
                 modelId,
                 reasoningEffort,
                 collaborationMode,
-                toolContext, preparedSettings, deferMetadata: true);
+                preparedSettings, deferMetadata: true);
             MarkCollaborationModeSent(session, collaborationMode);
             await CompleteSessionWorkbenchSendAsync(
                 SessionSendCompletionPlanner.Build(result, session, workspace, dispatchText, request.PreviewText),

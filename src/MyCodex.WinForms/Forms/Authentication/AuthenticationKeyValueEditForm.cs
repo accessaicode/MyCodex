@@ -106,7 +106,7 @@ namespace MyCodex.WinForms.Forms
         {
             fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             fields.Controls.Add(new Label { Text = caption, AutoSize = true, TabStop = false, TabIndex = row * 2, Padding = new Padding(0, 6, 0, 0) }, 0, row);
-            control.AccessibleName = AuthenticationCenterUiText.Name(caption);
+            control.AccessibleName = UiLocalization.WithoutMnemonic(caption);
             control.Dock = DockStyle.Top;
             control.TabIndex = row * 2 + 1;
             if (control is TextBox textBox) UiTheme.ApplyTextBox(textBox, false, false);

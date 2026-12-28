@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Windows.Forms;
 using MyCodex.Application.Interfaces;
+using MyCodex.Shared.Helpers;
 using MyCodex.WinForms.Forms;
 using MyCodex.WinForms.Localization;
 using MyCodex.WinForms.Theming;
@@ -32,7 +33,7 @@ namespace MyCodex.WinForms.Controls
             _window.Text = UiLocalization.Text("AuthenticationContext.Window", "1M context window (&1)");
             foreach (var check in new[] { _remote, _window })
             {
-                check.AccessibleName = AuthenticationCenterUiText.Name(check.Text);
+                check.AccessibleName = UiLocalization.WithoutMnemonic(check.Text);
                 check.Enabled = supported;
                 UiTheme.ApplyCheckBox(check);
                 fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -45,11 +46,11 @@ namespace MyCodex.WinForms.Controls
             fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             fields.Controls.Add(label, 0, fields.RowCount);
             fields.Controls.Add(_limit, 1, fields.RowCount++);
-            _limit.AccessibleName = AuthenticationCenterUiText.Name(caption);
+            _limit.AccessibleName = UiLocalization.WithoutMnemonic(caption);
             UiTheme.ApplyTextBox(_limit, false, false);
-            _remote.Checked = Value(original, "remoteCompaction") is bool enabled && enabled;
-            _window.Checked = string.Equals(Convert.ToString(Value(original, "modelContextWindow"), CultureInfo.InvariantCulture), "1000000", StringComparison.Ordinal);
-            _limit.Text = Convert.ToString(Value(original, "autoCompactTokenLimit"), CultureInfo.InvariantCulture);
+            _remote.Checked = JsonValueReader.GetValue(original, "remoteCompaction") is bool enabled && enabled;
+            _window.Checked = string.Equals(Convert.ToString(JsonValueReader.GetValue(original, "modelContextWindow"), CultureInfo.InvariantCulture), "1000000", StringComparison.Ordinal);
+            _limit.Text = Convert.ToString(JsonValueReader.GetValue(original, "autoCompactTokenLimit"), CultureInfo.InvariantCulture);
             if (_limit.Text.Length == 0) { _limit.Text = "900000"; }
             _limit.Enabled = supported && _window.Checked;
             _remote.CheckedChanged += (sender, args) => _remoteChanged = true;
@@ -87,11 +88,6 @@ namespace MyCodex.WinForms.Controls
                 _limit.Focus();
                 throw new AuthenticationCenterException("invalid_params");
             }
-        }
-
-        private static object Value(IDictionary<string, object> source, string key)
-        {
-            return source != null && source.TryGetValue(key, out var value) ? value : null;
         }
     }
 }

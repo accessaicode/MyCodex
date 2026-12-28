@@ -23,6 +23,8 @@ namespace MyCodex.WinForms.Forms
 
         private async Task<bool> PrepareTargetExitAsync(string operationId, bool confirm = false)
         {
+            if (!_backendUpdate.Completion.IsCompleted) await _backendUpdate.Completion;
+            if (IsOptionsBusy || _activeDeletion != null) return RejectBusyTargetExit();
             if (_isExitRequested || _targetEditBusy ||
                 _isRuntimeWindowTransitionInProgress) return false;
             if (confirm)

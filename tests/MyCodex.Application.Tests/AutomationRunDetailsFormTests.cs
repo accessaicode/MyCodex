@@ -18,7 +18,7 @@ namespace MyCodex.Application.Tests
     [Apartment(ApartmentState.STA)]
     public sealed class AutomationRunDetailsFormTests
     {
-        [Test]
+        [Test, SetUICulture("zh-CN")]
         public void AutomationRunDetailsForm_DisplaysReadonlyConversationControls()
         {
             var run = new AutomationRunSnapshot
@@ -43,10 +43,9 @@ namespace MyCodex.Application.Tests
                 Assert.That(FormTestDriver.FindControlOrDefault<ChatHistoryListBox>(form, UiLocalization.Text("AutomationRunDetailsForm.Accessible.Conversation", "Messages")), Is.Not.Null);
                 Assert.That(FindActivityControl(form, UiLocalization.Text("AutomationRunDetailsForm.Accessible.Activity", "Activity")), Is.Not.Null);
                 Assert.That(FormTestDriver.FindControlOrDefault<Label>(form, UiLocalization.Text("AutomationRunDetailsForm.Accessible.Status", "Status")), Is.Not.Null);
-                Assert.That(FormTestDriver.FindControlOrDefault<Button>(form, StripMnemonic(UiLocalization.Text("AutomationRunDetailsForm.Button.Refresh", "Refresh(&R)"))), Is.Not.Null);
-                Assert.That(FormTestDriver.FindControlOrDefault<Button>(form, StripMnemonic(UiLocalization.Text("AutomationRunDetailsForm.Button.OpenThread", "Open in main window"))), Is.Not.Null);
-                Assert.That(FormTestDriver.FindControlOrDefault<Button>(form, StripMnemonic(UiLocalization.Text("AutomationRunDetailsForm.Button.OpenWorkspace", "Open workspace"))), Is.Not.Null);
-                Assert.That(FormTestDriver.FindControlOrDefault<Button>(form, StripMnemonic(UiLocalization.Text("AutomationRunDetailsForm.Button.Close", "Close"))), Is.Not.Null);
+                Assert.That(FormTestDriver.Field<Button>(form, "_refreshButton").AccessibleName, Is.EqualTo("刷新"));
+                Assert.That(FormTestDriver.Field<Button>(form, "_openThreadButton").AccessibleName, Is.EqualTo("在主窗体打开会话"));
+                Assert.That(FormTestDriver.Field<Button>(form, "_openWorkspaceButton").AccessibleName, Is.EqualTo("打开工作区"));
 
                 Assert.That(FormTestDriver.FindControlOrDefault<TextBox>(form, "Summary"), Is.Null);
                 Assert.That(FormTestDriver.FindControlOrDefault<TextBox>(form, "Error"), Is.Null);
@@ -152,7 +151,7 @@ namespace MyCodex.Application.Tests
                 form.Show();
                 WaitForConversationItem(form, "Codex: load 1");
 
-                var refreshButton = FormTestDriver.FindControlOrDefault<Button>(form, StripMnemonic(UiLocalization.Text("AutomationRunDetailsForm.Button.Refresh", "Refresh(&R)")));
+                var refreshButton = FormTestDriver.Field<Button>(form, "_refreshButton");
                 refreshButton.PerformClick();
 
                 WaitForConversationItem(form, "Codex: load 2");
@@ -242,13 +241,6 @@ namespace MyCodex.Application.Tests
                 return history != null &&
                        history.Items.OfType<ChatHistoryItem>().Any(item => item.FullText == fullText);
             });
-        }
-
-        private static string StripMnemonic(string value)
-        {
-            return string.IsNullOrWhiteSpace(value)
-                ? string.Empty
-                : value.Replace("&", string.Empty).Replace("...", string.Empty).Trim();
         }
 
         private static void WaitForCondition(Func<bool> condition)

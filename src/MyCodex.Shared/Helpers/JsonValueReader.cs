@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace MyCodex.Shared.Helpers
 {
@@ -29,6 +30,40 @@ namespace MyCodex.Shared.Helpers
         {
             var value = GetValue(source, key);
             return value == null ? null : Convert.ToString(value);
+        }
+
+        /// <summary>Formats numbers and dates the same on every machine; for protocol values.</summary>
+        public static string GetInvariantString(IDictionary<string, object> source, string key)
+        {
+            var value = GetValue(source, key);
+            return value == null ? null : Convert.ToString(value, CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>Converts numbers of any JSON type (such as 3.0) to int, or returns the default.</summary>
+        public static int GetInt32OrDefault(IDictionary<string, object> source, string key, int defaultValue)
+        {
+            var value = GetValue(source, key);
+            if (value == null)
+            {
+                return defaultValue;
+            }
+
+            try
+            {
+                return Convert.ToInt32(value, CultureInfo.InvariantCulture);
+            }
+            catch (FormatException)
+            {
+                return defaultValue;
+            }
+            catch (InvalidCastException)
+            {
+                return defaultValue;
+            }
+            catch (OverflowException)
+            {
+                return defaultValue;
+            }
         }
 
         public static string GetFirstNonEmptyString(IDictionary<string, object> source, params string[] keys)
@@ -102,6 +137,51 @@ namespace MyCodex.Shared.Helpers
             {
                 yield return item;
             }
+        }
+
+        /// <summary>Deep-copies a JSON object, with case-insensitive keys and arrays copied to <c>object[]</c>.</summary>
+        public static Dictionary<string, object> CloneDictionary(IDictionary<string, object> source)
+        {
+            if (source == null)
+            {
+                return null;
+            }
+
+            var result = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            foreach (var pair in source)
+            {
+                result[pair.Key] = CloneValue(pair.Value);
+            }
+
+            return result;
+        }
+
+        private static object CloneValue(object value)
+        {
+            var dictionary = value as IDictionary<string, object>;
+            if (dictionary != null)
+            {
+                return CloneDictionary(dictionary);
+            }
+
+            if (value == null || value is string)
+            {
+                return value;
+            }
+
+            var enumerable = value as IEnumerable;
+            if (enumerable != null)
+            {
+                var items = new List<object>();
+                foreach (var item in enumerable)
+                {
+                    items.Add(CloneValue(item));
+                }
+
+                return items.ToArray();
+            }
+
+            return value;
         }
     }
 }

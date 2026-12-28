@@ -8,11 +8,11 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 if ([string]::IsNullOrWhiteSpace($DestinationRoot)) { $DestinationRoot = Join-Path $repoRoot 'runtime\auth-core' }
 $destination = [IO.Path]::GetFullPath($DestinationRoot)
-$tag = 'auth-core-v0.5.0'
-$name = 'mycodex-auth-host-0.5.0-x86_64-pc-windows-msvc.zip'
-$archiveSha256 = '1472509a88e9523361bca221d75f69ad4a5b180857634d4df74d4ae6fadaf5cd'
-$executableSha256 = '1241052749ee7c4cd786893779c9c8dc98de3848fe38889372bfa4c8f8d53bdf'
-$sourceRevision = 'aeef9eae917bde217aba924bb592024a34299cd8'
+$tag = 'auth-core-v0.6.2'
+$name = 'mycodex-auth-host-0.6.2-x86_64-pc-windows-msvc.zip'
+$archiveSha256 = 'ea36cc20f45b9253c1a46ee97e405bd2969990d6de31f51a1e5f296b86405a8a'
+$executableSha256 = '37ce76718f25e56df4152c5cedfb994a88010e54837a91cf94e33948a644723b'
+$sourceRevision = 'b88878d3c13e4597219b5408bcbb0765f6b5b8fd'
 . (Join-Path $PSScriptRoot 'Test-AuthenticationHostPackage.ps1')
 
 $existingExecutable = Join-Path $destination 'mycodex-auth-host.exe'
@@ -31,7 +31,7 @@ if ((Test-Path -LiteralPath (Join-Path $destination 'mycodex-auth-host.manifest.
     }
 }
 
-$cacheRoot = [IO.Path]::GetFullPath((Join-Path $repoRoot "temp\auth-core-release\$tag"))
+$cacheRoot = [IO.Path]::GetFullPath((Join-Path $repoRoot "temp\auth-core-release\$sourceRevision"))
 $allowedRoot = [IO.Path]::GetFullPath((Join-Path $repoRoot 'temp\auth-core-release')).TrimEnd('\') + '\'
 if (-not $cacheRoot.StartsWith($allowedRoot, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'Unsafe authentication core cache path.'
@@ -42,10 +42,10 @@ if (-not (Test-Path -LiteralPath $archivePath -PathType Leaf) -or
     (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash -ine $archiveSha256) {
     $temporary = Join-Path $cacheRoot ($name + '.' + [guid]::NewGuid().ToString('N') + '.download')
     try {
-        $url = "https://github.com/jintonglu6688/MyCodex-auth-host/releases/download/$tag/$name"
+        $url = "https://api.gitcode.com/api/v5/repos/gcw_SpGZ48lW/mycodex-auth-host/releases/$tag/attach_files/$name/download"
         Invoke-WebRequest -Uri $url -OutFile $temporary -UseBasicParsing -TimeoutSec 120
         if ((Get-FileHash -LiteralPath $temporary -Algorithm SHA256).Hash -ine $archiveSha256) {
-            throw 'Authentication core GitHub archive differs from the pinned release.'
+            throw 'GitCode authentication archive differs from the pinned SHA-256.'
         }
         Move-Item -LiteralPath $temporary -Destination $archivePath -Force
     } finally {
@@ -62,7 +62,7 @@ try {
         $expected = @('mycodex-auth-host.exe', 'mycodex-auth-host.manifest.json', 'LICENSE', 'RUNTIME.md', 'dependencies.txt')
         if ($archive.Entries.Count -ne $expected.Count -or
             @($archive.Entries | Where-Object { $_.FullName -cnotin $expected }).Count -ne 0) {
-            throw 'Authentication core GitHub archive has unexpected entries.'
+            throw 'Authentication core archive has unexpected entries.'
         }
         foreach ($fileName in @('mycodex-auth-host.exe', 'mycodex-auth-host.manifest.json', 'LICENSE')) {
             $entry = $archive.GetEntry($fileName)
@@ -73,6 +73,9 @@ try {
             finally { $outputStream.Dispose(); $inputStream.Dispose() }
         }
     } finally { $archive.Dispose() }
+    if ((Get-FileHash -LiteralPath (Join-Path $stage 'mycodex-auth-host.exe') -Algorithm SHA256).Hash -ine $executableSha256) {
+        throw 'Extracted authentication executable differs from the pinned SHA-256.'
+    }
     $package = Test-AuthenticationHostPackage -PackageRoot $stage
     if ($package.sha256 -cne $executableSha256 -or $package.sourceRevision -cne $sourceRevision) {
         throw 'Authentication core Windows identity differs from the pinned release.'
@@ -82,7 +85,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $stage $fileName) -Destination (Join-Path $destination $fileName) -Force
     }
     Test-AuthenticationHostPackage -PackageRoot $destination | Out-Null
-    Write-Host "Prepared authentication core $tag from the fixed GitHub release."
+    Write-Host "Prepared authentication core $tag from the pinned GitCode release."
 } finally {
     $resolvedStage = [IO.Path]::GetFullPath($stage)
     if ($resolvedStage.StartsWith($allowedRoot, [StringComparison]::OrdinalIgnoreCase) -and

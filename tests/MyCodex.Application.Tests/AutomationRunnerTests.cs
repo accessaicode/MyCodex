@@ -922,7 +922,7 @@ namespace MyCodex.Application.Tests
             public readonly List<SentMessage> SentMessages = new List<SentMessage>();
             public readonly List<SetThreadNameCall> SetThreadNameCalls = new List<SetThreadNameCall>();
 
-            public override Task<string> CreateThreadAsync(string workspacePath, ApprovalMode? approvalMode, string modelId, string reasoningEffort, AppServerThreadToolContext toolContext = null)
+            public override Task<string> CreateThreadAsync(string workspacePath, ApprovalMode? approvalMode, string modelId, string reasoningEffort, string[] additionalDirectories = null)
             {
                 CreatedThreadCount++;
                 if (CreateException != null)
@@ -946,7 +946,7 @@ namespace MyCodex.Application.Tests
                 return Task.FromResult(NextThreadId);
             }
 
-            public override Task SendUserMessageAsync(string threadId, string workspacePath, IReadOnlyCollection<AppServerUserInputItem> inputItems, ApprovalMode? approvalMode, string modelId, string reasoningEffort, AppServerCollaborationMode collaborationMode = null)
+            public override Task SendUserMessageAsync(string threadId, string workspacePath, IReadOnlyCollection<AppServerUserInputItem> inputItems, ApprovalMode? approvalMode, string modelId, string reasoningEffort, AppServerCollaborationMode collaborationMode = null, string[] additionalDirectories = null)
             {
                 if (SendException != null)
                 {

@@ -161,6 +161,10 @@ foreach ($targetTriple in $targetTriples) {
         -TargetTriple $targetTripleKey `
         -Package ($packages[$targetTripleKey])
 }
+if (-not $LocalManifestOnly) {
+    $manifestUrl = "$gitCodeApiBase/repos/$Owner/$Repo/releases/updates-stable/attach_files/stable.json/download"
+    Assert-GitCodeAppManifest $manifest (Invoke-RestMethod -Uri $manifestUrl -TimeoutSec 120)
+}
 Write-Manifest -Manifest $manifest -Path $ManifestPath
 
 if ($LocalManifestOnly) {

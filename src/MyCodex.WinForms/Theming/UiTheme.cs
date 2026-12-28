@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
@@ -16,6 +17,10 @@ namespace MyCodex.WinForms.Theming
         private static readonly ConditionalWeakTable<TextBox, object> InitializedTextBoxes = new ConditionalWeakTable<TextBox, object>();
         private static readonly ConditionalWeakTable<Control, object> ControlAddedThemeSubscriptions =
             new ConditionalWeakTable<Control, object>();
+        private static readonly ConcurrentDictionary<UiThemeMode, UiThemePalette> Palettes =
+            new ConcurrentDictionary<UiThemeMode, UiThemePalette>();
+        private static readonly ConcurrentDictionary<(UiGlyph, int, int, int), Bitmap> SharedChatGlyphs =
+            new ConcurrentDictionary<(UiGlyph, int, int, int), Bitmap>();
         private static UiThemeMode _currentMode = ResolveMode(
             UiThemePreference.Auto,
             SystemInformation.HighContrast,
@@ -42,9 +47,6 @@ namespace MyCodex.WinForms.Theming
         public const int ButtonIconSize = 16;
         public const int SectionTitleHeight = 32;
         public const int SubSectionTitleHeight = 28;
-        public const int HeaderPanelHeight = 184;
-        public const int SummaryPanelHeight = 120;
-        public const int ComposePanelHeight = 118;
         public const int AttachmentPanelHeight = 96;
 
         public static bool IsHighContrast
@@ -149,7 +151,7 @@ namespace MyCodex.WinForms.Theming
             return new Font("Consolas", size * UserFontScale, style, GraphicsUnit.Point);
         }
 
-        public static void ApplyForm(Form form)
+        public static void ApplyForm(Form form, bool themeBeforeChildHandles = false)
         {
             if (form == null)
             {
@@ -167,6 +169,13 @@ namespace MyCodex.WinForms.Theming
             if (!InitializedThemeForms.TryGetValue(form, out _))
             {
                 InitializedThemeForms.Add(form, new object());
+                if (themeBeforeChildHandles)
+                {
+                    // The initial tree is complete by HandleCreated. Later additions use ControlAdded.
+                    form.HandleCreated += (s, e) => ApplyToControlTreeCore(form);
+                    return;
+                }
+
                 form.Load += (s, e) =>
                 {
                     ApplyToControlTree(form);
@@ -275,8 +284,13 @@ namespace MyCodex.WinForms.Theming
                 ? CreateCodeFont(ReadingFontSize, FontStyle.Regular)
                 : CreateUiFont(ReadingFontSize, FontStyle.Regular);
 
-            bool isNormalizingText = false;
             TextBoxLineEndingNormalizer.NormalizeTextBox(textBox);
+            if (textBox is ThemedTextBox)
+            {
+                return; // ThemedTextBox already normalizes before raising TextChanged.
+            }
+
+            bool isNormalizingText = false;
             textBox.TextChanged += (s, e) =>
             {
                 if (isNormalizingText)
@@ -498,10 +512,14 @@ namespace MyCodex.WinForms.Theming
             }
         }
 
-        public static Bitmap CreateChatCategoryGlyph(ChatHistoryItem item, int size)
+        // Shared by every row the chat list draws; callers must not dispose it. The key holds the resolved
+        // colors and scale, so a changed theme, high-contrast scheme or font scale gets a new bitmap.
+        internal static Bitmap GetSharedChatCategoryGlyph(ChatHistoryItem item, int size)
         {
             var glyph = GetChatGlyph(item);
-            return CreateGlyph(glyph, size);
+            var mode = _currentMode;
+            var key = (glyph, Scale(size), GetGlyphColor(glyph, mode).ToArgb(), GetGlyphContrastColor(mode).ToArgb());
+            return SharedChatGlyphs.GetOrAdd(key, _ => CreateGlyph(glyph, size, mode));
         }
 
         public static Color GetChatCategoryColor(ChatHistoryItem item)
@@ -892,7 +910,14 @@ namespace MyCodex.WinForms.Theming
             return systemUsesDarkTheme ? UiThemeMode.Dark : UiThemeMode.Light;
         }
 
+        // Every themed color read goes through here; build each palette once. High-contrast colors are
+        // SystemColors, which resolve when drawn, so a cached palette still follows the system scheme.
         internal static UiThemePalette GetPalette(UiThemeMode mode)
+        {
+            return Palettes.GetOrAdd(mode, CreatePalette);
+        }
+
+        private static UiThemePalette CreatePalette(UiThemeMode mode)
         {
             switch (mode)
             {

@@ -16,7 +16,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class GitCloneForm : Form, IRuntimeTransitionWindow
+    internal sealed class GitCloneForm : DismissibleDialog, IRuntimeTransitionWindow
     {
         bool IRuntimeTransitionWindow.IsBusyForRuntimeTransition => _cloneCancellation != null || _repositoriesCancellation != null;
 
@@ -46,7 +46,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _copyOutputButton;
         private readonly Button _openWorkspaceButton;
         private readonly Button _openGitWorkbenchButton;
-        private readonly Button _closeButton;
         private CancellationTokenSource _cloneCancellation;
         private const int RepositoryListLimit = 1000;
         private CancellationTokenSource _repositoriesCancellation;
@@ -97,6 +96,7 @@ namespace MyCodex.WinForms.Forms
                 Text = UiLocalization.Text("GitCloneForm.Status.Ready", "Ready to clone."),
                 TextAlign = ContentAlignment.MiddleLeft,
                 ForeColor = UiTheme.MutedTextColor,
+                UseMnemonic = false,
                 TabStop = false
             };
             UiTheme.ApplyLabel(_statusLabel, true);
@@ -121,12 +121,11 @@ namespace MyCodex.WinForms.Forms
 
             _refreshRepositoriesButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitCloneForm.Button.RefreshRepositories", "Load Repositories(&L)"), UiLocalization.Text("GitCloneForm.Accessible.RefreshRepositories", "Load repositories"), 2, 132);
             _browseButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitCloneForm.Button.Browse", "Browse(&B)..."), UiLocalization.Text("GitCloneForm.Accessible.Browse", "Browse"), 6, 112);
-            _cloneButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitCloneForm.Button.Clone", "Clone(&C)"), UiLocalization.Text("GitCloneForm.Accessible.Clone", "Clone"), 10, 112);
-            _cancelCloneButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitCloneForm.Button.CancelClone", "Cancel(&N)"), UiLocalization.Text("GitCloneForm.Accessible.CancelClone", "Cancel clone"), 11, 112);
+            _cloneButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitCloneForm.Button.Clone", "Clone(&E)"), UiLocalization.Text("GitCloneForm.Accessible.Clone", "Clone"), 10, 112);
+            _cancelCloneButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitCloneForm.Button.CancelClone", "&Cancel"), UiLocalization.Text("GitCloneForm.Accessible.CancelClone", "Cancel clone"), 11, 112);
             _copyOutputButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitCloneForm.Button.CopyOutput", "Copy Output(&O)"), UiLocalization.Text("GitCloneForm.Accessible.CopyOutput", "Copy output"), 12, 128);
             _openWorkspaceButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitCloneForm.Button.OpenWorkspace", "Open Workspace(&W)"), UiLocalization.Text("GitCloneForm.Accessible.OpenWorkspace", "Open workspace"), 13, 150);
             _openGitWorkbenchButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitCloneForm.Button.OpenGitWorkbench", "Open Git Workbench(&G)"), UiLocalization.Text("GitCloneForm.Accessible.OpenGitWorkbench", "Open Git Workbench"), 14, 170);
-            _closeButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitCloneForm.Button.Close", "Close(&E)"), UiLocalization.Text("GitCloneForm.Accessible.Close", "Close"), 15, 112);
             FormInteractionConventions.ConfigureRefreshButton(_refreshRepositoriesButton, true);
 
             UiTheme.ApplyButton(_refreshRepositoriesButton, UiGlyph.Refresh);
@@ -136,7 +135,6 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_copyOutputButton, UiGlyph.CommandOutput);
             UiTheme.ApplyButton(_openWorkspaceButton, UiGlyph.NewSession);
             UiTheme.ApplyButton(_openGitWorkbenchButton, UiGlyph.Model);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _targetParentTextBox.Text = NormalizeInitialTargetParent(initialTargetParentDirectory, _usesRemoteTargetDirectory);
             if (_usesRemoteTargetDirectory)
@@ -162,7 +160,6 @@ namespace MyCodex.WinForms.Forms
             _copyOutputButton.Click += (sender, e) => CopyOutput();
             _openWorkspaceButton.Click += async (sender, e) => await OpenWorkspaceAsync();
             _openGitWorkbenchButton.Click += async (sender, e) => await OpenGitWorkbenchAsync();
-            _closeButton.Click += (sender, e) => Close();
             FormClosing += GitCloneForm_FormClosing;
             KeyDown += GitCloneForm_KeyDown;
             Shown += (sender, e) =>
@@ -173,7 +170,6 @@ namespace MyCodex.WinForms.Forms
 
             BuildLayout();
             AcceptButton = _cloneButton;
-            CancelButton = _closeButton;
         }
 
         private void BuildLayout()
@@ -283,9 +279,9 @@ namespace MyCodex.WinForms.Forms
             row.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
             row.Controls.Add(UiControlFactory.CreateMutedLabel(UiLocalization.Text("GitCloneForm.Label.TargetParent", "Target directory")), 0, 0);
-            row.Controls.Add(UiControlFactory.CreateMutedLabel(UiLocalization.Text("GitCloneForm.Label.TargetFolder", "Target folder")), 2, 0);
             row.Controls.Add(_targetParentTextBox, 0, 1);
             row.Controls.Add(_browseButton, 1, 1);
+            row.Controls.Add(UiControlFactory.CreateMutedLabel(UiLocalization.Text("GitCloneForm.Label.TargetFolder", "Target folder")), 2, 0);
             row.Controls.Add(_targetFolderTextBox, 2, 1);
             return row;
         }
@@ -662,7 +658,6 @@ namespace MyCodex.WinForms.Forms
             _browseButton.Enabled = !running;
             _cloneButton.Enabled = !running;
             _cancelCloneButton.Enabled = running;
-            _closeButton.Enabled = !running;
             if (running)
             {
                 _openWorkspaceButton.Enabled = false;

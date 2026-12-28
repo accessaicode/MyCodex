@@ -285,16 +285,16 @@ namespace MyCodex.Infrastructure.AppServer
 
             if (message != null && message.ContainsKey("error"))
             {
-                var error = AppServerJsonValue.GetDictionary(message, "error");
-                errorMessage = AppServerJsonValue.GetString(error, "message");
+                var error = AppServerJsonValueReader.GetDictionary(message, "error");
+                errorMessage = AppServerJsonValueReader.GetString(error, "message");
                 if (string.IsNullOrWhiteSpace(errorMessage))
                 {
                     errorMessage = "App Server request failed.";
                 }
 
-                var data = AppServerJsonValue.GetDictionary(error, "data");
-                var type = AppServerJsonValue.GetString(data, "type");
-                var provider = AppServerJsonValue.GetString(data, "modelProvider");
+                var data = AppServerJsonValueReader.GetDictionary(error, "data");
+                var type = AppServerJsonValueReader.GetString(data, "type");
+                var provider = AppServerJsonValueReader.GetString(data, "modelProvider");
                 if ((type == "modelProviderNotConfigured" || type == "modelProviderMismatch" || type == "modelProviderPolicyConflict") &&
                     !string.IsNullOrWhiteSpace(provider))
                     pendingRequest.TrySetException(new AppServerModelProviderException(errorMessage, type, provider));
@@ -303,7 +303,7 @@ namespace MyCodex.Infrastructure.AppServer
                 return true;
             }
 
-            pendingRequest.TrySetResult(AppServerJsonValue.GetDictionary(message, "result"));
+            pendingRequest.TrySetResult(AppServerJsonValueReader.GetDictionary(message, "result"));
             return true;
         }
 

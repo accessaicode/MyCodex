@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using MyCodex.Application.DTOs;
 using MyCodex.Infrastructure.AppServer;
+using MyCodex.Shared.Localization;
 using NUnit.Framework;
 
 namespace MyCodex.Application.Tests
@@ -73,6 +74,28 @@ namespace MyCodex.Application.Tests
                 Assert.That(result.Reason, Is.EqualTo(kind));
                 Assert.That(result.ItemStatus, Is.EqualTo(kind));
             });
+        }
+
+        [Test]
+        public void Map_SubAgentActivityNamesTheKindAgentAndRequestedModelInLocalizedText()
+        {
+            var item = new Dictionary<string, object>
+            {
+                { "type", "subAgentActivity" },
+                { "id", "activity-1" },
+                { "kind", "started" },
+                { "agentThreadId", "agent-thread-1" },
+                { "agentPath", "/root/network_audit" },
+                { "model", "gpt-5.5" },
+                { "reasoningEffort", "high" }
+            };
+
+            var result = AppServerCanonicalActivityMapper.Map(item, true, "thread-1", "turn-1", path => path);
+
+            Assert.That(result.Content, Is.EqualTo(string.Format(
+                SharedLocalization.Text("AppServerClient.SubAgent.Started.Template", "Subagent started: {0}"),
+                string.Format(SharedLocalization.Text("AppServerClient.SubAgent.Settings.Template", "{0} ({1})"), "network_audit", "gpt-5.5, high"))));
+            Assert.That(result.Details, Is.EqualTo("/root/network_audit"), "The full path stays available as the agent identity.");
         }
 
         [Test]

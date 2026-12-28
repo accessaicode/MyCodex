@@ -30,9 +30,6 @@
   <data name="WorkspaceService.Value.UnknownBranch" xml:space="preserve">
     <value>(Unknown branch)</value>
   </data>
-  <data name="WorkspaceService.Value.DetachedHead" xml:space="preserve">
-    <value>(Detached HEAD)</value>
-  </data>
   <data name="SessionService.Title.DefaultSession.Template" xml:space="preserve">
     <value>{0}</value>
   </data>
@@ -57,9 +54,6 @@
   <data name="AppConfigService.Error.VersionRequired" xml:space="preserve">
     <value>Version cannot be empty.</value>
   </data>
-  <data name="AppConfigService.Error.PlatformRequired" xml:space="preserve">
-    <value>Platform cannot be empty.</value>
-  </data>
   <data name="AppConfigService.Error.TargetPlatformRequired" xml:space="preserve">
     <value>Target platform cannot be empty.</value>
   </data>
@@ -80,6 +74,27 @@
   </data>
   <data name="ScreenReader.Error.SpeakTextRequired" xml:space="preserve">
     <value>Text to read cannot be empty.</value>
+  </data>
+  <data name="BaoYi.Error.Speak" xml:space="preserve">
+    <value>BaoYi could not read the text. {0}</value>
+  </data>
+  <data name="BaoYi.Error.Stop" xml:space="preserve">
+    <value>BaoYi could not stop reading. {0}</value>
+  </data>
+  <data name="BaoYi.Error.Status" xml:space="preserve">
+    <value>Could not read the BaoYi status. {0}</value>
+  </data>
+  <data name="BaoYi.Error.InvalidStatus" xml:space="preserve">
+    <value>BaoYi did not return a valid status.</value>
+  </data>
+  <data name="BaoYi.Error.EmptyResponse" xml:space="preserve">
+    <value>The response was empty.</value>
+  </data>
+  <data name="BaoYi.Error.UnexpectedAction" xml:space="preserve">
+    <value>The response action did not match the request.</value>
+  </data>
+  <data name="BaoYi.Error.NonText" xml:space="preserve">
+    <value>BaoYi returned a non-text WebSocket message.</value>
   </data>
   <data name="Common.Value.UnknownError" xml:space="preserve">
     <value>Unknown error</value>
@@ -197,54 +212,6 @@
   </data>
   <data name="AppServerPathMappingPolicy.Error.PathNotMappableToWsl.Template" xml:space="preserve">
     <value>Cannot map {0} path to WSL: {1}. Use a Windows drive path such as E:\Repo so WSL can access it under /mnt/e.</value>
-  </data>
-  <data name="ByCtrl.Error.LibraryNotFound.Template" xml:space="preserve">
-    <value>{0} was not found.</value>
-  </data>
-  <data name="ByCtrl.Error.LoadFailed.Prefix" xml:space="preserve">
-    <value>Failed to load byctrl: </value>
-  </data>
-  <data name="ByCtrl.Error.VersionMismatch.Prefix" xml:space="preserve">
-    <value>byctrl API version mismatch: </value>
-  </data>
-  <data name="ByCtrl.Error.BitnessMismatch.Prefix" xml:space="preserve">
-    <value>byctrl API bitness mismatch: </value>
-  </data>
-  <data name="ByCtrl.Error.ReadStateFailed.Prefix" xml:space="preserve">
-    <value>Failed to read screen reader state: </value>
-  </data>
-  <data name="ByCtrl.Error.ReadDetailStateFailed.Prefix" xml:space="preserve">
-    <value>Failed to read detailed screen reader state: </value>
-  </data>
-  <data name="ByCtrl.Error.SpeakTextRequired" xml:space="preserve">
-    <value>Text to read cannot be empty.</value>
-  </data>
-  <data name="ByCtrl.Error.SpeakInvokeFailed.Prefix" xml:space="preserve">
-    <value>Failed to invoke screen reader: </value>
-  </data>
-  <data name="ByCtrl.Error.StopFailed.Prefix" xml:space="preserve">
-    <value>Failed to stop reading: </value>
-  </data>
-  <data name="ByCtrl.Error.WriteConfigFailed.Prefix" xml:space="preserve">
-    <value>Failed to update byctrl configuration: </value>
-  </data>
-  <data name="ByCtrl.Operation.Initialize" xml:space="preserve">
-    <value>Initialize</value>
-  </data>
-  <data name="ByCtrl.Operation.Speak" xml:space="preserve">
-    <value>Speak</value>
-  </data>
-  <data name="ByCtrl.Operation.Stop" xml:space="preserve">
-    <value>Stop reading</value>
-  </data>
-  <data name="ByCtrl.Error.OperationInvalidArgument.Template" xml:space="preserve">
-    <value>{0} failed: invalid argument.</value>
-  </data>
-  <data name="ByCtrl.Error.OperationUnavailable.Template" xml:space="preserve">
-    <value>{0} failed: byctrl service is unavailable.</value>
-  </data>
-  <data name="ByCtrl.Error.OperationFailed.Template" xml:space="preserve">
-    <value>{0} failed.</value>
   </data>
   <data name="Nvda.Error.LibraryNotFound.Template" xml:space="preserve">
     <value>{0} was not found.</value>
@@ -438,9 +405,6 @@
   <data name="AppServerClient.RateLimits.Updated" xml:space="preserve">
     <value>Quota information updated.</value>
   </data>
-  <data name="AppServerClient.Apps.ListUpdated" xml:space="preserve">
-    <value>Apps list updated.</value>
-  </data>
   <data name="AppServerClient.TokenUsage.Updated" xml:space="preserve">
     <value>Context usage updated.</value>
   </data>
@@ -459,14 +423,8 @@
   <data name="AppServerClient.Error.AppServerExited" xml:space="preserve">
     <value>Codex App Server exited.</value>
   </data>
-  <data name="RelayHostClient.Error.UnsupportedProtocolVersion" xml:space="preserve">
-    <value>The Relay protocol version is not supported.</value>
-  </data>
   <data name="AppServerClient.SystemNotice.UnparsableMessageIgnored" xml:space="preserve">
     <value>Received an unparsable App Server message and ignored it.</value>
-  </data>
-  <data name="AppServerClient.SystemNotice.UnhandledServerRequest.Prefix" xml:space="preserve">
-    <value>Received an unhandled server request: </value>
   </data>
   <data name="AppServerClient.SystemNotice.AppServerOutputPrefix" xml:space="preserve">
     <value>App Server: </value>
@@ -729,9 +687,6 @@
   <data name="AppServerClient.Error.UnableToStartAppServer" xml:space="preserve">
     <value>Unable to start codex app-server.</value>
   </data>
-  <data name="AppServerClient.Error.UnknownServerError" xml:space="preserve">
-    <value>App Server returned an unknown error.</value>
-  </data>
   <data name="AppServerClient.Error.UnsupportedApprovalRequestType" xml:space="preserve">
     <value>Unsupported approval request type.</value>
   </data>
@@ -752,9 +707,6 @@
   </data>
   <data name="AppServerClient.Mcp.AuthStatus.NotProvided" xml:space="preserve">
     <value>Not provided</value>
-  </data>
-  <data name="AppServerClient.Mcp.AuthStatus.NotRequiredOrUnknown" xml:space="preserve">
-    <value>Not required or unknown</value>
   </data>
   <data name="AppServerClient.Mcp.AuthStatus.OAuth" xml:space="preserve">
     <value>OAuth</value>
@@ -849,20 +801,11 @@
   <data name="AppServerClient.Plan.MessagePrefix" xml:space="preserve">
     <value>Plan:</value>
   </data>
-  <data name="AppServerClient.Error.RemoteThreadFilePathUnsupported" xml:space="preserve">
-    <value>Remote Unix session files cannot be deleted through Windows file access yet.</value>
-  </data>
   <data name="AppServerPathMappingPolicy.Error.PathNotMappableToRemoteMac.Template" xml:space="preserve">
     <value>Cannot map {0} path to Remote Unix: {1}. Use an absolute Unix path such as /home/name/repo or /Users/name/repo.</value>
   </data>
-  <data name="CodexRuntime.Status.UsingRemoteMacSsh" xml:space="preserve">
-    <value>Remote Unix SSH Codex runtime will be used.</value>
-  </data>
   <data name="CodexRuntime.Status.UsingRemoteUnixSsh" xml:space="preserve">
     <value>Remote Unix SSH Codex runtime will be used.</value>
-  </data>
-  <data name="CodexRuntime.Status.RemoteMacSshRuntimeMissing" xml:space="preserve">
-    <value>Remote Unix SSH runtime is unavailable. Check SSH settings, or switch runtime source in App Server Runtime settings.</value>
   </data>
   <data name="CodexRuntime.Status.RemoteUnixSshRuntimeMissing" xml:space="preserve">
     <value>Remote Unix SSH runtime is unavailable. Check SSH settings, or switch runtime source in App Server Runtime settings.</value>
@@ -1080,11 +1023,6 @@
   <data name="GitRepositoryService.Conflict.EmptyDetails.Template" xml:space="preserve">
     <value>No conflict diff is available for {0}. Refresh Git status and make sure the file is still conflicted.</value>
   </data>
-  <data name="GitRepositoryService.Untracked.Placeholder.Template" xml:space="preserve">
-    <value>Untracked file: {0}
-
-This file has not been added to Git yet. Open the file to inspect its current content.</value>
-  </data>
   <data name="GitRepositoryService.Untracked.Empty.Template" xml:space="preserve">
     <value>Untracked file: {0}
 
@@ -1113,9 +1051,6 @@ This file is empty.</value>
   </data>
   <data name="GitEnvironmentService.Runtime.LocalWindows" xml:space="preserve">
     <value>Local Windows</value>
-  </data>
-  <data name="GitEnvironmentService.Value.NotDetected" xml:space="preserve">
-    <value>Not detected</value>
   </data>
   <data name="GitHubCli.RepositoryList.SamlRequired" xml:space="preserve">
     <value>Some organizations require SAML single sign-on, so their repositories are not listed. Authorize GitHub CLI for those organizations on GitHub, then load again.</value>
@@ -1207,7 +1142,7 @@ This file is empty.</value>
   <data name="AppServerClient.McpElicitation.NoConfirmationMessage" xml:space="preserve"><value>Confirmation is required.</value></data>
   <data name="AppServerClient.McpElicitation.Boolean.True" xml:space="preserve"><value>True</value></data>
   <data name="AppServerClient.McpElicitation.Boolean.False" xml:space="preserve"><value>False</value></data>
-  <data name="AppServerClient.McpElicitation.Required" xml:space="preserve"><value>Required.</value></data>
+  <data name="AppServerClient.McpElicitation.RequiredField.Template" xml:space="preserve"><value>{0} (required)</value></data>
   <data name="AppServerClient.McpElicitation.AllowedValues.Prefix" xml:space="preserve"><value>Allowed values: </value></data>
   <data name="AppServerClient.McpElicitation.ArrayInputHint" xml:space="preserve"><value>Enter multiple values separated by commas.</value></data>
   <data name="AppServerClient.Mcp.StartupStatus.Unknown" xml:space="preserve"><value>updated</value></data>
@@ -1453,9 +1388,6 @@ This file is empty.</value>
   <data name="AppServerCommandTerminalSize.Error.ColumnsRequired" xml:space="preserve">
     <value>Terminal columns must be greater than zero.</value>
   </data>
-  <data name="AppServerContextInjectionService.Error.SourceNotAllowed" xml:space="preserve">
-    <value>Context injection source is not allowed.</value>
-  </data>
   <data name="AppServerClient.Windows.WorldWritableWarning.NoSamples" xml:space="preserve">
     <value>(no sample paths)</value>
   </data>
@@ -1528,9 +1460,6 @@ This file is empty.</value>
   <data name="AppServerGitDiffPreferenceService.Operation.AppServerDiffLoaded" xml:space="preserve">
     <value>Loaded Git diff from App Server.</value>
   </data>
-  <data name="AppServerClient.Approval.Source.FullAccessMode" xml:space="preserve">
-    <value>full access mode</value>
-  </data>
   <data name="AppServerClient.Approval.Source.CustomPermission" xml:space="preserve">
     <value>custom permission</value>
   </data>
@@ -1546,20 +1475,89 @@ This file is empty.</value>
   <data name="AppServerClient.SubAgent.Activity.Template" xml:space="preserve">
     <value>Subagent activity ({0}): {1}</value>
   </data>
+  <data name="AppServerClient.SubAgent.Started.Template" xml:space="preserve">
+    <value>Subagent started: {0}</value>
+  </data>
+  <data name="AppServerClient.SubAgent.Interacted.Template" xml:space="preserve">
+    <value>Subagent received input: {0}</value>
+  </data>
+  <data name="AppServerClient.SubAgent.Completed.Template" xml:space="preserve">
+    <value>Subagent completed: {0}</value>
+  </data>
+  <data name="AppServerClient.SubAgent.Interrupted.Template" xml:space="preserve">
+    <value>Subagent interrupted: {0}</value>
+  </data>
+  <data name="AppServerClient.SubAgent.Settings.Template" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="AppServerClient.Collab.Spawn" xml:space="preserve">
+    <value>Spawn a subagent</value>
+  </data>
+  <data name="AppServerClient.Collab.SendInput.Template" xml:space="preserve">
+    <value>Message subagents ({0})</value>
+  </data>
+  <data name="AppServerClient.Collab.Resume.Template" xml:space="preserve">
+    <value>Resume subagents ({0})</value>
+  </data>
+  <data name="AppServerClient.Collab.Wait.Template" xml:space="preserve">
+    <value>Wait for subagents ({0})</value>
+  </data>
+  <data name="AppServerClient.Collab.Close.Template" xml:space="preserve">
+    <value>Close subagents ({0})</value>
+  </data>
+  <data name="AppServerClient.Collab.Interrupt.Template" xml:space="preserve">
+    <value>Interrupt subagents ({0})</value>
+  </data>
+  <data name="AppServerClient.Collab.List" xml:space="preserve">
+    <value>List subagents</value>
+  </data>
+  <data name="AppServerClient.Collab.Other.Template" xml:space="preserve">
+    <value>Subagent tool {0}</value>
+  </data>
+  <data name="AppServerClient.Collab.Detail.Template" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="AppServerClient.Collab.Status.Template" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="AppServerClient.Collab.Status.InProgress" xml:space="preserve">
+    <value>in progress</value>
+  </data>
+  <data name="AppServerClient.Collab.Status.Failed" xml:space="preserve">
+    <value>failed</value>
+  </data>
+  <data name="AppServerClient.Collab.Status.Interrupted" xml:space="preserve">
+    <value>interrupted</value>
+  </data>
+  <data name="AppServerClient.Collab.StateCount.Template" xml:space="preserve">
+    <value>{1} {0}</value>
+  </data>
+  <data name="AppServerClient.Collab.StateSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="AppServerClient.Collab.State.PendingInit" xml:space="preserve">
+    <value>starting</value>
+  </data>
+  <data name="AppServerClient.Collab.State.Running" xml:space="preserve">
+    <value>running</value>
+  </data>
+  <data name="AppServerClient.Collab.State.Interrupted" xml:space="preserve">
+    <value>interrupted</value>
+  </data>
+  <data name="AppServerClient.Collab.State.Completed" xml:space="preserve">
+    <value>completed</value>
+  </data>
+  <data name="AppServerClient.Collab.State.Errored" xml:space="preserve">
+    <value>failed</value>
+  </data>
+  <data name="AppServerClient.Collab.State.Shutdown" xml:space="preserve">
+    <value>closed</value>
+  </data>
+  <data name="AppServerClient.Collab.State.NotFound" xml:space="preserve">
+    <value>not found</value>
+  </data>
   <data name="AppServerClient.Error.SessionBudgetExceeded" xml:space="preserve">
     <value>The current session has reached its budget limit.</value>
-  </data>
-  <data name="RemoteRelay.Error.NonLoopbackRequiresTls" xml:space="preserve">
-    <value>Embedded Remote Service requires TLS for local-network access.</value>
-  </data>
-  <data name="RemoteRelay.Error.InvalidCertificateFingerprint" xml:space="preserve">
-    <value>Embedded Remote Service did not return a valid certificate fingerprint.</value>
-  </data>
-  <data name="RemoteRelay.Error.CertificateValidationFailed" xml:space="preserve">
-    <value>Embedded Remote Service certificate validation failed.</value>
-  </data>
-  <data name="RemoteRelay.Error.InvalidInternalEndpoint" xml:space="preserve">
-    <value>Embedded Remote Service did not return a safe loopback endpoint.</value>
   </data>
   <data name="SessionFork.UnsupportedAnchor" xml:space="preserve"><value>This runtime does not support forking through a selected turn. Update the runtime or use a full fork.</value></data>
   <data name="SessionFork.InvalidAnchor" xml:space="preserve"><value>The selected turn is missing or has not finished. Refresh the conversation and choose a finished turn.</value></data>
@@ -1572,6 +1570,9 @@ This file is empty.</value>
   <data name="SubAgent.Error.NotLoaded" xml:space="preserve">
     <value>The agent is not confirmed idle or running. Ask its parent to resume it, then refresh.</value>
   </data>
+  <data name="SubAgent.Error.DirectInputRejected" xml:space="preserve">
+    <value>This agent does not take direct messages right now. Ask its parent to pass the message on. Nothing was sent.</value>
+  </data>
   <data name="AppServerClient.Approval.Source.FullAccessAutoApprove" xml:space="preserve">
     <value>automatically approved by Full Access setting</value>
   </data>
@@ -1582,56 +1583,7 @@ This file is empty.</value>
   <data name="AppServerClient.McpApproval.Once" xml:space="preserve"><value>Allow once</value></data>
   <data name="AppServerClient.McpApproval.Session" xml:space="preserve"><value>Allow for this session</value></data>
   <data name="AppServerClient.McpApproval.Always" xml:space="preserve"><value>Always allow this tool</value></data>
-  <data name="AppServerClient.McpApproval.AlwaysApp" xml:space="preserve"><value>Always allow this app</value></data>
   <data name="AppServerClient.McpApproval.AlwaysSite" xml:space="preserve"><value>Always allow this site</value></data>
-  <data name="ComputerUse.Status.Ready" xml:space="preserve">
-    <value>Computer Use is ready for this local Windows session.</value>
-  </data>
-  <data name="ComputerUse.Status.PluginDisabled" xml:space="preserve">
-    <value>Computer Use is unavailable: its plugin is disabled or could not be enabled.</value>
-  </data>
-  <data name="ComputerUse.Status.PolicyDenied" xml:space="preserve">
-    <value>Computer Use is disabled by the current policy.</value>
-  </data>
-  <data name="ComputerUse.Status.PolicyUnsupported" xml:space="preserve">
-    <value>Computer Use is unavailable: the managed policy cannot be safely passed to the local executor.</value>
-  </data>
-  <data name="ComputerUse.Status.ConfigConflict" xml:space="preserve">
-    <value>Computer Use is unavailable: the existing node_repl configuration is disabled or conflicts with the verified components.</value>
-  </data>
-  <data name="ComputerUse.Status.ComponentsMissing" xml:space="preserve">
-    <value>Computer Use is unavailable: MyCodex components are missing, damaged, or conflicting. Prepare or reinstall the component package.</value>
-  </data>
-  <data name="ComputerUse.Status.Incompatible" xml:space="preserve">
-    <value>Computer Use is unavailable: the installed runtime or components do not support the required interfaces. Update MyCodex or select a compatible runtime; ordinary chat remains available.</value>
-  </data>
-  <data name="ComputerUse.Status.CleanupFailed" xml:space="preserve">
-    <value>Computer Use stopped, but executor shutdown could not be confirmed. Desktop access remains blocked until MyCodex exits.</value>
-  </data>
-  <data name="ComputerUse.Status.ReconnectRequired" xml:space="preserve">
-    <value>Computer Use is unavailable in this already loaded session. Reconnect the runtime and resume the session to apply its desktop configuration.</value>
-  </data>
-  <data name="ComputerUse.Status.ExecutionFailed" xml:space="preserve">
-    <value>Computer Use stopped after an executor failure. No input was replayed; start a new turn to retry.</value>
-  </data>
-  <data name="ComputerUse.Status.PreparationFailed" xml:space="preserve">
-    <value>Computer Use is unavailable: component or policy preparation failed. Ordinary chat remains available.</value>
-  </data>
-  <data name="ComputerUse.Status.DesktopBusy" xml:space="preserve">
-    <value>Computer Use is busy in another session or MyCodex instance. This request was not queued; retry after that operation finishes.</value>
-  </data>
-  <data name="ComputerUse.Status.GeometryUnavailable" xml:space="preserve">
-    <value>Computer Use could not click because screenshot geometry is unavailable. The session remains active; capture a fresh screenshot before choosing another action.</value>
-  </data>
-  <data name="ComputerUse.Status.WindowObserverNotReady" xml:space="preserve">
-    <value>The official Computer Use executor could not initialize its window-opened observer. The session remains active; inspect the current windows before attempting another action.</value>
-  </data>
-  <data name="ComputerUse.Status.TargetObscured" xml:space="preserve">
-    <value>Computer Use did not click because another window covers the target. The session remains active; activate the target and capture a fresh screenshot before choosing another action.</value>
-  </data>
-  <data name="ComputerUse.Status.ObservationStale" xml:space="preserve">
-    <value>Computer Use detected user input after the previous observation. The session remains active; read the window again before choosing another action.</value>
-  </data>
   <data name="AppServerClient.Error.ThreadReferencedByFork" xml:space="preserve">
     <value>Cannot permanently delete this history because a forked conversation still references it. You can archive the conversation instead.</value>
   </data>
@@ -1684,10 +1636,10 @@ This file is empty.</value>
     <value>Browser automation is disabled by the current plugin or feature settings.</value>
   </data>
   <data name="BrowserUse.Status.Unavailable" xml:space="preserve">
-    <value>Browser automation could not prepare its component package or authorization policy. Other desktop tools remain available.</value>
+    <value>Browser automation could not prepare its component package or authorization policy. Other tools remain available.</value>
   </data>
   <data name="BrowserUse.Status.ReconnectRequired" xml:space="preserve">
-    <value>The browser authorization host restarted. Reconnect the runtime and resume this session to establish a new browser binding.</value>
+    <value>Reconnect the runtime when current work finishes, then resume this session to establish a new browser binding.</value>
   </data>
   <data name="BrowserUse.Status.ConfigConflict" xml:space="preserve">
     <value>An existing browser tool configuration conflicts with MyCodex integration. Your configuration has been preserved.</value>
@@ -1756,7 +1708,7 @@ This file is empty.</value>
     <value>File search results updated.</value>
   </data>
   <data name="AppServerClient.Operation.HandleDynamicToolCall" xml:space="preserve">
-    <value>Handle internal tool call</value>
+    <value>Reject dynamic tool call</value>
   </data>
   <data name="AppServerClient.Thread.Closed" xml:space="preserve">
     <value>Session closed.</value>
@@ -1898,5 +1850,23 @@ This file is empty.</value>
   </data>
   <data name="HookEvent.WithOfficialName" xml:space="preserve">
     <value>{0} ({1})</value>
+  </data>
+  <data name="BrowserUse.Status.CleanupFailed" xml:space="preserve">
+    <value>Browser automation stopped, but authorization host shutdown could not be confirmed. Reconnect the runtime before using browser automation again.</value>
+  </data>
+  <data name="WorkspaceService.Error.InvalidDirectory" xml:space="preserve">
+    <value>Select an absolute directory on the current target.</value>
+  </data>
+  <data name="UpdatePackage.Error.NotNewer" xml:space="preserve">
+    <value>The installer must be newer than the installed version.</value>
+  </data>
+  <data name="UpdatePackage.Error.Signature" xml:space="preserve">
+    <value>Could not verify the MyCodex installer signature, timestamp or version. Installation stopped.</value>
+  </data>
+  <data name="UpdatePackage.Error.SizeMissing" xml:space="preserve">
+    <value>The update manifest does not specify the installer size.</value>
+  </data>
+  <data name="WorkspaceService.Error.InvalidScan" xml:space="preserve">
+    <value>The remote workspace scan was incomplete or invalid.</value>
   </data>
 </root>

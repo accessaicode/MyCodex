@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using System.Windows.Forms;
 using MyCodex.Domain.Entities;
 using MyCodex.Application.DTOs;
 using MyCodex.WinForms.Controls;
@@ -25,7 +26,9 @@ namespace MyCodex.WinForms.Forms
 
         public Func<IReadOnlyList<ChatSession>, bool, bool> ConfirmDelete { get; set; }
 
-        public Func<IReadOnlyList<ChatSession>, Task> DeleteAsync { get; set; }
+        public Func<string, bool> IsDeletionPending { get; set; }
+
+        public Func<Form, IReadOnlyList<ChatSession>, Task<int>> DeleteAsync { get; set; }
 
         public Action PersistState { get; set; }
 

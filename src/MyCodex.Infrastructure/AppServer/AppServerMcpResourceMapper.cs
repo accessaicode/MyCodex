@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using MyCodex.Application.DTOs;
 
@@ -10,7 +9,7 @@ namespace MyCodex.Infrastructure.AppServer
         internal static AppServerMcpResourceReadResult BuildReadResult(IDictionary<string, object> result)
         {
             var readResult = new AppServerMcpResourceReadResult();
-            foreach (var item in GetArray(result, "contents"))
+            foreach (var item in AppServerJsonValueReader.GetArray(result, "contents"))
             {
                 var content = item as IDictionary<string, object>;
                 if (content == null)
@@ -18,7 +17,7 @@ namespace MyCodex.Infrastructure.AppServer
                     continue;
                 }
 
-                var uri = AppServerJsonValue.GetString(content, "uri");
+                var uri = AppServerJsonValueReader.GetString(content, "uri");
                 if (string.IsNullOrWhiteSpace(uri))
                 {
                     continue;
@@ -27,9 +26,9 @@ namespace MyCodex.Infrastructure.AppServer
                 readResult.Contents.Add(new AppServerMcpResourceContent
                 {
                     Uri = uri,
-                    MimeType = AppServerJsonValue.GetString(content, "mimeType"),
-                    Text = AppServerJsonValue.GetString(content, "text"),
-                    Blob = AppServerJsonValue.GetString(content, "blob"),
+                    MimeType = AppServerJsonValueReader.GetString(content, "mimeType"),
+                    Text = AppServerJsonValueReader.GetString(content, "text"),
+                    Blob = AppServerJsonValueReader.GetString(content, "blob"),
                     MetaSummary = BuildMetaSummary(content)
                 });
             }
@@ -46,26 +45,6 @@ namespace MyCodex.Infrastructure.AppServer
             }
 
             return AppServerJsonValue.CreateSerializer().Serialize(meta);
-        }
-
-        private static IEnumerable<object> GetArray(IDictionary<string, object> source, string key)
-        {
-            object value;
-            if (source == null || !source.TryGetValue(key, out value) || value == null || value is string)
-            {
-                yield break;
-            }
-
-            var enumerable = value as IEnumerable;
-            if (enumerable == null)
-            {
-                yield break;
-            }
-
-            foreach (var item in enumerable)
-            {
-                yield return item;
-            }
         }
     }
 }

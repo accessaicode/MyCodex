@@ -40,7 +40,7 @@ namespace MyCodex.WinForms.Forms
         ThreadGoalChanged,
         ThreadTokenUsageChanged,
         McpStartupStatusUpdated,
-        InternalToolStatus,
+        GuardianApprovalReview,
         Error
     }
 
@@ -63,7 +63,6 @@ namespace MyCodex.WinForms.Forms
                     return AppServerEventRoute.StandaloneCommandOutput;
                 case "system_notice":
                 case "file_system_changed":
-                case "internal_tools_registered":
                     return AppServerEventRoute.SystemNotice;
                 case "fuzzy_file_search_session_updated":
                 case "fuzzy_file_search_session_completed":
@@ -93,6 +92,7 @@ namespace MyCodex.WinForms.Forms
                 case "image_generation_started":
                 case "image_generation_completed":
                 case "subagent_activity":
+                case "collab_agent_tool_call":
                 case "hook_started":
                 case "hook_completed":
                     return AppServerEventRoute.SummaryOnly;
@@ -148,12 +148,9 @@ namespace MyCodex.WinForms.Forms
                 case "thread_goal_updated":
                 case "thread_goal_cleared":
                     return AppServerEventRoute.ThreadGoalChanged;
-                case "internal_tool_running":
-                case "internal_tool_completed":
-                case "internal_tool_failed":
                 case "auto_approval_review_started":
                 case "auto_approval_review_completed":
-                    return AppServerEventRoute.InternalToolStatus;
+                    return AppServerEventRoute.GuardianApprovalReview;
                 case "turn_moderation_metadata":
                     return AppServerEventRoute.ProtocolNotice;
                 case "error":
@@ -239,7 +236,7 @@ namespace MyCodex.WinForms.Forms
                 case AppServerEventRoute.ThreadStatusChanged:
                 case AppServerEventRoute.ThreadGoalChanged:
                 case AppServerEventRoute.ThreadTokenUsageChanged:
-                case AppServerEventRoute.InternalToolStatus:
+                case AppServerEventRoute.GuardianApprovalReview:
                     return ChatHistoryCategory.Processing;
                 case AppServerEventRoute.CommandCompleted:
                     return ChatHistoryCategory.Command;

@@ -86,7 +86,6 @@ namespace MyCodex.WinForms.Forms
                         session.ThreadId,
                         workspace.RootPath,
                         GetEffectiveApprovalMode(session),
-                        GetEffectiveModelId(session),
                         form.Objective,
                         form.TokenBudget);
 
@@ -183,8 +182,7 @@ namespace MyCodex.WinForms.Forms
                     await _appServerClient.ClearThreadGoalAsync(
                         session.ThreadId,
                         workspace.RootPath,
-                        GetEffectiveApprovalMode(session),
-                        GetEffectiveModelId(session));
+                        GetEffectiveApprovalMode(session));
                 }
 
                 ClearThreadGoalFromSession(session);
@@ -215,8 +213,7 @@ namespace MyCodex.WinForms.Forms
                 workspace,
                 GetEffectiveApprovalMode(session),
                 GetEffectiveModelId(session),
-                GetEffectiveReasoningEffort(session),
-                BuildThreadToolContext(session, workspace));
+                GetEffectiveReasoningEffort(session));
             ApplySessionThreadRecreationUiState(recreation, session);
         }
 
@@ -238,15 +235,20 @@ namespace MyCodex.WinForms.Forms
                 var goal = await _appServerClient.GetThreadGoalAsync(
                     session.ThreadId,
                     workspace.RootPath,
-                    GetEffectiveApprovalMode(session),
-                    GetEffectiveModelId(session));
-                if (goal == null)
-                {
-                    ClearThreadGoalFromSession(session);
+                    GetEffectiveApprovalMode(session));
+                goal = BuildEffectiveThreadGoalForSession(session, goal);
+                if (string.Equals(session.ThreadGoalObjective, goal?.Objective, StringComparison.Ordinal) &&
+                    string.Equals(session.ThreadGoalStatus, goal?.Status, StringComparison.Ordinal) &&
+                    session.ThreadGoalTokenBudget == goal?.TokenBudget &&
+                    session.ThreadGoalTokensUsed == goal?.TokensUsed &&
+                    session.ThreadGoalTimeUsedSeconds == goal?.TimeUsedSeconds &&
+                    session.ThreadGoalCreatedAt == goal?.CreatedAt &&
+                    session.ThreadGoalUpdatedAt == goal?.UpdatedAt)
                     return;
-                }
 
-                ApplyThreadGoalToSession(session, BuildEffectiveThreadGoalForSession(session, goal));
+                if (goal == null) ClearThreadGoalFromSession(session, persist: false);
+                else ApplyThreadGoalToSession(session, goal, persist: false);
+                _backgroundStateSave.Request();
             }
             catch (Exception ex)
             {
@@ -314,12 +316,7 @@ namespace MyCodex.WinForms.Forms
             _ = RefreshSessionGoalAsync(session, false);
         }
 
-        private void ApplyThreadGoalToSession(ChatSession session, AppServerThreadGoal goal)
-        {
-            ApplyThreadGoalToSession(session, goal, true, true);
-        }
-
-        private void ApplyThreadGoalToSession(ChatSession session, AppServerThreadGoal goal, bool refreshVisibleUi, bool persist)
+        private void ApplyThreadGoalToSession(ChatSession session, AppServerThreadGoal goal, bool refreshVisibleUi = true, bool persist = true)
         {
             if (session == null || goal == null)
             {
@@ -346,12 +343,7 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
-        private void ClearThreadGoalFromSession(ChatSession session)
-        {
-            ClearThreadGoalFromSession(session, true, true);
-        }
-
-        private void ClearThreadGoalFromSession(ChatSession session, bool refreshVisibleUi, bool persist)
+        private void ClearThreadGoalFromSession(ChatSession session, bool refreshVisibleUi = true, bool persist = true)
         {
             if (session == null)
             {

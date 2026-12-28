@@ -21,19 +21,6 @@ namespace MyCodex.Application.Tests
 
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void MainForm_ProvidesContextMenuAndCtrlEnterEntryPointForDetachedWindows()
-        {
-            var sessionSource = RepositorySource.ReadSourceFile("MainForm.SessionWorkbenches.cs");
-            var keyboardSource = RepositorySource.ReadSourceFile("MainForm.ListKeyboard.cs");
-
-            Assert.That(sessionSource, Does.Contain("MainForm.Session.OpenInWindow"));
-            Assert.That(sessionSource, Does.Contain("form.Show();"));
-            Assert.That(keyboardSource, Does.Contain("e.Control && e.KeyCode == Keys.Enter"));
-            Assert.That(keyboardSource, Does.Contain("OpenSelectedSessionWorkbench();"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
         public void DetachedTerminal_KeepsSessionBoundProcessAndUpdatesTheFormOnItsUiThread()
         {
             var source = RepositorySource.ReadSourceFile("SessionCommandTerminalHost.cs");

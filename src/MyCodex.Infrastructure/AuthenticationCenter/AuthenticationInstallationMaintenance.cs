@@ -31,14 +31,15 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             _stop = stop ?? StopAsync;
             _restore = restore ?? ((target, older, token) => Host(target).MaintainInstallationAsync(
                 stop: false, uninstall: false, startIfMissing: true, allowOlderRelease: older, token: token));
-            _clearRegistrations = clearRegistrations ?? (() => AuthenticationHostStartup.ClearInstallation(_store.Root));
+            _clearRegistrations = clearRegistrations ?? ClearRegistrations;
         }
 
         public static bool TryRun(string[] args, out int exitCode)
         {
             exitCode = 1;
             if (args == null || args.Length == 0 || args[0] != "--authentication-maintenance") return false;
-            if (args.Length != 4 || !new[] { "Prepare", "Finalize", "Resume", "Uninstall" }.Contains(args[1], StringComparer.Ordinal)) return true;
+            if (args.Length != 4 || !new[] { "Prepare", "Finalize", "Resume", "Uninstall", "PrepareUninstall", "FinalizeUninstall" }
+                .Contains(args[1], StringComparer.Ordinal)) return true;
             try
             {
                 using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60)))
@@ -53,7 +54,19 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             _store.Log(action, "started");
             try
             {
-                if (action == "Prepare" || action == "Uninstall") await PrepareAsync(action == "Uninstall", token).ConfigureAwait(false);
+                if (action == "Prepare" || action == "PrepareUninstall")
+                    await PrepareAsync(action == "PrepareUninstall", token).ConfigureAwait(false);
+                else if (action == "Uninstall" || action == "FinalizeUninstall")
+                {
+                    // Older uninstallers request both steps in one call.
+                    if (action == "Uninstall") await PrepareAsync(true, token).ConfigureAwait(false);
+                    var state = _store.Read();
+                    if (state == null || state.completed || !state.uninstallPrepared)
+                        throw new AuthenticationCenterException("authentication_update_invalid_action");
+                    token.ThrowIfCancellationRequested();
+                    _store.Complete(state);
+                    _clearRegistrations();
+                }
                 else if (action == "Finalize" || action == "Resume") return await RestoreAsync(action, token).ConfigureAwait(false);
                 else throw new AuthenticationCenterException("authentication_update_invalid_action");
                 _store.Log(action, "completed");
@@ -71,14 +84,22 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             var running = _findRunning();
             var previous = _store.Read();
             var state = new State { installRoot = _store.Root, targets = new List<Target>(running) };
-            if (previous != null && !previous.completed) Merge(state.targets, previous.targets);
+            if (previous != null)
+            {
+                state.previousExpectedPackage = previous.completed ? previous.expectedPackage : previous.previousExpectedPackage;
+                if (!previous.completed)
+                {
+                    Merge(state.targets, previous.targets);
+                    state.hadPackage = previous.hadPackage;
+                    // A post-copy recovery must not restore an older core beside the new application.
+                    state.expectedPackage = _store.Expected(previous);
+                }
+            }
             if (uninstall) Merge(state.targets, _findRegistered());
             var valid = AuthenticationInstallationStateStore.IsPackageValid(_store.PackageDirectory);
             if (!valid && (running.Count > 0 || (uninstall && File.Exists(_store.Executable))))
                 throw new AuthenticationCenterException("authentication_update_invalid_package");
-            state.hadPackage = valid || (previous != null && previous.hadPackage);
-            // Preserve a post-copy identity across interrupted updates; cancellation must not restore an older core.
-            state.expectedPackage = previous == null || previous.completed ? null : _store.Expected(previous);
+            state.hadPackage |= valid;
             _store.Write(state);
             if (valid) _store.CopyPackage(_store.PackageDirectory, _store.BackupDirectory);
             foreach (var target in uninstall ? state.targets : running)
@@ -88,9 +109,15 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             }
             if (uninstall)
             {
-                _clearRegistrations();
-                _store.Complete(state);
+                state.uninstallPrepared = true;
+                _store.Write(state);
             }
+        }
+
+        private void ClearRegistrations()
+        {
+            AuthenticationHostStartup.ClearInstallation(_store.Root);
+            Instances.PhoneWakeStartup.ClearInstallation(_store.Root);
         }
 
         private async Task<int> RestoreAsync(string action, CancellationToken token)
@@ -101,6 +128,8 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
                 if (action == "Finalize") throw new AuthenticationCenterException("authentication_update_state_missing");
                 return 0;
             }
+            // Uninstall can still fail while clearing registrations after the last state write.
+            if (action == "Resume" && state.completed && !state.uninstallPrepared) return 0;
             var expected = _store.Expected(state);
             if (action == "Finalize" && expected == null)
                 throw new AuthenticationCenterException("authentication_expected_package_missing");
@@ -122,6 +151,7 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             // Persist registered routes too, so a failed restart is retried without requiring another installation.
             Merge(state.targets, _findRegistered());
             state.completed = false;
+            state.uninstallPrepared = false;
             _store.Write(state);
             var failed = false;
             foreach (var target in state.targets)
@@ -180,24 +210,43 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
                 ? code : "authentication_maintenance_failed";
         }
 
+        internal static bool WasInstalled(string installationRoot) =>
+            MatchingStates(installationRoot, state => state.completed && state.expectedPackage != null, CancellationToken.None).Any();
+
         internal static async Task ResumePendingAsync(string installationRoot, CancellationToken token)
         {
+            foreach (var path in MatchingStates(installationRoot, state => !state.completed, token))
+                await new AuthenticationInstallationMaintenance(installationRoot, path).RunAsync("Resume", token).ConfigureAwait(false);
+        }
+
+        private static IEnumerable<string> MatchingStates(string installationRoot, Func<State, bool> match, CancellationToken token)
+        {
             var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MyCodex", "authentication-updates");
-            if (!Directory.Exists(directory)) return;
+            if (!Directory.Exists(directory)) yield break;
+            string[] candidates;
+            try
+            {
+                if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0) yield break;
+                candidates = Directory.GetDirectories(directory);
+            }
+            catch (IOException) { yield break; }
+            catch (UnauthorizedAccessException) { yield break; }
             // Older installers used an ANSI, case-sensitive directory hash. Match the recorded installation instead.
-            foreach (var candidate in Directory.GetDirectories(directory))
+            foreach (var candidate in candidates)
             {
                 token.ThrowIfCancellationRequested();
+                var path = Path.Combine(candidate, "state.json");
                 try
                 {
-                    if ((File.GetAttributes(candidate) & FileAttributes.ReparsePoint) != 0) continue;
-                    var store = new AuthenticationInstallationStateStore(installationRoot, Path.Combine(candidate, "state.json"));
+                    if ((File.GetAttributes(candidate) & FileAttributes.ReparsePoint) != 0 ||
+                        (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) continue;
+                    var store = new AuthenticationInstallationStateStore(installationRoot, path);
                     var state = store.Read();
-                    if (state == null || state.completed) continue;
-                    await new AuthenticationInstallationMaintenance(installationRoot, store.Path).RunAsync("Resume", token).ConfigureAwait(false);
+                    if (state == null || !match(state)) continue;
                 }
                 catch (OperationCanceledException) { throw; }
-                catch { /* Other installations and unreadable old records are not permission to alter them. */ }
+                catch { continue; }
+                yield return path;
             }
         }
     }

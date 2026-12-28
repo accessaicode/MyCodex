@@ -65,8 +65,8 @@ namespace MyCodex.WinForms.Forms
             _mainWindowHotKeyTrayMenuItem.Text = string.Format(
                 UiLocalization.Text("MainForm.Tray.TargetHotKey", "Visibility shortcut: {0}"),
                 GetMainWindowHotKeyStateText()).Replace("&", "&&");
-            _exitTrayMenuItem.Text = string.Format(
-                UiLocalization.Text("MainForm.Tray.ExitTarget", "Exit {0}(&X)..."), target.Replace("&", "&&"));
+            _exitTrayMenuItem.Text = UiLocalization.FormatMenuText(
+                UiLocalization.Text("MainForm.Tray.ExitTarget", "Exit {0}(&X)"), target);
         }
 
         private async void OnCheckUpdatesMenuItemClick(object sender, EventArgs e)
@@ -76,6 +76,7 @@ namespace MyCodex.WinForms.Forms
 
         private async Task RunAutomaticUpdateCheckAsync()
         {
+            await TrayStartupContext.WhenVisible(this);
             if (_hasAutomaticUpdateCheckRun || !AutomaticUpdateCheckGate.TryClaim(_targetInstance?.InstanceRecord?.ChannelId))
             {
                 return;
@@ -106,9 +107,7 @@ namespace MyCodex.WinForms.Forms
             _isUpdateCheckInProgress = true;
             _checkUpdatesMenuItem.Enabled = false;
             if (!automatic)
-            {
                 SetStatus(UiLocalization.Text("MainForm.Update.Status.Checking", "Checking for updates..."));
-            }
 
             try
             {
@@ -136,7 +135,7 @@ namespace MyCodex.WinForms.Forms
                         return;
                     }
 
-                    if (!check.IsUpdateAvailable)
+                    if (!service.ShouldPrompt(check, automatic))
                     {
                         if (!automatic)
                         {
@@ -156,18 +155,19 @@ namespace MyCodex.WinForms.Forms
                         return;
                     }
 
-                    var releaseNotes = ResolveUpdateReleaseNotes(check);
                     DialogResult updateDecision;
                     using (var promptForm = new AppUpdatePromptForm(
                                check.CurrentVersion,
                                check.LatestVersion,
-                               releaseNotes))
+                               ResolveUpdateReleaseNotes(check)))
                     {
                         updateDecision = promptForm.ShowDialog(this);
                     }
 
+                    automatic = false; // Show errors from the user's choice even after a background check.
                     if (updateDecision == DialogResult.Ignore)
                     {
+                        service.IgnoreVersion(check.LatestVersion);
                         SetStatus(UiLocalization.Text("MainForm.Update.Status.Ignored", "Update ignored"));
                         return;
                     }
@@ -191,7 +191,7 @@ namespace MyCodex.WinForms.Forms
                         download = downloadForm.DownloadResult;
                     }
 
-                    if (await InstallDownloadedUpdateAsync(download.InstallerPath) && !IsDisposed)
+                    if (await InstallDownloadedUpdateAsync(download) && !IsDisposed)
                         SetStatus(UiLocalization.Text("MainForm.Update.Status.InstallerStarted", "Update installer started"));
                 }
             }
@@ -334,6 +334,12 @@ namespace MyCodex.WinForms.Forms
                 Trace.TraceWarning("Failed to inspect active automations during exit: {0}", ex.Message);
                 return false;
             }
+        }
+
+        internal void StartInTray()
+        {
+            Shown -= OnShown;
+            OnShown(this, EventArgs.Empty);
         }
 
         private void HideMainWindowToTray()

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Web.Script.Serialization;
 using MyCodex.Infrastructure.AppServer;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Infrastructure.BrowserUse
 {
@@ -27,9 +28,12 @@ namespace MyCodex.Infrastructure.BrowserUse
 
         internal static BrowserUseComponents Load(string installation, string selectedCodexPath, IDictionary<string, object> pin)
         {
-            var id = AppServerJsonValue.GetString(pin, "bundleId");
-            var expectedHash = AppServerJsonValue.GetString(pin, "manifestSha256");
-            if (!SafeName(id) || !IsHash(expectedHash) || Metadata.Any(key => string.IsNullOrWhiteSpace(AppServerJsonValue.GetString(pin, key))))
+            var id = AppServerJsonValueReader.GetString(pin, "bundleId");
+            var expectedHash = AppServerJsonValueReader.GetString(pin, "manifestSha256");
+            var retainedValues = JsonValueReader.GetValue(pin, "retainedPaths") as IEnumerable;
+            var retained = retainedValues == null || retainedValues is string ? new string[0] : retainedValues.Cast<object>().Select(item => item as string).ToArray();
+            if (!SafeName(id) || !IsHash(expectedHash) || Metadata.Any(key => string.IsNullOrWhiteSpace(AppServerJsonValueReader.GetString(pin, key))) ||
+                retained.Length == 0 || retained.Any(string.IsNullOrWhiteSpace))
                 throw new InvalidDataException("BROWSER_BUNDLE_PIN_INVALID");
             var installationPath = Path.GetFullPath(installation);
             for (var ancestor = new DirectoryInfo(installationPath); ancestor != null; ancestor = ancestor.Parent)
@@ -39,21 +43,27 @@ namespace MyCodex.Infrastructure.BrowserUse
             if (new FileInfo(manifestPath).Length > ManifestLimit || !MatchesHash(manifestPath, expectedHash))
                 throw new InvalidDataException("BROWSER_BUNDLE_MANIFEST_INVALID");
             var manifest = ReadObject(File.ReadAllText(manifestPath));
-            if (!Equals(Value(manifest, "schemaVersion"), 1) ||
-                Metadata.Any(key => AppServerJsonValue.GetString(manifest, key) != AppServerJsonValue.GetString(pin, key)))
+            if (!Equals(JsonValueReader.GetValue(manifest, "schemaVersion"), 1) ||
+                Metadata.Any(key => AppServerJsonValueReader.GetString(manifest, key) != AppServerJsonValueReader.GetString(pin, key)))
                 throw new InvalidDataException("BROWSER_BUNDLE_METADATA_INVALID");
-            var files = Value(manifest, "files") as IEnumerable;
+            var files = JsonValueReader.GetValue(manifest, "files") as IEnumerable;
             if (files == null || files is string) throw new InvalidDataException("BROWSER_BUNDLE_FILES_INVALID");
             var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var value in files)
             {
                 var entry = value as IDictionary<string, object>;
-                var relative = AppServerJsonValue.GetString(entry, "path");
-                var hash = AppServerJsonValue.GetString(entry, "sha256");
-                var size = Value(entry, "size");
+                var relative = AppServerJsonValueReader.GetString(entry, "path");
+                var hash = AppServerJsonValueReader.GetString(entry, "sha256");
+                var size = JsonValueReader.GetValue(entry, "size");
                 if (!IsHash(hash) || paths.Count >= 10000 || !(size is int || size is long) || Convert.ToInt64(size) < 0)
                     throw new InvalidDataException("BROWSER_BUNDLE_ENTRY_INVALID");
                 var path = CheckedPath(root, relative);
+                if (relative.StartsWith(Modules + "@oai/sky/", StringComparison.OrdinalIgnoreCase) ||
+                    relative.StartsWith(Modules + "@oai/cua/bin/", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("BROWSER_DESKTOP_PAYLOAD_RETIRED");
+                if (!retained.Any(prefix => string.Equals(relative, prefix, StringComparison.Ordinal) ||
+                    prefix.EndsWith("/", StringComparison.Ordinal) && relative.StartsWith(prefix, StringComparison.Ordinal)))
+                    throw new InvalidDataException("BROWSER_BUNDLE_PATH_NOT_RETAINED");
                 if (!paths.Add(relative) || string.Equals(relative, "bundle.json", StringComparison.OrdinalIgnoreCase) ||
                     new FileInfo(path).Length != Convert.ToInt64(size) || !MatchesHash(path, hash))
                     throw new InvalidDataException("BROWSER_BUNDLE_CONTENT_INVALID");
@@ -78,19 +88,19 @@ namespace MyCodex.Infrastructure.BrowserUse
         private static void VerifyMetadata(string root, IDictionary<string, object> pin)
         {
             var runtime = ReadMetadata(root, "manifest.json");
-            if (AppServerJsonValue.GetString(runtime, "platform") != "windows" || AppServerJsonValue.GetString(runtime, "arch") != "x64" ||
-                AppServerJsonValue.GetString(runtime, "target") != "windows-x64" ||
-                AppServerJsonValue.GetString(runtime, "runtime_archive_version") != AppServerJsonValue.GetString(pin, "runtimeVersion") ||
-                AppServerJsonValue.GetString(runtime, "node_version") != AppServerJsonValue.GetString(pin, "nodeVersion") ||
-                AppServerJsonValue.GetString(runtime, "node_path") != "bin/node.exe" ||
-                AppServerJsonValue.GetString(runtime, "node_repl_path") != "bin/node_repl.exe" ||
-                AppServerJsonValue.GetString(runtime, "node_modules") != "bin/node_modules")
+            if (AppServerJsonValueReader.GetString(runtime, "platform") != "windows" || AppServerJsonValueReader.GetString(runtime, "arch") != "x64" ||
+                AppServerJsonValueReader.GetString(runtime, "target") != "windows-x64" ||
+                AppServerJsonValueReader.GetString(runtime, "runtime_archive_version") != AppServerJsonValueReader.GetString(pin, "runtimeVersion") ||
+                AppServerJsonValueReader.GetString(runtime, "node_version") != AppServerJsonValueReader.GetString(pin, "nodeVersion") ||
+                AppServerJsonValueReader.GetString(runtime, "node_path") != "bin/node.exe" ||
+                AppServerJsonValueReader.GetString(runtime, "node_repl_path") != "bin/node_repl.exe" ||
+                AppServerJsonValueReader.GetString(runtime, "node_modules") != "bin/node_modules")
                 throw new InvalidDataException("BROWSER_RUNTIME_METADATA_INVALID");
             foreach (var package in new[] { new[] { "@oai/browser-desktop", "browserVersion" }, new[] { "@oai/cua-repl", "cuaReplVersion" } })
             {
                 var metadata = ReadMetadata(root, Modules + package[0] + "/package.json");
-                if (AppServerJsonValue.GetString(metadata, "name") != package[0] ||
-                    AppServerJsonValue.GetString(metadata, "version") != AppServerJsonValue.GetString(pin, package[1]))
+                if (AppServerJsonValueReader.GetString(metadata, "name") != package[0] ||
+                    AppServerJsonValueReader.GetString(metadata, "version") != AppServerJsonValueReader.GetString(pin, package[1]))
                     throw new InvalidDataException("BROWSER_PACKAGE_VERSION_INVALID");
             }
         }
@@ -152,11 +162,5 @@ namespace MyCodex.Infrastructure.BrowserUse
         private static IDictionary<string, object> ReadObject(string value) =>
             new JavaScriptSerializer { MaxJsonLength = ManifestLimit, RecursionLimit = 16 }.DeserializeObject(value)
                 as IDictionary<string, object> ?? throw new InvalidDataException("BROWSER_BUNDLE_JSON_INVALID");
-
-        private static object Value(IDictionary<string, object> values, string key)
-        {
-            object value;
-            return values != null && values.TryGetValue(key, out value) ? value : null;
-        }
     }
 }

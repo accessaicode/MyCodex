@@ -119,7 +119,9 @@ namespace MyCodex.Application.Tests
             };
             var bridge = new RemoteMacFileSystemBridge(executor);
 
-            bridge.ListDirectoryAsync(new RemoteMacSshConfigSnapshot(), "/Users/tester").GetAwaiter().GetResult();
+            const string path = @"/Users/tester/archive\2026 ";
+            bridge.ListDirectoryAsync(new RemoteMacSshConfigSnapshot(), path).GetAwaiter().GetResult();
+            Assert.That(executor.Arguments, Is.EqualTo(new[] { path }));
 
             Assert.That(executor.OperationName, Is.EqualTo("mycodex-list-remote-directory"));
             Assert.That(executor.Script, Does.Contain("perl -MMIME::Base64=encode_base64"));
@@ -175,23 +177,6 @@ namespace MyCodex.Application.Tests
 
             Assert.That(executor.Script, Does.Contain("workspace_path=${1:-}"));
             Assert.That(executor.Script, Does.Contain("git -C \"$workspace_path\" rev-parse --is-inside-work-tree"));
-        }
-
-        [Test]
-        public void ReadTextFileAsync_ReturnsRemoteOutput()
-        {
-            var bridge = new RemoteMacFileSystemBridge(new FakeRemoteSshCommandExecutor
-            {
-                Result = new RemoteSshCommandExecutionResult
-                {
-                    ExitCode = 0,
-                    StandardOutput = "hello\nworld"
-                }
-            });
-
-            var text = bridge.ReadTextFileAsync(new RemoteMacSshConfigSnapshot(), "/Users/tester/.codex/skills/demo/SKILL.md").GetAwaiter().GetResult();
-
-            Assert.That(text, Is.EqualTo("hello\nworld"));
         }
 
         [Test]
@@ -335,7 +320,7 @@ namespace MyCodex.Application.Tests
             return key + "\t" + exitCode + "\t" + Encode(stdout) + "\t" + Encode(stderr) + "\n";
         }
 
-        private sealed class FakeRemoteSshCommandExecutor : IRemoteSshCommandExecutor
+        internal sealed class FakeRemoteSshCommandExecutor : IRemoteSshCommandExecutor
         {
             public Task<RemoteSshCommandExecutionResult> ExecuteWithInputAsync(
                 RemoteMacSshConfigSnapshot config, string script, string operationName,

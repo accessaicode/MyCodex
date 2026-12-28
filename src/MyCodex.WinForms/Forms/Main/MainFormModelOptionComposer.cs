@@ -78,12 +78,20 @@ namespace MyCodex.WinForms.Forms
                 return UiLocalization.Text("Common.Default", "Default");
             }
 
-            if (IsAggregatedModelId(model.ModelId) && !string.IsNullOrWhiteSpace(model.DisplayName))
+            // GPT ids keep the short version label; any other model is shown by the name its
+            // provider gave it, so a direct provider and its aggregated rows read alike.
+            if (!string.IsNullOrWhiteSpace(model.DisplayName) &&
+                (IsAggregatedModelId(model.ModelId) || !IsGptModelId(model.ModelId)))
             {
                 return model.DisplayName.Trim();
             }
 
             return GetModelVersionLabel(model.ModelId);
+        }
+
+        private static bool IsGptModelId(string modelId)
+        {
+            return modelId.IndexOf("gpt-", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         // Aggregated models ("ccs-<key>/<model>") carry an opaque provider key; their
@@ -97,7 +105,7 @@ namespace MyCodex.WinForms.Forms
 
         internal static string GetModelVersionLabel(string modelId, IEnumerable<AppServerModelOption> models)
         {
-            if (IsAggregatedModelId(modelId) && models != null)
+            if (!string.IsNullOrWhiteSpace(modelId) && models != null)
             {
                 foreach (var model in models)
                 {
@@ -153,6 +161,8 @@ namespace MyCodex.WinForms.Forms
                     return UiLocalization.Text("ReasoningEffort.Max", "Max");
                 case "ultra":
                     return UiLocalization.Text("ReasoningEffort.Ultra", "Ultra");
+                case "persistent":
+                    return UiLocalization.Text("ReasoningEffort.Persistent", "Persistent");
                 case "none":
                     return UiLocalization.Text("ReasoningEffort.None", "None");
                 default:

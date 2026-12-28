@@ -1,6 +1,7 @@
 using System;
 using MyCodex.Application.Interfaces;
 using MyCodex.Domain.Enums;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Infrastructure.AppServer
 {
@@ -41,7 +42,7 @@ namespace MyCodex.Infrastructure.AppServer
         public bool TryMapToClientPath(string serverPath, out string clientPath)
         {
             clientPath = null;
-            var path = NormalizeServerInput(serverPath);
+            var path = TextValueHelper.TrimToNull(serverPath);
             if (!IsWslMountedDrivePath(path))
             {
                 return false;
@@ -70,11 +71,6 @@ namespace MyCodex.Infrastructure.AppServer
             }
 
             return normalized;
-        }
-
-        private static string NormalizeServerInput(string path)
-        {
-            return string.IsNullOrWhiteSpace(path) ? null : path.Trim();
         }
 
         private static bool IsWindowsDriveAbsolutePath(string path)

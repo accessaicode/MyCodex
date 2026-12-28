@@ -9,6 +9,60 @@ namespace MyCodex.Application.Tests
     [TestFixture]
     public sealed class AppServerAccountConfigMapperTests
     {
+        [TestCase(@"E:\Work\Repo\.codex", @"e:\work\repo", true)]
+        [TestCase(@"/work/Repo/components/.codex", "/work/Repo", true)]
+        [TestCase(@"/work/Repo/.codex", "/work/repo", false)]
+        [TestCase(@"/work/Repo2/.codex", "/work/Repo", false)]
+        [TestCase(@"/work/Repo/.codex", "/work/../work/Repo", false)]
+        public void ProjectTrustRequiresMatchingNativeProjectLayerAndUserConfig(string folder, string project, bool valid)
+        {
+            const string userFile = "/user/.codex/config.toml";
+            var layer = new Dictionary<string, object>
+            {
+                { "name", new Dictionary<string, object> { { "type", "project" }, { "dotCodexFolder", folder } } },
+                { "disabledReason", "To load project-local config, hooks, and exec policies, add " + project +
+                    " as a trusted project in " + userFile + "." }
+            };
+            var user = new Dictionary<string, object> { { "type", "user" }, { "file", userFile } };
+            var result = new Dictionary<string, object>
+            {
+                { "layers", new object[] { layer, new Dictionary<string, object> { { "name", user } } } },
+                { "config", new Dictionary<string, object> { { "projects", new Dictionary<string, object>
+                    { { project, new Dictionary<string, object> { { "trust_level", "untrusted" } } } } } } }
+            };
+
+            var config = AppServerAccountConfigMapper.BuildConfigSnapshot(result);
+            Assert.That(config.UntrustedProjectPath, Is.EqualTo(valid ? project : null));
+            Assert.That(config.ProjectExplicitlyUntrusted, Is.EqualTo(valid));
+            user["file"] = "/another/config.toml";
+            Assert.That(AppServerAccountConfigMapper.BuildConfigSnapshot(result).UntrustedProjectPath, Is.Null);
+            user["file"] = userFile;
+            layer["disabledReason"] = "Disabled by administrator";
+            Assert.That(AppServerAccountConfigMapper.BuildConfigSnapshot(result).UntrustedProjectPath, Is.Null);
+        }
+
+        [TestCase("/repo/new", "/repo/new", null)]
+        [TestCase(@"E:\Repo\New", @"e:\repo\new", null)]
+        [TestCase("/repo/new", null, "/repo")]
+        [TestCase("/repo/new", null, "/repo/new")]
+        [TestCase("/repo/new", "/repo/new", "/repo/neighbor")]
+        [TestCase("/", null, null)]
+        public void ExplicitlyOpeningANewFolderCanRecordOnlyThatFolder(string folder, string expected, string prior)
+        {
+            var projects = new Dictionary<string, object>();
+            if (prior != null) projects[prior] = new Dictionary<string, object> { { "trust_level", "untrusted" } };
+            var result = new Dictionary<string, object>
+            {
+                { "config", new Dictionary<string, object> { { "projects", projects } } },
+                { "layers", new object[] { new Dictionary<string, object>
+                    { { "name", new Dictionary<string, object> { { "type", "user" }, { "file", "/home/config.toml" } } } } } }
+            };
+            var snapshot = AppServerAccountConfigMapper.BuildConfigSnapshot(result, folder);
+            Assert.That(snapshot.ProjectToTrust, Is.EqualTo(expected));
+            Assert.That(snapshot.UntrustedProjectPath, Is.Null, "Background restoration must not prompt for an empty folder.");
+            Assert.That(snapshot.TrustMatchesRequestedWorkspace, Is.EqualTo(expected != null));
+        }
+
         [Test]
         public void BuildAuthenticationState_MapsOfficialAccountReadState()
         {

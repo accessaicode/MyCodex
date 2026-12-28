@@ -9,6 +9,7 @@ using MyCodex.Application.Interfaces;
 using MyCodex.Application.RemoteRelay;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Infrastructure.RemoteRelay
 {
@@ -104,13 +105,13 @@ namespace MyCodex.Infrastructure.RemoteRelay
 
             if (request.HasModelId)
             {
-                session.ModelId = NormalizeNullable(request.ModelId);
+                session.ModelId = TextValueHelper.TrimToNull(request.ModelId);
             }
 
             if (request.HasReasoningEffort)
             {
                 session.ReasoningEffort = ShouldKeepReasoningEffort(session.ModelId, request.ReasoningEffort)
-                    ? NormalizeNullable(request.ReasoningEffort)
+                    ? TextValueHelper.TrimToNull(request.ReasoningEffort)
                     : null;
             }
 
@@ -148,8 +149,8 @@ namespace MyCodex.Infrastructure.RemoteRelay
             {
                 SessionId = session.Id,
                 WorkspaceId = session.WorkspaceId,
-                ModelId = NormalizeNullable(session.ModelId),
-                ReasoningEffort = NormalizeNullable(session.ReasoningEffort),
+                ModelId = TextValueHelper.TrimToNull(session.ModelId),
+                ReasoningEffort = TextValueHelper.TrimToNull(session.ReasoningEffort),
                 ApprovalMode = FormatApprovalMode(session.ApprovalMode),
                 IsPlanModeEnabled = session.IsPlanModeEnabled,
                 EffectiveModelId = _effectiveModelIdResolver(session),
@@ -260,11 +261,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 default:
                     return "auto";
             }
-        }
-
-        private static string NormalizeNullable(string value)
-        {
-            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
     }
 }

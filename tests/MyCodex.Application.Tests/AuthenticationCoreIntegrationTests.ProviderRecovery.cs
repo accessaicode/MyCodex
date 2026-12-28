@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
+using MyCodex.Application.CodingRemote;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
@@ -17,6 +18,7 @@ using MyCodex.Infrastructure.AppServer;
 using MyCodex.Infrastructure.AuthenticationCenter;
 using MyCodex.Infrastructure.Codex;
 using MyCodex.Infrastructure.Persistence;
+using MyCodex.Infrastructure.RemoteRelay;
 using MyCodex.Shared.Constants;
 using NUnit.Framework;
 
@@ -100,29 +102,50 @@ namespace MyCodex.Application.Tests
                 runtime.ThreadProviderRecovery = coordinator.TryRepairAsync;
                 runtime.SessionProviderRecoveryBeforeConnect = coordinator.RecoverBeforeConnectAsync;
                 await runtime.ConnectAsync();
+                var state = new JsonAppStateStore(files);
+                state.Save(new AppStateSnapshot
+                {
+                    RecentWorkspaces = { new WorkspaceInfo { Id = "work", RootPath = work, Kind = WorkspaceKind.Coding } },
+                    Sessions = { new ChatSession { Id = "session", WorkspaceId = "work", ThreadId = id, Mode = AppInteractionMode.Coding } }
+                });
+                var phoneSender = new AppServerCodingRemoteMessageSender(state,
+                    new SessionThreadService(runtime, new WorkspaceService(), _ => null), _ => ApprovalMode.ReadOnly, _ => "synthetic-model", _ => null, null, null);
+                var phoneReader = new AppServerCodingRemoteThreadMessageReader(state, runtime, AppInteractionMode.Coding, new RemoteConversationSnapshotCache());
                 for (var turn = 0; turn < 2; turn++)
                 {
                     if (turn != 0) await runtime.RestartAsync();
                     var completed = new TaskCompletionSource<bool>();
+                    var userChanged = new TaskCompletionSource<bool>();
+                    var releaseResponse = new TaskCompletionSource<bool>();
                     string error = null;
                     EventHandler<AppServerEventArgs> observe = (sender, value) =>
                     {
                         if (value.ThreadId != id) return;
                         if (value.EventType == "error" || value.EventType == "turn_failed") error = value.Content;
+                        if (value.EventType == "user_message_changed") userChanged.TrySetResult(true);
                         if (value.EventType == "turn_completed") completed.TrySetResult(true);
                     };
                     runtime.EventReceived += observe;
-                    var response = ServeProviderSuccessAsync(listener);
+                    var response = ServeProviderSuccessAsync(listener, releaseResponse.Task);
                     try
                     {
-                        await runtime.SendUserMessageAsync(id, work,
-                            new[] { new AppServerUserInputItem { Type = "text", Text = "continued-history-marker-" + turn } },
-                            ApprovalMode.ReadOnly, "synthetic-model", null);
+                        var marker = "continued-history-marker-" + turn;
+                        if (turn == 0)
+                            await runtime.SendUserMessageAsync(id, work, new[] { new AppServerUserInputItem { Type = "text", Text = marker } }, ApprovalMode.ReadOnly, "synthetic-model", null);
+                        else
+                            Assert.That((await phoneSender.SendMessageAsync(new CodingRemoteMessageSendRequest { SessionId = "session", OperationId = "phone-send", Text = marker }, CancellationToken.None)).Accepted, Is.True);
+                        Assert.That(await Task.WhenAny(userChanged.Task, Task.Delay(10000)), Is.SameAs(userChanged.Task), "Both clients need an update before the model replies.");
+                        var mobile = await phoneReader.ListMessagesAsync(new CodingRemoteMessagesListRequest { SessionId = "session" }, CancellationToken.None);
+                        Assert.That(mobile.Messages.Count(message => message.Role == "user" && message.Text == marker), Is.EqualTo(1));
+                        var liveHistory = await runtime.ReadThreadAsync(id);
+                        Assert.That(liveHistory.Messages.Count(message => message.Content == "continued-history-marker-" + turn), Is.EqualTo(1));
+                        if (turn != 0) Assert.That(liveHistory.Messages.Count(message => message.Content == "continued-history-marker-0"), Is.EqualTo(1));
+                        releaseResponse.TrySetResult(true);
                         Assert.That(await Task.WhenAny(completed.Task, Task.Delay(30000)), Is.SameAs(completed.Task), error);
                         Assert.That(error, Is.Null);
                         await response;
                     }
-                    finally { runtime.EventReceived -= observe; }
+                    finally { releaseResponse.TrySetResult(true); runtime.EventReceived -= observe; }
                 }
                 var expectedRepairs = headerAlreadyMigrated ? 0 : 1;
                 Assert.That(repairs, Is.EqualTo(expectedRepairs));
@@ -144,7 +167,7 @@ namespace MyCodex.Application.Tests
                 var backups = Path.Combine(root, "private", "backups");
                 var journals = Directory.Exists(backups) ? Directory.GetFiles(backups, "journal.json", SearchOption.AllDirectories) : new string[0];
                 Assert.That(journals, Has.Length.EqualTo(expectedRepairs));
-                TestContext.WriteLine("Two successful native turns, {0} migration(s), original thread and history retained across restart.", expectedRepairs);
+                TestContext.WriteLine("Desktop and phone submissions visible in both histories before model output; {0} migration(s), original thread retained across restart.", expectedRepairs);
             }
             finally
             {
@@ -155,7 +178,7 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        private static async Task ServeProviderSuccessAsync(TcpListener listener)
+        private static async Task ServeProviderSuccessAsync(TcpListener listener, Task releaseResponse)
         {
             using (var connection = await listener.AcceptTcpClientAsync())
             using (var stream = connection.GetStream())
@@ -182,6 +205,7 @@ namespace MyCodex.Application.Tests
                 var body = "event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":" + item + "}\n\n" +
                     "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_test\",\"status\":\"completed\",\"output\":[" + item + "],\"usage\":{\"input_tokens\":1,\"output_tokens\":1,\"total_tokens\":2}}}\n\n";
                 var bytes = Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: " + Encoding.UTF8.GetByteCount(body) + "\r\nConnection: close\r\n\r\n" + body);
+                await releaseResponse;
                 await stream.WriteAsync(bytes, 0, bytes.Length);
             }
         }

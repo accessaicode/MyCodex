@@ -22,7 +22,8 @@ namespace MyCodex.Application.Services
                 throw new InvalidOperationException("The target catalog is unavailable.");
             }
 
-            var requestedId = string.IsNullOrWhiteSpace(explicitTargetId) ? catalog.LastOpenedTargetId : explicitTargetId.Trim();
+            var defaultId = catalog.RememberLastTarget ? catalog.LastOpenedTargetId : "windows";
+            var requestedId = string.IsNullOrWhiteSpace(explicitTargetId) ? defaultId : explicitTargetId.Trim();
             if (!TargetMigrationPlanner.IsSafeTargetId(requestedId))
             {
                 throw new InvalidOperationException("The requested target ID is invalid.");

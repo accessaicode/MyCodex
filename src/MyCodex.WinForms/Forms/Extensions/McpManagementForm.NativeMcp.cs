@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using MyCodex.Application.Interfaces;
 using MyCodex.Application.Services;
+using MyCodex.Shared.Constants;
 using MyCodex.WinForms.Localization;
 using MyCodex.WinForms.Theming;
 
@@ -10,40 +11,37 @@ namespace MyCodex.WinForms.Forms
 {
     public sealed partial class McpManagementForm
     {
+        // MCP servers are kept by the authentication center; without it this window only reads.
         private readonly AuthenticationMcpCoordinator _nativeMcp;
-        private Button _importNativeMcpButton;
+        private Button _applicationsButton;
         private Button _reloadNativeMcpButton;
 
         private void InitializeNativeMcpActions()
         {
-            _importNativeMcpButton = UiControlFactory.CreateListActionButton(
-                UiLocalization.Text("McpManagementForm.Native.Import", "Import global settings (&I)"),
-                UiLocalization.Text("McpManagementForm.Native.ImportName", "Import global settings"), 8);
+            _applicationsButton = UiControlFactory.CreateListActionButton(
+                UiLocalization.Text("McpManagementForm.Native.Applications", "Applications(&P)..."),
+                UiLocalization.Text("McpManagementForm.Native.ApplicationsName", "Applications"), 8);
             _reloadNativeMcpButton = UiControlFactory.CreateListActionButton(
                 UiLocalization.Text("McpManagementForm.Native.Reload", "Retry loading MCP (&L)"),
                 UiLocalization.Text("McpManagementForm.Native.ReloadName", "Retry loading MCP"), 9);
-            _importNativeMcpButton.Visible = _nativeMcp != null;
+            _applicationsButton.Visible = false;
             _reloadNativeMcpButton.Visible = false;
-            _closeButton.TabIndex = 10;
-            UiTheme.ApplyButton(_importNativeMcpButton, UiGlyph.Refresh);
+            UiTheme.ApplyButton(_applicationsButton, UiGlyph.Model);
             UiTheme.ApplyButton(_reloadNativeMcpButton, UiGlyph.Refresh);
-            _importNativeMcpButton.Click += async (sender, args) => await ImportNativeMcpAsync();
+            _applicationsButton.Click += async (sender, args) => await ChooseServerApplicationsAsync();
             _reloadNativeMcpButton.Click += async (sender, args) => await RetryNativeMcpAsync();
             FormClosing += (sender, args) => { if (_nativeMcp != null && _isBusy) args.Cancel = true; };
         }
 
         private string NativeMcpHint()
         {
-            return _nativeMcp?.ReloadPending == true
-                ? UiLocalization.Text("McpManagementForm.Native.ReloadPending", "MCP changes may already be saved. Refresh to review them, then retry loading MCP. Do not repeat the change.")
-                : UiLocalization.Text("McpManagementForm.Native.Hint", "Managed MCP settings are kept when switching providers. Use Import global settings for manually registered servers; existing managed parameters are retained. Other runtime entries are read-only.");
-        }
-
-        internal async Task ImportNativeMcpAsync()
-        {
-            if (_nativeMcp == null || !_nativeMcp.CanWrite || _isBusy) return;
-            await RunNativeMcpMutationAsync(() => _nativeMcp.ImportAsync(_lifetimeCancellation.Token),
-                UiLocalization.Text("McpManagementForm.Native.Imported", "Import completed. Existing managed parameters were retained; review the server list."), GetSelectedServerName());
+            if (_nativeMcp == null)
+                return UiLocalization.Text("McpManagementForm.Native.ReadOnly", "The authentication center is not available for this target, so MCP servers are shown read-only.");
+            if (_nativeMcp.ReloadPending)
+                return UiLocalization.Text("McpManagementForm.Native.ReloadPending", "MCP changes may already be saved. Refresh to review them, then retry loading MCP. Do not repeat the change.");
+            if (_nativeMcp.ExternalChangesPending)
+                return UiLocalization.Text("McpManagementForm.Native.ExternalPending", "A configuration file was changed outside MyCodex and is not fully synchronized yet: the authentication center is busy, or another application's configuration file cannot be written. Refresh again shortly.");
+            return UiLocalization.Text("McpManagementForm.Native.Hint", "The authentication center keeps these servers. Edits made directly in configuration files are picked up when the list refreshes. Plugin, project and policy servers are changed where they are defined.");
         }
 
         private async Task RetryNativeMcpAsync()
@@ -60,6 +58,8 @@ namespace MyCodex.WinForms.Forms
             var restoreFocus = _serverListView.ContainsFocus;
             SetBusy(true);
             string outcome;
+            string failure = null;
+            var writesBefore = _nativeMcp?.CompletedWrites ?? 0;
             try
             {
                 SetStatus(UiLocalization.Text("McpManagementForm.Native.Working", "Updating managed MCP settings..."));
@@ -68,33 +68,64 @@ namespace MyCodex.WinForms.Forms
             catch (Exception error)
             {
                 var code = (error as AuthenticationCenterException)?.Code;
-                outcome = code == "operation_unknown" ? NativeMcpHint()
-                    : code == "version_conflict" || code == "invalid_mcp_config" || code == "mcp_not_found" || code == "mcp_not_imported"
-                    ? UiLocalization.Text("McpManagementForm.Native.Review", "The MCP configuration changed or is invalid. Refresh and review it before trying again.")
-                    : AuthenticationCenterUiText.Error(error);
+                // An unknown outcome is said out loud too: part of the change may already be written.
+                if (code == "operation_unknown" && _nativeMcp?.ReloadPending == true)
+                {
+                    failure = NativeMcpHint();
+                }
+                else
+                {
+                    failure = NativeMcpErrorText(error, code);
+                    if (code != "operation_unknown" && _nativeMcp != null && _nativeMcp.CompletedWrites > writesBefore)
+                        failure = string.Format(UiLocalization.Text("McpManagementForm.Native.Partial", "Part of the change was saved before this step failed: {0} The list has been refreshed; review it."), failure);
+                    if (_nativeMcp?.ReloadPending == true)
+                        failure += Environment.NewLine + NativeMcpHint();
+                }
+                outcome = failure;
             }
             finally { SetBusy(false); }
             if (IsDisposed || Disposing) return;
             _preferredServerName = selection;
             await LoadServerStatusesAsync(true);
             SetStatus(outcome);
+            if (failure != null && !IsDisposed)
+                MessageBox.Show(this, failure, AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
             if (restoreFocus && !IsDisposed) _serverListView.Focus();
+        }
+
+        internal static string NativeMcpErrorText(Exception error, string code)
+        {
+            switch (code)
+            {
+                case "runtime_busy":
+                case "route_requests_active":
+                    return UiLocalization.Text("McpManagementForm.Native.Busy", "MyCodex is switching provider or runtime, so MCP was not changed. Try again when it finishes.");
+                case "operation_unknown":
+                    return UiLocalization.Text("McpManagementForm.Native.Unknown", "It is not known whether the MCP change was written. The list has been refreshed; review it before trying again.");
+                case "mcp_app_not_detected":
+                    return UiLocalization.Text("McpManagementForm.Native.NotDetected", "That application's configuration was not found, so nothing changed. Install it and run it once first.");
+                case "mcp_apps_owned_elsewhere":
+                    return UiLocalization.Text("McpManagementForm.Native.OwnedElsewhere", "Another MyCodex target or channel already manages other applications' MCP on this computer. Stop managing them there first.");
+                case "version_conflict":
+                case "invalid_mcp_config":
+                case "mcp_not_found":
+                case "mcp_not_imported":
+                case "mcp_app_not_authorized":
+                    return UiLocalization.Text("McpManagementForm.Native.Review", "The MCP configuration changed or is invalid. Refresh and review it before trying again.");
+                default:
+                    return AuthenticationCenterUiText.Error(error);
+            }
         }
 
         private void RefreshNativeMcpActions()
         {
-            if (_nativeMcp == null || _importNativeMcpButton == null) return;
-            var selected = GetSelectedServer();
-            var writable = !_isBusy && _nativeMcp.CanWrite;
-            var managed = writable && selected != null && _nativeMcp.IsManaged(selected.ServerName);
-            _addButton.Enabled = _addMenuItem.Enabled = writable;
-            _settingsButton.Enabled = _settingsMenuItem.Enabled = managed;
-            _deleteButton.Enabled = _deleteMenuItem.Enabled = managed && selected.IsRequired != true;
-            _enableButton.Enabled = _enableMenuItem.Enabled = managed && selected.Enabled != true;
-            _disableButton.Enabled = _disableMenuItem.Enabled = managed && selected.Enabled != false;
-            _importNativeMcpButton.Enabled = writable;
-            _reloadNativeMcpButton.Visible = _nativeMcp.ReloadPending;
-            _reloadNativeMcpButton.Enabled = !_isBusy && _nativeMcp.ReloadPending;
+            if (_reloadNativeMcpButton == null) return;
+            var offersApplications = _nativeMcp != null && _nativeMcp.Applications.Count > 0;
+            _applicationsButton.Visible = offersApplications;
+            // Without a selected server the button still manages the other applications.
+            _applicationsButton.Enabled = CanMutate();
+            _reloadNativeMcpButton.Visible = _nativeMcp?.ReloadPending == true;
+            _reloadNativeMcpButton.Enabled = !_isBusy && _nativeMcp?.ReloadPending == true;
         }
     }
 }

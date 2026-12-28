@@ -28,14 +28,15 @@ namespace MyCodex.Application.Services
                 return null;
             }
 
-            var plugins = await client.ListPluginsAsync(cancellationToken).ConfigureAwait(false) ??
-                          new List<AppServerPluginSummary>();
-            if (plugins.Any(IsFromMyCodexOfficialMarketplace))
-            {
-                return null;
-            }
+            var registered = client is IAppServerLocalMarketplaceClient local
+                ? await local.HasLocalMarketplaceAsync(MarketplaceId, cancellationToken).ConfigureAwait(false)
+                : (await client.ListPluginsAsync(cancellationToken).ConfigureAwait(false))?.Any(IsFromMyCodexOfficialMarketplace) == true;
+            if (registered) return null;
 
-            return await RegisterPinnedMarketplaceAsync(client, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            // A background probe may be cancelled on reconnect. Only explicit registration may remove a conflicting source.
+            return await AppServerMarketplaceRegistrationService.RegisterMarketplaceAsync(
+                client, MarketplaceSource, MarketplaceId, cancellationToken, refreshCatalog: false).ConfigureAwait(false);
         }
 
         public static async Task<AppServerMarketplaceRegistrationResult> RegisterPinnedMarketplaceAsync(
@@ -53,6 +54,7 @@ namespace MyCodex.Application.Services
             }
             catch (InvalidOperationException ex) when (IsDifferentSourceConflict(ex.Message))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 await client.RemoveMarketplaceAsync(MarketplaceId, cancellationToken).ConfigureAwait(false);
                 return await AppServerMarketplaceRegistrationService.RegisterMarketplaceAsync(
                         client,

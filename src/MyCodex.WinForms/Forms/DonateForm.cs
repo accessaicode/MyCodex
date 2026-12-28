@@ -8,7 +8,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class DonateForm : Form
+    internal sealed class DonateForm : DismissibleDialog
     {
         private const string WechatDonateResourceName = "MyCodex.WinForms.Resources.Donate.Wechat";
 
@@ -19,7 +19,6 @@ namespace MyCodex.WinForms.Forms
             MinimumSize = new Size(420, 560);
             Size = new Size(460, 620);
             ShowInTaskbar = false;
-            KeyPreview = true;
             AccessibleName = UiLocalization.Text("DonateForm.Accessible.Title", "Support MyCodex");
             UiTheme.ApplyForm(this);
 
@@ -65,19 +64,6 @@ namespace MyCodex.WinForms.Forms
             };
             TextBoxLineEndingNormalizer.NormalizeTextBox(infoTextBox);
             TextBoxCaretHelper.MoveToStart(infoTextBox);
-
-            var closeButton = new Button
-            {
-                Anchor = AnchorStyles.Right | AnchorStyles.Bottom,
-                Size = new Size(96, 32),
-                Text = UiLocalization.Text("DonateForm.Button.Close", "Close(&C)"),
-                AccessibleName = UiLocalization.Text("DonateForm.Accessible.Close", "Close"),
-                TabIndex = 2
-            };
-            UiTheme.ApplyButton(closeButton, UiGlyph.Cancel);
-            closeButton.Click += delegate { Close(); };
-            AcceptButton = closeButton;
-            CancelButton = closeButton;
 
             var imagePanel = new Panel
             {
@@ -125,29 +111,12 @@ namespace MyCodex.WinForms.Forms
                 imagePanel.Controls.Add(qrPictureBox);
             }
 
-            var footerPanel = new Panel
-            {
-                Dock = DockStyle.Bottom,
-                Height = 44,
-                BackColor = UiTheme.WindowBackColor,
-                TabStop = false,
-                TabIndex = 2
-            };
-            closeButton.Location = new Point(footerPanel.Width - closeButton.Width, 6);
-            footerPanel.Resize += delegate
-            {
-                closeButton.Location = new Point(footerPanel.ClientSize.Width - closeButton.Width, UiTheme.Scale(6));
-            };
-            footerPanel.Controls.Add(closeButton);
-
             mainPanel.Controls.Add(imagePanel);
             mainPanel.Controls.Add(infoTextBox);
             mainPanel.Controls.Add(titleLabel);
-            mainPanel.Controls.Add(footerPanel);
             Controls.Add(mainPanel);
 
             FormClosed += DonateForm_FormClosed;
-            KeyDown += DonateForm_KeyDown;
             Shown += delegate { infoTextBox.Focus(); infoTextBox.SelectionLength = 0; };
         }
 
@@ -193,16 +162,13 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
-        private void DonateForm_KeyDown(object sender, KeyEventArgs e)
+        protected override bool ProcessDialogKey(Keys keyData)
         {
-            if (e.KeyCode != Keys.Escape)
-            {
-                return;
-            }
+            if (keyData != Keys.Enter)
+                return base.ProcessDialogKey(keyData);
 
-            e.Handled = true;
-            e.SuppressKeyPress = true;
             Close();
+            return true;
         }
 
         private sealed class FocusablePictureBox : PictureBox

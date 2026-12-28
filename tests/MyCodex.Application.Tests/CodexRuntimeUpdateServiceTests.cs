@@ -11,6 +11,41 @@ namespace MyCodex.Application.Tests
     public class CodexRuntimeUpdateServiceTests
     {
         [Test]
+        public void UnversionedManualRuntimeDoesNotHideAnAvailableUpdate()
+        {
+            var info = new CodexRuntimeUpdateInfo { InstalledVersion = "custom", LatestVersion = "0.124.0" };
+            Assert.That(info.IsUpdateAvailable, Is.True);
+        }
+
+        [Test, NonParallelizable]
+        public void Arm64UsesTheShippedX64RuntimeUntilANewerOrEqualNativeRuntimeIsInstalled()
+        {
+            var root = CreateTempDirectory();
+            var previous = Environment.GetEnvironmentVariable("PROCESSOR_ARCHITEW6432");
+            try
+            {
+                Environment.SetEnvironmentVariable("PROCESSOR_ARCHITEW6432", "ARM64");
+                const string x64 = "x86_64-pc-windows-msvc", arm64 = "aarch64-pc-windows-msvc";
+                var paths = new AppConfigService(root);
+                var service = new CodexRuntimeUpdateService(paths);
+                CreateBundledExecutable(paths, "0.124.0", x64);
+                Assert.That(service.GetInstalledInfo().TargetTriple, Is.EqualTo(x64));
+                CreateBundledExecutable(paths, "0.123.0", arm64);
+                Assert.That(service.GetInstalledInfo().InstalledVersion, Is.EqualTo("0.124.0"));
+                var manager = new CodexRuntimeManager(paths);
+                Assert.That(manager.GetStatus(null).BundledExecutablePath, Does.Contain(x64));
+                CreateBundledExecutable(paths, "0.124.0", arm64);
+                Assert.That(service.GetInstalledInfo().TargetTriple, Is.EqualTo(arm64));
+                Assert.That(manager.GetStatus(null).BundledExecutablePath, Does.Contain(arm64));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("PROCESSOR_ARCHITEW6432", previous);
+                DeleteDirectory(root);
+            }
+        }
+
+        [Test]
         public void CheckedInstallRejectsAnIncompleteSnapshotWithoutFetchingAgain()
         {
             var root = CreateTempDirectory();

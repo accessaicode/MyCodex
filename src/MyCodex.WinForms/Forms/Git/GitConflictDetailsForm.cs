@@ -10,7 +10,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class GitConflictDetailsForm : Form, IRuntimeTransitionWindow
+    internal sealed class GitConflictDetailsForm : DismissibleDialog, IRuntimeTransitionWindow
     {
         bool IRuntimeTransitionWindow.IsBusyForRuntimeTransition => _isLoading;
 
@@ -21,7 +21,6 @@ namespace MyCodex.WinForms.Forms
         private readonly TextBox _detailsTextBox;
         private readonly Button _refreshButton;
         private readonly Button _copyButton;
-        private readonly Button _closeButton;
 
         private bool _isLoading;
 
@@ -62,15 +61,12 @@ namespace MyCodex.WinForms.Forms
 
             _refreshButton = UiControlFactory.CreateActionButton(UiLocalization.Text("GitConflictDetailsForm.Button.Refresh", "Refresh(&R)"), UiLocalization.Text("GitConflictDetailsForm.Accessible.Refresh", "Refresh"), 1, 118);
             _copyButton = UiControlFactory.CreateActionButton(UiLocalization.Text("GitConflictDetailsForm.Button.Copy", "Copy(&C)"), UiLocalization.Text("GitConflictDetailsForm.Accessible.Copy", "Copy"), 2, 118);
-            _closeButton = UiControlFactory.CreateActionButton(UiLocalization.Text("GitConflictDetailsForm.Button.Close", "Close(&E)"), UiLocalization.Text("GitConflictDetailsForm.Accessible.Close", "Close"), 3, 118);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
             UiTheme.ApplyButton(_copyButton, UiGlyph.CommandOutput);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _refreshButton.Click += async (sender, e) => await LoadDetailsAsync();
             _copyButton.Click += (sender, e) => CopyDetails();
-            _closeButton.Click += (sender, e) => Close();
             KeyDown += GitConflictDetailsForm_KeyDown;
             Shown += async (sender, e) =>
             {
@@ -79,7 +75,6 @@ namespace MyCodex.WinForms.Forms
             };
 
             BuildLayout();
-            CancelButton = _closeButton;
             SetStatus(string.Format(
                 UiLocalization.Text("GitConflictDetailsForm.Status.Preparing.Template", "Preparing conflict details for {0}..."),
                 _entry.FilePath));

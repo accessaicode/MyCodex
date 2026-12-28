@@ -831,7 +831,7 @@ namespace MyCodex.Application.Services
 
             snapshot.IsGitRepository = true;
             snapshot.CanInitializeRepository = false;
-            PopulateStatusFromPorcelainOutput(normalizedPath, snapshot, statusResult.StandardOutput);
+            PopulateStatusFromPorcelainOutput(snapshot, statusResult.StandardOutput);
 
             if (_readExtendedStatusDetails)
             {
@@ -1782,7 +1782,6 @@ namespace MyCodex.Application.Services
         }
 
         private void PopulateStatusFromPorcelainOutput(
-            string workspacePath,
             GitRepositoryStatusSnapshot snapshot,
             string porcelainOutput)
         {
@@ -1819,24 +1818,24 @@ namespace MyCodex.Application.Services
 
                 if (IsConflictStatus(x, y))
                 {
-                    snapshot.Files.Add(BuildChangedFileEntry(workspacePath, path, originalPath, x, y, "conflict"));
+                    snapshot.Files.Add(BuildChangedFileEntry(path, originalPath, x, y, "conflict"));
                     continue;
                 }
 
                 if (x == '?' && y == '?')
                 {
-                    snapshot.Files.Add(BuildChangedFileEntry(workspacePath, path, originalPath, x, y, "untracked"));
+                    snapshot.Files.Add(BuildChangedFileEntry(path, originalPath, x, y, "untracked"));
                     continue;
                 }
 
                 if (x != ' ' && x != '?')
                 {
-                    snapshot.Files.Add(BuildChangedFileEntry(workspacePath, path, originalPath, x, y, "staged"));
+                    snapshot.Files.Add(BuildChangedFileEntry(path, originalPath, x, y, "staged"));
                 }
 
                 if (y != ' ' && y != '?')
                 {
-                    snapshot.Files.Add(BuildChangedFileEntry(workspacePath, path, originalPath, x, y, "unstaged"));
+                    snapshot.Files.Add(BuildChangedFileEntry(path, originalPath, x, y, "unstaged"));
                 }
             }
         }
@@ -1919,7 +1918,6 @@ namespace MyCodex.Application.Services
         }
 
         private GitChangedFileEntry BuildChangedFileEntry(
-            string workspacePath,
             string path,
             string originalPath,
             char indexStatus,
@@ -1986,28 +1984,32 @@ namespace MyCodex.Application.Services
                 return;
             }
 
-            PopulateStatusLineStats(
-                snapshot,
-                RunCommand(workspacePath, Args("diff", "--numstat", "--no-renames", "-z", "--no-ext-diff"), 15000),
-                false);
-            PopulateStatusLineStats(
-                snapshot,
-                RunCommand(workspacePath, Args("diff", "--cached", "--numstat", "--no-renames", "-z", "--no-ext-diff"), 15000),
-                true);
+            // Each diff runs only when a file can take its counts; untracked-only changes need neither.
+            var unstagedTargets = BuildLineStatTargetLookup(snapshot, false);
+            if (unstagedTargets.Count > 0)
+            {
+                PopulateStatusLineStats(
+                    unstagedTargets,
+                    RunCommand(workspacePath, Args("diff", "--numstat", "--no-renames", "-z", "--no-ext-diff"), 15000),
+                    false);
+            }
+
+            var stagedTargets = BuildLineStatTargetLookup(snapshot, true);
+            if (stagedTargets.Count > 0)
+            {
+                PopulateStatusLineStats(
+                    stagedTargets,
+                    RunCommand(workspacePath, Args("diff", "--cached", "--numstat", "--no-renames", "-z", "--no-ext-diff"), 15000),
+                    true);
+            }
         }
 
         private void PopulateStatusLineStats(
-            GitRepositoryStatusSnapshot snapshot,
+            Dictionary<string, List<GitChangedFileEntry>> targetsByPath,
             GitCommandResult result,
             bool staged)
         {
-            if (snapshot == null || result == null || !result.Success || string.IsNullOrEmpty(result.StandardOutput))
-            {
-                return;
-            }
-
-            var targetsByPath = BuildLineStatTargetLookup(snapshot, staged);
-            if (targetsByPath.Count == 0)
+            if (result == null || !result.Success || string.IsNullOrEmpty(result.StandardOutput))
             {
                 return;
             }
@@ -2416,24 +2418,36 @@ namespace MyCodex.Application.Services
                    text.IndexOf("does not have any commits", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        private static string NormalizeBranchName(string branchName)
+        // Git reads a leading '-' as an option, so a user value never starts with one.
+        private static string NormalizeNonFlagToken(
+            string value,
+            string parameterName,
+            string requiredMessage,
+            string invalidMessage,
+            bool rejectWhitespace = false)
         {
-            if (string.IsNullOrWhiteSpace(branchName))
+            if (string.IsNullOrWhiteSpace(value))
             {
-                throw new ArgumentException(
-                    SharedLocalization.Text("GitRepositoryService.Error.BranchRequired", "Branch name cannot be empty."),
-                    nameof(branchName));
+                throw new ArgumentException(requiredMessage, parameterName);
             }
 
-            var normalized = branchName.Trim();
-            if (normalized.StartsWith("-", StringComparison.Ordinal))
+            var normalized = value.Trim();
+            if (normalized.StartsWith("-", StringComparison.Ordinal) ||
+                rejectWhitespace && normalized.IndexOfAny(new[] { ' ', '\t', '\r', '\n' }) >= 0)
             {
-                throw new ArgumentException(
-                    SharedLocalization.Text("GitRepositoryService.Error.BranchNameInvalid", "Branch name cannot start with a dash."),
-                    nameof(branchName));
+                throw new ArgumentException(invalidMessage, parameterName);
             }
 
             return normalized;
+        }
+
+        private static string NormalizeBranchName(string branchName)
+        {
+            return NormalizeNonFlagToken(
+                branchName,
+                nameof(branchName),
+                SharedLocalization.Text("GitRepositoryService.Error.BranchRequired", "Branch name cannot be empty."),
+                SharedLocalization.Text("GitRepositoryService.Error.BranchNameInvalid", "Branch name cannot start with a dash."));
         }
 
         private static string NormalizeResetMode(GitResetMode mode)
@@ -2455,103 +2469,48 @@ namespace MyCodex.Application.Services
 
         private static string NormalizeStashRef(string stashRef)
         {
-            if (string.IsNullOrWhiteSpace(stashRef))
-            {
-                throw new ArgumentException(
-                    SharedLocalization.Text("GitRepositoryService.Error.StashRefRequired", "Stash reference cannot be empty."),
-                    nameof(stashRef));
-            }
-
-            var normalized = stashRef.Trim();
-            if (normalized.StartsWith("-", StringComparison.Ordinal))
-            {
-                throw new ArgumentException(
-                    SharedLocalization.Text("GitRepositoryService.Error.StashRefInvalid", "Stash reference cannot start with a dash."),
-                    nameof(stashRef));
-            }
-
-            return normalized;
+            return NormalizeNonFlagToken(
+                stashRef,
+                nameof(stashRef),
+                SharedLocalization.Text("GitRepositoryService.Error.StashRefRequired", "Stash reference cannot be empty."),
+                SharedLocalization.Text("GitRepositoryService.Error.StashRefInvalid", "Stash reference cannot start with a dash."));
         }
 
         private static string NormalizeWorktreePath(string path)
         {
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                throw new ArgumentException(
-                    SharedLocalization.Text("GitRepositoryService.Error.WorktreePathRequired", "Worktree path cannot be empty."),
-                    nameof(path));
-            }
-
-            var normalized = path.Trim();
-            if (normalized.StartsWith("-", StringComparison.Ordinal))
-            {
-                throw new ArgumentException(
-                    SharedLocalization.Text("GitRepositoryService.Error.WorktreePathInvalid", "Worktree path cannot start with a dash."),
-                    nameof(path));
-            }
-
-            return normalized;
+            return NormalizeNonFlagToken(
+                path,
+                nameof(path),
+                SharedLocalization.Text("GitRepositoryService.Error.WorktreePathRequired", "Worktree path cannot be empty."),
+                SharedLocalization.Text("GitRepositoryService.Error.WorktreePathInvalid", "Worktree path cannot start with a dash."));
         }
 
         private static string NormalizeCommitRef(string commitRef)
         {
-            if (string.IsNullOrWhiteSpace(commitRef))
-            {
-                throw new ArgumentException(
-                    SharedLocalization.Text("GitRepositoryService.Error.CommitRefRequired", "Commit ID cannot be empty."),
-                    nameof(commitRef));
-            }
-
-            var normalized = commitRef.Trim();
-            if (normalized.StartsWith("-", StringComparison.Ordinal))
-            {
-                throw new ArgumentException(
-                    SharedLocalization.Text("GitRepositoryService.Error.CommitRefInvalid", "Commit ID cannot start with a dash."),
-                    nameof(commitRef));
-            }
-
-            return normalized;
+            return NormalizeNonFlagToken(
+                commitRef,
+                nameof(commitRef),
+                SharedLocalization.Text("GitRepositoryService.Error.CommitRefRequired", "Commit ID cannot be empty."),
+                SharedLocalization.Text("GitRepositoryService.Error.CommitRefInvalid", "Commit ID cannot start with a dash."));
         }
 
         private static string NormalizeRemoteName(string remoteName)
         {
-            if (string.IsNullOrWhiteSpace(remoteName))
-            {
-                throw new ArgumentException(
-                    SharedLocalization.Text("GitRepositoryService.Error.RemoteNameRequired", "Remote name cannot be empty."),
-                    nameof(remoteName));
-            }
-
-            var normalized = remoteName.Trim();
-            if (normalized.StartsWith("-", StringComparison.Ordinal) ||
-                normalized.IndexOfAny(new[] { ' ', '\t', '\r', '\n' }) >= 0)
-            {
-                throw new ArgumentException(
-                    SharedLocalization.Text("GitRepositoryService.Error.RemoteNameInvalid", "Remote name is invalid."),
-                    nameof(remoteName));
-            }
-
-            return normalized;
+            return NormalizeNonFlagToken(
+                remoteName,
+                nameof(remoteName),
+                SharedLocalization.Text("GitRepositoryService.Error.RemoteNameRequired", "Remote name cannot be empty."),
+                SharedLocalization.Text("GitRepositoryService.Error.RemoteNameInvalid", "Remote name is invalid."),
+                rejectWhitespace: true);
         }
 
         private static string NormalizeRemoteUrl(string remoteUrl)
         {
-            if (string.IsNullOrWhiteSpace(remoteUrl))
-            {
-                throw new ArgumentException(
-                    SharedLocalization.Text("GitRepositoryService.Error.RemoteUrlRequired", "Remote URL cannot be empty."),
-                    nameof(remoteUrl));
-            }
-
-            var normalized = remoteUrl.Trim();
-            if (normalized.StartsWith("-", StringComparison.Ordinal))
-            {
-                throw new ArgumentException(
-                    SharedLocalization.Text("GitRepositoryService.Error.RemoteUrlInvalid", "Remote URL is invalid."),
-                    nameof(remoteUrl));
-            }
-
-            return normalized;
+            return NormalizeNonFlagToken(
+                remoteUrl,
+                nameof(remoteUrl),
+                SharedLocalization.Text("GitRepositoryService.Error.RemoteUrlRequired", "Remote URL cannot be empty."),
+                SharedLocalization.Text("GitRepositoryService.Error.RemoteUrlInvalid", "Remote URL is invalid."));
         }
 
         private static string[] SplitNullSeparated(string text)

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.Text;
 using MyCodex.Application.DTOs;
 using MyCodex.Shared.Localization;
@@ -10,6 +9,7 @@ namespace MyCodex.Infrastructure.AppServer
 {
     internal sealed class AppServerNotificationEventProcessor
     {
+        private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
         private readonly object _syncRoot = new object();
         private readonly AppServerNotificationEventContext _context;
         private readonly Dictionary<string, StringBuilder> _agentMessageBuffers = new Dictionary<string, StringBuilder>(StringComparer.Ordinal);
@@ -120,7 +120,7 @@ namespace MyCodex.Infrastructure.AppServer
                     HandleItemStarted(threadId, turnId, parameters);
                     break;
                 case AppServerNotificationAction.AgentMessageDelta:
-                    HandleAgentMessageOutputDelta(threadId, turnId, parameters);
+                    HandleAgentMessageOutputDelta(parameters);
                     break;
                 case AppServerNotificationAction.PlanDelta:
                     HandlePlanOutputDelta(threadId, turnId, parameters);
@@ -170,7 +170,7 @@ namespace MyCodex.Infrastructure.AppServer
                     HandleItemCompleted(threadId, turnId, parameters);
                     break;
                 case AppServerNotificationAction.TurnCompleted:
-                    HandleTurnCompleted(threadId, turnId, parameters);
+                    HandleTurnCompleted(threadId, parameters);
                     break;
                 case AppServerNotificationAction.AccountUpdated:
                     HandleAccountUpdated(parameters);
@@ -218,7 +218,9 @@ namespace MyCodex.Infrastructure.AppServer
                     _context.RaiseEvent(AppServerNotificationFactory.CreateConfigWarning(parameters));
                     break;
                 case AppServerNotificationAction.DeprecationNotice:
-                    _context.RaiseEvent(AppServerNotificationFactory.CreateDeprecationNotice(parameters));
+                    if (AppServerThreadHistoryReader.IsCompleteReadDeprecation(parameters))
+                        AppServerHistoryLoadTrace.Information("complete-read-deprecated", null, string.Empty);
+                    else _context.RaiseEvent(AppServerNotificationFactory.CreateDeprecationNotice(parameters));
                     break;
                 case AppServerNotificationAction.GuardianWarning:
                     _context.RaiseEvent(AppServerNotificationFactory.CreateGuardianWarning(parameters));
@@ -388,7 +390,7 @@ namespace MyCodex.Infrastructure.AppServer
                 Trace.TraceInformation(
                     "App Server thread status changed. ThreadId={0}; Status={1}",
                     threadId,
-                    AbbreviateForLog(statusType, 300));
+                    AppServerEventDiagnostics.AbbreviateForLog(statusType, 300));
                 _context.RaiseEvent(AppServerNotificationFactory.CreateThreadStatusChanged(threadId, statusType, AppServerAgentActivityMapper.MapThreadStatus(status)));
             }
         }
@@ -487,6 +489,13 @@ namespace MyCodex.Infrastructure.AppServer
                 changedFiles: changedFiles));
         }
 
+        private bool NotifyUserMessage(string itemType, string threadId, string turnId, string itemId)
+        {
+            if (itemType != "userMessage") return false;
+            _context.RaiseEvent(new AppServerEventArgs("user_message_changed", string.Empty, threadId, turnId, itemId));
+            return true;
+        }
+
         private void HandleItemStarted(string threadId, string turnId, IDictionary<string, object> parameters)
         {
             var item = AppServerJsonValueReader.GetDictionary(parameters, "item");
@@ -496,6 +505,8 @@ namespace MyCodex.Infrastructure.AppServer
             {
                 return;
             }
+
+            if (NotifyUserMessage(itemType, threadId, turnId, itemId)) return;
 
             var canonicalActivity = AppServerCanonicalActivityMapper.Map(
                 item,
@@ -580,16 +591,16 @@ namespace MyCodex.Infrastructure.AppServer
                 case "webSearch":
                     _context.RaiseEvent(new AppServerEventArgs(
                         "network_activity_started",
-                        BuildWebSearchStatusText(item, true),
+                        AppServerCompletedItemEventMapper.BuildWebSearchStatusText(item, true),
                         threadId: threadId,
                         turnId: turnId,
                         itemId: itemId,
-                        details: ExtractWebSearchDetails(item)));
+                        details: AppServerCompletedItemEventMapper.ExtractWebSearchDetails(item)));
                     break;
             }
         }
 
-        private void HandleAgentMessageOutputDelta(string threadId, string turnId, IDictionary<string, object> parameters)
+        private void HandleAgentMessageOutputDelta(IDictionary<string, object> parameters)
         {
             var itemId = AppServerJsonValueReader.GetString(parameters, "itemId");
             var delta = AppServerJsonValueReader.GetString(parameters, "delta");
@@ -816,12 +827,8 @@ namespace MyCodex.Infrastructure.AppServer
                 return false;
             }
 
-            _context.RaiseEvent(new AppServerEventArgs(
-                "context_compaction_completed",
-                "Session context compressed.",
-                AppServerJsonValueReader.GetString(parameters, "threadId"),
-                AppServerJsonValueReader.GetString(parameters, "turnId"),
-                AppServerJsonValueReader.GetString(item, "id")));
+            RaiseCompletedItemEvent(item, AppServerJsonValueReader.GetString(parameters, "threadId"),
+                AppServerJsonValueReader.GetString(parameters, "turnId"), null);
             return true;
         }
 
@@ -935,6 +942,8 @@ namespace MyCodex.Infrastructure.AppServer
             threadId = string.IsNullOrWhiteSpace(threadId) ? AppServerJsonValueReader.GetString(parameters, "threadId") : threadId;
             turnId = string.IsNullOrWhiteSpace(turnId) ? AppServerJsonValueReader.GetString(parameters, "turnId") : turnId;
             var itemId = AppServerJsonValueReader.GetString(item, "id");
+            if (NotifyUserMessage(itemType, threadId, turnId, itemId)) return;
+
             var canonicalActivity = AppServerCanonicalActivityMapper.Map(
                 item,
                 true,
@@ -1082,119 +1091,45 @@ namespace MyCodex.Infrastructure.AppServer
                             workingDirectory: commandWorkingDirectory));
                     }
 
-                    var status = AppServerJsonValueReader.GetString(item, "status");
-                    var exitCode = AppServerJsonValueReader.GetNullableInt(item, "exitCode");
-                    var summary = string.Format(
-                        SharedLocalization.Text("AppServerClient.Command.CompletedSummary.Template", "Command finished: {0}, status: {1}{2}"),
-                        string.IsNullOrWhiteSpace(command) ? SharedLocalization.Text("AppServerClient.Value.UnknownCommand", "(Unknown command)") : command,
-                        string.IsNullOrWhiteSpace(status) ? SharedLocalization.Text("AppServerClient.Value.Unknown", "(Unknown)") : status,
-                        exitCode.HasValue
-                            ? LF("AppServerClient.Command.ExitCodeSuffix.Template", ", exit code: {0}", exitCode.Value)
-                            : string.Empty);
-                    _context.RaiseEvent(new AppServerEventArgs("command_completed", summary, threadId, turnId, itemId, commandText: command, workingDirectory: commandWorkingDirectory));
+                    RaiseCompletedItemEvent(item, threadId, turnId, null);
                     break;
                 case "reasoning":
-                    var finalReasoningSummary = BuildReasoningSummaryText(item);
-                    if (string.IsNullOrWhiteSpace(finalReasoningSummary) && pendingReasoningItem != null)
+                    RaiseCompletedItemEvent(item, threadId, turnId, new AppServerCompletedItemStreamState
                     {
-                        finalReasoningSummary = BuildReasoningSummaryText(pendingReasoningItem);
-                    }
-
-                    var finalReasoningText = BuildReasoningContentText(item);
-                    if (string.IsNullOrWhiteSpace(finalReasoningText) && pendingReasoningItem != null)
-                    {
-                        finalReasoningText = BuildReasoningContentText(pendingReasoningItem);
-                    }
-
-                    var finalReasoningPreview = BuildReasoningTextPreview(finalReasoningText);
-                    _context.RaiseEvent(new AppServerEventArgs(
-                        "reasoning_completed",
-                        !string.IsNullOrWhiteSpace(finalReasoningSummary)
-                            ? finalReasoningSummary
-                            : (!string.IsNullOrWhiteSpace(finalReasoningPreview)
-                                ? finalReasoningPreview
-                                : SharedLocalization.Text("AppServerClient.Reasoning.Completed", "Analysis completed")),
-                        threadId: threadId,
-                        turnId: turnId,
-                        itemId: itemId,
-                        details: finalReasoningPreview));
+                        ReasoningSummary = BuildReasoningSummaryText(pendingReasoningItem),
+                        ReasoningContent = BuildReasoningContentText(pendingReasoningItem)
+                    });
                     break;
                 case "fileChange":
-                    List<string> changedFiles;
-                    var fileChangeDetails = AppServerProtocolTextComposer.BuildFileChangeSummaryText(item, bufferedFileChangeOutput, out changedFiles);
-                    _context.RaiseEvent(new AppServerEventArgs(
-                        "file_change_completed",
-                        SharedLocalization.Text("AppServerClient.FileChange.Completed", "File changes completed"),
-                        threadId: threadId,
-                        turnId: turnId,
-                        itemId: itemId,
-                        details: fileChangeDetails,
-                        changedFiles: changedFiles));
+                    RaiseCompletedItemEvent(item, threadId, turnId, new AppServerCompletedItemStreamState { FileChangeOutput = bufferedFileChangeOutput });
                     break;
                 case "mcpToolCall":
-                    var serverName = AppServerJsonValueReader.GetString(item, "server") ?? (pendingMcpToolCall != null ? pendingMcpToolCall.ServerName : null);
-                    var toolName = AppServerJsonValueReader.GetString(item, "tool") ?? (pendingMcpToolCall != null ? pendingMcpToolCall.ToolName : null);
-                    var mcpStatus = AppServerJsonValueReader.GetString(item, "status") ?? (pendingMcpToolCall != null ? pendingMcpToolCall.Status : null);
-                    var error = AppServerJsonValueReader.GetDictionary(item, "error");
-                    var errorMessage = AppServerJsonValueReader.GetFirstNonEmptyString(error, "message", "text");
-                    var isCompleted = string.Equals(mcpStatus, "completed", StringComparison.OrdinalIgnoreCase);
-                    var isFailed = string.Equals(mcpStatus, "failed", StringComparison.OrdinalIgnoreCase);
-                    _context.RaiseEvent(new AppServerEventArgs(
-                        "mcp_tool_completed",
-                        !string.IsNullOrWhiteSpace(errorMessage)
-                            ? errorMessage
-                            : (isCompleted
-                                ? SharedLocalization.Text("AppServerClient.Status.Completed", "Completed")
-                                : (isFailed
-                                    ? SharedLocalization.Text("AppServerClient.Status.Failed", "Failed")
-                                    : SharedLocalization.Text("AppServerClient.Status.Ended", "Ended"))),
-                        threadId: threadId,
-                        turnId: turnId,
-                        itemId: itemId,
-                        mcpServerName: serverName,
-                        mcpToolName: toolName,
-                        itemStatus: mcpStatus));
+                    RaiseCompletedItemEvent(item, threadId, turnId, pendingMcpToolCall == null ? null : new AppServerCompletedItemStreamState
+                    {
+                        McpServerName = pendingMcpToolCall.ServerName,
+                        McpToolName = pendingMcpToolCall.ToolName,
+                        McpStatus = pendingMcpToolCall.Status
+                    });
                     break;
                 case "webSearch":
-                    _context.RaiseEvent(new AppServerEventArgs(
-                        "network_activity_completed",
-                        BuildWebSearchStatusText(item, false),
-                        threadId: threadId,
-                        turnId: turnId,
-                        itemId: itemId,
-                        details: ExtractWebSearchDetails(item),
-                        itemStatus: AppServerJsonValueReader.GetString(item, "status")));
+                    RaiseCompletedItemEvent(item, threadId, turnId, null);
                     break;
             }
         }
 
-        private static string BuildWebSearchStatusText(IDictionary<string, object> item, bool started)
+        private void RaiseCompletedItemEvent(IDictionary<string, object> item, string threadId, string turnId, AppServerCompletedItemStreamState streamed)
         {
-            var details = ExtractWebSearchDetails(item);
-            var prefix = started
-                ? SharedLocalization.Text("AppServerClient.Network.WebSearchStarted", "Web search started")
-                : SharedLocalization.Text("AppServerClient.Network.WebSearchCompleted", "Web search completed");
-            return string.IsNullOrWhiteSpace(details)
-                ? prefix
-                : prefix + ": " + details;
+            var eventArgs = AppServerCompletedItemEventMapper.Map(item, threadId, turnId, _context.MapServerPathToClient, streamed);
+            if (eventArgs != null)
+            {
+                _context.RaiseEvent(eventArgs);
+            }
         }
 
-        private static string ExtractWebSearchDetails(IDictionary<string, object> item)
-        {
-            return AppServerJsonValueReader.GetFirstNonEmptyString(
-                item,
-                "query",
-                "searchQuery",
-                "title",
-                "summary",
-                "content",
-                "text");
-        }
-
-        private void HandleTurnCompleted(string threadId, string turnId, IDictionary<string, object> parameters)
+        private void HandleTurnCompleted(string threadId, IDictionary<string, object> parameters)
         {
             var turn = AppServerJsonValueReader.GetDictionary(parameters, "turn");
-            turnId = AppServerJsonValueReader.GetString(turn, "id");
+            var turnId = AppServerJsonValueReader.GetString(turn, "id");
 
             _context.ForgetActiveTurnId(threadId);
 
@@ -1363,16 +1298,6 @@ namespace MyCodex.Infrastructure.AppServer
             return pendingItem == null ? string.Empty : JoinIndexedTextParts(pendingItem.ContentParts);
         }
 
-        private static string BuildReasoningSummaryText(IDictionary<string, object> item)
-        {
-            return JoinStringArray(item, "summary");
-        }
-
-        private static string BuildReasoningContentText(IDictionary<string, object> item)
-        {
-            return JoinStringArray(item, "content");
-        }
-
         private static string JoinIndexedTextParts(SortedDictionary<int, StringBuilder> parts)
         {
             if (parts == null || parts.Count == 0)
@@ -1392,21 +1317,6 @@ namespace MyCodex.Infrastructure.AppServer
                 if (!string.IsNullOrWhiteSpace(text))
                 {
                     lines.Add(text);
-                }
-            }
-
-            return lines.Count == 0 ? string.Empty : string.Join(Environment.NewLine, lines.ToArray());
-        }
-
-        private static string JoinStringArray(IDictionary<string, object> source, string key)
-        {
-            var lines = new List<string>();
-            foreach (var item in AppServerJsonValueReader.GetArray(source, key))
-            {
-                var text = Convert.ToString(item);
-                if (!string.IsNullOrWhiteSpace(text))
-                {
-                    lines.Add(text.Trim());
                 }
             }
 
@@ -1455,7 +1365,7 @@ namespace MyCodex.Infrastructure.AppServer
                 var tail = IncompleteUtf8TailLength(bytes);
                 try
                 {
-                    var text = new UTF8Encoding(false, true).GetString(bytes, 0, bytes.Length - tail);
+                    var text = StrictUtf8.GetString(bytes, 0, bytes.Length - tail);
                     if (tail > 0)
                     {
                         var rest = new byte[tail];
@@ -1489,21 +1399,6 @@ namespace MyCodex.Infrastructure.AppServer
             }
 
             return 0;
-        }
-
-        private static string AbbreviateForLog(string text, int maxLength)
-        {
-            if (string.IsNullOrEmpty(text) || maxLength <= 0 || text.Length <= maxLength)
-            {
-                return text;
-            }
-
-            return text.Substring(0, maxLength) + "...";
-        }
-
-        private static string LF(string key, string fallback, params object[] args)
-        {
-            return string.Format(CultureInfo.CurrentCulture, SharedLocalization.Text(key, fallback), args ?? Array.Empty<object>());
         }
 
         private sealed class PendingMcpToolCallItem

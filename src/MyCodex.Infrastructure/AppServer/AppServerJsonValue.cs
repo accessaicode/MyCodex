@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Web.Script.Serialization;
-using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Infrastructure.AppServer
 {
@@ -22,14 +21,14 @@ namespace MyCodex.Infrastructure.AppServer
             return result ?? new Dictionary<string, object>(StringComparer.Ordinal);
         }
 
-        internal static IDictionary<string, object> GetDictionary(IDictionary<string, object> source, string key)
+        internal static void AddOptionalString(IDictionary<string, object> target, string key, string value)
         {
-            return JsonValueReader.GetDictionary(source, key);
-        }
+            if (target == null || string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(value))
+            {
+                return;
+            }
 
-        internal static string GetString(IDictionary<string, object> source, string key)
-        {
-            return JsonValueReader.GetString(source, key);
+            target[key] = value;
         }
     }
 }

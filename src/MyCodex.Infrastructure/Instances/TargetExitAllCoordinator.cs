@@ -34,9 +34,29 @@ namespace MyCodex.Infrastructure.Instances
         public IReadOnlyList<TargetInstanceReply> LastInspection { get; private set; } = new TargetInstanceReply[0];
         public IReadOnlyList<TargetInstanceRecord> AbortFailures { get; private set; } = new TargetInstanceRecord[0];
 
-        public IReadOnlyList<TargetInstanceReply> CaptureScope()
+        public IReadOnlyList<TargetInstanceReply> CaptureScope() => CaptureScope(_discover());
+
+        internal async Task<int> CaptureInstallationScopeAsync(CancellationToken cancellationToken)
         {
             var instances = _discover();
+            var owners = instances.Select(item => item.Instance).ToArray();
+            // Only verified, unchanged owners may finish initialization under the installer's startup lock.
+            for (var attempt = 0; attempt < 120 && instances.Any(item => item.Status?.Lifecycle == TargetInstanceLifecycle.Starting); attempt++)
+            {
+                if (instances.Any(item => !item.Success || item.Instance == null ||
+                    (item.Status?.Lifecycle != TargetInstanceLifecycle.Starting && item.Status?.Lifecycle != TargetInstanceLifecycle.Running)))
+                    break;
+                await Task.Delay(250, cancellationToken).ConfigureAwait(false);
+                instances = _discover();
+                if (instances.Count != owners.Length || owners.Any(owner =>
+                    !instances.Any(item => TargetInstanceCoordinator.SameInstance(owner, item.Instance))))
+                    throw new InvalidOperationException("The running targets changed during startup.");
+            }
+            return CaptureScope(instances).Count;
+        }
+
+        private IReadOnlyList<TargetInstanceReply> CaptureScope(IReadOnlyList<TargetInstanceReply> instances)
+        {
             LastInspection = instances;
             if (instances.Any(item => !item.Success || item.Instance == null || item.Status?.Lifecycle != TargetInstanceLifecycle.Running) ||
                 (_local != null && !instances.Any(item => TargetInstanceCoordinator.SameInstance(item.Instance, _local))))

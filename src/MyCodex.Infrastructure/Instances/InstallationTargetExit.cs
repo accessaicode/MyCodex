@@ -21,6 +21,9 @@ namespace MyCodex.Infrastructure.Instances
                     if (available != null) return 2;
             }
             catch { return 2; }
+            // It has nothing to save. Setup starts it again when it is done, also after a cancelled update.
+            if (!PhoneWakeStartup.StopInstallation(AppDomain.CurrentDomain.BaseDirectory, TimeSpan.FromSeconds(15)))
+                System.Diagnostics.Trace.TraceWarning("The phone wake helper did not stop in time.");
             int processId;
             using (var process = Process.GetCurrentProcess()) processId = process.Id;
             Func<TargetInstanceRecord, TargetInstanceRequest, Task<TargetInstanceReply>> send = (instance, request) =>
@@ -38,19 +41,30 @@ namespace MyCodex.Infrastructure.Instances
                 TargetInstanceCoordinator.DiscoverInstallationUsers(false, processId, sharedRoots)
                     .Select(instance => send(instance, new TargetInstanceRequest { Operation = TargetInstanceOperation.Status })
                         .GetAwaiter().GetResult()).ToArray(), send);
+            return await ExitTargetsAsync(coordinator, cancellationToken).ConfigureAwait(false);
+        }
+
+        internal static async Task<int> ExitTargetsAsync(TargetExitAllCoordinator coordinator, CancellationToken cancellationToken)
+        {
             try
             {
-                if (coordinator.CaptureScope().Count == 0) return 0;
+                if (await coordinator.CaptureInstallationScopeAsync(cancellationToken).ConfigureAwait(false) == 0) return 0;
             }
-            catch { return 2; } // Unknown/legacy owner, inspection or IPC failure; nobody stopped.
+            catch
+            {
+                // Never offer to kill a responsive target which has not had a chance to save.
+                return coordinator.LastInspection.Count > 0 && coordinator.LastInspection.All(target => !target.Success) ? 5 : 3;
+            }
+            var committed = false;
             try
             {
                 await coordinator.PrepareAsync(cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 await coordinator.CommitOtherTargetsAsync().ConfigureAwait(false);
+                committed = true;
                 return (await coordinator.WaitForOtherTargetsAsync(cancellationToken).ConfigureAwait(false)).Count == 0 ? 0 : 4;
             }
-            catch { return 3; } // Cancelled save, expired preparation, or failed commit.
+            catch { return committed ? 4 : 3; } // After commit, Setup must check the actual processes.
             finally { await coordinator.AbortAsync().ConfigureAwait(false); }
         }
 

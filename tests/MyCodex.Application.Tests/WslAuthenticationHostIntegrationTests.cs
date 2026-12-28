@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,6 +17,77 @@ namespace MyCodex.Application.Tests
     [TestFixture]
     public sealed class WslAuthenticationHostIntegrationTests
     {
+        [Test]
+        public async Task DisposableWslInstallsPinnedOfflinePackageAndExportsSelectedEntry()
+        {
+            const string distribution = "MyCodex-V2-Auth-QA";
+            if (Environment.GetEnvironmentVariable("MYCODEX_QA_WSL_DISTRIBUTION") != distribution)
+                Assert.Ignore("Requires the dedicated disposable WSL distribution and bundled Linux archive.");
+            var config = new WslAppServerConfigSnapshot { DistributionName = distribution };
+            var host = new WslAuthenticationHost(config);
+            using (var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3)))
+                await host.UpdateAsync(timeout.Token);
+            await VerifySelectedVaultEntry(host.RequestAsync);
+        }
+
+        [Test]
+        public async Task DisposableSshInstallsPinnedOfflinePackageAndExportsSelectedEntry()
+        {
+            var fixture = Environment.GetEnvironmentVariable("MYCODEX_QA_SSH_ROOT");
+            if (string.IsNullOrEmpty(fixture)) Assert.Ignore("Requires the disposable loopback SSH server.");
+            var directory = new DirectoryInfo(fixture);
+            Assert.That(directory.Parent.FullName, Is.EqualTo(Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar)).IgnoreCase);
+            Assert.That(directory.Name, Does.Match("^mycodex-ssh-qa-[a-f0-9]{32}$"));
+            var config = new RemoteMacSshConfigSnapshot {
+                HostName = "127.0.0.1",
+                Port = 42298,
+                UserName = "mcqa",
+                PrivateKeyPath = Path.Combine(directory.FullName, "identity"),
+                ShellCommand = "bash"
+            };
+            var host = new RemoteAuthenticationHost(config);
+            using (var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3)))
+                await host.UpdateAsync(timeout.Token);
+            await VerifySelectedVaultEntry(host.RequestAsync);
+        }
+
+        private static async Task VerifySelectedVaultEntry(
+            Func<string, IDictionary<string, object>, CancellationToken, Task<IDictionary<string, object>>> request)
+        {
+            var client = new AuthenticationCenterClient("Unix QA", request);
+            using (var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3)))
+            {
+                var token = timeout.Token;
+                var id = "vault-qa-" + Guid.NewGuid().ToString("N").Substring(0, 12);
+                var empty = new Dictionary<string, object>();
+                var started = false;
+                try
+                {
+                    var status = await request("status", empty, token);
+                    started = true;
+                    Assert.That(status["vaultProtocolVersion"], Is.EqualTo(1));
+                    await request("gui/provider/save", new Dictionary<string, object> {
+                        { "id", id }, { "name", id }, { "kind", "responses" }, { "presetId", "custom" },
+                        { "baseUrl", "https://wsl-qa.example.invalid/v1" }, { "model", "qa" },
+                        { "apiKey", "synthetic-qa-" + id } }, token);
+                    var listing = await client.VaultRequestAsync("list", empty, token);
+                    var rows = ((System.Collections.IEnumerable)listing["entries"]).Cast<IDictionary<string, object>>();
+                    var row = rows.Single(r => Equals(r["id"], id));
+                    var fields = new Dictionary<string, object> {
+                        { "target", listing["target"] }, { "type", "apiKey" }, { "id", id },
+                        { "expectedVersion", row["version"] }, { "context", "mycodex-vault-v1\nwsl-qa" },
+                        { "entryKey", Convert.ToBase64String(new byte[32]).TrimEnd('=') } };
+                    var exported = await client.VaultRequestAsync("export", fields, token);
+                    Assert.That(exported["ciphertext"], Is.TypeOf<string>());
+                    Assert.That(exported.ContainsKey("apiKey"), Is.False);
+                }
+                finally
+                {
+                    if (started) await request("backend/shutdown", empty, CancellationToken.None);
+                }
+            }
+        }
+
         [Test]
         [Explicit("Requires protocol-2 auth-core installed in Ubuntu. Uses only isolated synthetic configuration.")]
         public async Task NativeWslGuiSwitchesRoutesAndSharesManagedMcpInTargetHome()

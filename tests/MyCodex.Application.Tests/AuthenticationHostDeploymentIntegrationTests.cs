@@ -41,17 +41,22 @@ namespace MyCodex.Application.Tests
                 config.ShellCommand = "env HOME=" + home + " CODEX_HOME=" + home + "/codex " + shell;
                 var archive = await AuthenticationHostDeployment.ProbeRemoteAsync(config, executor, token);
                 var input = await AuthenticationHostRelease.ReadVerifiedBase64Async(archive, token);
-                await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, false, token, input);
+                await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, null, token, input);
                 await AssertCleanAsync(executor, config);
                 await CheckAsync(executor, config,
                     "printf previous > \"$HOME/.local/share/MyCodex/auth-core/bin/RUNTIME.md\"");
 
+                var stale = Assert.ThrowsAsync<AuthenticationCenterException>(async () =>
+                    await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, new string('0', 64), token, input));
+                Assert.That(stale.Code, Is.EqualTo("backend_install_unsafe"));
+                await AssertCleanAsync(executor, config);
+
                 // Updating a normal package with no hidden files must work under zsh too.
-                await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, true, token, input);
+                await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, archive.ExecutableSha256, token, input);
                 await AuthenticationHostDeployment.FinalizeRemoteAsync(config, executor, archive, true, token);
                 await CheckAsync(executor, config,
                     "[ \"$(cat \"$HOME/.local/share/MyCodex/auth-core/bin/RUNTIME.md\")\" = previous ]");
-                await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, true, token, input);
+                await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, archive.ExecutableSha256, token, input);
                 await AuthenticationHostDeployment.FinalizeRemoteAsync(config, executor, archive, false, token);
                 await CheckAsync(executor, config,
                     "[ ! -e \"$HOME/.local/share/MyCodex/auth-core/.previous\" ]");
@@ -61,7 +66,7 @@ namespace MyCodex.Application.Tests
                 await CheckAsync(executor, config,
                     "set -eu\nroot=\"$HOME/.local/share/MyCodex/auth-core\"\n" +
                     "mkdir \"$root/.previous\"\ntouch \"$root/.previous/stale\"");
-                await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, true, token, input);
+                await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, archive.ExecutableSha256, token, input);
                 await CheckAsync(executor, config,
                     "[ ! -e \"$HOME/.local/share/MyCodex/auth-core/.previous/stale\" ]");
                 await AuthenticationHostDeployment.FinalizeRemoteAsync(config, executor, archive, false, token);
@@ -69,21 +74,21 @@ namespace MyCodex.Application.Tests
                 // An update stopped between its two moves is restored instead of refused.
                 await CheckAsync(executor, config,
                     "set -eu\nroot=\"$HOME/.local/share/MyCodex/auth-core\"\nmv \"$root/bin\" \"$root/.previous\"");
-                await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, false, token, input);
+                await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, null, token, input);
                 await CheckAsync(executor, config,
                     "set -eu\nroot=\"$HOME/.local/share/MyCodex/auth-core\"\n" +
                     "[ -f \"$root/bin/mycodex-auth-host\" ] && [ ! -e \"$root/.previous\" ]");
                 await AssertCleanAsync(executor, config);
 
                 var error = Assert.ThrowsAsync<AuthenticationCenterException>(async () =>
-                    await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, true, token, "AAAA"));
+                    await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, archive.ExecutableSha256, token, "AAAA"));
                 Assert.That(error.Code, Is.EqualTo("backend_integrity_failed"));
                 await AssertCleanAsync(executor, config);
 
                 await CheckAsync(executor, config,
                     "touch \"$HOME/.local/share/MyCodex/auth-core/bin/.unexpected\"");
                 error = Assert.ThrowsAsync<AuthenticationCenterException>(async () =>
-                    await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, true, token, input));
+                    await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, archive.ExecutableSha256, token, input));
                 Assert.That(error.Code, Is.EqualTo("backend_install_unsafe"));
                 await CheckAsync(executor, config,
                     "set -eu\n[ -f \"$HOME/.local/share/MyCodex/auth-core/bin/.unexpected\" ]\n" +
@@ -93,7 +98,7 @@ namespace MyCodex.Application.Tests
                 // A held lock must survive the rejected attempt, including a broken stdin pipe.
                 await CheckAsync(executor, config, "mkdir \"$HOME/.local/share/MyCodex/auth-core/.install-lock\"");
                 error = Assert.ThrowsAsync<AuthenticationCenterException>(async () =>
-                    await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, true, token, input));
+                    await AuthenticationHostDeployment.InstallRemoteAsync(config, executor, archive, archive.ExecutableSha256, token, input));
                 Assert.That(error.Code, Is.EqualTo("backend_install_busy"));
                 await CheckAsync(executor, config,
                     "rmdir \"$HOME/.local/share/MyCodex/auth-core/.install-lock\"");

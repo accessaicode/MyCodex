@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using MyCodex.Application.DTOs;
+using MyCodex.Shared.Helpers;
 using MyCodex.Shared.Localization;
 
 namespace MyCodex.Infrastructure.AppServer
@@ -38,6 +39,8 @@ namespace MyCodex.Infrastructure.AppServer
                 ApplyMcpServerConfigPayload(server, statusResult);
             }
 
+            ApplyMcpServerConfigOrigins(servers.Values, configResult);
+
             foreach (var item in servers.Values)
             {
                 item.DetailText = BuildMcpServerDetailText(item);
@@ -46,6 +49,53 @@ namespace MyCodex.Infrastructure.AppServer
             return servers.Values
                 .OrderBy(item => item.ServerName ?? string.Empty, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+        }
+
+        private static void ApplyMcpServerConfigOrigins(
+            ICollection<AppServerMcpServerStatus> servers,
+            IDictionary<string, object> configResult)
+        {
+            if (configResult == null || servers.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var origin in AppServerAccountConfigMapper.BuildConfigSnapshot(configResult).Origins.Values)
+            {
+                var server = FindServerForConfigKey(servers, origin.KeyPath);
+                if (server == null || string.IsNullOrWhiteSpace(origin.SourceType))
+                {
+                    continue;
+                }
+
+                // Any non-user layer decides the effective definition: a user-config edit would not take effect over it.
+                if (string.IsNullOrWhiteSpace(server.ConfigSourceType) ||
+                    string.Equals(server.ConfigSourceType, "user", StringComparison.Ordinal))
+                {
+                    server.ConfigSourceType = origin.SourceType;
+                    server.ConfigSourceText = origin.SourceText;
+                }
+            }
+        }
+
+        private static AppServerMcpServerStatus FindServerForConfigKey(
+            IEnumerable<AppServerMcpServerStatus> servers,
+            string keyPath)
+        {
+            const string prefix = "mcp_servers.";
+            if (keyPath == null || !keyPath.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            var rest = keyPath.Substring(prefix.Length);
+            // Origins are leaf paths such as mcp_servers.<name>.command; the longest name wins so "a.b" is not filed under "a".
+            return servers
+                .Where(server => !string.IsNullOrEmpty(server.ServerName) &&
+                    (string.Equals(rest, server.ServerName, StringComparison.Ordinal) ||
+                     rest.StartsWith(server.ServerName + ".", StringComparison.Ordinal)))
+                .OrderByDescending(server => server.ServerName.Length)
+                .FirstOrDefault();
         }
 
         private static bool MergeMcpServerConfigEntries(
@@ -58,11 +108,11 @@ namespace MyCodex.Infrastructure.AppServer
             }
 
             var hasEntries = false;
-            var config = AppServerJsonValue.GetDictionary(configResult, "config");
-            hasEntries = MergeMcpServerConfigObject(target, AppServerJsonValue.GetDictionary(config, "mcp_servers")) | hasEntries;
-            hasEntries = MergeMcpServerConfigObject(target, AppServerJsonValue.GetDictionary(config, "mcpServers")) | hasEntries;
-            hasEntries = MergeMcpServerConfigObject(target, AppServerJsonValue.GetDictionary(configResult, "mcp_servers")) | hasEntries;
-            hasEntries = MergeMcpServerConfigObject(target, AppServerJsonValue.GetDictionary(configResult, "mcpServers")) | hasEntries;
+            var config = AppServerJsonValueReader.GetDictionary(configResult, "config");
+            hasEntries = MergeMcpServerConfigObject(target, AppServerJsonValueReader.GetDictionary(config, "mcp_servers")) | hasEntries;
+            hasEntries = MergeMcpServerConfigObject(target, AppServerJsonValueReader.GetDictionary(config, "mcpServers")) | hasEntries;
+            hasEntries = MergeMcpServerConfigObject(target, AppServerJsonValueReader.GetDictionary(configResult, "mcp_servers")) | hasEntries;
+            hasEntries = MergeMcpServerConfigObject(target, AppServerJsonValueReader.GetDictionary(configResult, "mcpServers")) | hasEntries;
             return hasEntries;
         }
 
@@ -233,6 +283,12 @@ namespace MyCodex.Infrastructure.AppServer
                                     SharedLocalization.Text("AppServerClient.Value.UnnamedServer", "Unnamed server");
             }
 
+            var pluginId = AppServerJsonValueReader.GetFirstNonEmptyString(payload, "pluginId");
+            if (!string.IsNullOrWhiteSpace(pluginId))
+            {
+                target.PluginId = pluginId;
+            }
+
             var status = ExtractMcpServerStatusText(payload);
             if (!string.IsNullOrWhiteSpace(status))
             {
@@ -269,7 +325,7 @@ namespace MyCodex.Infrastructure.AppServer
             var errorText = AppServerJsonValueReader.GetFirstNonEmptyString(payload, "error", "statusMessage", "message");
             if (string.IsNullOrWhiteSpace(errorText))
             {
-                errorText = AppServerJsonValueReader.GetFirstNonEmptyString(AppServerJsonValue.GetDictionary(payload, "status"), "message", "error");
+                errorText = AppServerJsonValueReader.GetFirstNonEmptyString(AppServerJsonValueReader.GetDictionary(payload, "status"), "message", "error");
             }
 
             if (!string.IsNullOrWhiteSpace(errorText))
@@ -291,7 +347,7 @@ namespace MyCodex.Infrastructure.AppServer
                 target.ServerName = AppServerJsonValueReader.GetFirstNonEmptyString(payload, "serverName", "name", "id") ?? SharedLocalization.Text("AppServerClient.Value.UnnamedServer", "Unnamed server");
             }
 
-            target.ConfigValues = CloneDictionary(payload);
+            target.ConfigValues = JsonValueReader.CloneDictionary(payload);
 
             var enabled = AppServerJsonValueReader.GetNullableBool(payload, "enabled");
             if (enabled.HasValue)
@@ -564,7 +620,7 @@ namespace MyCodex.Infrastructure.AppServer
 
         private static string BuildMcpServerCommandText(IDictionary<string, object> payload)
         {
-            var command = AppServerJsonValue.GetString(payload, "command");
+            var command = AppServerJsonValueReader.GetString(payload, "command");
             if (string.IsNullOrWhiteSpace(command))
             {
                 return null;
@@ -753,50 +809,6 @@ namespace MyCodex.Infrastructure.AppServer
                 default:
                     return string.IsNullOrWhiteSpace(authStatus) ? SharedLocalization.Text("AppServerClient.Mcp.AuthStatus.NotProvided", "Not provided") : authStatus;
             }
-        }
-
-        private static Dictionary<string, object> CloneDictionary(IDictionary<string, object> source)
-        {
-            if (source == null)
-            {
-                return null;
-            }
-
-            var result = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
-            foreach (var pair in source)
-            {
-                result[pair.Key] = CloneValue(pair.Value);
-            }
-
-            return result;
-        }
-
-        private static object CloneValue(object value)
-        {
-            var dictionary = value as IDictionary<string, object>;
-            if (dictionary != null)
-            {
-                return CloneDictionary(dictionary);
-            }
-
-            if (value == null || value is string)
-            {
-                return value;
-            }
-
-            var enumerable = value as System.Collections.IEnumerable;
-            if (enumerable != null)
-            {
-                var items = new List<object>();
-                foreach (var item in enumerable)
-                {
-                    items.Add(CloneValue(item));
-                }
-
-                return items.ToArray();
-            }
-
-            return value;
         }
 
         private static string LF(string key, string fallback, params object[] args)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
 using MyCodex.Shared.Constants;
@@ -69,6 +70,62 @@ namespace MyCodex.Application.Services
                 NormalizeRuntimeProfileId(left),
                 NormalizeRuntimeProfileId(right),
                 StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static WslAppServerConfigSnapshot CloneWslAppServerConfig(WslAppServerConfigSnapshot config)
+        {
+            config = config ?? new WslAppServerConfigSnapshot();
+            return new WslAppServerConfigSnapshot
+            {
+                DistributionName = config.DistributionName,
+                CodexCommand = config.CodexCommand,
+                ShellCommand = config.ShellCommand
+            };
+        }
+
+        public static RemoteMacSshConfigSnapshot CloneRemoteMacSshConfig(RemoteMacSshConfigSnapshot config)
+        {
+            config = config ?? new RemoteMacSshConfigSnapshot();
+            return new RemoteMacSshConfigSnapshot
+            {
+                HostName = config.HostName,
+                Port = config.Port,
+                UserName = config.UserName,
+                AuthenticationMode = config.AuthenticationMode,
+                PrivateKeyPath = config.PrivateKeyPath,
+                ProtectedPassword = config.ProtectedPassword,
+                HostKeyFingerprint = config.HostKeyFingerprint,
+                PlinkExecutablePath = config.PlinkExecutablePath,
+                ShellCommand = config.ShellCommand,
+                CodexCommand = config.CodexCommand
+            };
+        }
+
+        public static List<RemoteUnixSshProfileConfigSnapshot> CloneRemoteUnixProfiles(IList<RemoteUnixSshProfileConfigSnapshot> profiles)
+        {
+            var result = new List<RemoteUnixSshProfileConfigSnapshot>();
+            if (profiles == null)
+            {
+                return result;
+            }
+
+            for (var i = 0; i < profiles.Count; i++)
+            {
+                var profile = profiles[i];
+                if (profile == null)
+                {
+                    continue;
+                }
+
+                result.Add(new RemoteUnixSshProfileConfigSnapshot
+                {
+                    Id = profile.Id,
+                    Name = profile.Name,
+                    Ssh = CloneRemoteMacSshConfig(profile.Ssh)
+                });
+            }
+
+            return result;
         }
 
         private static string NormalizeRuntimeProfilePart(string value)

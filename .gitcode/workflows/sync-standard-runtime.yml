@@ -161,9 +161,10 @@ jobs:
               return sorted(entries, key=lambda item: item["targetTriple"])
 
           def attachment_matches(expected):
-              # Only this workflow's runtime entries are compared: the app release process also writes
-              # this attachment, and a repair must not replace a newer app version with an older one.
               published = published_manifest()
+              if isinstance(published, dict) and (published.get("app") != expected.get("app") or
+                                                   published.get("packageBaseUrl") != expected.get("packageBaseUrl")):
+                  raise RuntimeError("App release changed. Refusing to replace its stable manifest.")
               return isinstance(published, dict) and managed_runtimes(published) == managed_runtimes(expected)
 
           def publish_manifest(expected):

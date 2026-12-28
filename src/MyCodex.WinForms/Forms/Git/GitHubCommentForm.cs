@@ -83,7 +83,7 @@ namespace MyCodex.WinForms.Forms
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            var label = UiControlFactory.CreateMutedLabel(UiLocalization.Text("GitHubCommentForm.Label.Body", "Comment(&C)"));
+            var label = UiControlFactory.CreateMutedLabel(UiLocalization.Text("GitHubCommentForm.Label.Body", "Comment(&B)"));
             var footer = UiControlFactory.CreateDialogButtonBar(UiTheme.WindowBackColor);
             footer.Controls.Add(_okButton);
             footer.Controls.Add(_cancelButton);

@@ -38,11 +38,13 @@ namespace MyCodex.Application.Tests
                 FormTestDriver.SetField(client, "_process", Process.GetCurrentProcess());
                 FormTestDriver.SetField(client, "_inputWriter", writer);
 
-                var operation = client.CreateThreadAsync(workspace, mode, null, null);
+                var extra = workspace + "-shared";
+                var operation = client.CreateThreadAsync(workspace, mode, null, null, new[] { extra });
                 var request = ReadLastWrittenMessage(await WaitForWrittenLineCountAsync(stream, 1));
                 Assert.That(request["method"], Is.EqualTo("thread/start"));
-                var parameters = AppServerJsonValue.GetDictionary(request, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(request, "params");
                 Assert.That(parameters["cwd"], Is.EqualTo(workspace));
+                Assert.That(parameters["runtimeWorkspaceRoots"], Is.EqualTo(new[] { workspace, extra }));
                 AssertApprovalReviewerParameters(parameters, reviewer, sandbox, "sandbox");
                 CompleteRequest(client, Convert.ToString(request["id"], CultureInfo.InvariantCulture),
                     new Dictionary<string, object>
@@ -78,17 +80,22 @@ namespace MyCodex.Application.Tests
                     FormTestDriver.Field<Dictionary<string, ApprovalMode>>(client, "_threadApprovalModes")["thread-1"] =
                         mode == ApprovalMode.FullAccess ? ApprovalMode.Auto : ApprovalMode.FullAccess;
 
-                    var operation = client.SendUserMessageAsync("thread-1", TestContext.CurrentContext.WorkDirectory,
-                        new[] { new AppServerUserInputItem { Type = "text", Text = "hello" } }, mode, null, null);
+                    var primary = TestContext.CurrentContext.WorkDirectory;
+                    var extra = Path.Combine(primary, "shared");
+                    var expected = alreadyLoaded ? new[] { primary } : new[] { primary, extra };
+                    var operation = client.SendUserMessageAsync("thread-1", primary,
+                        new[] { new AppServerUserInputItem { Type = "text", Text = "hello" } }, mode, null, null,
+                        additionalDirectories: alreadyLoaded ? Array.Empty<string>() : new[] { extra });
                     var lineCount = 0;
                     if (!alreadyLoaded)
                     {
                         await CompleteResumeProviderReadAsync(client, stream, ++lineCount);
                         var resume = ReadLastWrittenMessage(await WaitForWrittenLineCountAsync(stream, ++lineCount));
                         Assert.That(resume["method"], Is.EqualTo("thread/resume"));
-                        Assert.That(AppServerJsonValue.GetDictionary(resume, "params")["modelProvider"], Is.EqualTo("current-provider"));
-                        Assert.That(AppServerJsonValue.GetDictionary(resume, "params").ContainsKey("excludeTurns"), Is.EqualTo(pagination));
-                        AssertApprovalReviewerParameters(AppServerJsonValue.GetDictionary(resume, "params"), reviewer, sandbox, "sandbox");
+                        Assert.That(AppServerJsonValueReader.GetDictionary(resume, "params")["runtimeWorkspaceRoots"], Is.EqualTo(expected));
+                        Assert.That(AppServerJsonValueReader.GetDictionary(resume, "params")["modelProvider"], Is.EqualTo("current-provider"));
+                        Assert.That(AppServerJsonValueReader.GetDictionary(resume, "params").ContainsKey("excludeTurns"), Is.EqualTo(pagination));
+                        AssertApprovalReviewerParameters(AppServerJsonValueReader.GetDictionary(resume, "params"), reviewer, sandbox, "sandbox");
                         CompleteRequest(client, Convert.ToString(resume["id"], CultureInfo.InvariantCulture),
                             new Dictionary<string, object>
                             {
@@ -103,7 +110,13 @@ namespace MyCodex.Application.Tests
 
                     var turn = ReadLastWrittenMessage(await WaitForWrittenLineCountAsync(stream, ++lineCount));
                     Assert.That(turn["method"], Is.EqualTo("turn/start"));
-                    AssertApprovalReviewerParameters(AppServerJsonValue.GetDictionary(turn, "params"), reviewer, sandboxType, "sandboxPolicy");
+                    var parameters = AppServerJsonValueReader.GetDictionary(turn, "params");
+                    AssertApprovalReviewerParameters(parameters, reviewer, sandboxType, "sandboxPolicy");
+                    Assert.That(parameters["cwd"], Is.EqualTo(primary));
+                    Assert.That(parameters["runtimeWorkspaceRoots"], Is.EqualTo(expected));
+                    var policy = AppServerJsonValueReader.GetDictionary(parameters, "sandboxPolicy");
+                    if (mode == ApprovalMode.Auto) Assert.That(policy["writableRoots"], Is.EqualTo(expected));
+                    else Assert.That(policy?.ContainsKey("writableRoots") == true, Is.False);
                     CompleteRequest(client, Convert.ToString(turn["id"], CultureInfo.InvariantCulture),
                         new Dictionary<string, object>
                         {
@@ -128,7 +141,7 @@ namespace MyCodex.Application.Tests
             Assert.That(parameters["approvalPolicy"], Is.EqualTo("on-request"));
             Assert.That(parameters["approvalsReviewer"], Is.EqualTo(reviewer));
             Assert.That(sandboxKey == "sandboxPolicy"
-                ? AppServerJsonValue.GetDictionary(parameters, sandboxKey)["type"]
+                ? AppServerJsonValueReader.GetDictionary(parameters, sandboxKey)["type"]
                 : parameters[sandboxKey], Is.EqualTo(sandbox));
         }
     }

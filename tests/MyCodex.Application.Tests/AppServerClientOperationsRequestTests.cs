@@ -169,6 +169,46 @@ namespace MyCodex.Application.Tests
             Assert.That(result.Version, Is.EqualTo("v2"));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task StartupChecksOnlyLocalMarketplaceNamesEvenWhenNoPluginsAreInstalled(bool rejectFilter)
+        {
+            int calls = 0;
+            var operations = CreateOperations((method, parameters, token, timeout) =>
+            {
+                Assert.That(method, Is.EqualTo("plugin/list"));
+                var args = (IDictionary<string, object>)parameters;
+                if (++calls == 1)
+                {
+                    Assert.That(args["marketplaceKinds"], Is.EqualTo(new[] { "local" }));
+                    if (rejectFilter) throw new InvalidOperationException("unknown field marketplaceKinds");
+                }
+                else Assert.That(args, Is.Empty);
+                return Task.FromResult<IDictionary<string, object>>(new Dictionary<string, object>
+                {
+                    { "marketplaces", new object[] { new Dictionary<string, object>
+                        { { "name", "mycodex-official" }, { "plugins", Array.Empty<object>() } } } }
+                });
+            }, (path, name) => path);
+
+            Assert.That(await operations.HasLocalMarketplaceAsync("mycodex-official", CancellationToken.None), Is.True);
+            Assert.That(calls, Is.EqualTo(rejectFilter ? 2 : 1));
+            await operations.ListPluginsAsync(CancellationToken.None);
+        }
+
+        [Test]
+        public void FailedDiscoveryCannotTriggerAutomaticMarketplaceRepair()
+        {
+            var operations = CreateOperations((method, parameters, token, timeout) =>
+                Task.FromResult<IDictionary<string, object>>(new Dictionary<string, object>
+                {
+                    { "marketplaces", Array.Empty<object>() },
+                    { "marketplaceLoadErrors", new object[] { new Dictionary<string, object>() } }
+                }), (path, name) => path);
+            Assert.ThrowsAsync<InvalidOperationException>(() =>
+                operations.HasLocalMarketplaceAsync("mycodex-official", CancellationToken.None));
+        }
+
         private static AppServerClientOperations CreateOperations(
             AppServerRequestInvoker sendRequestAsync,
             Func<string, string, string> mapRequiredClientPathToServer)

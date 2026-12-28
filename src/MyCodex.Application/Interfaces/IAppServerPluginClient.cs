@@ -5,6 +5,11 @@ using MyCodex.Application.DTOs;
 
 namespace MyCodex.Application.Interfaces
 {
+    public interface IAppServerLocalMarketplaceClient
+    {
+        Task<bool> HasLocalMarketplaceAsync(string name, CancellationToken cancellationToken);
+    }
+
     public interface IAppServerPluginClient
     {
         Task<List<AppServerPluginSummary>> ListPluginsAsync();

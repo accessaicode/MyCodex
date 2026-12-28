@@ -13,19 +13,6 @@ namespace MyCodex.Application.Tests
     {
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void WorkspaceContextMenu_ExposesAppServerFilesEntry()
-        {
-            var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
-
-            Assert.That(source, Does.Contain("_workspaceAppServerFilesMenuItem"));
-            Assert.That(source, Does.Contain("MainForm.Workspace.AppServerFiles"));
-            Assert.That(source, Does.Contain("OnWorkspaceAppServerFilesMenuItemClick"));
-            Assert.That(source, Does.Contain("ShowAppServerFilesForWorkspaceAsync"));
-            Assert.That(source, Does.Contain("_workspaceContextMenu.MenuItems.Add(_workspaceAppServerFilesMenuItem)"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
         public void FileMenu_OpenCommandOpensCurrentOfficeWorkspaceDirectory()
         {
             var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
@@ -160,11 +147,11 @@ namespace MyCodex.Application.Tests
         public void WorkspaceContextMenu_FileBrowserEntryTextDoesNotMentionAppServer()
         {
             var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
-            var menuText = UiLocalization.Text("MainForm.Workspace.AppServerFiles", "File Browser(&F)...");
+            var menuText = UiLocalization.Text("MainForm.Workspace.AppServerFiles", "File Browser(&F)");
 
-            Assert.That(menuText, Is.EqualTo("File Browser(&F)...").Or.EqualTo("文件浏览(&F)..."));
+            Assert.That(menuText, Is.EqualTo("File Browser(&F)").Or.EqualTo("文件浏览(&F)"));
             Assert.That(menuText, Does.Not.Contain("App Server"));
-            Assert.That(source, Does.Contain("File Browser(&F)..."));
+            Assert.That(source, Does.Contain("File Browser(&F)"));
             Assert.That(source, Does.Not.Contain("App Server Files(&F)..."));
         }
 

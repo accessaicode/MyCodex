@@ -56,7 +56,6 @@ namespace MyCodex.Application.Tests
         public void BuildSettingsMenuState_KeepsRuntimeSettingsAvailableInOfficeMode()
         {
             var state = MainFormAuthenticationStatePlanner.BuildSettingsMenuState(
-                isOfficeMode: true,
                 isWorkspaceAvailable: true);
 
             Assert.That(state.AppServerRuntimeSettingsVisible, Is.True);
@@ -70,7 +69,6 @@ namespace MyCodex.Application.Tests
             bool expected)
         {
             var state = MainFormAuthenticationStatePlanner.BuildSettingsMenuState(
-                isOfficeMode: false,
                 isWorkspaceAvailable: isWorkspaceAvailable);
 
             Assert.That(state.SkillsManagementEnabled, Is.EqualTo(expected));
@@ -143,13 +141,13 @@ namespace MyCodex.Application.Tests
                 defaultPermissionSummary: "Auto",
                 hasSession: true,
                 sessionModelBaseText: "Model",
-                sessionModelTemplate: "Model: {0}",
-                sessionModelSummary: "gpt-5 mini high",
+                sessionModelTemplate: "模型：{0}(&M)",
+                sessionModelSummary: "R&C（最大）",
                 sessionPermissionBaseText: "Permission",
                 sessionPermissionTemplate: "Permission: {0}",
                 sessionPermissionSummary: "Read only");
 
-            Assert.That(text.SessionModelText, Is.EqualTo("Model: gpt-5 mini high"));
+            Assert.That(text.SessionModelText, Is.EqualTo("模型：R＆C（最大）(&M)"));
             Assert.That(text.SessionPermissionText, Is.EqualTo("Permission: Read only"));
         }
     }

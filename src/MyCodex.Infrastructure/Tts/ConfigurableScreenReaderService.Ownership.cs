@@ -39,8 +39,7 @@ namespace MyCodex.Infrastructure.Tts
                 UseSlave = mappedUseSlave,
                 ChannelName = channelName,
                 Independent = mappedUseSlave &&
-                    (ReferenceEquals(service, _byCtrlService) ||
-                     ReferenceEquals(service, _baoYiWebApiService) ||
+                    (ReferenceEquals(service, _baoYiWebApiService) ||
                      ReferenceEquals(service, _zdsrService))
             };
             lock (_syncRoot)

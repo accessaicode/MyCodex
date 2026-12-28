@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using MyCodex.Application.DTOs;
@@ -82,8 +84,8 @@ namespace MyCodex.WinForms.Forms
         private string GetCurrentModeDraftScopeKey()
         {
             return _currentInteractionMode == AppInteractionMode.Office
-                ? GetActiveOfficeRuntimeTarget().RuntimeScopeId
-                : GetConfiguredRuntimeProfileId();
+                ? "office:" + GetActiveOfficeRuntimeTarget().RuntimeScopeId
+                : "coding:" + GetConfiguredRuntimeProfileId() + ":" + _currentWorkspace?.Id;
         }
 
         private async Task RefreshActiveOfficeRuntimeRootAsync()
@@ -159,7 +161,7 @@ namespace MyCodex.WinForms.Forms
             return resolvedRootPath;
         }
 
-        private async Task<bool> LoadModeSettingsForCurrentRuntimeAsync()
+        private async Task<bool> LoadModeSettingsForCurrentRuntimeAsync(CancellationToken cancellationToken = default)
         {
             var previousTargetScopeId = _activeOfficeRuntimeTarget == null
                 ? null
@@ -174,14 +176,14 @@ namespace MyCodex.WinForms.Forms
             {
                 var modeSettings = await _modeSettingsStore.LoadForCurrentRuntimeAsync(
                     _appConfigSnapshot).ConfigureAwait(true) ?? new ModeSettingsSnapshot();
-                if (!await WaitForTargetExitDecisionAsync()) return false;
+                if (!await WaitForTargetExitDecisionAsync() || cancellationToken.IsCancellationRequested) return false;
                 _activeModeSettings = modeSettings;
                 _modeSettingsLoadError = null;
                 return true;
             }
             catch (Exception ex)
             {
-                if (!await WaitForTargetExitDecisionAsync()) return false;
+                if (!await WaitForTargetExitDecisionAsync() || cancellationToken.IsCancellationRequested) return false;
                 _activeModeSettings = targetChanged
                     ? new ModeSettingsSnapshot()
                     : previousModeSettings ?? new ModeSettingsSnapshot();
@@ -257,7 +259,8 @@ namespace MyCodex.WinForms.Forms
 
         private void AddActiveRuntimeWorkspaces(
             IEnumerable<WorkspaceInfo> codingWorkspaces,
-            IEnumerable<WorkspaceInfo> officeWorkspaces)
+            IEnumerable<WorkspaceInfo> officeWorkspaces,
+            IEnumerable<WorkspaceInfo> previousWorkspaces)
         {
             if (codingWorkspaces != null)
             {
@@ -273,19 +276,17 @@ namespace MyCodex.WinForms.Forms
 
                     try
                     {
-                        var restored = CreateWorkspaceFromPath(workspace.RootPath, false);
-                        restored.LastOpenedAt = workspace.LastOpenedAt;
+                        var restored = WorkspaceService.ReuseCodingWorkspace(previousWorkspaces,
+                            CreateWorkspaceFromPath(workspace.RootPath, false));
+                        if (IsUnixRuntimePath(workspace.RootPath)) restored.GitBranch = workspace.GitBranch;
+                    restored.LastOpenedAt = workspace.LastOpenedAt;
+                        restored.AdditionalDirectories = workspace.AdditionalDirectories?.ToList();
                         AddWorkspaceIfMissing(restored);
                     }
                     catch
                     {
                     }
                 }
-            }
-
-            if (officeWorkspaces == null)
-            {
-                return;
             }
 
             foreach (var workspace in CloneOfficeWorkspaces(officeWorkspaces))
@@ -348,43 +349,12 @@ namespace MyCodex.WinForms.Forms
 
         private static List<WorkspaceInfo> CloneCodingWorkspaces(IEnumerable<WorkspaceInfo> workspaces)
         {
-            return CloneWorkspacesByKind(workspaces, WorkspaceKind.Coding);
+            return WorkspaceService.CloneWorkspaces(workspaces, WorkspaceKind.Coding);
         }
 
         private static List<WorkspaceInfo> CloneOfficeWorkspaces(IEnumerable<WorkspaceInfo> workspaces)
         {
-            return CloneWorkspacesByKind(workspaces, WorkspaceKind.Office);
-        }
-
-        private static List<WorkspaceInfo> CloneWorkspacesByKind(
-            IEnumerable<WorkspaceInfo> workspaces,
-            WorkspaceKind kind)
-        {
-            var result = new List<WorkspaceInfo>();
-            if (workspaces == null)
-            {
-                return result;
-            }
-
-            foreach (var workspace in workspaces)
-            {
-                if (workspace == null || workspace.Kind != kind)
-                {
-                    continue;
-                }
-
-                result.Add(new WorkspaceInfo
-                {
-                    Id = workspace.Id,
-                    Name = workspace.Name,
-                    RootPath = workspace.RootPath,
-                    GitBranch = workspace.GitBranch,
-                    Kind = workspace.Kind,
-                    LastOpenedAt = workspace.LastOpenedAt
-                });
-            }
-
-            return result;
+            return WorkspaceService.CloneWorkspaces(workspaces, WorkspaceKind.Office);
         }
 
         private void EnsureActiveOfficeSessionScope(ChatSession session)

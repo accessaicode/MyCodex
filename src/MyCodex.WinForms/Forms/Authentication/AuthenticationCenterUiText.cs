@@ -21,21 +21,15 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
             var form = owner.FindForm();
-            var caption = Name(form?.Text ?? string.Empty);
+            var caption = UiLocalization.WithoutMnemonic(form?.Text ?? string.Empty);
             ErrorPresenter(form ?? (IWin32Window)owner, text, string.IsNullOrEmpty(caption) ? AppConstants.AppName : caption);
-        }
-
-        internal static string Name(string caption)
-        {
-            var index = caption.LastIndexOf("(&", StringComparison.Ordinal);
-            return (index >= 0 ? caption.Substring(0, index) : caption).Replace("&", string.Empty).Trim();
         }
 
         internal static Button Button(string caption, int tabIndex)
         {
             var button = new Button
             {
-                Text = caption, AccessibleName = Name(caption), TabIndex = tabIndex,
+                Text = caption, AccessibleName = UiLocalization.WithoutMnemonic(caption), TabIndex = tabIndex,
                 AutoSize = true, MinimumSize = new System.Drawing.Size(88, UiTheme.ButtonHeight),
                 Margin = new Padding(4), UseMnemonic = true
             };
@@ -80,10 +74,12 @@ namespace MyCodex.WinForms.Forms
             var code = (exception as AuthenticationCenterException)?.Code;
             switch (code)
             {
+                case "mcp_sync_pending":
+                    return UiLocalization.Text("AuthenticationCenter.Error.McpSyncPending", "A configuration file changed outside MyCodex has not reached the other applications that use the same MCP server yet, so nothing was saved. Fix or close that application's configuration file, then refresh and try again.");
                 case "usage_not_configured":
                     return UiLocalization.Text("AuthenticationCenter.Error.UsageNotConfigured", "Usage queries are not turned on for this provider.");
                 case "usage_unsupported":
-                    return UiLocalization.Text("AuthenticationCenter.Error.UsageUnsupported", "ChatGPT accounts show their quota in User Center; usage query settings do not apply.");
+                    return UiLocalization.Text("AuthenticationCenter.Error.UsageUnsupported", "ChatGPT accounts do not use these query settings. Open Quota and Usage to view the account quota.");
                 case "incomplete_account_credentials":
                     return UiLocalization.Text("AuthenticationCenter.Error.CaptureAccount", "The current account has incomplete or inconsistent file credentials. It was not archived. Sign in again to save this account.");
                 case "external_proxy_unavailable":
@@ -228,6 +224,12 @@ namespace MyCodex.WinForms.Forms
                     return UiLocalization.Text("AuthenticationCenter.Error.Route", "This configuration is saved. Protocol conversion will be available in a later development stage.");
                 case "runtime_busy":
                     return UiLocalization.Text("AuthenticationCenter.Error.Busy", "Work or a configuration operation is active. Finish it before applying a provider; no work was stopped.");
+                case "account_prepare_network_failed":
+                    return UiLocalization.Text("AuthenticationCenter.Error.PrepareAccountNetwork", "The account switch has not started. The authentication service could not be reached. Check the connection and try again.");
+                case "account_prepare_failed":
+                    return UiLocalization.Text("AuthenticationCenter.Error.PrepareAccount", "The account switch has not started. Its credentials could not be prepared. Check the account state and try again.");
+                case "live_files_readonly":
+                    return UiLocalization.Text("AuthenticationCenter.Error.ReadOnlyFiles", "auth.json or config.toml is read-only. Clear the file's read-only attribute and try again.");
                 case "operation_unknown":
                 case "save_outcome_unknown":
                     return UiLocalization.Text("AuthenticationCenter.Error.UnknownOperation", "The application result could not be confirmed. Check the global configuration before starting another switch.");

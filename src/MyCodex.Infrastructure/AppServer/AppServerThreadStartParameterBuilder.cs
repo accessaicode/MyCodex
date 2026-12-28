@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
-using MyCodex.Application.DTOs;
+using System.Linq;
+using MyCodex.Application.Services;
 using MyCodex.Domain.Enums;
 
 namespace MyCodex.Infrastructure.AppServer
@@ -10,8 +12,7 @@ namespace MyCodex.Infrastructure.AppServer
             string serverWorkspacePath,
             ApprovalMode? approvalMode,
             string modelId,
-            string reasoningEffort,
-            AppServerThreadToolContext toolContext = null)
+            string reasoningEffort)
         {
             var parameters = new Dictionary<string, object>
             {
@@ -27,56 +28,60 @@ namespace MyCodex.Infrastructure.AppServer
                 parameters["sandbox"] = MapSandboxMode(approvalMode.Value);
             }
 
-            AddOptionalString(parameters, "model", modelId);
-            AddOptionalString(parameters, "effort", reasoningEffort);
-            AddProjectTrustOverride(parameters, serverWorkspacePath, approvalMode);
-
-            if (toolContext != null &&
-                toolContext.DynamicTools != null &&
-                toolContext.DynamicTools.Count > 0)
-            {
-                parameters["dynamicTools"] = AppServerDynamicToolSpecMapper.ToWireArray(toolContext.DynamicTools);
-            }
+            AppServerJsonValue.AddOptionalString(parameters, "model", modelId);
+            AppServerJsonValue.AddOptionalString(parameters, "effort", reasoningEffort);
 
             return parameters;
         }
 
-        internal static void AddProjectTrustOverride(
-            IDictionary<string, object> parameters,
-            string serverWorkspacePath,
-            ApprovalMode? approvalMode)
+        internal static string[] ApplyRoots(IDictionary<string, object> parameters, string[] additionalDirectories,
+            Func<string, string, string> mapPath)
         {
-            if (parameters == null ||
-                string.IsNullOrWhiteSpace(serverWorkspacePath) ||
-                approvalMode == ApprovalMode.ReadOnly ||
-                approvalMode == ApprovalMode.Custom)
+            var primary = (string)parameters["cwd"];
+            if (additionalDirectories == null) return new[] { primary };
+
+            var roots = new List<string> { primary };
+            foreach (var path in additionalDirectories)
             {
-                return;
+                WorkspaceService.ValidateDirectory(path);
+                var mapped = mapPath(path, "additional directory");
+                WorkspaceService.ValidateDirectory(mapped, WorkspacePathUtilities.LooksLikeUnixAbsolutePath(primary));
+                if (!roots.Any(root => WorkspaceService.SameDirectory(root, mapped)))
+                    roots.Add(mapped);
             }
 
-            IDictionary<string, object> config = null;
-            object existingConfig;
-            if (parameters.TryGetValue("config", out existingConfig))
-            {
-                config = existingConfig as IDictionary<string, object>;
-            }
+            // An explicit primary-only list clears roots retained by a previously loaded thread.
+            var result = roots.ToArray();
+            parameters["runtimeWorkspaceRoots"] = result;
+            return result;
+        }
 
-            if (config == null)
+        internal static IDictionary<string, object> BuildSandboxPolicy(ApprovalMode approvalMode, string[] roots)
+        {
+            switch (approvalMode)
             {
-                config = new Dictionary<string, object>();
-                parameters["config"] = config;
-            }
-
-            config["projects"] = new Dictionary<string, object>
-            {
-                {
-                    serverWorkspacePath.Trim(),
-                    new Dictionary<string, object>
+                case ApprovalMode.ReadOnly:
+                case ApprovalMode.Custom:
+                    return new Dictionary<string, object>
                     {
-                        { "trust_level", "trusted" }
-                    }
-                }
-            };
+                        { "type", "readOnly" },
+                        { "access", new Dictionary<string, object> { { "type", "fullAccess" } } },
+                        { "networkAccess", false }
+                    };
+                case ApprovalMode.FullAccess:
+                case ApprovalMode.FullAccessAutoApprove:
+                    return new Dictionary<string, object> { { "type", "dangerFullAccess" } };
+                default:
+                    return new Dictionary<string, object>
+                    {
+                        { "type", "workspaceWrite" },
+                        { "writableRoots", roots },
+                        { "readOnlyAccess", new Dictionary<string, object> { { "type", "fullAccess" } } },
+                        { "networkAccess", false },
+                        { "excludeTmpdirEnvVar", false },
+                        { "excludeSlashTmp", false }
+                    };
+            }
         }
 
         internal static string MapApprovalsReviewer(ApprovalMode approvalMode)
@@ -102,16 +107,6 @@ namespace MyCodex.Infrastructure.AppServer
                 default:
                     return "workspace-write";
             }
-        }
-
-        private static void AddOptionalString(IDictionary<string, object> target, string key, string value)
-        {
-            if (target == null || string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(value))
-            {
-                return;
-            }
-
-            target[key] = value;
         }
     }
 }

@@ -18,7 +18,7 @@ namespace MyCodex.Infrastructure.AppServer
             var runtimeSource = CodexRuntimeSources.CanonicalizeForExecution(
                 GetLaunchInfoEnvironmentValue(launchInfo, "MYCODEX_CODEX_SOURCE") ??
                 (appConfig == null ? null : appConfig.CodexRuntimeSource));
-            var runtimeVersion = ResolveRuntimeVersion(runtimeSource, launchInfo, initializeResult);
+            var runtimeVersion = ResolveRuntimeVersion(launchInfo, initializeResult);
             var userAgent = AppServerJsonValueReader.GetString(initializeResult, "userAgent");
             var platformOs = AppServerJsonValueReader.GetString(initializeResult, "platformOs");
             var isLegacyRuntime = IsKnownRuntimeOlderThan(runtimeVersion, 0, 128, 0);
@@ -162,7 +162,6 @@ namespace MyCodex.Infrastructure.AppServer
         }
 
         private static string ResolveRuntimeVersion(
-            string runtimeSource,
             AppServerLaunchInfo launchInfo,
             IDictionary<string, object> initializeResult)
         {

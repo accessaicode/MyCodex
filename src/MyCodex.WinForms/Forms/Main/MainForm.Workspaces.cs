@@ -112,7 +112,7 @@ namespace MyCodex.WinForms.Forms
             ApplyLocalRemovalPlan(plan);
         }
 
-        private void WorkspaceContextMenu_Popup(object sender, EventArgs e)
+        private void UpdateWorkspaceContextMenu(MenuItem directories)
         {
             var isOfficeMode = _currentInteractionMode == AppInteractionMode.Office;
             var selectedItem = GetSelectedWorkspaceListItem();
@@ -125,6 +125,9 @@ namespace MyCodex.WinForms.Forms
             _workspaceOpenWslMenuItem.Visible = !isOfficeMode && IsWslRuntimeEnabled();
             _workspaceOpenWslMenuItem.Enabled = _workspaceOpenWslMenuItem.Visible;
             _workspaceAppServerFilesMenuItem.Enabled = workspaceAvailable;
+            directories.Text = UiLocalization.Text("MainForm.Workspace.Directories", "&Manage additional directories...");
+            directories.Visible = !isOfficeMode;
+            directories.Enabled = !isOfficeMode && hasWorkspacePath;
             _workspaceProjectInstructionsMenuItem.Enabled = !isOfficeMode && hasSelection;
             _workspaceCreateAutomationMenuItem.Visible = !isOfficeMode;
             _workspaceCreateAutomationMenuItem.Enabled = !isOfficeMode && workspaceAvailable;
@@ -212,6 +215,18 @@ namespace MyCodex.WinForms.Forms
             }
 
             await ExecuteWorkspaceDeletionAsync(selectedItem.Workspace, LocalSessionRemovalMode.Archive);
+        }
+
+        private void EditWorkspaceDirectories()
+        {
+            var workspace = GetSelectedWorkspaceListItem()?.Workspace;
+            if (WorkspaceDirectoriesForm.Edit(this, workspace, GetCurrentCommandHostPlatform(),
+                ListCurrentUnixRuntimeDirectoryAsync, () => ReferenceEquals(workspace, FindWorkspaceById(workspace.Id)) && TryPersistState()))
+            {
+                WorkspaceListItem.RefreshDirectories(_workspaceList, workspace);
+                SetStatus(UiLocalization.Text("WorkspaceDirectories.Saved", "Additional directories saved"));
+            }
+            FocusWorkspaceList();
         }
 
         private async void OnWorkspaceProjectInstructionsMenuItemClick(object sender, EventArgs e)
@@ -340,19 +355,6 @@ namespace MyCodex.WinForms.Forms
 
             ActiveControl = _workspaceList;
             _workspaceList.Focus();
-        }
-
-        private bool HasWorkspace(string workspaceId)
-        {
-            foreach (var workspace in _recentWorkspaces)
-            {
-                if (string.Equals(workspace.Id, workspaceId, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private void RefreshWorkspaceView()
@@ -707,7 +709,7 @@ namespace MyCodex.WinForms.Forms
                 var cacheKey = BuildWorkspaceAvailabilityCacheKey(normalizedPath);
                 Tuple<bool, DateTime> cached;
                 if (_workspaceAvailabilityCache.TryGetValue(cacheKey, out cached) &&
-                    DateTime.UtcNow.Subtract(cached.Item2).TotalMilliseconds < WorkspaceAvailabilityCacheMilliseconds)
+                    (IsUnixRuntimePath(normalizedPath) || DateTime.UtcNow.Subtract(cached.Item2).TotalMilliseconds < WorkspaceAvailabilityCacheMilliseconds))
                 {
                     return cached.Item1;
                 }
@@ -1011,20 +1013,30 @@ namespace MyCodex.WinForms.Forms
             string workspacePath,
             bool createFreshSession,
             bool allowMissingWorkspace = false,
-            bool createSessionIfNoRestoredSession = false)
+            bool createSessionIfNoRestoredSession = false,
+            bool trustSelectedFolder = false,
+            bool reuseStartupScan = false)
         {
             try
             {
                 if (!await WaitForTargetExitDecisionAsync()) return;
                 SetStatus(UiLocalization.Text("MainForm.Status.LoadingWorkspace", "Loading workspace..."));
+                var mode = _currentInteractionMode;
+                var previous = _currentWorkspace;
+                var previousSession = _currentSession;
+                var path = _workspaceService.NormalizeWorkspacePath(workspacePath);
+                var workspace = reuseStartupScan && IsUnixRuntimePath(path) &&
+                    _workspaceAvailabilityCache.ContainsKey(BuildWorkspaceAvailabilityCacheKey(path))
+                    ? CreateWorkspaceFromPath(path, !allowMissingWorkspace)
+                    : await CreateWorkspaceFromPathAsync(path, !allowMissingWorkspace);
+                if (!await WaitForTargetExitDecisionAsync() || workspace == null || mode != _currentInteractionMode) return;
+                await RefreshModelConfigurationAsync(workspace.RootPath, false);
+                if (!await WaitForTargetExitDecisionAsync() || mode != _currentInteractionMode ||
+                    !ReferenceEquals(previous, _currentWorkspace) || !ReferenceEquals(previousSession, _currentSession)) return;
                 SaveCurrentComposeState();
-                ClearWorkspaceAvailabilityCache();
-                var workspace = await CreateWorkspaceFromPathAsync(workspacePath, !allowMissingWorkspace);
-                if (!await WaitForTargetExitDecisionAsync()) return;
+                workspace = UpsertRecentWorkspace(workspace);
                 _currentWorkspace = workspace;
-                UpsertRecentWorkspace(_currentWorkspace);
-                await RefreshModelConfigurationAsync(_currentWorkspace.RootPath, false);
-                if (!await WaitForTargetExitDecisionAsync()) return;
+                if (_currentSession == null && previous?.Id != workspace.Id) ApplyComposeState(null);
                 RefreshWorkspaceView();
                 ClearChatHistoryItems();
                 if (!IsCurrentWorkspaceAvailable())
@@ -1041,11 +1053,16 @@ namespace MyCodex.WinForms.Forms
 
                 if (createFreshSession)
                 {
-                    await CreateNewSessionAsync();
+                    await CreateNewSessionAsync(selectedFolder: trustSelectedFolder ? workspace : null);
                 }
                 else
                 {
-                    RestoreCurrentSession();
+                    if (_composeDraftStore.HasDraft(GetCurrentModeDraftScopeKey(), UnboundComposeDraftSessionId))
+                    {
+                        _currentSession = null;
+                        UpdateCurrentModeSessionSelection(null);
+                    }
+                    else RestoreCurrentSession();
                     ApplyComposeState(_currentSession);
                     ApplyMainFormRefreshPreset(MainFormRefreshPreset.SessionHeaderInputPersist);
 
@@ -1055,7 +1072,7 @@ namespace MyCodex.WinForms.Forms
                         if (!await WaitForTargetExitDecisionAsync()) return;
                         SetStatus(UiLocalization.Text("MainForm.Status.RestoredRecentState", "Restored recent state"));
                     }
-                    else if (createSessionIfNoRestoredSession && IsCurrentWorkspaceAvailable())
+                    else if (createSessionIfNoRestoredSession && !HasUnboundComposeInput() && IsCurrentWorkspaceAvailable())
                     {
                         await CreateNewSessionAsync();
                     }
@@ -1111,11 +1128,11 @@ namespace MyCodex.WinForms.Forms
             string selectedPath;
             if (WindowsFolderPicker.TryPickFolder(
                 this,
-                UiLocalization.Text("MainForm.DialogDescription.SelectWorkspaceToOpen", "Select a workspace to open"),
+                UiLocalization.Text("MainForm.DialogDescription.SelectWorkspaceToOpen", "Select a workspace to open and trust"),
                 _currentWorkspace != null ? _currentWorkspace.RootPath : Environment.CurrentDirectory,
-                out selectedPath))
+                out selectedPath, ProjectTrustForm.OpenFolderText))
             {
-                await LoadWorkspaceAsync(selectedPath, true);
+                await _hookReviewPrompt.DuringSessionCreationAsync(() => LoadWorkspaceAsync(selectedPath, true, trustSelectedFolder: true));
             }
         }
 
@@ -1135,7 +1152,7 @@ namespace MyCodex.WinForms.Forms
                 BuildRuntimeFileWindowTitle(
                     UiLocalization.Text(
                         IsRemoteMacRuntimeEnabled() ? "RuntimeFileBrowserForm.Title.OpenRemoteWorkspace" : "RuntimeFileBrowserForm.Title.OpenWslWorkspace",
-                        IsRemoteMacRuntimeEnabled() ? "Open Remote Unix Workspace" : "Open WSL Workspace")),
+                        IsRemoteMacRuntimeEnabled() ? "Open and trust remote Unix workspace" : "Open and trust WSL workspace")),
                 GetDefaultUnixWorkspacePath(),
                 RuntimeFileBrowserSelectionMode.Directory,
                 async selectedPaths =>
@@ -1143,9 +1160,9 @@ namespace MyCodex.WinForms.Forms
                     var selectedPath = selectedPaths == null ? null : selectedPaths.FirstOrDefault();
                     if (selectedPath != null)
                     {
-                        await LoadWorkspaceAsync(selectedPath.Path, true);
+                        await _hookReviewPrompt.DuringSessionCreationAsync(() => LoadWorkspaceAsync(selectedPath.Path, true, trustSelectedFolder: true));
                     }
-                });
+                }, openingTrustedWorkspace: true);
             await Task.CompletedTask;
         }
 
@@ -1154,7 +1171,8 @@ namespace MyCodex.WinForms.Forms
             string initialPath,
             RuntimeFileBrowserSelectionMode selectionMode,
             Func<IReadOnlyList<RuntimeFileBrowserSelectedPath>, Task> onSelectedAsync,
-            bool allowMultiSelect = false)
+            bool allowMultiSelect = false,
+            bool openingTrustedWorkspace = false)
         {
             if (_isRuntimeWindowTransitionInProgress)
             {
@@ -1166,7 +1184,7 @@ namespace MyCodex.WinForms.Forms
                 initialPath,
                 selectionMode,
                 ListCurrentUnixRuntimeDirectoryAsync,
-                allowMultiSelect);
+                allowMultiSelect, openingTrustedWorkspace);
             _runtimeFileBrowserForms.Add(form);
             form.FormClosed += (sender, e) =>
             {
@@ -1214,30 +1232,12 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            await LoadWorkspaceAsync(selectedItem.Workspace.RootPath, false, true);
-
-            if (_currentSession == null)
-            {
-                await CreateNewSessionAsync();
-            }
+            await LoadWorkspaceAsync(selectedItem.Workspace.RootPath, false, true, createSessionIfNoRestoredSession: true);
         }
 
-        private void UpsertRecentWorkspace(WorkspaceInfo workspace)
+        private WorkspaceInfo UpsertRecentWorkspace(WorkspaceInfo workspace)
         {
-            if (workspace == null)
-            {
-                return;
-            }
-
-            for (var i = _recentWorkspaces.Count - 1; i >= 0; i--)
-            {
-                if (string.Equals(_recentWorkspaces[i].Id, workspace.Id, StringComparison.OrdinalIgnoreCase))
-                {
-                    _recentWorkspaces.RemoveAt(i);
-                }
-            }
-
-            _recentWorkspaces.Insert(0, workspace);
+            return WorkspaceService.UpsertRecent(_recentWorkspaces, workspace);
         }
     }
 }

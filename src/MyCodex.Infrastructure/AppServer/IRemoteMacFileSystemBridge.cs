@@ -18,8 +18,9 @@ namespace MyCodex.Infrastructure.AppServer
 
         Task DeleteCodexSessionPathAsync(RemoteMacSshConfigSnapshot config, string sessionPath);
 
-        Task<string> ReadTextFileAsync(RemoteMacSshConfigSnapshot config, string path);
-
         Task<WorkspaceGitInfoSnapshot> ReadGitInfoAsync(RemoteMacSshConfigSnapshot config, string workspacePath);
+
+        // One result per requested path, with null for directories that do not exist.
+        Task<IReadOnlyList<WorkspaceGitInfoSnapshot>> ReadWorkspaceGitInfoBatchAsync(RemoteMacSshConfigSnapshot config, string[] workspacePaths);
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using MyCodex.Infrastructure.AppServer;
 using NUnit.Framework;
@@ -22,6 +23,14 @@ namespace MyCodex.Application.Tests
 
             Assert.That(text.Length, Is.LessThanOrEqualTo(43));
             Assert.That(text, Does.StartWith("aaaaaaaa"));
+        }
+
+        [Test]
+        public void BuildRecentTextPreview_KeepsTheLastNonBlankLines()
+        {
+            var text = AppServerProtocolTextComposer.BuildRecentTextPreview("one\r\ntwo\n\n  three \rfour\r\n\r\n", 3, 220);
+
+            Assert.That(text, Is.EqualTo("two" + Environment.NewLine + "three" + Environment.NewLine + "four"));
         }
 
         [Test]

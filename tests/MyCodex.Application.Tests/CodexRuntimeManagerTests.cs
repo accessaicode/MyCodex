@@ -183,6 +183,10 @@ namespace MyCodex.Application.Tests
                 Assert.That(launchInfo.EnvironmentVariables.ContainsKey("CODEX_HOME"), Is.False);
                 Assert.That(launchInfo.EnvironmentVariables.ContainsKey("MYCODEX_CODEX_HOME"), Is.False);
                 Assert.That(launchInfo.EnvironmentVariables.ContainsKey("HOME"), Is.False);
+                Assert.That(launchInfo.Arguments, Does.Contain("features.computer_use=false")
+                    .And.Contain("plugins.computer-use@mycodex-computer-use.enabled=false")
+                    .And.Contain("plugins.computer-use@openai-bundled.enabled=false"));
+                Assert.That(launchInfo.Arguments, Does.Not.Contain("browser_use").And.Not.Contain("nvda"));
             }
             finally
             {

@@ -24,7 +24,6 @@ namespace MyCodex.Application.Tests
             var nativeApi = new FakeZdsrNativeApi();
             using (var service = new ConfigurableScreenReaderService(
                 new ZdsrScreenReaderService(new FakeZdsrNativeApi { Available = false }),
-                new ZdsrScreenReaderService(new FakeZdsrNativeApi { Available = false }),
                 new ZdsrScreenReaderService(nativeApi),
                 new ZdsrScreenReaderService(new FakeZdsrNativeApi { Available = false }),
                 new AppConfigSnapshot

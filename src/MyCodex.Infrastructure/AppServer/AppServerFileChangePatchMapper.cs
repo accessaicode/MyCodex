@@ -18,7 +18,7 @@ namespace MyCodex.Infrastructure.AppServer
             var detailLines = new List<string>();
             var diffBuilder = new StringBuilder();
 
-            foreach (var changeObject in GetArray(parameters, "changes"))
+            foreach (var changeObject in AppServerJsonValueReader.GetArray(parameters, "changes"))
             {
                 var change = changeObject as IDictionary<string, object>;
                 if (change == null)
@@ -193,35 +193,6 @@ namespace MyCodex.Infrastructure.AppServer
 
             var update = AppServerJsonValueReader.GetDictionary(kindObject, "update");
             return AppServerTurnPayloadMapper.NormalizeChangedFilePath(AppServerJsonValueReader.GetFirstNonEmptyString(update, "move_path", "movePath"));
-        }
-
-        private static IEnumerable<object> GetArray(IDictionary<string, object> source, string key)
-        {
-            object value;
-            if (source == null || !source.TryGetValue(key, out value) || value == null)
-            {
-                yield break;
-            }
-
-            var array = value as object[];
-            if (array != null)
-            {
-                foreach (var item in array)
-                {
-                    yield return item;
-                }
-
-                yield break;
-            }
-
-            var enumerable = value as IEnumerable<object>;
-            if (enumerable != null)
-            {
-                foreach (var item in enumerable)
-                {
-                    yield return item;
-                }
-            }
         }
 
         private static string LF(string key, string fallback, params object[] args)

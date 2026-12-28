@@ -1,0 +1,89 @@
+name: Review Windows browser components
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-components
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'accessaicode/MyCodex' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    outputs:
+      verified: ${{ steps.test.outputs.verified }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: release
+        name: Check whether the current compact archive has been published
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $p = Get-Content tools/runtime/browser-source.json -Raw | ConvertFrom-Json
+          $tag = "browser-components-$($p.packageVersion)-$($p.archiveSha256.Substring(0, 12))"
+          $names = gh release view $tag --json assets --jq '.assets[].name' 2>$null
+          if ($LASTEXITCODE -or $names -notcontains 'browser-components.zip') {
+            'rebuild=--rebuild' >> $env:GITHUB_OUTPUT
+          }
+          exit 0
+      - name: Ensure Inno Setup 6 for the isolated install test
+        shell: powershell
+        run: |
+          if (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe') { return }
+          $exe = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.3.exe'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe' -OutFile $exe
+          if ((Get-FileHash -LiteralPath $exe).Hash -ne '9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732') { throw 'Inno Setup checksum mismatch.' }
+          $install = Start-Process -FilePath $exe -ArgumentList '/ALLUSERS /VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru -WindowStyle Hidden
+          if ($install.ExitCode) { throw 'Cannot prepare Inno Setup 6.' }
+      - name: Check the official release and validate the candidate in isolation
+        id: test
+        shell: pwsh
+        run: |
+          python -B -u tools/runtime/update_browser_components.py ${{ steps.release.outputs.rebuild }}
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $p = Get-Content tools/runtime/browser-source.json -Raw | ConvertFrom-Json
+          $zip = "temp/browser-components/$($p.archiveSha256).zip"
+          if (!(Test-Path -LiteralPath $zip)) { return }
+          $out = New-Item -ItemType Directory -Path artifacts/browser-components -Force
+          Copy-Item -LiteralPath $zip -Destination (Join-Path $out 'browser-components.zip')
+          foreach ($pin in 'browser-source.json','browser-use-bundle.json','browser-extension-host.json') {
+            Copy-Item -LiteralPath "tools/runtime/$pin" -Destination $out
+          }
+          'verified=true' >> $env:GITHUB_OUTPUT
+      - name: Transfer only data files to a fresh publisher
+        if: steps.test.outputs.verified == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: browser-components
+          path: artifacts/browser-components/
+          compression-level: 0
+          retention-days: 2
+          if-no-files-found: error
+
+  publish:
+    needs: check
+    if: needs.check.outputs.verified == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Publish the verified archive before proposing new pins
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download $env:GITHUB_RUN_ID --name browser-components --dir artifacts/browser-components
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B tools/runtime/publish_browser_components.py

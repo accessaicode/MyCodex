@@ -2,9 +2,15 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Runtime.Serialization;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using MyCodex.Application.DTOs;
 using MyCodex.Infrastructure.BrowserUse;
+using MyCodex.Infrastructure.AppServer;
+using MyCodex.Application.Tests.TestSupport;
 using NUnit.Framework;
 
 namespace MyCodex.Application.Tests
@@ -12,6 +18,88 @@ namespace MyCodex.Application.Tests
     [TestFixture]
     public sealed class BrowserUsePluginSetupTests
     {
+        [Test]
+        public void BuiltBrowserPluginPackagePassesVerification()
+        {
+            var installation = TestContext.CurrentContext.TestDirectory;
+
+            Assert.That(BrowserUsePluginSetup.VerifyPackage(installation),
+                Is.EqualTo(Path.Combine(installation, "browser-use")));
+        }
+
+        [TestCase("older", true, true)]
+        [TestCase("missing", true, true)]
+        [TestCase("stale-content", true, true)]
+        [TestCase("current", true, false)]
+        [TestCase("current", false, true)]
+        public async Task ExistingSourcePathChecksTheActualCachedPlugin(string cacheState, bool enabled, bool changed)
+        {
+            var installation = TestContext.CurrentContext.TestDirectory;
+            var root = BrowserUsePluginSetup.VerifyPackage(installation);
+            var source = Path.Combine(root, "plugins", "browser-use");
+            var manifest = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(
+                File.ReadAllText(Path.Combine(source, ".codex-plugin", "plugin.json")));
+            var expectedVersion = (string)manifest["version"];
+            var cache = Path.Combine(TestContext.CurrentContext.WorkDirectory, "cache-" + Guid.NewGuid().ToString("N"),
+                "plugins", "cache", BrowserUsePluginSetup.Marketplace, "browser-use");
+            string cachedSkill = null;
+            void InstallCache(string version)
+            {
+                var target = Path.Combine(cache, version);
+                foreach (var relative in new[] { ".codex-plugin/plugin.json", "skills/browser-use/SKILL.md" })
+                {
+                    var file = Path.Combine(target, relative);
+                    Directory.CreateDirectory(Path.GetDirectoryName(file));
+                    File.Copy(Path.Combine(source, relative), file, true);
+                }
+                cachedSkill = Path.Combine(target, "skills", "browser-use", "SKILL.md");
+            }
+            if (cacheState != "missing") InstallCache(cacheState == "older" ? "0.0.0" : expectedVersion);
+            if (cacheState == "stale-content") File.AppendAllText(cachedSkill, "\nOld desktop routing fixture.\n");
+            var methods = new List<string>();
+            var client = (AppServerClient)FormatterServices.GetUninitializedObject(typeof(AppServerClient));
+            var operations = new AppServerClientOperations(() => { }, () => new AppServerProtocolCapabilities
+            {
+                SupportsInstalledPluginObservation = true, SupportsMarketplaceRegistration = true,
+                SupportsPluginManagement = true, SupportsPluginMutation = true, SupportsSkills = true
+            }, (method, parameters, token, timeout) =>
+            {
+                methods.Add(method);
+                IDictionary<string, object> result = new Dictionary<string, object>();
+                if (method == "plugin/installed")
+                    result["marketplaces"] = new object[] { new Dictionary<string, object>
+                    {
+                        { "name", BrowserUsePluginSetup.Marketplace },
+                        { "plugins", new object[] { new Dictionary<string, object>
+                            {
+                                { "id", BrowserUsePluginSetup.PluginId }, { "name", "browser-use" },
+                                { "installed", true }, { "enabled", enabled }, { "localVersion", expectedVersion },
+                                { "source", new Dictionary<string, object> { { "type", "local" }, { "path", source } } }
+                            }
+                        } }
+                    } };
+                else if (method == "skills/list") result["data"] = new object[] { new Dictionary<string, object>
+                {
+                    { "cwd", root }, { "skills", new object[] { new Dictionary<string, object>
+                        { { "name", "browser-use:browser-use" }, { "path", cachedSkill }, { "enabled", true } } } }
+                } };
+                else if (method == "marketplace/add") result["marketplaceName"] = BrowserUsePluginSetup.Marketplace;
+                else if (method == "plugin/install") InstallCache(expectedVersion);
+                else if (method == "config/batchWrite") enabled = true;
+                else Assert.Fail("Unexpected setup mutation: " + method);
+                return Task.FromResult(result);
+            }, (path, _) => path, path => path, path => path, (path, _, __) => path, (_, __, ___) => { }, _ => { });
+            FormTestDriver.SetField(client, "_operations", operations);
+
+            Assert.That(await BrowserUsePluginSetup.EnableAsync(client, installation, CancellationToken.None), Is.EqualTo(changed));
+            Assert.That(methods.Count(method => method == "plugin/install"), Is.EqualTo(changed ? 1 : 0));
+            Assert.That(File.ReadAllBytes(cachedSkill), Is.EqualTo(File.ReadAllBytes(Path.Combine(source, "skills/browser-use/SKILL.md"))));
+            Assert.That(enabled, Is.True);
+            methods.Clear();
+            Assert.That(await BrowserUsePluginSetup.EnableAsync(client, installation, CancellationToken.None), Is.False);
+            Assert.That(methods, Is.EqualTo(new[] { "plugin/installed", "skills/list" }));
+        }
+
         [Test]
         public void OwnedPluginRoutesStopInterruptAndSubagentCleanupToTheBrowserRuntime()
         {

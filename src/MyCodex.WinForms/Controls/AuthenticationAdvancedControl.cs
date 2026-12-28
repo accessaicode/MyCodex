@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Windows.Forms;
 using MyCodex.Application.Interfaces;
+using MyCodex.Shared.Helpers;
 using MyCodex.WinForms.Forms;
 using MyCodex.WinForms.Localization;
 using MyCodex.WinForms.Theming;
@@ -51,25 +52,25 @@ namespace MyCodex.WinForms.Controls
             AddMap("requestHeaders", AuthenticationKeyValueTexts.Headers());
             AddMap("requestBody", AuthenticationKeyValueTexts.Body());
             var query = AuthenticationKeyValueTexts.Query();
-            _query = new AuthenticationKeyValueListControl(Value(_original, "queryParams") as IDictionary<string, object>, query);
+            _query = new AuthenticationKeyValueListControl(JsonValueReader.GetValue(_original, "queryParams") as IDictionary<string, object>, query);
             Add(query.List, _query);
             _auth.Items.AddRange(new object[] { "bearer", "x-api-key" });
-            _auth.SelectedItem = Value(_original, "anthropicAuthHeader") ?? "x-api-key";
+            _auth.SelectedItem = JsonValueReader.GetValue(_original, "anthropicAuthHeader") ?? "x-api-key";
             if (_auth.SelectedIndex < 0) { _auth.SelectedIndex = 0; }
             _cache.Items.AddRange(new object[] { "auto", "enabled", "disabled" });
-            _cache.SelectedItem = Value(_original, "promptCacheRouting") ?? "auto";
+            _cache.SelectedItem = JsonValueReader.GetValue(_original, "promptCacheRouting") ?? "auto";
             if (_cache.SelectedIndex < 0) { _cache.SelectedIndex = 0; }
-            _full.Checked = Value(_original, "isFullUrl") is bool full && full;
-            _max.Text = Convert.ToString(Value(_original, "maxTokens"), CultureInfo.InvariantCulture);
-            _impersonate.Checked = Value(_original, "impersonateClaudeCode") is bool enabled && enabled;
-            _env.Text = Value(_original, "envKey") as string ?? string.Empty;
-            _agent.Text = Value(_original, "userAgent") as string ?? string.Empty;
-            var reasoning = Value(_original, "codexChatReasoning") as IDictionary<string, object>;
-            _thinking.CheckState = State(Value(reasoning, "supportsThinking"));
-            _effort.CheckState = State(Value(reasoning, "supportsEffort"));
-            _effortParameter.Text = Value(reasoning, "effortParam") as string ?? string.Empty;
-            Fill(_thinkingParameter, new[] { "", "none", "thinking", "enable_thinking", "reasoning_split" }, Value(reasoning, "thinkingParam") as string);
-            Fill(_effortMode, new[] { "", "passthrough", "low_high", "deepseek", "openrouter", "zen" }, Value(reasoning, "effortValueMode") as string);
+            _full.Checked = JsonValueReader.GetValue(_original, "isFullUrl") is bool full && full;
+            _max.Text = Convert.ToString(JsonValueReader.GetValue(_original, "maxTokens"), CultureInfo.InvariantCulture);
+            _impersonate.Checked = JsonValueReader.GetValue(_original, "impersonateClaudeCode") is bool enabled && enabled;
+            _env.Text = JsonValueReader.GetValue(_original, "envKey") as string ?? string.Empty;
+            _agent.Text = JsonValueReader.GetValue(_original, "userAgent") as string ?? string.Empty;
+            var reasoning = JsonValueReader.GetValue(_original, "codexChatReasoning") as IDictionary<string, object>;
+            _thinking.CheckState = State(JsonValueReader.GetValue(reasoning, "supportsThinking"));
+            _effort.CheckState = State(JsonValueReader.GetValue(reasoning, "supportsEffort"));
+            _effortParameter.Text = JsonValueReader.GetValue(reasoning, "effortParam") as string ?? string.Empty;
+            Fill(_thinkingParameter, new[] { "", "none", "thinking", "enable_thinking", "reasoning_split" }, JsonValueReader.GetValue(reasoning, "thinkingParam") as string);
+            Fill(_effortMode, new[] { "", "passthrough", "low_high", "deepseek", "openrouter", "zen" }, JsonValueReader.GetValue(reasoning, "effortValueMode") as string);
             var hint = new Label { AutoSize = true, Dock = DockStyle.Top, TabStop = false,
                 Text = UiLocalization.Text("AuthenticationAdvanced.SecretHint", "******** retains a stored secret. Replace the value to change it, or delete its row to remove it. Conversion settings take effect after enabling this provider.") };
             _fields.Controls.Add(hint, 0, _fields.RowCount++);
@@ -123,7 +124,7 @@ namespace MyCodex.WinForms.Controls
             }
             if (_kind == "chat_completions")
             {
-                var reasoning = Value(_original, "codexChatReasoning") as IDictionary<string, object>;
+                var reasoning = JsonValueReader.GetValue(_original, "codexChatReasoning") as IDictionary<string, object>;
                 var copy = reasoning == null ? new Dictionary<string, object>() : new Dictionary<string, object>(reasoning);
                 SetBoolean(copy, "supportsThinking", _thinking.CheckState);
                 SetBoolean(copy, "supportsEffort", _effort.CheckState);
@@ -147,7 +148,7 @@ namespace MyCodex.WinForms.Controls
             var row = _fields.RowCount++;
             _fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             _fields.Controls.Add(new Label { Text = caption, AutoSize = true, TabStop = false, TabIndex = row * 2, Padding = new Padding(0, 6, 0, 0) }, 0, row);
-            control.AccessibleName = AuthenticationCenterUiText.Name(caption);
+            control.AccessibleName = UiLocalization.WithoutMnemonic(caption);
             control.TabIndex = row * 2 + 1;
             control.Dock = DockStyle.Top;
             if (control is TextBox box) { UiTheme.ApplyTextBox(box, false, false); }
@@ -162,11 +163,10 @@ namespace MyCodex.WinForms.Controls
         }
         private void AddMap(string key, AuthenticationKeyValueTexts texts)
         {
-            var list = new AuthenticationKeyValueListControl(Value(_original, key) as IDictionary<string, object>, texts);
+            var list = new AuthenticationKeyValueListControl(JsonValueReader.GetValue(_original, key) as IDictionary<string, object>, texts);
             _maps.Add(key, list);
             Add(texts.List, list);
         }
-        private static object Value(IDictionary<string, object> source, string key) { return source != null && source.TryGetValue(key, out var value) ? value : null; }
         private static void Fill(ComboBox control, string[] values, string selected)
         {
             control.Items.AddRange(values);

@@ -27,6 +27,7 @@ DisableProgramGroupPage=yes
 [Files]
 Source: "$probe"; DestDir: "{app}"
 Source: "$repo\tools\installer\Test-MyCodexResourceUsers.ps1"; DestDir: "{app}\tools"
+Source: "$repo\tools\installer\InstallerImageGuard.cs"; DestDir: "{app}\tools"
 Source: "$repo\tools\installer\Stop-MyCodexManagedProcesses.ps1"; DestDir: "{app}\tools"
 Source: "$repo\tools\installer\Close-LegacyMyCodexTargets.ps1"; DestDir: "{app}\tools"
 Source: "$repo\tools\installer\LegacyTargetExit.cs"; DestDir: "{app}\tools"
@@ -34,10 +35,15 @@ Source: "$repo\tools\installer\LegacyTargetExit.cs"; DestDir: "{app}\tools"
 $($messages -join "`r`n")
 [Code]
 #include "$repo\tools\installer\InstallationTargets.iss"
-function AuthenticationMaintenance(Action, ScriptPath, StatePath: String): Boolean;
+var AuthenticationStatePath: String; AuthenticationPrepared: Boolean;
+function AuthenticationMaintenance(Action, StatePath: String): Boolean;
 begin
   Log('Authentication test maintenance: ' + Action);
   Result := True;
+end;
+procedure RecoverAuthentication();
+begin
+  if AuthenticationPrepared then AuthenticationMaintenance('Resume', AuthenticationStatePath);
 end;
 $events
 "@

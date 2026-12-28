@@ -13,6 +13,7 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _confirmButton;
         private readonly Button _cancelButton;
         private readonly string _emptyTitleMessage;
+        private readonly bool _offersProjectTrust;
 
         public SessionTitleForm(
             string dialogTitle,
@@ -21,17 +22,31 @@ namespace MyCodex.WinForms.Forms
             string initialTitle,
             string confirmButtonText,
             string confirmAccessibleName,
-            string emptyTitleMessage)
+            string emptyTitleMessage,
+            string untrustedProject = null)
         {
             Text = string.IsNullOrWhiteSpace(dialogTitle)
                 ? UiLocalization.Text("SessionTitleForm.Title.EditTitle", "Edit Title")
                 : dialogTitle;
+            _offersProjectTrust = untrustedProject != null;
+            if (_offersProjectTrust)
+            {
+                confirmButtonText = UiLocalization.Text("ProjectTrust.Button.CreateSession", "&Trust project and create session");
+                confirmAccessibleName = UiLocalization.Text("ProjectTrust.CreateSession", "Trust project and create session");
+                Text = confirmAccessibleName;
+                tipText = ProjectTrustForm.Question(untrustedProject) + " " + ProjectTrustForm.Explanation;
+            }
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
-            ClientSize = new Size(540, 214);
+            ClientSize = untrustedProject == null ? new Size(540, 214) : new Size(660, 260);
+            if (untrustedProject != null)
+            {
+                FormBorderStyle = FormBorderStyle.Sizable;
+                MinimumSize = Size;
+            }
             UiTheme.ApplyForm(this);
 
             _emptyTitleMessage = string.IsNullOrWhiteSpace(emptyTitleMessage)
@@ -46,16 +61,18 @@ namespace MyCodex.WinForms.Forms
                 ForeColor = UiTheme.TextColor,
                 Text = headingText ?? UiLocalization.Text("SessionTitleForm.Heading.EditTitle", "Edit Title"),
                 TextAlign = ContentAlignment.MiddleLeft,
+                UseMnemonic = false,
                 TabStop = false
             };
 
             var tipLabel = new Label
             {
                 Dock = DockStyle.Top,
-                Height = 38,
+                Height = untrustedProject == null ? 38 : 75,
                 Text = tipText ?? string.Empty,
                 ForeColor = UiTheme.MutedTextColor,
                 TextAlign = ContentAlignment.MiddleLeft,
+                UseMnemonic = false,
                 TabStop = false
             };
 
@@ -91,6 +108,7 @@ namespace MyCodex.WinForms.Forms
             {
                 Dock = DockStyle.Fill,
                 AccessibleName = UiLocalization.Text("SessionTitleForm.Accessible.Title", "Title"),
+                AccessibleDescription = untrustedProject == null ? null : tipText,
                 Text = initialTitle ?? string.Empty
             };
             UiTheme.ApplyTextBox(_titleTextBox, false, false);
@@ -145,6 +163,18 @@ namespace MyCodex.WinForms.Forms
             _cancelButton.Click += CancelButton_Click;
 
             buttonPanel.Controls.Add(_confirmButton);
+            if (untrustedProject != null)
+            {
+                buttonPanel.Dock = DockStyle.Fill;
+                _confirmButton.AutoSize = true;
+                var onlyText = UiLocalization.Text("ProjectTrust.CreateOnly", "Create session only");
+                var only = UiControlFactory.CreateDialogButton(
+                    UiLocalization.Text("ProjectTrust.Button.CreateOnly", "Create session o&nly"), onlyText, 1, UiGlyph.NewSession);
+                only.Click += ConfirmButton_Click;
+                _confirmButton.TabIndex = 0;
+                _cancelButton.TabIndex = 2;
+                buttonPanel.Controls.Add(only);
+            }
             buttonPanel.Controls.Add(_cancelButton);
             footerPanel.Controls.Add(buttonPanel);
 
@@ -159,6 +189,8 @@ namespace MyCodex.WinForms.Forms
             CancelButton = _cancelButton;
             Shown += SessionTitleForm_Shown;
         }
+
+        internal bool TrustProjectOnCreate { get; private set; }
 
         public string SessionTitle
         {
@@ -180,6 +212,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
+            TrustProjectOnCreate = _offersProjectTrust && sender == _confirmButton;
             DialogResult = DialogResult.OK;
             Close();
         }

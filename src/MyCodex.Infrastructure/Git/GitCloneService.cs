@@ -89,7 +89,7 @@ namespace MyCodex.Infrastructure.Git
                         continue;
                     }
 
-                    TryKill(process);
+                    ProcessTreeTerminator.TryKill(process);
                     throw new OperationCanceledException(cancellationToken);
                 }
 
@@ -163,11 +163,6 @@ namespace MyCodex.Infrastructure.Git
                 throw new ArgumentException(
                     SharedLocalization.Text("GitCloneService.Error.InvalidTargetFolder", "Target folder name contains invalid characters."));
             }
-        }
-
-        private static void TryKill(Process process)
-        {
-            MyCodex.Infrastructure.Processes.ProcessTreeTerminator.TryKill(process);
         }
     }
 }

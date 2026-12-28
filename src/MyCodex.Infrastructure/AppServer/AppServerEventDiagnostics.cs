@@ -9,6 +9,16 @@ namespace MyCodex.Infrastructure.AppServer
 {
     internal static class AppServerEventDiagnostics
     {
+        internal static string AbbreviateForLog(string text, int maxLength)
+        {
+            if (string.IsNullOrEmpty(text) || maxLength <= 0 || text.Length <= maxLength)
+            {
+                return text ?? string.Empty;
+            }
+
+            return text.Substring(0, maxLength) + "...";
+        }
+
         public const string EnvironmentVariableName = "MYCODEX_APP_SERVER_EVENT_DIAGNOSTICS";
 
         public static void TraceNotification(string method, IDictionary<string, object> parameters)

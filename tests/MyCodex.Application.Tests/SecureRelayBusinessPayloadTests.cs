@@ -33,23 +33,24 @@ namespace MyCodex.Application.Tests
                 Is.False);
         }
 
-        [Test]
-        public void CommandPayload_AcceptsAuthenticatedPayloadBeyondTheDefaultSerializerLimit()
+        [TestCase(512 * 1024, true)]
+        [TestCase(1024 * 1024, false)]
+        public void CommandPayload_EnforcesTheHostedBusinessLimit(int textLength, bool expected)
         {
-            var largeText = new string('x', 2 * 1024 * 1024 + 1);
+            var largeText = new string('x', textLength);
             var json = "{\"payloadType\":\"remote.command\",\"requestId\":\"r1\",\"deviceId\":\"d1\",\"commandType\":\"workspace.list\",\"payload\":{\"text\":\"" + largeText + "\"}}";
 
             RemoteRelayCommand command;
             var accepted = RemoteRelayResponseEnvelopePlanner.TryDeserializeRemoteCommand(json, "d1", out command);
 
-            Assert.That(accepted, Is.True);
-            Assert.That(command.Payload["text"], Is.EqualTo(largeText));
+            Assert.That(accepted, Is.EqualTo(expected));
+            if (expected) Assert.That(command.Payload["text"], Is.EqualTo(largeText));
         }
 
         [Test]
-        public void OuterFrame_AcceptsAnEnvelopeBeyondTheDefaultSerializerLimit()
+        public void OuterFrame_AcceptsAnEnvelopeWithinTheHostedWireLimit()
         {
-            var ciphertext = new string('a', 2 * 1024 * 1024 + 1);
+            var ciphertext = new string('a', 1024 * 1024);
             var json = "{\"protocolVersion\":1,\"frameType\":\"session.envelope\",\"sessionId\":\"s\",\"tenantId\":\"t\",\"hostId\":\"h\",\"deviceId\":\"d\",\"direction\":\"android_to_windows\",\"kind\":\"rpc.request\",\"messageId\":\"m\",\"sequence\":1,\"createdAt\":1,\"payloadEncoding\":\"encrypted-json\",\"nonce\":\"n\",\"ciphertext\":\"" + ciphertext + "\"}";
 
             Assert.That(new SecureRelayFrameCodec().Deserialize(json), Is.TypeOf<SecureRelayEnvelope>());

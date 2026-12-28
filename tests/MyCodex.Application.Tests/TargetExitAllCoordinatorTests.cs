@@ -46,6 +46,64 @@ namespace MyCodex.Application.Tests
             }
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task InstallerWaitsOnlyForTheSameVerifiedStartingOwner(bool replace)
+        {
+            var scope = new Scope();
+            scope.Running[1].Status.Lifecycle = TargetInstanceLifecycle.Starting;
+            var coordinator = scope.Coordinator(true);
+            var waiting = coordinator.CaptureInstallationScopeAsync(CancellationToken.None);
+            Assert.That(waiting.IsCompleted, Is.False);
+            if (replace)
+            {
+                scope.Running.RemoveAt(1);
+                scope.Add(Record("wsl-test", 3));
+                Assert.ThrowsAsync<InvalidOperationException>(() => waiting);
+            }
+            else
+            {
+                scope.Running[1].Status.Lifecycle = TargetInstanceLifecycle.Running;
+                Assert.That(await waiting, Is.EqualTo(2));
+            }
+            Assert.That(scope.Requests, Is.Empty);
+        }
+
+        [TestCase(true, 3)]
+        [TestCase(false, 5)]
+        public async Task InstallerCannotForceAnUnpreparedResponsiveTarget(bool responsive, int expected)
+        {
+            var scope = new Scope();
+            scope.Running[0].Success = responsive;
+            scope.Running[1].Success = false;
+            Assert.That(await InstallationTargetExit.ExitTargetsAsync(scope.Coordinator(true), CancellationToken.None), Is.EqualTo(expected));
+            Assert.That(scope.Requests, Is.Empty);
+        }
+
+        [Test]
+        public async Task DiscoveryFailureCannotAuthorizeForcedExit()
+        {
+            var coordinator = new TargetExitAllCoordinator(null, () => throw new InvalidOperationException(),
+                (record, request) => throw new AssertionException("No owner was inspected."));
+            Assert.That(await InstallationTargetExit.ExitTargetsAsync(coordinator, CancellationToken.None), Is.EqualTo(3));
+        }
+
+        [Test]
+        public async Task TimeoutAfterAllCommitsReturnsToInstallerForProcessChecks()
+        {
+            var scope = new Scope();
+            using (var timeout = new CancellationTokenSource())
+            {
+                scope.OnSend = (record, request) =>
+                {
+                    if (record == scope.Remote && request.Operation == TargetInstanceOperation.CommitExit) timeout.Cancel();
+                    return null;
+                };
+                Assert.That(await InstallationTargetExit.ExitTargetsAsync(scope.Coordinator(true), timeout.Token), Is.EqualTo(4));
+                Assert.That(scope.Requests.Count(request => request.StartsWith("CommitExit:", StringComparison.Ordinal)), Is.EqualTo(2));
+            }
+        }
+
         [Test]
         public async Task InstallerPreparesEveryTargetBeforeCommittingBothEditions()
         {

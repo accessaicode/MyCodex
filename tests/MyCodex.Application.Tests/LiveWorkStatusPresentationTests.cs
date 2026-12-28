@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading;
 using System.Windows.Forms;
 using MyCodex.Application.Services;
@@ -44,6 +45,64 @@ namespace MyCodex.Application.Tests
                     item.Text,
                     Does.EndWith(UiLocalization.Text("MainForm.ListMarker.Current", " (Current)")));
                 Assert.That(item.ToolTipText, Is.EqualTo(item.Text));
+            }
+        }
+
+        [TestCase(0, "")]
+        [TestCase(1, "，附加目录 Android")]
+        [TestCase(2, "，附加目录 Android、Docs")]
+        [TestCase(3, "，附加目录 Android、Docs 等")]
+        [SetUICulture("zh-CN")]
+        public void WorkspaceListItem_ShowsAtMostTwoDirectoryNames(int count, string suffix)
+        {
+            var paths = new List<string> { @"E:\Projects\Android\", @"D:\Shared\Docs", @"D:\Other" };
+            var workspace = new WorkspaceInfo
+            {
+                Name = "Repo", RootPath = @"E:\Repo", GitBranch = "main",
+                AdditionalDirectories = paths.GetRange(0, count)
+            };
+            var presenter = new WorkspaceListItem(workspace, true, AppServerHostPlatform.Windows, null, true, 0);
+            var row = presenter.CreateListViewItem(false);
+
+            Assert.That(row.Text, Is.EqualTo("Repo（当前）" + suffix));
+            Assert.That(row.ToolTipText, Is.EqualTo(workspace.RootPath + suffix));
+            Assert.That(row.SubItems[1].Text, Is.EqualTo("main"));
+            Assert.That(workspace.AdditionalDirectories, Has.Count.EqualTo(count));
+        }
+
+        [TestCase(AppServerHostPlatform.Wsl)]
+        [TestCase(AppServerHostPlatform.RemoteMac)]
+        [SetUICulture("en-US")]
+        public void DirectoryEditsKeepTheSelectedRowAndWorkingStatus(AppServerHostPlatform host)
+        {
+            var workspace = new WorkspaceInfo
+            {
+                Name = "Repo", RootPath = "/srv/Repo", GitBranch = "main",
+                AdditionalDirectories = new List<string> { "/srv/lib/", "/home/me/Docs", "/srv/Other" }
+            };
+            var presenter = new WorkspaceListItem(workspace, true, host, "server", false, 0);
+            using (var list = new ListView { View = View.Details })
+            {
+                var handle = list.Handle;
+                var row = list.Items.Add(presenter.CreateListViewItem(true));
+                row.Selected = row.Focused = true;
+                var source = row.SubItems[1].Text;
+                presenter.UpdateWorkingSessionCount(row, 2);
+                Assert.That(row.Text, Is.EqualTo("2 sessions working: Repo, plus lib, Docs and more"));
+
+                WorkspaceService.SaveDirectories(workspace, workspace.AdditionalDirectories.GetRange(0, 2), () => true);
+                WorkspaceListItem.RefreshDirectories(list, workspace);
+                Assert.That(row.Text, Is.EqualTo("2 sessions working: Repo, plus lib and Docs"));
+                Assert.That(row.ToolTipText, Is.EqualTo("/srv/Repo, plus lib and Docs"));
+
+                WorkspaceService.SaveDirectories(workspace, new List<string>(), () => true);
+                WorkspaceListItem.RefreshDirectories(list, workspace);
+                Assert.That(row.Text, Is.EqualTo("2 sessions working: Repo"));
+                Assert.That(row.ToolTipText, Is.EqualTo("/srv/Repo"));
+                Assert.That(row.SubItems[1].Text, Is.EqualTo(source));
+                Assert.That(row.SubItems[2].Text, Is.EqualTo("main"));
+                Assert.That(list.SelectedItems[0], Is.SameAs(row));
+                Assert.That(list.FocusedItem, Is.SameAs(row));
             }
         }
 

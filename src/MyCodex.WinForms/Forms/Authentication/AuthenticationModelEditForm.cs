@@ -23,7 +23,7 @@ namespace MyCodex.WinForms.Forms
         private readonly CheckBox _parallel = new ThemedCheckBox { ThreeState = true, AutoSize = true };
         private readonly Label _status = new Label { AutoSize = true, TabStop = false };
 
-        public AuthenticationModelEditForm(AuthenticationCatalogModel model = null, IScreenReaderService reader = null)
+        public AuthenticationModelEditForm(AuthenticationCatalogModel model = null)
         {
             _original = model;
             Text = UiLocalization.Text("AuthenticationModel.Title", "Model settings");
@@ -37,13 +37,13 @@ namespace MyCodex.WinForms.Forms
             fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             Add(fields, UiLocalization.Text("AuthenticationModel.Name", "&Display name"), _name);
             Add(fields, UiLocalization.Text("AuthenticationModel.Id", "Model &ID"), _id);
-            Add(fields, UiLocalization.Text("AuthenticationModel.Context", "&Context length"), _context);
+            Add(fields, UiLocalization.Text("AuthenticationModel.Context", "Conte&xt length"), _context);
             Add(fields, UiLocalization.Text("AuthenticationModel.Levels", "Reasoning &levels"), _levels);
             Add(fields, UiLocalization.Text("AuthenticationModel.Default", "Default &reasoning"), _default);
             _parallel.Text = UiLocalization.Text("AuthenticationModel.Parallel", "&Parallel tool calls");
-            _parallel.AccessibleName = AuthenticationCenterUiText.Name(_parallel.Text);
+            _parallel.AccessibleName = UiLocalization.WithoutMnemonic(_parallel.Text);
             Add(fields, string.Empty, _parallel);
-            _parallel.AccessibleName = AuthenticationCenterUiText.Name(_parallel.Text);
+            _parallel.AccessibleName = UiLocalization.WithoutMnemonic(_parallel.Text);
             UiTheme.ApplyTextBox(_name, false, false);
             UiTheme.ApplyTextBox(_id, false, false);
             UiTheme.ApplyTextBox(_context, false, false);
@@ -65,7 +65,7 @@ namespace MyCodex.WinForms.Forms
             UpdateDefaults(-1, CheckState.Unchecked, model?.DefaultReasoningLevel);
             _levels.ItemCheck += (sender, args) => UpdateDefaults(args.Index, args.NewValue, _default.SelectedIndex > 0 ? _default.SelectedItem as string : null);
             var save = AuthenticationCenterUiText.Button(UiLocalization.Text("AuthenticationModel.Save", "&Save"), 0);
-            var cancel = AuthenticationCenterUiText.Button(UiLocalization.Text("AuthenticationModel.Cancel", "C&ancel"), 1);
+            var cancel = AuthenticationCenterUiText.Button(UiLocalization.Text("AuthenticationModel.Cancel", "&Cancel"), 1);
             cancel.DialogResult = DialogResult.Cancel;
             var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, TabStop = false, TabIndex = 2 };
             actions.Controls.AddRange(new Control[] { save, cancel });
@@ -92,7 +92,7 @@ namespace MyCodex.WinForms.Forms
             fields.Controls.Add(new Label { Text = caption, AutoSize = true, TabStop = false, TabIndex = row * 2, Padding = new Padding(0, 6, 0, 0) }, 0, row);
             control.Dock = DockStyle.Top;
             control.TabIndex = row * 2 + 1;
-            control.AccessibleName = AuthenticationCenterUiText.Name(caption);
+            control.AccessibleName = UiLocalization.WithoutMnemonic(caption);
             fields.Controls.Add(control, 1, row);
         }
 

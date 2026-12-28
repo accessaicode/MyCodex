@@ -47,6 +47,22 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void LongMessage_WholeMessageAndLineNavigationUseTheCompleteText()
+        {
+            var speech = new List<string>();
+            var firstLine = new string('x', 5000);
+            var item = CreateItem(firstLine, "last line");
+            var context = CreateContext(new[] { item }, Array.Empty<string>(), Array.Empty<string>(), speech, new List<int>());
+
+            context.HandleHotkey(Keys.Alt | Keys.Down);
+            Assert.That(speech.Single(), Is.EqualTo(firstLine + "\nlast line"));
+            context.HandleHotkey(Keys.Alt | Keys.Right);
+            Assert.That(speech.Last(), Is.EqualTo(firstLine));
+            context.HandleHotkey(Keys.Alt | Keys.Right);
+            Assert.That(speech.Last(), Is.EqualTo("last line"));
+        }
+
+        [Test]
         public void AltEnter_OpensTheVirtualMessageInsteadOfTheNativeSelection()
         {
             ChatHistoryItem opened = null;
@@ -320,8 +336,7 @@ namespace MyCodex.Application.Tests
                 OpenMessageDetail = openMessageDetail,
                 PrepareManualReadOutput = () => { },
                 SpeakManualText = text => speech.Add(text),
-                SetStatus = text => speech.Add(text),
-                AllowLongMessageSpeech = () => true
+                SetStatus = text => speech.Add(text)
             });
         }
 

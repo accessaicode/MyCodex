@@ -37,14 +37,23 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            foreach (ListViewItem item in _itemListView.Items)
+            // Batches arrive every few files; one repaint per batch instead of one per changed row.
+            _itemListView.BeginUpdate();
+            try
             {
-                var entry = item.Tag as BrowserEntry;
-                string value;
-                if (entry != null && values.TryGetValue(entry.FullPath, out value))
+                foreach (ListViewItem item in _itemListView.Items)
                 {
-                    item.SubItems[1].Text = value;
+                    var entry = item.Tag as BrowserEntry;
+                    string value;
+                    if (entry != null && values.TryGetValue(entry.FullPath, out value))
+                    {
+                        item.SubItems[1].Text = value;
+                    }
                 }
+            }
+            finally
+            {
+                _itemListView.EndUpdate();
             }
         }
 
@@ -110,11 +119,11 @@ namespace MyCodex.WinForms.Forms
         {
             _itemListView.SelectedItems.Clear();
             ListViewItem focusedItem = null;
+            var selected = new HashSet<string>(selectedNames ?? new string[0], StringComparer.OrdinalIgnoreCase);
             foreach (ListViewItem item in _itemListView.Items)
             {
                 var entry = item.Tag as BrowserEntry;
-                item.Selected = entry != null && selectedNames != null && selectedNames.Any(
-                    name => string.Equals(name, entry.Name, StringComparison.OrdinalIgnoreCase));
+                item.Selected = entry != null && entry.Name != null && selected.Contains(entry.Name);
                 if (entry != null && string.Equals(
                     focusedName,
                     entry.Name,

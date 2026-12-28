@@ -11,6 +11,11 @@ namespace MyCodex.WinForms.Forms
         private readonly HashSet<string> _dispatchingThreadIds =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        internal bool HasWork
+        {
+            get { lock (_syncRoot) return _itemsByThreadId.Count != 0 || _dispatchingThreadIds.Count != 0; }
+        }
+
         internal void Enqueue(string threadId, T item)
         {
             if (string.IsNullOrWhiteSpace(threadId))

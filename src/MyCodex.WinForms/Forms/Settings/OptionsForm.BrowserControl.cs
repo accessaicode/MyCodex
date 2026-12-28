@@ -10,6 +10,6 @@ namespace MyCodex.WinForms.Forms
             AddPage("browserControl", Localization.UiLocalization.Text("BrowserControl.Title", "Browser Control"), page);
         }
 
-        internal bool? BrowserControlEnabled => _browserControlPage?.Selection;
+        internal bool? BrowserControlEnabled { get; private set; }
     }
 }

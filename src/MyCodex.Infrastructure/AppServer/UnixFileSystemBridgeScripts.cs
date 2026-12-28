@@ -17,5 +17,13 @@ namespace MyCodex.Infrastructure.AppServer
             "printf 'branch=%s\\n' \"$branch\"\n" +
             "printf 'sha=%s\\n' \"$sha\"\n" +
             "printf 'origin=%s\\n' \"$origin\"";
+
+        // Reuse the single-repository probe in a subshell so its exit only ends one item.
+        public const string WorkspaceGitInfoBatchScript =
+            "for directory in \"$@\"; do\n" +
+            "  if [ ! -d \"$directory\" ]; then printf 'missing';\n" +
+            "  elif ! (set -- \"$directory\"\n" + GitInfoScript + "\n  ); then printf 'plain'; fi\n" +
+            "  printf '\\000'\n" +
+            "done";
     }
 }

@@ -12,11 +12,25 @@ namespace MyCodex.Application.Tests
     public sealed class TextBoxInputBehaviorTests
     {
         [Test]
+        public void NormalizedMultilineDraftDoesNotGetCopiedOnEachKeystroke()
+        {
+            var draft = "第一行\r\n第二行，\r\n";
+            Assert.That(TextBoxLineEndingNormalizer.NormalizeMultilineText(draft), Is.SameAs(draft));
+        }
+
+        [Test]
         public void NormalizePastedMultilineText_ConvertsMixedLineEndingsToEnvironmentNewLine()
         {
             var normalized = ThemedTextBox.NormalizePastedMultilineText("one\ntwo\rthree\r\nfour");
 
             Assert.That(normalized, Is.EqualTo("one" + System.Environment.NewLine + "two" + System.Environment.NewLine + "three" + System.Environment.NewLine + "four"));
+        }
+
+        [TestCase("a\r\nb\r")]
+        [TestCase("a\r\nb\n")]
+        public void NormalizeMultilineText_FindsLoneBreakAfterWindowsLineEnding(string draft)
+        {
+            Assert.That(TextBoxLineEndingNormalizer.NormalizeMultilineText(draft), Is.EqualTo("a\r\nb\r\n"));
         }
 
         [Test]

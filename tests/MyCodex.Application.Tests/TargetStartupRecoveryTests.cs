@@ -98,7 +98,7 @@ namespace MyCodex.Application.Tests
             var target = kind == "Wsl"
                 ? _catalog.AddWsl("Linux", new WslAppServerConfigSnapshot { DistributionName = "Debian" })
                 : _catalog.AddSsh("Build", new RemoteMacSshConfigSnapshot { HostName = "example", UserName = "alice", Port = 22 });
-            _catalog.RememberOpened(target.Id);
+            _catalog.SetRememberLastTarget(true, target.Id);
             var paths = _catalog.GetPaths(target.Id);
             var path = paths.GetConfigFilePath();
             var saved = File.ReadAllBytes(path);

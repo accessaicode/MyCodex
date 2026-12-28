@@ -27,8 +27,8 @@ namespace MyCodex.Application.Tests
                 var events = new List<AppServerEventArgs>();
                 IDictionary<string, object> response = null;
                 var coordinator = new AppServerDynamicRequestCoordinator(
-                    new object(), new AppServerPendingRequestRegistry(), () => null, _ => mode,
-                    _ => null, () => 9L,
+                    new object(), new AppServerPendingRequestRegistry(), _ => mode,
+                    () => 9L,
                     (id, result, epoch) =>
                     {
                         Assert.That(id, Is.EqualTo(42));
@@ -85,8 +85,8 @@ namespace MyCodex.Application.Tests
         {
             var events = new List<AppServerEventArgs>();
             var coordinator = new AppServerDynamicRequestCoordinator(
-                new object(), new AppServerPendingRequestRegistry(), () => null,
-                _ => ApprovalMode.FullAccessAutoApprove, _ => null, () => 1,
+                new object(), new AppServerPendingRequestRegistry(),
+                _ => ApprovalMode.FullAccessAutoApprove, () => 1,
                 (id, result, epoch) => { Assert.Fail("Must not auto-approve this request."); return Task.CompletedTask; },
                 (id, code, message, epoch) => Task.CompletedTask, events.Add, path => path);
             coordinator.HandleCommandApprovalRequest(1, "1", new Dictionary<string, object>

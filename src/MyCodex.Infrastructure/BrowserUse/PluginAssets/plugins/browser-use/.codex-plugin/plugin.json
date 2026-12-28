@@ -1,6 +1,6 @@
 {
   "name": "browser-use",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Use the user's Edge or Chrome browser through MyCodex's browser automation tool.",
   "skills": "./skills/",
   "hooks": {

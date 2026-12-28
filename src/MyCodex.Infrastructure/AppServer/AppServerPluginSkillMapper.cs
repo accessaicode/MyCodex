@@ -34,6 +34,25 @@ namespace MyCodex.Infrastructure.AppServer
                 .ToList();
         }
 
+        internal static bool HasMarketplace(IDictionary<string, object> result, string name)
+        {
+            if (!(AppServerJsonValueReader.GetValue(result, "marketplaces") is System.Collections.IList entries))
+                throw new InvalidOperationException("Invalid marketplace list.");
+
+            foreach (var entry in entries)
+            {
+                var market = entry as IDictionary<string, object>;
+                var id = AppServerJsonValueReader.GetString(market, "name");
+                if (string.Equals(id, name, StringComparison.OrdinalIgnoreCase)) return true;
+                if (string.IsNullOrWhiteSpace(id)) throw new InvalidOperationException("Invalid marketplace identity.");
+            }
+
+            // A partial inventory cannot prove that a marketplace needs registration.
+            if (AppServerJsonValueReader.GetArray(result, "marketplaceLoadErrors").Any())
+                throw new InvalidOperationException("Marketplace discovery incomplete.");
+            return false;
+        }
+
         internal static List<AppServerPluginSummary> BuildPluginSummaries(IDictionary<string, object> result)
         {
             var plugins = new List<AppServerPluginSummary>();

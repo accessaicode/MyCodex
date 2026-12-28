@@ -60,7 +60,7 @@ namespace MyCodex.Application.Tests
                 "model" + "Providers",
                 "wire_" + "api"
             };
-            var officialPolicyPlanner = Path.Combine(sourceRoot, "MyCodex.Infrastructure", "ComputerUse", "ComputerUseConfigurationPlanner.cs");
+            var officialPolicyPlanner = Path.Combine(sourceRoot, "MyCodex.Infrastructure", "BrowserUse", "BrowserUseConfigurationPlanner.cs");
             var officialThreadOperations = Path.Combine(sourceRoot, "MyCodex.Infrastructure", "AppServer", "AppServerThreadOperations.cs");
             var offenders = Directory.GetFiles(sourceRoot, "*.cs", SearchOption.AllDirectories)
                 .Where(path =>
@@ -157,7 +157,7 @@ namespace MyCodex.Application.Tests
                 Is.LessThan(source.IndexOf("catalog.GetPaths(selection.Target.Id)", StringComparison.Ordinal)));
             Assert.That(source.IndexOf("catalog.GetPaths(selection.Target.Id)", StringComparison.Ordinal),
                 Is.LessThan(source.IndexOf("InitializeUiPreferences(appConfigStore)", StringComparison.Ordinal)));
-            Assert.That(source, Does.Contain("Operation = TargetInstanceOperation.Activate, WorkspacePath = selection.WorkspacePath"));
+            Assert.That(source, Does.Contain("TargetWindowLauncher.ActivateExisting(appChannel.Id, selection.Target.Id,"));
             Assert.That(source, Does.Contain("instance.StartServer(mainForm.HandleTargetInstanceRequestAsync)"));
             Assert.That(source, Does.Not.Contain("NamedPipeServerStream"));
             Assert.That(source, Does.Not.Contain("ReadToEnd()"));
@@ -169,8 +169,6 @@ namespace MyCodex.Application.Tests
         {
             var source = RepositorySource.ReadSourceFile("Program.cs");
 
-            Assert.That(source, Does.Contain("CreateInternalToolRegistry()"));
-            Assert.That(source, Does.Not.Contain("CreateInternalToolRegistry(appConfigStore.Load())"));
             Assert.That(source, Does.Not.Contain("appConfigService.EnsureConfigDirectory();"));
         }
     }

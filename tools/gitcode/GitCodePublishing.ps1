@@ -203,6 +203,16 @@ function Invoke-GitCodeApi {
         -TimeoutSec 120
 }
 
+function Assert-GitCodeAppManifest($Expected, $Published) {
+    $asset = $Expected.app.asset
+    $live = $Published.app.asset
+    if ($Expected.app.version -cne $Published.app.version -or $Expected.packageBaseUrl -cne $Published.packageBaseUrl -or
+        $asset.url -cne $live.url -or $asset.fileName -cne $live.fileName -or
+        $asset.size -ne $live.size -or $asset.sha256 -ine $live.sha256) {
+        throw 'The published application does not match the expected installer.'
+    }
+}
+
 function Test-RemoteTagExists {
     param([string]$TagName)
 

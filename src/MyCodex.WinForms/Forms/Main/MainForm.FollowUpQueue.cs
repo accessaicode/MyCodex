@@ -28,7 +28,6 @@ namespace MyCodex.WinForms.Forms
             string modelId,
             string reasoningEffort,
             AppServerCollaborationMode collaborationMode,
-            AppServerThreadToolContext toolContext,
             string dispatchText,
             string previewText,
             IReadOnlyList<PendingAttachmentItem> attachments)
@@ -41,7 +40,6 @@ namespace MyCodex.WinForms.Forms
                 modelId,
                 reasoningEffort,
                 collaborationMode,
-                toolContext,
                 dispatchText,
                 previewText,
                 attachments);
@@ -90,7 +88,6 @@ namespace MyCodex.WinForms.Forms
                     queuedMessage.ModelId,
                     queuedMessage.ReasoningEffort,
                     queuedMessage.CollaborationMode,
-                    queuedMessage.ToolContext,
                     queuedMessage.DispatchText,
                     queuedMessage.PreviewText);
                 TraceSendDiagnostic("QueuedDispatch", "sending queued turn/start; thread=" + FormatDiagnosticValue(threadId));
@@ -101,8 +98,7 @@ namespace MyCodex.WinForms.Forms
                     queuedMessage.ApprovalMode,
                     queuedMessage.ModelId,
                     queuedMessage.ReasoningEffort,
-                    queuedMessage.CollaborationMode,
-                    queuedMessage.ToolContext);
+                    queuedMessage.CollaborationMode);
                 turnStarted = true;
                 currentThreadId = queuedMessage.Session.ThreadId;
                 if (!string.Equals(threadId, currentThreadId, StringComparison.OrdinalIgnoreCase))
@@ -182,7 +178,6 @@ namespace MyCodex.WinForms.Forms
                 string modelId,
                 string reasoningEffort,
                 AppServerCollaborationMode collaborationMode,
-                AppServerThreadToolContext toolContext,
                 string dispatchText,
                 string previewText,
                 IReadOnlyList<PendingAttachmentItem> attachments)
@@ -194,7 +189,6 @@ namespace MyCodex.WinForms.Forms
                 ModelId = modelId;
                 ReasoningEffort = reasoningEffort;
                 CollaborationMode = collaborationMode;
-                ToolContext = toolContext;
                 DispatchText = dispatchText ?? string.Empty;
                 PreviewText = previewText ?? string.Empty;
                 Attachments = attachments ?? new PendingAttachmentItem[0];
@@ -213,8 +207,6 @@ namespace MyCodex.WinForms.Forms
             internal string ReasoningEffort { get; }
 
             internal AppServerCollaborationMode CollaborationMode { get; }
-
-            internal AppServerThreadToolContext ToolContext { get; }
 
             internal string DispatchText { get; }
 

@@ -50,19 +50,12 @@ namespace MyCodex.WinForms.Forms
             }
 
             EnsureCurrentSessionMatchesInteractionMode();
-            if (_currentSession == null)
-            {
-                var draft = CaptureCurrentComposeDraftState();
-                await CreateNewSessionAsync();
-                RestoreComposeDraftState(draft);
-            }
-
-            var session = _currentSession;
-            if (session == null)
+            if (_currentSession == null && !await CreateNewSessionAsync(keepUnboundInput: true))
             {
                 return null;
             }
 
+            var session = _currentSession;
             await EnsureSessionThreadCreatedAsync(session);
             var workspace = FindWorkspaceById(session.WorkspaceId);
             if (!ReferenceEquals(session, _currentSession) || IsDisposed || IsTargetExitPreparing || _isExitRequested || !IsWorkspaceAvailable(workspace))

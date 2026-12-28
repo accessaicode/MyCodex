@@ -39,19 +39,24 @@ namespace MyCodex.Application.Tests
                 var send = FormTestDriver.FindControl<Button>(form, "发送");
                 var presets = FormTestDriver.FindControl<Button>(form, "常用");
                 var stop = FormTestDriver.FindControl<Button>(form, "停止");
-                var close = FormTestDriver.FindControl<Button>(form, "关闭");
 
                 Assert.That(input.TabIndex, Is.EqualTo(0));
                 Assert.That(send.TabIndex, Is.EqualTo(1));
                 Assert.That(presets.TabIndex, Is.EqualTo(2));
                 Assert.That(stop.TabIndex, Is.EqualTo(3));
-                Assert.That(close.TabIndex, Is.EqualTo(4));
+                Assert.That(FormTestDriver.Descendants<Button>(form), Is.EquivalentTo(new[] { send, presets, stop }));
 
                 input.Text = "yes";
                 send.PerformClick();
 
                 Assert.That(submitted, Is.EqualTo("yes" + "\n"));
                 Assert.That(input.Text, Is.Empty);
+
+                var stopped = false;
+                form.StopRequested += (sender, e) => stopped = true;
+                Assert.That(FormTestDriver.PreprocessPlainKey(input, Keys.Escape), Is.EqualTo(PreProcessControlState.MessageProcessed));
+                Assert.That(form.IsDisposed, Is.True);
+                Assert.That(stopped, Is.False);
             }
         }
 

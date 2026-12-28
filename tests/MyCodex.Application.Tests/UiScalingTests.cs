@@ -282,7 +282,7 @@ namespace MyCodex.Application.Tests
             using (var host = new Form { AutoScaleMode = AutoScaleMode.None })
             using (var font = new Font(UiTheme.ResolveUiFontFamily(culture), UiTheme.BodyFontSize * scale))
             using (var terminal = new Button { Text = "Terminal(&K)", AccessibleName = "Terminal", TabIndex = 0 })
-            using (var git = new Button { Text = "Git Workbench(&H)", AccessibleName = "Git Workbench", TabIndex = 1 })
+            using (var git = new Button { Text = "Git Workbench(&B)", AccessibleName = "Git Workbench", TabIndex = 1 })
             {
                 host.Font = font;
                 UiTheme.ApplyButton(terminal, UiGlyph.Command);
@@ -312,7 +312,7 @@ namespace MyCodex.Application.Tests
                 Assert.That(terminal.TabIndex, Is.EqualTo(0));
                 Assert.That(git.TabIndex, Is.EqualTo(1));
                 Assert.That(terminal.Text, Is.EqualTo("Terminal(&K)"));
-                Assert.That(git.Text, Is.EqualTo("Git Workbench(&H)"));
+                Assert.That(git.Text, Is.EqualTo("Git Workbench(&B)"));
                 Assert.That(terminal.AccessibleName, Is.EqualTo("Terminal"));
                 Assert.That(git.AccessibleName, Is.EqualTo("Git Workbench"));
             }
@@ -427,6 +427,27 @@ namespace MyCodex.Application.Tests
                 typeof(OptionsForm).GetMethod("OkButton_Click", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(form, new object[] { form, EventArgs.Empty });
                 Assert.That(form.UiFontScalePercent, Is.EqualTo(150));
                 Assert.That(UiTheme.UserFontScale, Is.EqualTo(1F));
+            }
+        }
+
+        [TestCase(100)]
+        [TestCase(125)]
+        [TestCase(150)]
+        public void Options_AppearanceFitsOnFirstModalDisplay(int percent)
+        {
+            UiTheme.InitializeUiFontScale(percent);
+            using (var form = new OptionsForm(new AppConfigSnapshot(), null))
+            {
+                form.SetMainWindowHotKeyStateText("Alt+Shift+M");
+                Exception error = null;
+                form.Shown += (sender, args) =>
+                {
+                    try { AssertLayout(((TabControl)form.ActiveControl).SelectedTab, "Options"); }
+                    catch (Exception ex) { error = ex; }
+                    finally { form.Close(); }
+                };
+                form.ShowDialog();
+                Assert.That(error, Is.Null);
             }
         }
 
@@ -592,7 +613,7 @@ namespace MyCodex.Application.Tests
                 case "Options": return new OptionsForm(new AppConfigSnapshot(), null);
                 case "Model": return new ModelSettingsForm("Model", null, null, null, "Default", "Description");
                 case "Permissions": return new PermissionSettingsForm("Permissions", false, null, null, ApprovalMode.Auto, ApprovalMode.Auto);
-                case "Reader": return new ScreenReaderSettingsForm(ScreenReaderProviderKind.ByCtrl, false, "MyCodex");
+                case "Reader": return new ScreenReaderSettingsForm(ScreenReaderProviderKind.BaoYiWebApi, false, "MyCodex");
                 case "Authentication": return new AuthenticationCenterForm(Uninitialized<AuthenticationCenterClient>());
                 case "Automation": return new AutomationEditForm(new AutomationCreationContext());
                 case "Plugins": return new PluginManagementForm(Uninitialized<AppServerClient>(), Uninitialized<PluginMarketCatalogClient>());

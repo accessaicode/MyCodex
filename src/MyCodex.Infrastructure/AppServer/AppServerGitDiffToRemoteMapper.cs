@@ -9,8 +9,8 @@ namespace MyCodex.Infrastructure.AppServer
         {
             return new AppServerGitDiffToRemoteResult
             {
-                Sha = AppServerJsonValue.GetString(result, "sha") ?? string.Empty,
-                Diff = AppServerJsonValue.GetString(result, "diff") ?? string.Empty
+                Sha = AppServerJsonValueReader.GetString(result, "sha") ?? string.Empty,
+                Diff = AppServerJsonValueReader.GetString(result, "diff") ?? string.Empty
             };
         }
     }

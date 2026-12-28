@@ -10,7 +10,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Interfaces;
-using MyCodex.Application.InternalTools;
 using MyCodex.Application.Tests.TestSupport;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
@@ -254,8 +253,7 @@ namespace MyCodex.Application.Tests
                         compactTask = client.SubmitCompactThreadRequestAsync(
                             "thread-1",
                             TestContext.CurrentContext.WorkDirectory,
-                            ApprovalMode.Auto,
-                            null);
+                            ApprovalMode.Auto);
                         await WaitForRequestIdAdvanceAsync(transport, initialRequestId).ConfigureAwait(false);
 
                         FormTestDriver.SetField(client, "_inputWriter", writerB);
@@ -319,53 +317,11 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
-        public void BuildThreadStartParameters_IncludesDynamicTools()
-        {
-            var toolContext = new AppServerThreadToolContext
-            {
-                DynamicTools = new[]
-                {
-                    new AppServerDynamicToolSpec
-                    {
-                        Namespace = "sample",
-                        Name = "ping",
-                        Description = "Ping a sample dynamic tool.",
-                        InputSchema = new Dictionary<string, object>
-                        {
-                            { "type", "object" }
-                        }
-                    }
-                },
-                ExecutionContext = new InternalToolExecutionContext
-                {
-                    Mode = "Coding",
-                    WorkspacePath = TestContext.CurrentContext.WorkDirectory,
-                }
-            };
-
-            var parameters = AppServerThreadStartParameterBuilder.Build(
-                TestContext.CurrentContext.WorkDirectory,
-                ApprovalMode.Auto,
-                "gpt-5.4-mini",
-                "medium",
-                toolContext);
-            var dynamicTools = (object[])parameters["dynamicTools"];
-            var tool = (IDictionary<string, object>)dynamicTools[0];
-
-            Assert.That(parameters["cwd"], Is.EqualTo(TestContext.CurrentContext.WorkDirectory));
-            Assert.That(parameters["model"], Is.EqualTo("gpt-5.4-mini"));
-            Assert.That(parameters["effort"], Is.EqualTo("medium"));
-            Assert.That(tool["namespace"], Is.EqualTo("sample"));
-            Assert.That(tool["name"], Is.EqualTo("ping"));
-        }
-
-        [Test]
-        public void BuildThreadStartParameters_WithoutToolContextDoesNotIncludeDynamicTools()
+        public void BuildThreadStartParameters_DoesNotIncludeDynamicTools()
         {
             var parameters = AppServerThreadStartParameterBuilder.Build(
                 TestContext.CurrentContext.WorkDirectory,
                 ApprovalMode.ReadOnly,
-                null,
                 null,
                 null);
 
@@ -385,54 +341,16 @@ namespace MyCodex.Application.Tests
             Assert.That(parameters["sandbox"], Is.EqualTo("read-only"));
         }
 
-        [Test]
-        public void BuildThreadStartParameters_DoesNotOverrideAppServerModelCapabilities()
+        [TestCase(ApprovalMode.Auto)]
+        [TestCase(ApprovalMode.FullAccess)]
+        [TestCase(ApprovalMode.FullAccessAutoApprove)]
+        [TestCase(ApprovalMode.ReadOnly)]
+        [TestCase(ApprovalMode.Custom)]
+        [TestCase(null)]
+        public void BuildThreadStartParameters_LeavesProjectTrustToTheUserConfiguration(ApprovalMode? mode)
         {
             var parameters = AppServerThreadStartParameterBuilder.Build(
-                TestContext.CurrentContext.WorkDirectory,
-                ApprovalMode.Auto,
-                "gpt-5.3-codex-spark",
-                "medium");
-
-            Assert.That(parameters.ContainsKey("config"), Is.True);
-        }
-
-        [Test]
-        public void BuildThreadStartParameters_DoesNotOverrideAppServerModelCapabilitiesForOtherModels()
-        {
-            var parameters = AppServerThreadStartParameterBuilder.Build(
-                TestContext.CurrentContext.WorkDirectory,
-                ApprovalMode.Auto,
-                "gpt-5.5",
-                "medium");
-
-            Assert.That(parameters.ContainsKey("config"), Is.True);
-        }
-
-        [Test]
-        public void BuildThreadStartParameters_AddsEphemeralTrustForWritableWorkspace()
-        {
-            var workspacePath = TestContext.CurrentContext.WorkDirectory;
-            var parameters = AppServerThreadStartParameterBuilder.Build(
-                workspacePath,
-                ApprovalMode.Auto,
-                "gpt-5.5",
-                "medium");
-
-            var config = (IDictionary<string, object>)parameters["config"];
-            var projects = (IDictionary<string, object>)config["projects"];
-            var project = (IDictionary<string, object>)projects[workspacePath];
-            Assert.That(project["trust_level"], Is.EqualTo("trusted"));
-        }
-
-        [Test]
-        public void BuildThreadStartParameters_DoesNotAddTrustForReadOnlyWorkspace()
-        {
-            var parameters = AppServerThreadStartParameterBuilder.Build(
-                TestContext.CurrentContext.WorkDirectory,
-                ApprovalMode.ReadOnly,
-                "gpt-5.5",
-                "medium");
+                TestContext.CurrentContext.WorkDirectory, mode, "gpt-5.5", "medium");
 
             Assert.That(parameters.ContainsKey("config"), Is.False);
         }
@@ -468,7 +386,8 @@ namespace MyCodex.Application.Tests
                 var message = ReadLastWrittenMessage(await WaitForWrittenLineCountAsync(stream, 2).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("turn/start"));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
+                Assert.That(parameters.ContainsKey("runtimeWorkspaceRoots"), Is.False);
                 Assert.That(parameters["model"], Is.EqualTo("gpt-5.3-codex-spark"));
                 Assert.That(parameters["effort"], Is.EqualTo("medium"));
                 Assert.That(parameters.ContainsKey("config"), Is.False);
@@ -549,7 +468,7 @@ namespace MyCodex.Application.Tests
                 var message = AppServerJsonValue.DeserializeDictionary(line);
                 Assert.That(message["method"], Is.EqualTo("thread/delete"));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["threadId"], Is.EqualTo("thread-1"));
 
                 var transport = FormTestDriver.Field<AppServerProtocolTransport>(client, "_protocolTransport");
@@ -852,7 +771,7 @@ namespace MyCodex.Application.Tests
                 var task = client.ReadPluginSkillAsync("Official", "plugin-one", "github");
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("plugin/skill/read"));
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["remoteMarketplaceName"], Is.EqualTo("Official"));
                 Assert.That(parameters["remotePluginId"], Is.EqualTo("plugin-one"));
                 Assert.That(parameters["skillName"], Is.EqualTo("github"));
@@ -885,7 +804,7 @@ namespace MyCodex.Application.Tests
                 var task = client.InstallRemotePluginAsync("openai-curated-remote", "github");
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("plugin/install"));
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["remoteMarketplaceName"], Is.EqualTo("openai-curated-remote"));
                 Assert.That(parameters["pluginName"], Is.EqualTo("github"));
                 Assert.That(parameters.ContainsKey("marketplacePath"), Is.False);
@@ -918,7 +837,7 @@ namespace MyCodex.Application.Tests
                 var task = client.UpgradeMarketplaceAsync("Official");
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("marketplace/upgrade"));
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["marketplaceName"], Is.EqualTo("Official"));
 
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
@@ -951,7 +870,7 @@ namespace MyCodex.Application.Tests
                 var task = client.AddMarketplaceAsync("https://market.example.com/git/official.git");
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("marketplace/add"));
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["source"], Is.EqualTo("https://market.example.com/git/official.git"));
                 Assert.That(parameters.ContainsKey("refName"), Is.False);
 
@@ -986,7 +905,7 @@ namespace MyCodex.Application.Tests
                 var task = client.RemoveMarketplaceAsync("mycodex-official");
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("marketplace/remove"));
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["marketplaceName"], Is.EqualTo("mycodex-official"));
 
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
@@ -1020,7 +939,7 @@ namespace MyCodex.Application.Tests
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("getConversationSummary"));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["conversationId"], Is.EqualTo("thread-1"));
                 Assert.That(parameters.ContainsKey("rolloutPath"), Is.False);
 
@@ -1048,7 +967,7 @@ namespace MyCodex.Application.Tests
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("mcpServer/resource/read"));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["server"], Is.EqualTo("github"));
                 Assert.That(parameters["uri"], Is.EqualTo("resource://issues"));
                 Assert.That(parameters["threadId"], Is.EqualTo("thread-1"));
@@ -1084,12 +1003,12 @@ namespace MyCodex.Application.Tests
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("mcpServer/tool/call"));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["threadId"], Is.EqualTo("thread-1"));
                 Assert.That(parameters["server"], Is.EqualTo("github"));
                 Assert.That(parameters["tool"], Is.EqualTo("list_issues"));
-                Assert.That(AppServerJsonValue.GetDictionary(parameters, "arguments")["repo"], Is.EqualTo("owner/name"));
-                Assert.That(AppServerJsonValue.GetDictionary(parameters, "_meta")["source"], Is.EqualTo("manual-test"));
+                Assert.That(AppServerJsonValueReader.GetDictionary(parameters, "arguments")["repo"], Is.EqualTo("owner/name"));
+                Assert.That(AppServerJsonValueReader.GetDictionary(parameters, "_meta")["source"], Is.EqualTo("manual-test"));
 
                 CompleteRequest(client, requestId, new Dictionary<string, object> { { "content", new object[0] } });
                 var result = await task.ConfigureAwait(false);
@@ -1122,13 +1041,13 @@ namespace MyCodex.Application.Tests
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("thread/approveGuardianDeniedAction"));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["threadId"], Is.EqualTo("thread-1"));
-                var assessment = AppServerJsonValue.GetDictionary(parameters, "event");
+                var assessment = AppServerJsonValueReader.GetDictionary(parameters, "event");
                 Assert.That(assessment["id"], Is.EqualTo("review-1"));
                 Assert.That(assessment["status"], Is.EqualTo("denied"));
                 Assert.That(assessment["turn_id"], Is.EqualTo("turn-1"));
-                Assert.That(AppServerJsonValue.GetDictionary(assessment, "action")["source"], Is.EqualTo("unified_exec"));
+                Assert.That(AppServerJsonValueReader.GetDictionary(assessment, "action")["source"], Is.EqualTo("unified_exec"));
 
                 CompleteEmptyRequest(client, requestId);
                 await task.ConfigureAwait(false);
@@ -1151,7 +1070,7 @@ namespace MyCodex.Application.Tests
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("gitDiffToRemote"));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["cwd"], Is.EqualTo(TestContext.CurrentContext.WorkDirectory));
 
                 CompleteRequest(client, requestId, new Dictionary<string, object> { { "sha", "abc123" }, { "diff", "remote diff" } });
@@ -1178,7 +1097,7 @@ namespace MyCodex.Application.Tests
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("getConversationSummary"));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["rolloutPath"], Is.EqualTo(@"E:\sessions\thread-1.jsonl"));
                 Assert.That(parameters.ContainsKey("conversationId"), Is.False);
 
@@ -1210,12 +1129,12 @@ namespace MyCodex.Application.Tests
                 };
                 var knownThreadIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "thread-1" };
 
-                var task = FormTestDriver.Invoke<Task>(client, "TryEnrichLocalThreadSummariesWithConversationSummaryAsync", summaries, knownThreadIds, CancellationToken.None);
+                var task = FormTestDriver.Field<AppServerThreadOperations>(client, "_threadOperations").TryEnrichLocalThreadSummariesWithConversationSummaryAsync(summaries, knownThreadIds, CancellationToken.None);
 
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("getConversationSummary"));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["conversationId"], Is.EqualTo("thread-1"));
 
                 CompleteSummaryRequest(client, requestId, "thread-1", "Official preview");
@@ -1256,7 +1175,7 @@ namespace MyCodex.Application.Tests
                     "thread-2"
                 };
 
-                var task = FormTestDriver.Invoke<Task>(client, "TryEnrichLocalThreadSummariesWithConversationSummaryAsync", summaries, knownThreadIds, CancellationToken.None);
+                var task = FormTestDriver.Field<AppServerThreadOperations>(client, "_threadOperations").TryEnrichLocalThreadSummariesWithConversationSummaryAsync(summaries, knownThreadIds, CancellationToken.None);
 
                 var firstMessage = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 var firstRequestId = Convert.ToString(firstMessage["id"], CultureInfo.InvariantCulture);
@@ -1329,7 +1248,7 @@ namespace MyCodex.Application.Tests
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("turn/interrupt"));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["threadId"], Is.EqualTo("thread-1"));
                 Assert.That(parameters["turnId"], Is.EqualTo("turn-stale"));
 
@@ -1362,7 +1281,7 @@ namespace MyCodex.Application.Tests
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("turn/steer"));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["threadId"], Is.EqualTo("thread-1"));
                 Assert.That(parameters["expectedTurnId"], Is.EqualTo("turn-1"));
                 Assert.That(parameters["clientUserMessageId"], Is.EqualTo("client-message-1"));
@@ -1423,7 +1342,7 @@ namespace MyCodex.Application.Tests
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("account/login/cancel"));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["loginId"], Is.EqualTo("login-1"));
 
                 CompleteCancelLoginRequest(client, requestId, "canceled");
@@ -1471,7 +1390,7 @@ namespace MyCodex.Application.Tests
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("permissionProfile/list"));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["cwd"], Is.EqualTo(TestContext.CurrentContext.WorkDirectory));
                 Assert.That(parameters["limit"], Is.EqualTo(25));
                 Assert.That(parameters["cursor"], Is.EqualTo("cursor-1"));
@@ -1550,7 +1469,7 @@ namespace MyCodex.Application.Tests
 
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("account/rateLimitResetCredit/consume"));
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["idempotencyKey"], Is.EqualTo("reset-key-1"));
                 Assert.That(parameters.ContainsKey("creditId"), Is.False);
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
@@ -1582,7 +1501,7 @@ namespace MyCodex.Application.Tests
                 var task = client.ConsumeRateLimitResetCreditAsync("reset-key-2", "credit-2", CancellationToken.None);
 
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["idempotencyKey"], Is.EqualTo("reset-key-2"));
                 Assert.That(parameters["creditId"], Is.EqualTo("credit-2"));
                 CompleteRequest(
@@ -1609,7 +1528,7 @@ namespace MyCodex.Application.Tests
                 var task = client.ConsumeRateLimitResetCreditAsync("reset-key-3", creditId, CancellationToken.None);
 
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters.ContainsKey("creditId"), Is.False);
                 CompleteRequest(
                     client,
@@ -1638,9 +1557,9 @@ namespace MyCodex.Application.Tests
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 Assert.That(message["method"], Is.EqualTo("command/exec/resize"));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["processId"], Is.EqualTo("process-1"));
-                var size = AppServerJsonValue.GetDictionary(parameters, "size");
+                var size = AppServerJsonValueReader.GetDictionary(parameters, "size");
                 Assert.That(size["rows"], Is.EqualTo(24));
                 Assert.That(size["cols"], Is.EqualTo(100));
 
@@ -1694,175 +1613,27 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
-        public async Task HandleServerRequest_ForDynamicToolCall_ExecutesRegisteredToolAndReturnsResult()
+        public async Task HandleServerRequest_ForDynamicToolCall_RepliesThatTheToolIsUnavailable()
         {
             using (var client = CreateClient())
             using (var stream = new MemoryStream())
             using (var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true))
             {
                 writer.AutoFlush = true;
-                var executor = new RecordingInternalToolExecutor(InternalToolResult.FromText(true, "created promo.pptx"));
-                var registry = new InternalToolRegistry(new IInternalToolExecutor[] { executor });
                 var events = new List<AppServerEventArgs>();
                 client.EventReceived += (sender, args) => events.Add(args);
                 FormTestDriver.SetField(client, "_inputWriter", writer);
-                FormTestDriver.SetField(client, "_internalToolRegistry", registry);
-                var contexts = FormTestDriver.Field<Dictionary<string, InternalToolExecutionContext>>(client, "_internalToolContexts");
-                contexts["thread-1"] = new InternalToolExecutionContext
-                {
-                    Mode = "Coding",
-                    WorkspacePath = TestContext.CurrentContext.WorkDirectory,
-                };
 
-                FormTestDriver.Invoke(client, "HandleServerRequest", new Dictionary<string, object>
-                    {
-                        { "id", "tool-request-1" },
-                        { "method", "item/tool/call" },
-                        {
-                            "params",
-                            new Dictionary<string, object>
-                            {
-                                { "threadId", "thread-1" },
-                                { "turnId", "turn-1" },
-                                { "callId", "call-1" },
-                                { "namespace", "sample" },
-                                { "tool", "ping" },
-                                {
-                                    "arguments",
-                                    new Dictionary<string, object>
-                                    {
-                                        { "kind", "presentation" }
-                                    }
-                                }
-                            }
-                        }
-                    });
+                DynamicRequests(client).HandleServerRequest(BuildDynamicToolCallMessage("tool-request-1", "thread-1", "sample", "ping"));
 
                 var output = await WaitForWrittenTextAsync(stream).ConfigureAwait(false);
                 var response = AppServerJsonValue.DeserializeDictionary(output.Trim());
-                var result = AppServerJsonValue.GetDictionary(response, "result");
-                var contentItems = (object[])result["contentItems"];
-                var contentItem = (IDictionary<string, object>)contentItems[0];
+                var result = AppServerJsonValueReader.GetDictionary(response, "result");
 
                 Assert.That(response["id"], Is.EqualTo("tool-request-1"));
-                Assert.That(result["success"], Is.EqualTo(true));
-                Assert.That(contentItem["text"], Is.EqualTo("created promo.pptx"));
-                Assert.That(executor.Requests.Count, Is.EqualTo(1));
-                Assert.That(executor.Requests[0].Name, Is.EqualTo("ping"));
-                Assert.That(events.Select(item => item.EventType).ToArray(), Is.EqualTo(new[] { "internal_tool_running", "internal_tool_completed" }));
-            }
-        }
-
-        [Test]
-        public async Task Constructor_CanReceiveInternalToolRegistry()
-        {
-            var executor = new RecordingInternalToolExecutor(InternalToolResult.FromText(true, "created"));
-            var registry = new InternalToolRegistry(new IInternalToolExecutor[] { executor });
-            using (var client = CreateClient(registry))
-            using (var stream = new MemoryStream())
-            using (var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true))
-            {
-                writer.AutoFlush = true;
-                FormTestDriver.SetField(client, "_inputWriter", writer);
-                var contexts = FormTestDriver.Field<Dictionary<string, InternalToolExecutionContext>>(client, "_internalToolContexts");
-                contexts["thread-1"] = new InternalToolExecutionContext { Mode = "Coding" };
-
-                FormTestDriver.Invoke(client, "HandleServerRequest", BuildDynamicToolCallMessage("tool-request-constructor", "thread-1", "sample", "ping"));
-
-                var result = ReadResultDictionary(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
-
-                Assert.That(result["success"], Is.EqualTo(true));
-                Assert.That(executor.Requests.Count, Is.EqualTo(1));
-            }
-        }
-
-        [Test]
-        public void CreateInternalToolsRegisteredEvent_ReportsToolNames()
-        {
-            using (var client = CreateClient())
-            {
-                var toolContext = new AppServerThreadToolContext
-                {
-                    DynamicTools = new[]
-                    {
-                        new AppServerDynamicToolSpec { Namespace = "sample", Name = "ping" },
-                        new AppServerDynamicToolSpec { Namespace = "sample", Name = "status" }
-                    }
-                };
-
-                var e = FormTestDriver.Invoke<AppServerEventArgs>(client, "CreateInternalToolsRegisteredEvent", "thread-1", toolContext);
-
-                Assert.That(e.EventType, Is.EqualTo("internal_tools_registered"));
-                Assert.That(e.Content, Does.Contain("sample/ping"));
-                Assert.That(e.Content, Does.Contain("sample/status"));
-                Assert.That(e.ThreadId, Is.EqualTo("thread-1"));
-            }
-        }
-
-        [Test]
-        public async Task HandleServerRequest_ForDynamicToolCallWithoutContext_ReturnsFailureResult()
-        {
-            using (var client = CreateClient())
-            using (var stream = new MemoryStream())
-            using (var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true))
-            {
-                writer.AutoFlush = true;
-                var executor = new RecordingInternalToolExecutor(InternalToolResult.FromText(true, "created"));
-                FormTestDriver.SetField(client, "_inputWriter", writer);
-                FormTestDriver.SetField(client, "_internalToolRegistry", new InternalToolRegistry(new IInternalToolExecutor[] { executor }));
-
-                FormTestDriver.Invoke(client, "HandleServerRequest", BuildDynamicToolCallMessage("tool-request-2", "thread-missing", "sample", "ping"));
-
-                var result = ReadResultDictionary(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
-
                 Assert.That(result["success"], Is.EqualTo(false));
-                Assert.That(ReadFirstContentText(result), Does.Contain("context is unavailable"));
-                Assert.That(executor.Requests.Count, Is.EqualTo(0));
-            }
-        }
-
-        [Test]
-        public async Task HandleServerRequest_ForUnregisteredDynamicTool_ReturnsFailureResult()
-        {
-            using (var client = CreateClient())
-            using (var stream = new MemoryStream())
-            using (var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true))
-            {
-                writer.AutoFlush = true;
-                FormTestDriver.SetField(client, "_inputWriter", writer);
-                FormTestDriver.SetField(client, "_internalToolRegistry", new InternalToolRegistry(null));
-                var contexts = FormTestDriver.Field<Dictionary<string, InternalToolExecutionContext>>(client, "_internalToolContexts");
-                contexts["thread-1"] = new InternalToolExecutionContext { Mode = "Coding" };
-
-                FormTestDriver.Invoke(client, "HandleServerRequest", BuildDynamicToolCallMessage("tool-request-3", "thread-1", "sample", "missing_tool"));
-
-                var result = ReadResultDictionary(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
-
-                Assert.That(result["success"], Is.EqualTo(false));
-                Assert.That(ReadFirstContentText(result), Does.Contain("sample/missing_tool"));
-            }
-        }
-
-        [Test]
-        public async Task HandleServerRequest_ForThrowingDynamicTool_ReturnsFailureResult()
-        {
-            using (var client = CreateClient())
-            using (var stream = new MemoryStream())
-            using (var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true))
-            {
-                writer.AutoFlush = true;
-                var executor = new RecordingInternalToolExecutor(new InvalidOperationException("tool failed"));
-                FormTestDriver.SetField(client, "_inputWriter", writer);
-                FormTestDriver.SetField(client, "_internalToolRegistry", new InternalToolRegistry(new IInternalToolExecutor[] { executor }));
-                var contexts = FormTestDriver.Field<Dictionary<string, InternalToolExecutionContext>>(client, "_internalToolContexts");
-                contexts["thread-1"] = new InternalToolExecutionContext { Mode = "Coding" };
-
-                FormTestDriver.Invoke(client, "HandleServerRequest", BuildDynamicToolCallMessage("tool-request-4", "thread-1", "sample", "ping"));
-
-                var result = ReadResultDictionary(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
-
-                Assert.That(result["success"], Is.EqualTo(false));
-                Assert.That(ReadFirstContentText(result), Is.EqualTo("tool failed"));
+                Assert.That(ReadFirstContentText(result), Does.Contain("sample/ping"));
+                Assert.That(events, Is.Empty);
             }
         }
 
@@ -1897,7 +1668,7 @@ namespace MyCodex.Application.Tests
         [TestCase(true)]
         public void BuildThreadListParameters_IncludesAllProvidersAndSources(bool archived)
         {
-            var parameters = AppServerClient.BuildThreadListParameters(archived, @"E:\MyCodex", "cursor-1");
+            var parameters = AppServerThreadOperations.BuildThreadListParameters(archived, @"E:\MyCodex", "cursor-1");
 
             Assert.That(parameters["limit"], Is.EqualTo(100));
             Assert.That(parameters["sortKey"], Is.EqualTo("updated_at"));
@@ -1950,7 +1721,7 @@ namespace MyCodex.Application.Tests
                 AppServerHostPlatform.RemoteMac,
                 new[] { passwordFilePath, commandFilePath });
 
-            var redacted = FormTestDriver.InvokeStatic<string>(typeof(AppServerClient), "BuildConnectionKeyArguments", launchInfo);
+            var redacted = AppServerRuntimeStartupCoordinator.BuildConnectionKeyArguments(launchInfo);
 
             Assert.That(redacted, Does.Not.Contain(passwordFilePath));
             Assert.That(redacted, Does.Not.Contain(commandFilePath));
@@ -2328,6 +2099,27 @@ namespace MyCodex.Application.Tests
             });
         }
 
+        [TestCase("Full-history hydration is deprecated for paginated threads; omit `includeTurns` or set it to `false`, then page with `thread/turns/list` and `thread/items/list`.", false)]
+        [TestCase("Full-history hydration is deprecated.", true)]
+        [TestCase("`collaborationMode` is deprecated; use `ultra`.", true)]
+        public void HandleNotification_DeprecationNotice_HidesOnlyTheCompleteReadNoticeMyCodexExpects(string summary, bool shown)
+        {
+            using (var client = CreateClient())
+            {
+                AppServerEventArgs received = null;
+                client.EventReceived += (sender, args) => received = args;
+
+                FormTestDriver.Invoke(client, "HandleNotification", new Dictionary<string, object>
+                    {
+                        { "method", "deprecationNotice" },
+                        { "params", new Dictionary<string, object> { { "summary", summary } } }
+                    });
+
+                Assert.That(received != null, Is.EqualTo(shown));
+                if (shown) Assert.That(received.EventType, Is.EqualTo("protocol_warning"));
+            }
+        }
+
         [Test]
         public void HandleNotification_WindowsWorldWritableWarning_ShouldEmitTypedWarning()
         {
@@ -2380,7 +2172,7 @@ namespace MyCodex.Application.Tests
                 AppServerEventArgs received = null;
                 client.EventReceived += (sender, args) => received = args;
 
-                FormTestDriver.Invoke(client, "HandleCommandApprovalRequest", "approval-1", "approval-1", new Dictionary<string, object>
+                DynamicRequests(client).HandleCommandApprovalRequest("approval-1", "approval-1", new Dictionary<string, object>
                     {
                         { "threadId", "thread-1" },
                         { "turnId", "turn-1" },
@@ -2422,7 +2214,7 @@ namespace MyCodex.Application.Tests
                 var events = new List<AppServerEventArgs>();
                 client.EventReceived += (sender, args) => events.Add(args);
 
-                FormTestDriver.Invoke(client, "HandleCommandApprovalRequest", "approval-custom-git-stage", "approval-custom-git-stage", new Dictionary<string, object>
+                DynamicRequests(client).HandleCommandApprovalRequest("approval-custom-git-stage", "approval-custom-git-stage", new Dictionary<string, object>
                     {
                         { "threadId", "thread-1" },
                         { "turnId", "turn-1" },
@@ -2467,7 +2259,7 @@ namespace MyCodex.Application.Tests
                 var events = new List<AppServerEventArgs>();
                 client.EventReceived += (sender, args) => events.Add(args);
 
-                FormTestDriver.Invoke(client, "HandleCommandApprovalRequest", "approval-1", "approval-1", new Dictionary<string, object>
+                DynamicRequests(client).HandleCommandApprovalRequest("approval-1", "approval-1", new Dictionary<string, object>
                     {
                         { "threadId", "thread-1" },
                         { "turnId", "turn-1" },
@@ -2503,7 +2295,7 @@ namespace MyCodex.Application.Tests
                 var events = new List<AppServerEventArgs>();
                 client.EventReceived += (sender, args) => events.Add(args);
 
-                FormTestDriver.Invoke(client, "HandleCommandApprovalRequest", 42, "approval-custom-disabled", new Dictionary<string, object>
+                DynamicRequests(client).HandleCommandApprovalRequest(42, "approval-custom-disabled", new Dictionary<string, object>
                     {
                         { "threadId", "thread-1" },
                         { "turnId", "turn-1" },
@@ -2543,7 +2335,7 @@ namespace MyCodex.Application.Tests
                 var events = new List<AppServerEventArgs>();
                 client.EventReceived += (sender, args) => events.Add(args);
 
-                FormTestDriver.Invoke(client, "HandleServerRequest", new Dictionary<string, object>
+                DynamicRequests(client).HandleServerRequest(new Dictionary<string, object>
                     {
                         { "id", "approval-custom-file-create" },
                         { "method", "item/fileChange/requestApproval" },
@@ -2581,7 +2373,7 @@ namespace MyCodex.Application.Tests
                 var events = new List<AppServerEventArgs>();
                 client.EventReceived += (sender, args) => events.Add(args);
 
-                FormTestDriver.Invoke(client, "HandleCommandApprovalRequest", 42, "approval-1", new Dictionary<string, object>
+                DynamicRequests(client).HandleCommandApprovalRequest(42, "approval-1", new Dictionary<string, object>
                     {
                         { "threadId", "thread-1" },
                         { "turnId", "turn-1" },
@@ -2687,9 +2479,7 @@ namespace MyCodex.Application.Tests
             var events = new List<AppServerEventArgs>();
             var coordinator = CreateDynamicRequestCoordinator(
                 () => 0L,
-                () => null,
                 threadId => ApprovalMode.Auto,
-                threadId => null,
                 (requestId, result, expectedEpoch) =>
                 {
                     response = result;
@@ -2743,9 +2533,7 @@ namespace MyCodex.Application.Tests
             var sentEpoch = 0L;
             var coordinator = CreateDynamicRequestCoordinator(
                 () => Interlocked.Read(ref connectionEpoch),
-                () => null,
                 threadId => ApprovalMode.Auto,
-                threadId => null,
                 (requestId, result, expectedEpoch) =>
                 {
                     sentEpoch = expectedEpoch;
@@ -2770,9 +2558,7 @@ namespace MyCodex.Application.Tests
             var sentEpoch = 0L;
             var coordinator = CreateDynamicRequestCoordinator(
                 () => Interlocked.Read(ref connectionEpoch),
-                () => null,
                 threadId => ApprovalMode.Auto,
-                threadId => null,
                 (requestId, result, expectedEpoch) =>
                 {
                     sentEpoch = expectedEpoch;
@@ -2803,9 +2589,7 @@ namespace MyCodex.Application.Tests
             var responseSent = new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
             var coordinator = CreateDynamicRequestCoordinator(
                 () => Interlocked.Read(ref connectionEpoch),
-                () => null,
                 threadId => ApprovalMode.Custom,
-                threadId => null,
                 (requestId, result, expectedEpoch) =>
                 {
                     sentEpoch = expectedEpoch;
@@ -2829,49 +2613,32 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
-        public async Task DynamicTool_ResponseAfterAwaitUsesRequestEpoch()
+        public async Task DynamicToolCall_ReplyUsesRequestEpoch()
         {
-            var connectionEpoch = 7L;
             var sentEpoch = 0L;
+            IDictionary<string, object> sentResult = null;
             var responseSent = new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var executor = new GatedInternalToolExecutor();
-            var registry = new InternalToolRegistry(new[] { executor });
+            var events = new List<AppServerEventArgs>();
             var coordinator = CreateDynamicRequestCoordinator(
-                () => Interlocked.Read(ref connectionEpoch),
-                () => registry,
+                () => 8L,
                 threadId => ApprovalMode.Auto,
-                threadId => new InternalToolExecutionContext { Mode = "Coding" },
                 (requestId, result, expectedEpoch) =>
                 {
                     sentEpoch = expectedEpoch;
+                    sentResult = (IDictionary<string, object>)result;
                     responseSent.TrySetResult(null);
                     return Task.CompletedTask;
                 },
                 (requestId, code, message, expectedEpoch) => Task.CompletedTask,
-                new List<AppServerEventArgs>());
-            coordinator.TryHandleServerRequest(new Dictionary<string, object>
-            {
-                { "id", "request-dynamic" },
-                { "method", "item/tool/call" },
-                {
-                    "params",
-                    new Dictionary<string, object>
-                    {
-                        { "threadId", "thread-1" },
-                        { "callId", "call-1" },
-                        { "namespace", "sample" },
-                        { "tool", "wait" },
-                        { "arguments", new Dictionary<string, object>() }
-                    }
-                }
-            });
-            await executor.Entered.Task.ConfigureAwait(false);
+                events);
 
-            Interlocked.Increment(ref connectionEpoch);
-            executor.Completion.TrySetResult(InternalToolResult.FromText(true, "done"));
+            coordinator.HandleServerRequest(BuildDynamicToolCallMessage("request-dynamic", "thread-1", null, "wait"), 7L);
             await responseSent.Task.ConfigureAwait(false);
 
             Assert.That(sentEpoch, Is.EqualTo(7L));
+            Assert.That(sentResult["success"], Is.EqualTo(false));
+            Assert.That(ReadFirstContentText(sentResult), Does.EndWith(": wait"));
+            Assert.That(events, Is.Empty);
         }
 
         [Test]
@@ -2880,9 +2647,7 @@ namespace MyCodex.Application.Tests
             var events = new List<AppServerEventArgs>();
             var coordinator = CreateDynamicRequestCoordinator(
                 () => 1L,
-                () => null,
                 threadId => ApprovalMode.Auto,
-                threadId => null,
                 (requestId, result, expectedEpoch) => Task.FromException(new AppServerTransportWriteException("write failed", null)),
                 (requestId, code, message, expectedEpoch) => Task.CompletedTask,
                 events);
@@ -2910,7 +2675,7 @@ namespace MyCodex.Application.Tests
                 FormTestDriver.SetField(client, "_inputWriter", writer);
                 var events = new List<AppServerEventArgs>();
                 client.EventReceived += (sender, args) => events.Add(args);
-                FormTestDriver.Invoke(client, "HandleCommandApprovalRequest", 42, "request-timeout", new Dictionary<string, object>());
+                DynamicRequests(client).HandleCommandApprovalRequest(42, "request-timeout", new Dictionary<string, object>());
 
                 FormTestDriver.Invoke(client, "HandleNotification", new Dictionary<string, object>
                     {
@@ -2937,7 +2702,7 @@ namespace MyCodex.Application.Tests
             using (var writerB = new StreamWriter(streamB, new UTF8Encoding(false), 1024, true))
             {
                 FormTestDriver.SetField(client, "_inputWriter", writerA);
-                FormTestDriver.Invoke(client, "HandleCommandApprovalRequest", 42, "request-disconnected", new Dictionary<string, object>());
+                DynamicRequests(client).HandleCommandApprovalRequest(42, "request-disconnected", new Dictionary<string, object>());
 
                 FormTestDriver.Invoke(client, "HandleAppServerConnectionLost", "connection lost", 0L, null);
                 FormTestDriver.SetField(client, "_inputWriter", writerB);
@@ -3090,6 +2855,30 @@ namespace MyCodex.Application.Tests
                     Assert.That(received.ItemStatus, Is.EqualTo("ready"));
                 }
             });
+        }
+
+        [TestCase("item/started")]
+        [TestCase("item/completed")]
+        public void UserItemNotifiesBothDesktopHistoryAndPhoneHistory(string method)
+        {
+            using (var client = CreateClient())
+            {
+                var session = new ChatSession { Id = "session", ThreadId = "thread-1" };
+                var events = new List<AppServerEventArgs>();
+                client.EventReceived += (s, e) => events.Add(e);
+                FormTestDriver.Invoke(client, "HandleNotification", BuildItemNotification(method, new Dictionary<string, object>
+                {
+                    { "id", "user-1" }, { "type", "userMessage" },
+                    { "content", new[] { new Dictionary<string, object> { { "type", "text" }, { "text", "from the other device" } } } }
+                }));
+                var changed = events.SingleOrDefault(e => e.EventType == "user_message_changed");
+                Assert.That(changed, Is.Not.Null);
+                Assert.That(MyCodex.WinForms.Forms.SessionHistoryEventPolicy.ShouldInvalidateForEvent(changed), Is.True);
+                Assert.That(MyCodex.WinForms.Forms.SessionHistoryRealtimeRefreshPolicy.ShouldReloadCurrentSessionForEvent(changed, session.ThreadId, true), Is.True);
+                Assert.That(MyCodex.Application.CodingRemote.CodingRemoteEventMapper.TryMap(changed, session, out var update), Is.True);
+                Assert.That(update.Payload["sessionId"], Is.EqualTo(session.Id));
+                Assert.That(update.EventType, Is.EqualTo("coding.session.updated"));
+            }
         }
 
         [Test]
@@ -3787,10 +3576,10 @@ namespace MyCodex.Application.Tests
                 var message = AppServerJsonValue.DeserializeDictionary(
                     text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries).First().TrimStart('\uFEFF'));
                 Assert.That(message["method"], Is.EqualTo("command/exec"));
-                var parameters = AppServerJsonValue.GetDictionary(message, "params");
+                var parameters = AppServerJsonValueReader.GetDictionary(message, "params");
                 Assert.That(parameters["processId"], Is.EqualTo("process-sandboxed"));
                 Assert.That(parameters["streamStdoutStderr"], Is.EqualTo(true));
-                Assert.That(AppServerJsonValue.GetDictionary(parameters, "sandboxPolicy")["type"], Is.EqualTo(expectedSandboxType));
+                Assert.That(AppServerJsonValueReader.GetDictionary(parameters, "sandboxPolicy")["type"], Is.EqualTo(expectedSandboxType));
 
                 FormTestDriver.Invoke(client, "HandleNotification", new Dictionary<string, object>
                     {
@@ -3868,7 +3657,7 @@ namespace MyCodex.Application.Tests
                 var text = await WaitForWrittenTextAsync(stream).ConfigureAwait(false);
                 var message = AppServerJsonValue.DeserializeDictionary(
                     text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries).First().TrimStart('\uFEFF'));
-                Assert.That(AppServerJsonValue.GetDictionary(message, "params").ContainsKey("streamStdoutStderr"), Is.False);
+                Assert.That(AppServerJsonValueReader.GetDictionary(message, "params").ContainsKey("streamStdoutStderr"), Is.False);
 
                 var transport = FormTestDriver.Field<AppServerProtocolTransport>(client, "_protocolTransport");
                 string errorMessage;
@@ -3928,16 +3717,6 @@ namespace MyCodex.Application.Tests
             {
                 Directory.Delete(path, true);
             }
-        }
-
-        private static void InvokePrivateStaticVoid(string methodName, params object[] args)
-        {
-            var method = typeof(AppServerClient).GetMethod(
-                methodName,
-                BindingFlags.NonPublic | BindingFlags.Static);
-            Assert.That(method, Is.Not.Null, "Private static method not found: " + methodName);
-
-            method.Invoke(null, args);
         }
 
         private static Task<IDictionary<string, object>> InvokeSendRequestAsync(AppServerClient client, string methodName)
@@ -4084,7 +3863,7 @@ namespace MyCodex.Application.Tests
 
         private static IDictionary<string, object> ReadResultDictionary(string output)
         {
-            return AppServerJsonValue.GetDictionary(
+            return AppServerJsonValueReader.GetDictionary(
                 AppServerJsonValue.DeserializeDictionary(output.Trim()),
                 "result");
         }
@@ -4235,9 +4014,14 @@ namespace MyCodex.Application.Tests
             return Convert.ToString(firstItem["text"], CultureInfo.InvariantCulture);
         }
 
+        private static AppServerDynamicRequestCoordinator DynamicRequests(AppServerClient client)
+        {
+            return FormTestDriver.Field<AppServerDynamicRequestCoordinator>(client, "_dynamicRequestCoordinator");
+        }
+
         private static AppServerClient CreateClient()
         {
-            return CreateClient((IInternalToolRegistry)null);
+            return CreateClient(new AppConfigSnapshot());
         }
 
         private static AppServerClient CreateClient(AppConfigSnapshot snapshot)
@@ -4245,17 +4029,7 @@ namespace MyCodex.Application.Tests
             var appDataPath = Path.Combine(TestContext.CurrentContext.WorkDirectory, Guid.NewGuid().ToString("N"));
             return new AppServerClient(
                 new CodexRuntimeManager(new AppConfigService(appDataPath)),
-                new StubConfigStore(snapshot),
-                (IInternalToolRegistry)null);
-        }
-
-        private static AppServerClient CreateClient(IInternalToolRegistry internalToolRegistry)
-        {
-            var appDataPath = Path.Combine(TestContext.CurrentContext.WorkDirectory, Guid.NewGuid().ToString("N"));
-            return new AppServerClient(
-                new CodexRuntimeManager(new AppConfigService(appDataPath)),
-                new StubConfigStore(new AppConfigSnapshot()),
-                internalToolRegistry);
+                new StubConfigStore(snapshot));
         }
 
         private static AppServerDynamicRequestCoordinator CreateDynamicRequestCoordinator(
@@ -4264,9 +4038,7 @@ namespace MyCodex.Application.Tests
         {
             return CreateDynamicRequestCoordinator(
                 () => 0L,
-                () => null,
                 threadId => ApprovalMode.Auto,
-                threadId => null,
                 (requestId, result, expectedEpoch) => barrier.SendAsync(),
                 (requestId, code, message, expectedEpoch) => barrier.SendAsync(),
                 events);
@@ -4274,9 +4046,7 @@ namespace MyCodex.Application.Tests
 
         private static AppServerDynamicRequestCoordinator CreateDynamicRequestCoordinator(
             Func<long> getConnectionEpoch,
-            Func<IInternalToolRegistry> getInternalToolRegistry,
             Func<string, ApprovalMode> getThreadApprovalMode,
-            Func<string, InternalToolExecutionContext> getInternalToolContext,
             Func<object, object, long, Task> sendResponse,
             Func<object, int, string, long, Task> sendError,
             IList<AppServerEventArgs> events,
@@ -4285,9 +4055,7 @@ namespace MyCodex.Application.Tests
             return new AppServerDynamicRequestCoordinator(
                 new object(),
                 new AppServerPendingRequestRegistry(),
-                getInternalToolRegistry,
                 getThreadApprovalMode,
-                getInternalToolContext,
                 getConnectionEpoch,
                 sendResponse,
                 sendError,
@@ -4344,55 +4112,6 @@ namespace MyCodex.Application.Tests
 
             public void Save(AppConfigSnapshot snapshot)
             {
-            }
-        }
-
-        private sealed class RecordingInternalToolExecutor : IInternalToolExecutor
-        {
-            private readonly InternalToolResult _result;
-            private readonly Exception _exception;
-
-            public RecordingInternalToolExecutor(InternalToolResult result)
-            {
-                _result = result;
-                Definitions = CreateDefinitions();
-            }
-
-            public RecordingInternalToolExecutor(Exception exception)
-            {
-                _exception = exception;
-                Definitions = CreateDefinitions();
-            }
-
-            private static IReadOnlyCollection<InternalToolDefinition> CreateDefinitions()
-            {
-                return new[]
-                {
-                    new InternalToolDefinition
-                    {
-                        Namespace = "sample",
-                        Name = "ping",
-                        Description = "Ping a sample dynamic tool.",
-                        InputSchema = new Dictionary<string, object>()
-                    }
-                };
-            }
-
-            public IReadOnlyCollection<InternalToolDefinition> Definitions { get; private set; }
-
-            public List<InternalToolRequest> Requests { get; } = new List<InternalToolRequest>();
-
-            public Task<InternalToolResult> ExecuteAsync(
-                InternalToolRequest request,
-                InternalToolExecutionContext context)
-            {
-                Requests.Add(request);
-                if (_exception != null)
-                {
-                    throw _exception;
-                }
-
-                return Task.FromResult(_result);
             }
         }
 
@@ -4465,37 +4184,5 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        private sealed class GatedInternalToolExecutor : IInternalToolExecutor
-        {
-            public GatedInternalToolExecutor()
-            {
-                Definitions = new[]
-                {
-                    new InternalToolDefinition
-                    {
-                        Namespace = "sample",
-                        Name = "wait",
-                        Description = "Wait for test completion.",
-                        InputSchema = new Dictionary<string, object>()
-                    }
-                };
-            }
-
-            public IReadOnlyCollection<InternalToolDefinition> Definitions { get; private set; }
-
-            public TaskCompletionSource<object> Entered { get; } =
-                new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-            public TaskCompletionSource<InternalToolResult> Completion { get; } =
-                new TaskCompletionSource<InternalToolResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-            public Task<InternalToolResult> ExecuteAsync(
-                InternalToolRequest request,
-                InternalToolExecutionContext context)
-            {
-                Entered.TrySetResult(null);
-                return Completion.Task;
-            }
-        }
     }
 }

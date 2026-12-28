@@ -19,7 +19,7 @@ namespace MyCodex.Application.DTOs
         public bool HasAccessToken { get; set; }
         public string UserId { get; set; }
         public int Timeout { get; set; } = 10;
-        // Minutes between automatic refreshes while User Center is open; 0 turns them off.
+        // Minutes between automatic refreshes while Quota and Usage is open; 0 turns them off.
         public int AutoQueryInterval { get; set; } = 5;
         public string Code { get; set; }
         public bool ZhipuTeam { get; set; }

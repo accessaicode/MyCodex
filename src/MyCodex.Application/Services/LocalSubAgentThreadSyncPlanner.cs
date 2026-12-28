@@ -23,10 +23,16 @@ namespace MyCodex.Application.Services
                 .Skip(1).Select(session => indexed[session.ThreadId]).ToList();
         }
 
+        /// <summary>
+        /// Only agents a thread spawned count. Review, compaction, memory consolidation and guardian reviewers
+        /// ("other" kinds, thread source guardian_review) are internal; a thread with no recorded kind is an older spawn.
+        /// </summary>
         public static bool IsUserSubAgent(AppServerThreadSummary thread)
         {
-            return thread != null && !string.Equals(thread.SubAgentSourceKind, "review", StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(thread.SubAgentSourceKind, "compact", StringComparison.OrdinalIgnoreCase);
+            return thread != null &&
+                (string.IsNullOrWhiteSpace(thread.SubAgentSourceKind) ||
+                 string.Equals(thread.SubAgentSourceKind, "thread_spawn", StringComparison.OrdinalIgnoreCase)) &&
+                !string.Equals(thread.ThreadSource, "guardian_review", StringComparison.OrdinalIgnoreCase);
         }
     }
 }

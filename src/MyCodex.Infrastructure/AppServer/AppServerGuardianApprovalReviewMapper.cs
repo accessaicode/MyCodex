@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using MyCodex.Application.DTOs;
@@ -21,7 +20,7 @@ namespace MyCodex.Infrastructure.AppServer
 
         internal static AppServerGuardianApprovalReviewActionSummary BuildActionSummary(IDictionary<string, object> action)
         {
-            var actionType = AppServerJsonValue.GetString(action, "type");
+            var actionType = AppServerJsonValueReader.GetString(action, "type");
             switch (actionType)
             {
                 case "command":
@@ -29,42 +28,42 @@ namespace MyCodex.Infrastructure.AppServer
                     {
                         ActionType = actionType,
                         Title = SharedLocalization.Text("AppServerGuardianApprovalReviewMapper.Action.Command", "Command"),
-                        Details = JoinNonEmpty(AppServerJsonValue.GetString(action, "command"), AppServerJsonValue.GetString(action, "cwd"))
+                        Details = JoinNonEmpty(AppServerJsonValueReader.GetString(action, "command"), AppServerJsonValueReader.GetString(action, "cwd"))
                     };
                 case "execve":
                     return new AppServerGuardianApprovalReviewActionSummary
                     {
                         ActionType = actionType,
                         Title = SharedLocalization.Text("AppServerGuardianApprovalReviewMapper.Action.Execve", "Program execution"),
-                        Details = JoinNonEmpty(AppServerJsonValue.GetString(action, "program"), JoinArray(action, "argv"), AppServerJsonValue.GetString(action, "cwd"))
+                        Details = JoinNonEmpty(AppServerJsonValueReader.GetString(action, "program"), JoinArray(action, "argv"), AppServerJsonValueReader.GetString(action, "cwd"))
                     };
                 case "applyPatch":
                     return new AppServerGuardianApprovalReviewActionSummary
                     {
                         ActionType = actionType,
                         Title = SharedLocalization.Text("AppServerGuardianApprovalReviewMapper.Action.ApplyPatch", "Apply patch"),
-                        Details = JoinNonEmpty(AppServerJsonValue.GetString(action, "cwd"), JoinArray(action, "files"))
+                        Details = JoinNonEmpty(AppServerJsonValueReader.GetString(action, "cwd"), JoinArray(action, "files"))
                     };
                 case "networkAccess":
                     return new AppServerGuardianApprovalReviewActionSummary
                     {
                         ActionType = actionType,
                         Title = SharedLocalization.Text("AppServerGuardianApprovalReviewMapper.Action.NetworkAccess", "Network access"),
-                        Details = JoinNonEmpty(AppServerJsonValue.GetString(action, "target"), AppServerJsonValue.GetString(action, "host"), AppServerJsonValue.GetString(action, "protocol"), AppServerJsonValue.GetString(action, "port"))
+                        Details = JoinNonEmpty(AppServerJsonValueReader.GetString(action, "target"), AppServerJsonValueReader.GetString(action, "host"), AppServerJsonValueReader.GetString(action, "protocol"), AppServerJsonValueReader.GetString(action, "port"))
                     };
                 case "mcpToolCall":
                     return new AppServerGuardianApprovalReviewActionSummary
                     {
                         ActionType = actionType,
                         Title = SharedLocalization.Text("AppServerGuardianApprovalReviewMapper.Action.McpToolCall", "MCP tool call"),
-                        Details = JoinNonEmpty(AppServerJsonValue.GetString(action, "server"), AppServerJsonValue.GetString(action, "toolTitle"), AppServerJsonValue.GetString(action, "toolName"))
+                        Details = JoinNonEmpty(AppServerJsonValueReader.GetString(action, "server"), AppServerJsonValueReader.GetString(action, "toolTitle"), AppServerJsonValueReader.GetString(action, "toolName"))
                     };
                 case "requestPermissions":
                     return new AppServerGuardianApprovalReviewActionSummary
                     {
                         ActionType = actionType,
                         Title = SharedLocalization.Text("AppServerGuardianApprovalReviewMapper.Action.RequestPermissions", "Permission request"),
-                        Details = JoinNonEmpty(AppServerJsonValue.GetString(action, "reason"), SerializeValue(AppServerJsonValueReader.GetValue(action, "permissions")))
+                        Details = JoinNonEmpty(AppServerJsonValueReader.GetString(action, "reason"), SerializeValue(AppServerJsonValueReader.GetValue(action, "permissions")))
                     };
                 default:
                     return new AppServerGuardianApprovalReviewActionSummary
@@ -80,25 +79,25 @@ namespace MyCodex.Infrastructure.AppServer
 
         private static AppServerGuardianApprovalReviewEvent BuildEvent(IDictionary<string, object> parameters, bool completed)
         {
-            var review = AppServerJsonValue.GetDictionary(parameters, "review");
+            var review = AppServerJsonValueReader.GetDictionary(parameters, "review");
             var result = new AppServerGuardianApprovalReviewEvent
             {
-                ThreadId = AppServerJsonValue.GetString(parameters, "threadId"),
-                TurnId = AppServerJsonValue.GetString(parameters, "turnId"),
-                ReviewId = AppServerJsonValue.GetString(parameters, "reviewId"),
-                TargetItemId = AppServerJsonValue.GetString(parameters, "targetItemId"),
-                Status = AppServerJsonValue.GetString(review, "status"),
-                RiskLevel = AppServerJsonValue.GetString(review, "riskLevel"),
-                UserAuthorization = AppServerJsonValue.GetString(review, "userAuthorization"),
-                Rationale = AppServerJsonValue.GetString(review, "rationale"),
-                DecisionSource = AppServerJsonValue.GetString(parameters, "decisionSource"),
+                ThreadId = AppServerJsonValueReader.GetString(parameters, "threadId"),
+                TurnId = AppServerJsonValueReader.GetString(parameters, "turnId"),
+                ReviewId = AppServerJsonValueReader.GetString(parameters, "reviewId"),
+                TargetItemId = AppServerJsonValueReader.GetString(parameters, "targetItemId"),
+                Status = AppServerJsonValueReader.GetString(review, "status"),
+                RiskLevel = AppServerJsonValueReader.GetString(review, "riskLevel"),
+                UserAuthorization = AppServerJsonValueReader.GetString(review, "userAuthorization"),
+                Rationale = AppServerJsonValueReader.GetString(review, "rationale"),
+                DecisionSource = AppServerJsonValueReader.GetString(parameters, "decisionSource"),
                 StartedAtMs = GetNullableLong(parameters, "startedAtMs"),
                 CompletedAtMs = GetNullableLong(parameters, "completedAtMs"),
                 IsCompleted = completed,
-                Action = BuildActionSummary(AppServerJsonValue.GetDictionary(parameters, "action"))
+                Action = BuildActionSummary(AppServerJsonValueReader.GetDictionary(parameters, "action"))
             };
             result.ApprovalRequest = AppServerGuardianDeniedActionMapper.BuildRequest(
-                result, AppServerJsonValue.GetDictionary(parameters, "action"));
+                result, AppServerJsonValueReader.GetDictionary(parameters, "action"));
             return result;
         }
 
@@ -117,7 +116,7 @@ namespace MyCodex.Infrastructure.AppServer
         private static string JoinArray(IDictionary<string, object> source, string key)
         {
             var parts = new List<string>();
-            foreach (var item in GetArray(source, key))
+            foreach (var item in AppServerJsonValueReader.GetArray(source, key))
             {
                 if (item != null)
                 {
@@ -126,26 +125,6 @@ namespace MyCodex.Infrastructure.AppServer
             }
 
             return string.Join(" ", parts.ToArray());
-        }
-
-        private static IEnumerable<object> GetArray(IDictionary<string, object> source, string key)
-        {
-            object value;
-            if (source == null || !source.TryGetValue(key, out value) || value == null || value is string)
-            {
-                yield break;
-            }
-
-            var enumerable = value as IEnumerable;
-            if (enumerable == null)
-            {
-                yield break;
-            }
-
-            foreach (var item in enumerable)
-            {
-                yield return item;
-            }
         }
 
         private static string JoinNonEmpty(params string[] values)

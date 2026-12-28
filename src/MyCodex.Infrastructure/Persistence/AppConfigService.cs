@@ -16,6 +16,8 @@ namespace MyCodex.Infrastructure.Persistence
         private readonly string _appDirectoryName;
         private readonly bool _hasSeparateDataRoot;
 
+        public bool IsDevelopmentChannel { get { return string.Equals(_appDirectoryName, DevAppDirectoryName, StringComparison.OrdinalIgnoreCase); } }
+
         public bool HasSeparateDataRoot
         {
             get { return _hasSeparateDataRoot; }
@@ -117,6 +119,19 @@ namespace MyCodex.Infrastructure.Persistence
             return Path.Combine(GetBundledCodexDirectory(), ValidateRuntimePathSegment(version, nameof(version)));
         }
 
+        internal string GetBundledCodexTargetTriple()
+        {
+            const string x64 = "x86_64-pc-windows-msvc", arm64 = "aarch64-pc-windows-msvc";
+            if (!string.Equals(Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE")?.Trim(), "ARM64", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(Environment.GetEnvironmentVariable("PROCESSOR_ARCHITEW6432")?.Trim(), "ARM64", StringComparison.OrdinalIgnoreCase))
+                return x64;
+
+            // The x64 client can use its shipped runtime on ARM64. Prefer native binaries on a tie.
+            var bundled = GetLatestInstalledBundledCodexVersion(x64);
+            return bundled != null && CompareCodexRuntimeVersions(bundled, GetLatestInstalledBundledCodexVersion(arm64)) > 0
+                ? x64 : arm64;
+        }
+
         public string GetLatestInstalledBundledCodexVersion(string targetTriple)
         {
             if (string.IsNullOrWhiteSpace(targetTriple))
@@ -133,7 +148,6 @@ namespace MyCodex.Infrastructure.Persistence
             }
 
             string bestVersionName = null;
-            Version bestVersion = null;
             foreach (var versionDirectory in Directory.GetDirectories(bundledCodexDirectory))
             {
                 var versionName = Path.GetFileName(versionDirectory);
@@ -147,12 +161,9 @@ namespace MyCodex.Infrastructure.Persistence
                     continue;
                 }
 
-                var parsedVersion = ParseCodexRuntimeVersion(versionName);
-                if (bestVersionName == null ||
-                    CompareCodexRuntimeVersions(versionName, parsedVersion, bestVersionName, bestVersion) > 0)
+                if (bestVersionName == null || CompareCodexRuntimeVersions(versionName, bestVersionName) > 0)
                 {
                     bestVersionName = versionName;
-                    bestVersion = parsedVersion;
                 }
             }
 
@@ -377,7 +388,7 @@ namespace MyCodex.Infrastructure.Persistence
             return Path.GetFullPath(directory.Trim());
         }
 
-        private static Version ParseCodexRuntimeVersion(string versionName)
+        internal static Version ParseCodexRuntimeVersion(string versionName)
         {
             if (string.IsNullOrWhiteSpace(versionName))
             {
@@ -395,12 +406,10 @@ namespace MyCodex.Infrastructure.Persistence
             return Version.TryParse(normalized, out version) ? version : null;
         }
 
-        private static int CompareCodexRuntimeVersions(
-            string leftName,
-            Version leftVersion,
-            string rightName,
-            Version rightVersion)
+        public static int CompareCodexRuntimeVersions(string leftName, string rightName)
         {
+            var leftVersion = ParseCodexRuntimeVersion(leftName);
+            var rightVersion = ParseCodexRuntimeVersion(rightName);
             if (leftVersion != null && rightVersion != null)
             {
                 var parsedComparison = leftVersion.CompareTo(rightVersion);

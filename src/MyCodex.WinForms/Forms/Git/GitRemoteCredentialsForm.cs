@@ -13,7 +13,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class GitRemoteCredentialsForm : Form
+    internal sealed class GitRemoteCredentialsForm : DismissibleDialog
     {
         private readonly IGitHubCliService _gitHubCliService;
         private readonly IGitSshKeyService _sshKeyService;
@@ -22,7 +22,6 @@ namespace MyCodex.WinForms.Forms
         private readonly TabPage _githubTabPage;
         private readonly TabPage _sshTabPage;
         private readonly Label _statusLabel;
-        private readonly Button _closeButton;
 
         private readonly ListBox _githubStatusListBox;
         private readonly TextBox _githubDetailsTextBox;
@@ -95,14 +94,12 @@ namespace MyCodex.WinForms.Forms
             };
             UiTheme.ApplyLabel(_statusLabel, true);
 
-            _closeButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitRemoteCredentialsForm.Button.Close", "Close(&X)"), UiLocalization.Text("GitRemoteCredentialsForm.Accessible.Close", "Close"), 10, 112);
             FormInteractionConventions.ConfigureRefreshButton(_githubRefreshButton);
             FormInteractionConventions.ConfigureRefreshButton(_sshRefreshButton);
 
             ApplyButtonStyles();
             WireEvents();
             BuildLayout();
-            CancelButton = _closeButton;
             FormClosing += GitRemoteCredentialsForm_FormClosing;
             KeyPreview = true;
             KeyDown += GitRemoteCredentialsForm_KeyDown;
@@ -155,7 +152,6 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_sshOpenGitHubSettingsButton, UiGlyph.Account);
             UiTheme.ApplyButton(_sshTestGitHubButton, UiGlyph.Ok);
             UiTheme.ApplyButton(_sshCopyDetailsButton, UiGlyph.CommandOutput);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
         }
 
         private void WireEvents()
@@ -188,7 +184,6 @@ namespace MyCodex.WinForms.Forms
             _sshCopyPublicKeyMenuItem.Click += (sender, e) => CopySelectedSshPublicKey();
             _sshCopyPathMenuItem.Click += (sender, e) => CopySelectedSshPath();
 
-            _closeButton.Click += (sender, e) => Close();
         }
 
         private void BuildLayout()

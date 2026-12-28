@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows.Forms;
 using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
@@ -29,15 +30,30 @@ namespace MyCodex.WinForms.Forms
 
         public ListViewItem CreateListViewItem(bool showSource)
         {
-            var values = showSource
-                ? new[] { GetDisplayName(), GetSourceText(), GetBranchText() }
-                : new[] { GetDisplayName(), GetBranchText() };
-            var item = new ListViewItem(values)
-            {
-                Tag = this,
-                ToolTipText = GetPathText()
-            };
+            var item = new ListViewItem { Tag = this };
+            UpdateDisplay(item);
+            if (showSource) item.SubItems.Add(GetSourceText());
+            item.SubItems.Add(GetBranchText());
             return item;
+        }
+
+        public static void RefreshDirectories(ListView list, WorkspaceInfo workspace)
+        {
+            foreach (ListViewItem row in list.Items)
+            {
+                if (row.Tag is WorkspaceListItem item && item.Workspace == workspace)
+                {
+                    item.UpdateDisplay(row);
+                    return;
+                }
+            }
+        }
+
+        private void UpdateDisplay(ListViewItem item)
+        {
+            var suffix = GetDirectorySuffix();
+            item.Text = GetDisplayName() + suffix;
+            item.ToolTipText = GetPathText() + suffix;
         }
 
         public void UpdateWorkingSessionCount(ListViewItem item, int workingSessionCount)
@@ -49,12 +65,29 @@ namespace MyCodex.WinForms.Forms
             }
 
             _workingSessionCount = normalizedCount;
-            item.Text = GetDisplayName();
+            UpdateDisplay(item);
         }
 
         public override string ToString()
         {
-            return string.Format("{0}, {1}, {2}", GetDisplayName(), GetSourceText(), GetPathText());
+            return string.Format("{0}, {1}, {2}", GetDisplayName() + GetDirectorySuffix(), GetSourceText(), GetPathText());
+        }
+
+        private string GetDirectorySuffix()
+        {
+            var paths = Workspace?.AdditionalDirectories;
+            if (paths == null || paths.Count == 0) return string.Empty;
+
+            var names = paths.Where(path => !string.IsNullOrWhiteSpace(path))
+                .Take(3).Select(WorkspacePathUtilities.GetWorkspaceName).ToArray();
+            if (names.Length == 0) return string.Empty;
+            if (names.Length == 1)
+                return string.Format(UiLocalization.Text("MainForm.WorkspaceList.OneDirectory", ", plus {0}"), names[0]);
+
+            var format = names.Length == 2
+                ? UiLocalization.Text("MainForm.WorkspaceList.TwoDirectories", ", plus {0} and {1}")
+                : UiLocalization.Text("MainForm.WorkspaceList.MoreDirectories", ", plus {0}, {1} and more");
+            return string.Format(format, names[0], names[1]);
         }
 
         private string GetDisplayName()

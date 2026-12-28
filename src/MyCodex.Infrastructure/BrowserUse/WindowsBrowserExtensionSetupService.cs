@@ -23,29 +23,31 @@ namespace MyCodex.Infrastructure.BrowserUse
         {
             "hehggadaopoacecdllhhajmbjkdcmajg", "odlomjlbamekndcpllcnffbgeohgkmjh"
         };
-        private const string HostName = "com.openai.codexextension";
         private readonly string _localAppData;
         private readonly Func<string, string> _readRegistry;
         private readonly IAppServerClient _client;
         private readonly string _installation;
         private readonly IBrowserNativeMessagingRegistration _registration;
+        private readonly Func<BrowserExtensionBrowser, string, bool?> _inspectRunningHost;
 
         public WindowsBrowserExtensionSetupService(IAppServerClient client = null) : this(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             key => Registry.GetValue(key, null, null) as string, client,
-            AppDomain.CurrentDomain.BaseDirectory, new BrowserNativeMessagingRegistration()) { }
+            AppDomain.CurrentDomain.BaseDirectory, new BrowserNativeMessagingRegistration(), BrowserExtensionHostProcessInspector.NeedsRestart) { }
 
         internal WindowsBrowserExtensionSetupService(string localAppData, Func<string, string> readRegistry)
             : this(localAppData, readRegistry, null, AppDomain.CurrentDomain.BaseDirectory, new BrowserNativeMessagingRegistration()) { }
 
         internal WindowsBrowserExtensionSetupService(string localAppData, Func<string, string> readRegistry,
-            IAppServerClient client, string installation, IBrowserNativeMessagingRegistration registration)
+            IAppServerClient client, string installation, IBrowserNativeMessagingRegistration registration,
+            Func<BrowserExtensionBrowser, string, bool?> inspectRunningHost = null)
         {
             _localAppData = Path.GetFullPath(localAppData);
             _readRegistry = readRegistry ?? throw new ArgumentNullException(nameof(readRegistry));
             _client = client;
             _installation = Path.GetFullPath(installation);
             _registration = registration ?? throw new ArgumentNullException(nameof(registration));
+            _inspectRunningHost = inspectRunningHost;
         }
 
         public async Task<BrowserExtensionSetupReport> CheckAsync(BrowserExtensionBrowser browser, CancellationToken cancellationToken)
@@ -77,19 +79,24 @@ namespace MyCodex.Infrastructure.BrowserUse
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var report = await Task.Run(() => Check(browser, cancellationToken), cancellationToken).ConfigureAwait(false);
-                if (report.BrowserInstalled == false || report.Bridge == BrowserExtensionBridgeState.Registered) continue;
+                if (report.BrowserInstalled == false) continue;
                 if (!report.BrowserInstalled.HasValue) throw new IOException("BROWSER_DETECTION_UNAVAILABLE");
                 if (report.Bridge == BrowserExtensionBridgeState.Unknown) throw new IOException("BROWSER_BRIDGE_UNREADABLE");
-                await Task.Run(() => new BrowserExtensionBridgeInstaller(_localAppData, () => bytes,
-                    _registration).Install(browser, cancellationToken), cancellationToken).ConfigureAwait(false);
-                changed = true;
+                var backup = await Task.Run(() => new BrowserExtensionBridgeInstaller(_localAppData, () => bytes,
+                    _registration, readRegistry: _readRegistry).Install(browser, cancellationToken), cancellationToken).ConfigureAwait(false);
+                changed |= backup != null;
             }
             return changed;
         }
 
         private BrowserExtensionSetupReport Check(BrowserExtensionBrowser browser, CancellationToken token)
         {
-            var report = new BrowserExtensionSetupReport { Bridge = ReadBridge(browser) };
+            var bridge = new BrowserExtensionBridgeInspector(_localAppData, _readRegistry, BrowserExtensionHostBundle.ReadPin()).Read(browser);
+            var report = new BrowserExtensionSetupReport { Bridge = bridge.State, BridgeSource = bridge.Source };
+            // External clients may register an app-execution alias instead of the running executable.
+            if (bridge.Source == BrowserExtensionBridgeSource.MyCodex &&
+                (bridge.State == BrowserExtensionBridgeState.Registered || bridge.State == BrowserExtensionBridgeState.NewerVersion))
+                report.BridgeRestartRequired = _inspectRunningHost?.Invoke(browser, bridge.ExecutablePath);
             var root = Path.Combine(_localAppData, browser == BrowserExtensionBrowser.Edge ? "Microsoft/Edge/User Data" : "Google/Chrome/User Data");
             try
             {
@@ -175,37 +182,7 @@ namespace MyCodex.Infrastructure.BrowserUse
             return BrowserExtensionInstallState.Enabled;
         }
 
-        private BrowserExtensionBridgeState ReadBridge(BrowserExtensionBrowser browser)
-        {
-            try
-            {
-                var vendors = browser == BrowserExtensionBrowser.Edge ? new[] { "Microsoft\\Edge", "Google\\Chrome" } : new[] { "Google\\Chrome" };
-                string path = null;
-                foreach (var vendor in vendors)
-                {
-                    foreach (var hive in new[] { "HKEY_CURRENT_USER", "HKEY_LOCAL_MACHINE" })
-                    {
-                        path = _readRegistry(hive + "\\Software\\" + vendor + "\\NativeMessagingHosts\\" + HostName);
-                        if (path != null) break;
-                    }
-                    if (path != null) break;
-                }
-                if (path == null) return BrowserExtensionBridgeState.Missing;
-                if (!Path.IsPathRooted(path) || !File.Exists(path)) return BrowserExtensionBridgeState.Invalid;
-                var manifest = ReadJson(path, 64 * 1024);
-                manifest.TryGetValue("name", out var name);
-                manifest.TryGetValue("type", out var type);
-                manifest.TryGetValue("path", out var executable);
-                manifest.TryGetValue("allowed_origins", out var origins);
-                return Equals(name, HostName) && Equals(type, "stdio") && executable is string exe &&
-                    Path.IsPathRooted(exe) && File.Exists(exe) && origins is IList allowed &&
-                    ExtensionIds.All(id => allowed.Cast<object>().Contains("chrome-extension://" + id + "/"))
-                    ? BrowserExtensionBridgeState.Registered : BrowserExtensionBridgeState.Invalid;
-            }
-            catch (Exception ex) when (IsReadFailure(ex)) { return BrowserExtensionBridgeState.Unknown; }
-        }
-
-        private static IDictionary<string, object> ReadJson(string path, int limit)
+        internal static IDictionary<string, object> ReadJson(string path, int limit)
         {
             RejectLink(path);
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))

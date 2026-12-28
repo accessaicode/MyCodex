@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using MyCodex.Application.DTOs;
 using MyCodex.Application.Interfaces;
-using MyCodex.Application.InternalTools;
 using MyCodex.Application.Services;
 using MyCodex.Application.Tests.Fakes;
 using MyCodex.Domain.Entities;
@@ -136,6 +135,36 @@ namespace MyCodex.Application.Tests
             Assert.That(client.GitMetadataCalls.Count, Is.EqualTo(1));
         }
 
+        [Test]
+        public void GoalStartRechecksThreadAfterResolvingSettings()
+        {
+            var client = new RecordingAppServerClient();
+            var service = new SessionThreadService(client, new WorkspaceService());
+            var session = new ChatSession { ThreadId = "old" };
+            service.ModelSettingsResolver = (target, workspace) =>
+            {
+                target.ThreadId = "new";
+                return Task.FromResult(new SessionDefaultsResolution());
+            };
+            Assert.ThrowsAsync<InvalidOperationException>(() => service.SendUserMessageAsync(session, CreateWorkspace(),
+                new[] { new AppServerUserInputItem { Type = "text", Text = "start" } },
+                ApprovalMode.Auto, "model", "medium", requiredThreadId: "old"));
+            Assert.That(client.SendCalls, Is.Empty);
+        }
+
+        [Test]
+        public void MissingGoalThreadDoesNotSendAStartMessageToANewThread()
+        {
+            var client = new RecordingAppServerClient { RemainingMissingThreadFailures = 1 };
+            var service = new SessionThreadService(client, new WorkspaceService());
+            var session = new ChatSession { ThreadId = "goal-thread" };
+            var failure = Assert.CatchAsync(() => service.SendUserMessageAsync(session, CreateWorkspace(),
+                new[] { new AppServerUserInputItem { Type = "text", Text = "start" } },
+                ApprovalMode.Auto, "model", "medium", requiredThreadId: session.ThreadId));
+            Assert.That(SessionThreadService.IsMissingThreadRolloutError(failure), Is.True);
+            Assert.That(client.CreateThreadCalls, Is.Empty);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public async Task SendUserMessageAsync_RecreatesMissingThreadAndRetries(bool deferMetadata)
@@ -191,7 +220,9 @@ namespace MyCodex.Application.Tests
             client.RemainingInvalidEncryptedContentFailures = 1;
             var repairService = new RecordingThreadHistoryRepairService
             {
-                Result = ThreadHistoryRepairResult.CreateRepaired(1)
+                Result = ThreadHistoryRepairResult.CreateRepaired(1),
+                OnRepair = () => Assert.That(RuntimeOperationGate.Shared.TryEnterTransition(), Is.Null,
+                    "The provider must not change between the repair and the retry.")
             };
             var service = new SessionThreadService(client, new WorkspaceService(), null, repairService);
             var session = new ChatSession
@@ -211,6 +242,7 @@ namespace MyCodex.Application.Tests
 
             var result = await service.SendUserMessageAsync(session, workspace, inputItems, ApprovalMode.Auto, "gpt-5.5", "high");
 
+            using (var transition = RuntimeOperationGate.Shared.TryEnterTransition()) Assert.That(transition, Is.Not.Null);
             Assert.That(result.RepairedInvalidEncryptedContent, Is.True);
             Assert.That(result.InvalidEncryptedContentRepairResult.RepairCount, Is.EqualTo(1));
             Assert.That(repairService.RepairCalls.Count, Is.EqualTo(1));
@@ -255,23 +287,7 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
-        public async Task RecreateThreadAsync_PassesThreadToolContextToAppServerClient()
-        {
-            var client = new RecordingAppServerClient();
-            client.ThreadIdsToCreate.Enqueue("thread-tools");
-            var service = new SessionThreadService(client, new WorkspaceService());
-            var session = new ChatSession { ThreadId = "thread-1" };
-            var workspace = CreateWorkspace();
-            var toolContext = CreateToolContext(workspace.RootPath);
-
-            await service.RecreateThreadAsync(session, workspace, ApprovalMode.Auto, "gpt-5.4-mini", "medium", toolContext);
-
-            Assert.That(client.CreateThreadCalls.Count, Is.EqualTo(1));
-            Assert.That(client.CreateThreadCalls[0].ToolContext, Is.SameAs(toolContext));
-        }
-
-        [Test]
-        public async Task SendUserMessageAsync_MissingThreadRetryPreservesThreadToolContext()
+        public async Task SendUserMessageAsync_MissingThreadRetryRecreatesThreadOnce()
         {
             var client = new RecordingAppServerClient();
             client.ThreadIdsToCreate.Enqueue("thread-tools");
@@ -279,7 +295,6 @@ namespace MyCodex.Application.Tests
             var service = new SessionThreadService(client, new WorkspaceService());
             var session = new ChatSession { ThreadId = "thread-1" };
             var workspace = CreateWorkspace();
-            var toolContext = CreateToolContext(workspace.RootPath);
             var inputItems = new[]
             {
                 new AppServerUserInputItem
@@ -289,10 +304,10 @@ namespace MyCodex.Application.Tests
                 }
             };
 
-            await service.SendUserMessageAsync(session, workspace, inputItems, ApprovalMode.Auto, "gpt-5.4-mini", "medium", null, toolContext);
+            await service.SendUserMessageAsync(session, workspace, inputItems, ApprovalMode.Auto, "gpt-5.4-mini", "medium");
 
             Assert.That(client.CreateThreadCalls.Count, Is.EqualTo(1));
-            Assert.That(client.CreateThreadCalls[0].ToolContext, Is.SameAs(toolContext));
+            Assert.That(session.ThreadId, Is.EqualTo("thread-tools"));
         }
 
         [Test]
@@ -434,29 +449,6 @@ namespace MyCodex.Application.Tests
             };
         }
 
-        private static AppServerThreadToolContext CreateToolContext(string rootPath)
-        {
-            return new AppServerThreadToolContext
-            {
-                DynamicTools = new[]
-                {
-                    new AppServerDynamicToolSpec
-                    {
-                        Namespace = "office",
-                        Name = "create_document",
-                        Description = "Create an office document.",
-                        InputSchema = new Dictionary<string, object>()
-                    }
-                },
-                ExecutionContext = new InternalToolExecutionContext
-                {
-                    Mode = "Office",
-                    WorkspacePath = rootPath,
-                    OfficeRootPath = rootPath
-                }
-            };
-        }
-
         [TestCase("default")]
         [TestCase("plan")]
         public async Task Send_UsesFreshOfficialSettingsForTurnAndCollaborationMode(string mode)
@@ -547,16 +539,14 @@ namespace MyCodex.Application.Tests
                 string workspacePath,
                 ApprovalMode? approvalMode,
                 string modelId,
-                string reasoningEffort,
-                AppServerThreadToolContext toolContext = null)
+                string reasoningEffort, string[] additionalDirectories = null)
             {
                 CreateThreadCalls.Add(new CreateThreadCall
                 {
                     WorkspacePath = workspacePath,
                     ApprovalMode = approvalMode,
                     ModelId = modelId,
-                    ReasoningEffort = reasoningEffort,
-                    ToolContext = toolContext
+                    ReasoningEffort = reasoningEffort
                 });
                 var threadId = ThreadIdsToCreate.Count > 0 ? ThreadIdsToCreate.Dequeue() : "created-thread";
                 return Task.FromResult(threadId);
@@ -569,7 +559,7 @@ namespace MyCodex.Application.Tests
                 ApprovalMode? approvalMode,
                 string modelId,
                 string reasoningEffort,
-                AppServerCollaborationMode collaborationMode = null)
+                AppServerCollaborationMode collaborationMode = null, string[] additionalDirectories = null)
             {
                 SendCalls.Add(new SendUserMessageCall
                 {
@@ -774,7 +764,7 @@ namespace MyCodex.Application.Tests
 
 
 
-            public override Task CompactThreadAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId)
+            public override Task CompactThreadAsync(string threadId, string workspacePath, ApprovalMode? approvalMode)
             {
                 throw new NotSupportedException();
             }
@@ -789,7 +779,7 @@ namespace MyCodex.Application.Tests
                 return Task.CompletedTask;
             }
 
-            public override Task<AppServerReviewStartResult> StartReviewAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, AppServerReviewTarget target, bool runDetached, string reasoningEffort = null, string reviewModelId = null)
+            public override Task<AppServerReviewStartResult> StartReviewAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, AppServerReviewTarget target, bool runDetached, string reasoningEffort = null, string reviewModelId = null, string[] additionalDirectories = null)
             {
                 throw new NotSupportedException();
             }
@@ -820,17 +810,17 @@ namespace MyCodex.Application.Tests
                 return Task.CompletedTask;
             }
 
-            public override Task<AppServerThreadGoal> SetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, string objective, long? tokenBudget = null)
+            public override Task<AppServerThreadGoal> SetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string objective, long? tokenBudget = null)
             {
                 throw new NotSupportedException();
             }
 
-            public override Task<AppServerThreadGoal> GetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId)
+            public override Task<AppServerThreadGoal> GetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode)
             {
                 throw new NotSupportedException();
             }
 
-            public override Task ClearThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId)
+            public override Task ClearThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode)
             {
                 throw new NotSupportedException();
             }
@@ -869,8 +859,6 @@ namespace MyCodex.Application.Tests
                 public string ModelId { get; set; }
 
                 public string ReasoningEffort { get; set; }
-
-                public AppServerThreadToolContext ToolContext { get; set; }
             }
 
             public sealed class SendUserMessageCall
@@ -911,9 +899,12 @@ namespace MyCodex.Application.Tests
 
             public ThreadHistoryRepairResult Result { get; set; } = ThreadHistoryRepairResult.NotRepaired("not configured");
 
+            public Action OnRepair { get; set; }
+
             public Task<ThreadHistoryRepairResult> TryRepairInvalidEncryptedContentAsync(ChatSession session)
             {
                 RepairCalls.Add(session);
+                OnRepair?.Invoke();
                 return Task.FromResult(Result);
             }
         }

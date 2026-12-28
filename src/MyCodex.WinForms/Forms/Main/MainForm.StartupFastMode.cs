@@ -7,11 +7,12 @@ namespace MyCodex.WinForms.Forms
 {
     public partial class MainForm
     {
-        private bool _hasHandledStartupFastModePrompt;
+        private enum FastModePrompt { NotChecked, Deferred, Handled }
+        private FastModePrompt _fastModePrompt;
 
         private async Task PromptForStartupFastModeIfNeededAsync()
         {
-            if (_hasHandledStartupFastModePrompt)
+            if (_fastModePrompt == FastModePrompt.Handled || IsTargetStopping || IsTargetExitPreparing)
             {
                 return;
             }
@@ -20,13 +21,19 @@ namespace MyCodex.WinForms.Forms
             {
                 if (_globalServerConfigSnapshot != null)
                 {
-                    _hasHandledStartupFastModePrompt = true;
+                    _fastModePrompt = FastModePrompt.Handled;
                 }
 
                 return;
             }
 
-            _hasHandledStartupFastModePrompt = true;
+            if (IsOptionsBusy || ActiveForm != this)
+            {
+                _fastModePrompt = FastModePrompt.Deferred;
+                return;
+            }
+
+            _fastModePrompt = FastModePrompt.Handled;
             var result = MessageBox.Show(
                 this,
                 UiLocalization.Text(

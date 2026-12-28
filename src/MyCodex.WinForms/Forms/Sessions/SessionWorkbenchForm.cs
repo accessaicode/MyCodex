@@ -67,12 +67,12 @@ namespace MyCodex.WinForms.Forms
                 TextAlign = ContentAlignment.MiddleLeft
             };
             _fileBrowserButton = CreateToolButton(
-                UiLocalization.Text("MainForm.Workspace.AppServerFiles", "File Browser(&F)..."),
+                UiLocalization.Text("MainForm.Workspace.AppServerFiles", "File Browser(&F)"),
                 UiLocalization.Text("MainForm.Accessible.FileBrowser", "File browser"),
                 6,
                 UiGlyph.Workspace);
             _gitWorkbenchButton = CreateToolButton(
-                UiLocalization.Text("MainForm.Button.DiffWorkbench", "Git Workbench(&H)"),
+                UiLocalization.Text("MainForm.Button.DiffWorkbench", "Git Workbench(&B)"),
                 UiLocalization.Text("MainForm.Accessible.GitWorkbench", "Git workbench"),
                 7,
                 UiGlyph.Model);
@@ -155,6 +155,8 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
+        internal bool HasDraft => _chatWorkbench.HasComposeInput;
+
         internal bool HasPendingTargetOperation => _pendingSends > 0;
 
         internal void SaveStateForTargetExit()
@@ -209,6 +211,12 @@ namespace MyCodex.WinForms.Forms
             if (SessionHistoryEventPolicy.ShouldInvalidateForEvent(e))
             {
                 _operations.HistoryLoadWorkflow?.Invalidate(e.ThreadId);
+            }
+
+            if (e.EventType == "user_message_changed")
+            {
+                _ = LoadHistoryAsync(false);
+                return;
             }
 
             ApplyActivityEvent(e);
@@ -398,6 +406,7 @@ namespace MyCodex.WinForms.Forms
                 OpenMessageDetail = callbacks.OpenMessageDetail,
                 DeleteTemporaryAttachment = callbacks.DeleteTemporaryAttachment,
                 GetSendMessageShortcutMode = callbacks.GetSendMessageShortcutMode,
+                BeginSend = callbacks.BeginSend,
                 SendAsync = SendCurrentInputAsync,
                 StopAsync = StopAsync,
                 CanSend = () => !_isLoadingHistory,
@@ -405,19 +414,25 @@ namespace MyCodex.WinForms.Forms
             };
         }
 
-        private async Task LoadHistoryAsync(bool includeSystemHeader)
+        private async Task LoadHistoryAsync(bool initialLoad)
         {
             if (_operations.HistoryLoadWorkflow == null || IsDisposed || Disposing)
             {
                 return;
             }
 
-            _isLoadingHistory = true;
-            RefreshActionState();
+            if (initialLoad)
+            {
+                _isLoadingHistory = true;
+                RefreshActionState();
+            }
             try
             {
-                var request = _operations.HistoryLoadWorkflow.BuildRequest(Session, includeSystemHeader);
-                ApplyHistoryLoadResult(request.ImmediateResult);
+                var request = _operations.HistoryLoadWorkflow.BuildRequest(Session, includeSystemHeader: true);
+                if (initialLoad || !request.RequiresRemoteRead)
+                {
+                    ApplyHistoryLoadResult(request.ImmediateResult);
+                }
                 if (!request.RequiresRemoteRead)
                 {
                     return;
@@ -431,8 +446,11 @@ namespace MyCodex.WinForms.Forms
             }
             finally
             {
-                _isLoadingHistory = false;
-                RefreshActionState();
+                if (initialLoad)
+                {
+                    _isLoadingHistory = false;
+                    RefreshActionState();
+                }
             }
         }
 

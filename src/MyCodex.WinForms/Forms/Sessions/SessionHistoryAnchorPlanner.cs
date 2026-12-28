@@ -9,7 +9,6 @@ namespace MyCodex.WinForms.Forms
         internal static bool TryGetForkTrimTurns(
             ChatSession currentSession,
             ChatHistoryItem item,
-            Func<string, bool> isUserSender,
             out int trimTurnsAfterAnchor)
         {
             trimTurnsAfterAnchor = 0;

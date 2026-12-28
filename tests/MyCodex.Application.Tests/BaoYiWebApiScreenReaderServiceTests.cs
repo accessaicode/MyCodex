@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Web.Script.Serialization;
-using MyCodex.Infrastructure.ByCtrl;
+using MyCodex.Infrastructure.Tts;
 using NUnit.Framework;
 
 namespace MyCodex.Application.Tests
@@ -18,7 +18,7 @@ namespace MyCodex.Application.Tests
 
             using (var service = new BaoYiWebApiScreenReaderService(transport))
             {
-                service.ApplyIndependentChannelName(" My Channel ");
+                service.ApplyIndependentChannelName(" My\r\nChannel\nName ");
 
                 var result = service.Speak(text, true, false, true);
 
@@ -28,7 +28,7 @@ namespace MyCodex.Application.Tests
                 Assert.That(payload["action"], Is.EqualTo("speech.speak"));
                 Assert.That(payload["text"], Is.EqualTo(new string('\u6D4B', 6000) + "\nnext"));
                 Assert.That(payload["use_slave"], Is.EqualTo(true));
-                Assert.That(payload["slave_name"], Is.EqualTo("My Channel"));
+                Assert.That(payload["slave_name"], Is.EqualTo("My Channel Name"));
                 Assert.That(payload["append"], Is.EqualTo(false));
                 Assert.That(payload.ContainsKey("allowBreak"), Is.False);
             }
@@ -39,7 +39,7 @@ namespace MyCodex.Application.Tests
         {
             var transport = new FakeBaoYiWebApiTransport();
             transport.EnqueueResponse(@"{""action"":""speech.speak"",""error"":""OK""}");
-            var text = new string('\u6D4B', 800000);
+            var text = new string('\u6D4B', new JavaScriptSerializer().MaxJsonLength + 1);
 
             using (var service = new BaoYiWebApiScreenReaderService(transport))
             {
@@ -150,6 +150,21 @@ namespace MyCodex.Application.Tests
                 transport.ExceptionToThrow = null;
                 transport.EnqueueResponse(@"{""action"":""speech.status"",""error"":""OK"",""status"":0}");
                 Assert.That(service.IsReaderRunning(), Is.True);
+            }
+        }
+
+        [TestCase("null")]
+        [TestCase("5000000000")]
+        [SetUICulture("zh-CN")]
+        public void InvalidStatusDoesNotMarkTheReaderAsRunning(string status)
+        {
+            var transport = new FakeBaoYiWebApiTransport();
+            transport.EnqueueResponse(@"{""action"":""speech.status"",""error"":""OK"",""status"":" + status + "}");
+            using (var service = new BaoYiWebApiScreenReaderService(transport))
+            {
+                Assert.That(service.IsReaderRunning(), Is.False);
+                Assert.That(service.IsInitialized, Is.False);
+                Assert.That(service.LastError, Does.Contain("保益悦听"));
             }
         }
 

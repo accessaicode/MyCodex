@@ -30,9 +30,6 @@
   <data name="WorkspaceService.Value.UnknownBranch" xml:space="preserve">
     <value>(未知分支)</value>
   </data>
-  <data name="WorkspaceService.Value.DetachedHead" xml:space="preserve">
-    <value>(分离头指针)</value>
-  </data>
   <data name="SessionService.Title.DefaultSession.Template" xml:space="preserve">
     <value>{0}</value>
   </data>
@@ -57,9 +54,6 @@
   <data name="AppConfigService.Error.VersionRequired" xml:space="preserve">
     <value>版本号不能为空。</value>
   </data>
-  <data name="AppConfigService.Error.PlatformRequired" xml:space="preserve">
-    <value>平台不能为空。</value>
-  </data>
   <data name="AppConfigService.Error.TargetPlatformRequired" xml:space="preserve">
     <value>目标平台不能为空。</value>
   </data>
@@ -80,6 +74,27 @@
   </data>
   <data name="ScreenReader.Error.SpeakTextRequired" xml:space="preserve">
     <value>朗读文本不能为空。</value>
+  </data>
+  <data name="BaoYi.Error.Speak" xml:space="preserve">
+    <value>保益悦听朗读失败。{0}</value>
+  </data>
+  <data name="BaoYi.Error.Stop" xml:space="preserve">
+    <value>保益悦听停止朗读失败。{0}</value>
+  </data>
+  <data name="BaoYi.Error.Status" xml:space="preserve">
+    <value>无法读取保益悦听状态。{0}</value>
+  </data>
+  <data name="BaoYi.Error.InvalidStatus" xml:space="preserve">
+    <value>保益悦听未返回有效状态。</value>
+  </data>
+  <data name="BaoYi.Error.EmptyResponse" xml:space="preserve">
+    <value>接口返回了空响应。</value>
+  </data>
+  <data name="BaoYi.Error.UnexpectedAction" xml:space="preserve">
+    <value>返回的操作与请求不一致。</value>
+  </data>
+  <data name="BaoYi.Error.NonText" xml:space="preserve">
+    <value>保益悦听返回了非文本消息。</value>
   </data>
   <data name="Common.Value.UnknownError" xml:space="preserve">
     <value>未知错误</value>
@@ -197,54 +212,6 @@
   </data>
   <data name="AppServerPathMappingPolicy.Error.PathNotMappableToWsl.Template" xml:space="preserve">
     <value>无法将{0}路径映射到 WSL：{1}。请使用 E:\Repo 这样的 Windows 磁盘路径，WSL 可通过 /mnt/e 访问。</value>
-  </data>
-  <data name="ByCtrl.Error.LibraryNotFound.Template" xml:space="preserve">
-    <value>未找到 {0}。</value>
-  </data>
-  <data name="ByCtrl.Error.LoadFailed.Prefix" xml:space="preserve">
-    <value>加载 byctrl 失败：</value>
-  </data>
-  <data name="ByCtrl.Error.VersionMismatch.Prefix" xml:space="preserve">
-    <value>byctrl 接口版本不匹配：</value>
-  </data>
-  <data name="ByCtrl.Error.BitnessMismatch.Prefix" xml:space="preserve">
-    <value>byctrl 位数不匹配：</value>
-  </data>
-  <data name="ByCtrl.Error.ReadStateFailed.Prefix" xml:space="preserve">
-    <value>读取朗读服务状态失败：</value>
-  </data>
-  <data name="ByCtrl.Error.ReadDetailStateFailed.Prefix" xml:space="preserve">
-    <value>读取朗读服务详细状态失败：</value>
-  </data>
-  <data name="ByCtrl.Error.SpeakTextRequired" xml:space="preserve">
-    <value>朗读文本不能为空。</value>
-  </data>
-  <data name="ByCtrl.Error.SpeakInvokeFailed.Prefix" xml:space="preserve">
-    <value>调用朗读服务失败：</value>
-  </data>
-  <data name="ByCtrl.Error.StopFailed.Prefix" xml:space="preserve">
-    <value>停止朗读失败：</value>
-  </data>
-  <data name="ByCtrl.Error.WriteConfigFailed.Prefix" xml:space="preserve">
-    <value>更新 byctrl 配置失败：</value>
-  </data>
-  <data name="ByCtrl.Operation.Initialize" xml:space="preserve">
-    <value>初始化</value>
-  </data>
-  <data name="ByCtrl.Operation.Speak" xml:space="preserve">
-    <value>朗读</value>
-  </data>
-  <data name="ByCtrl.Operation.Stop" xml:space="preserve">
-    <value>停止朗读</value>
-  </data>
-  <data name="ByCtrl.Error.OperationInvalidArgument.Template" xml:space="preserve">
-    <value>{0}失败：参数无效。</value>
-  </data>
-  <data name="ByCtrl.Error.OperationUnavailable.Template" xml:space="preserve">
-    <value>{0}失败：保益悦听朗读服务不可用。</value>
-  </data>
-  <data name="ByCtrl.Error.OperationFailed.Template" xml:space="preserve">
-    <value>{0}失败。</value>
   </data>
   <data name="Nvda.Error.LibraryNotFound.Template" xml:space="preserve">
     <value>未找到 {0}。</value>
@@ -438,9 +405,6 @@
   <data name="AppServerClient.Error.AppServerExited" xml:space="preserve">
     <value>Codex App Server 已退出。</value>
   </data>
-  <data name="RelayHostClient.Error.UnsupportedProtocolVersion" xml:space="preserve">
-    <value>不支持此 Relay 的协议版本。</value>
-  </data>
   <data name="AppServerClient.Error.BatchConfigEditsRequired" xml:space="preserve">
     <value>批量配置编辑不能为空。</value>
   </data>
@@ -534,9 +498,6 @@
   <data name="AppServerClient.Error.UnableToStartAppServer" xml:space="preserve">
     <value>无法启动 codex app-server。</value>
   </data>
-  <data name="AppServerClient.Error.UnknownServerError" xml:space="preserve">
-    <value>App Server 返回了未知错误。</value>
-  </data>
   <data name="AppServerClient.Error.UnsupportedApprovalRequestType" xml:space="preserve">
     <value>不支持的审批请求类型。</value>
   </data>
@@ -602,9 +563,6 @@
   </data>
   <data name="AppServerClient.Mcp.AuthStatus.NotProvided" xml:space="preserve">
     <value>未提供</value>
-  </data>
-  <data name="AppServerClient.Mcp.AuthStatus.NotRequiredOrUnknown" xml:space="preserve">
-    <value>不需要或未知</value>
   </data>
   <data name="AppServerClient.Mcp.AuthStatus.OAuth" xml:space="preserve">
     <value>OAuth</value>
@@ -702,9 +660,6 @@
   <data name="AppServerClient.RateLimits.Updated" xml:space="preserve">
     <value>配额信息已更新。</value>
   </data>
-  <data name="AppServerClient.Apps.ListUpdated" xml:space="preserve">
-    <value>Apps 列表已更新。</value>
-  </data>
   <data name="AppServerClient.Reasoning.Completed" xml:space="preserve">
     <value>分析完成</value>
   </data>
@@ -743,9 +698,6 @@
   </data>
   <data name="AppServerClient.SystemNotice.ReadStderrFailed.Prefix" xml:space="preserve">
     <value>读取 App Server 标准错误失败：</value>
-  </data>
-  <data name="AppServerClient.SystemNotice.UnhandledServerRequest.Prefix" xml:space="preserve">
-    <value>收到未处理的服务端请求：</value>
   </data>
   <data name="AppServerClient.SystemNotice.UnparsableMessageIgnored" xml:space="preserve">
     <value>收到无法解析的 App Server 消息，已忽略。</value>
@@ -849,20 +801,11 @@
   <data name="AppServerClient.Plan.MessagePrefix" xml:space="preserve">
     <value>计划：</value>
   </data>
-  <data name="AppServerClient.Error.RemoteThreadFilePathUnsupported" xml:space="preserve">
-    <value>远程 Unix 会话文件暂时不能通过 Windows 文件访问删除。</value>
-  </data>
   <data name="AppServerPathMappingPolicy.Error.PathNotMappableToRemoteMac.Template" xml:space="preserve">
     <value>无法将 {0} 路径映射到远程 Unix：{1}。请使用 /home/name/repo 或 /Users/name/repo 这类 Unix 绝对路径。</value>
   </data>
-  <data name="CodexRuntime.Status.UsingRemoteMacSsh" xml:space="preserve">
-    <value>将使用远程 Unix SSH Codex 运行时。</value>
-  </data>
   <data name="CodexRuntime.Status.UsingRemoteUnixSsh" xml:space="preserve">
     <value>将使用远程 Unix SSH Codex 运行时。</value>
-  </data>
-  <data name="CodexRuntime.Status.RemoteMacSshRuntimeMissing" xml:space="preserve">
-    <value>远程 Unix SSH 运行时不可用。请检查 SSH 设置，或在 App Server 运行时设置中切换运行时来源。</value>
   </data>
   <data name="CodexRuntime.Status.RemoteUnixSshRuntimeMissing" xml:space="preserve">
     <value>远程 Unix SSH 运行时不可用。请检查 SSH 设置，或在 App Server 运行时设置中切换运行时来源。</value>
@@ -1080,11 +1023,6 @@
   <data name="GitRepositoryService.Conflict.EmptyDetails.Template" xml:space="preserve">
     <value>{0} 当前没有可用的冲突差异。请刷新 Git 状态，并确认该文件仍处于冲突状态。</value>
   </data>
-  <data name="GitRepositoryService.Untracked.Placeholder.Template" xml:space="preserve">
-    <value>未跟踪文件：{0}
-
-此文件尚未添加到 Git。请打开文件查看当前内容。</value>
-  </data>
   <data name="GitRepositoryService.Untracked.Empty.Template" xml:space="preserve">
     <value>未跟踪文件：{0}
 
@@ -1113,9 +1051,6 @@
   </data>
   <data name="GitEnvironmentService.Runtime.LocalWindows" xml:space="preserve">
     <value>本地 Windows</value>
-  </data>
-  <data name="GitEnvironmentService.Value.NotDetected" xml:space="preserve">
-    <value>未检测到</value>
   </data>
   <data name="GitHubCli.RepositoryList.SamlRequired" xml:space="preserve">
     <value>部分组织启用了 SAML 单点登录，其仓库未列出。请在 GitHub 上为 GitHub CLI 授权这些组织后重新加载。</value>
@@ -1207,7 +1142,7 @@
   <data name="AppServerClient.McpElicitation.NoConfirmationMessage" xml:space="preserve"><value>需要用户确认。</value></data>
   <data name="AppServerClient.McpElicitation.Boolean.True" xml:space="preserve"><value>是</value></data>
   <data name="AppServerClient.McpElicitation.Boolean.False" xml:space="preserve"><value>否</value></data>
-  <data name="AppServerClient.McpElicitation.Required" xml:space="preserve"><value>必填。</value></data>
+  <data name="AppServerClient.McpElicitation.RequiredField.Template" xml:space="preserve"><value>{0}（必填）</value></data>
   <data name="AppServerClient.McpElicitation.AllowedValues.Prefix" xml:space="preserve"><value>可选值：</value></data>
   <data name="AppServerClient.McpElicitation.ArrayInputHint" xml:space="preserve"><value>多个值请用逗号分隔。</value></data>
   <data name="AppServerClient.Mcp.StartupStatus.Unknown" xml:space="preserve"><value>已更新</value></data>
@@ -1453,9 +1388,6 @@
   <data name="AppServerCommandTerminalSize.Error.ColumnsRequired" xml:space="preserve">
     <value>终端列数必须大于零。</value>
   </data>
-  <data name="AppServerContextInjectionService.Error.SourceNotAllowed" xml:space="preserve">
-    <value>不允许使用该上下文注入来源。</value>
-  </data>
   <data name="AppServerClient.Windows.WorldWritableWarning.NoSamples" xml:space="preserve">
     <value>（无示例路径）</value>
   </data>
@@ -1528,9 +1460,6 @@
   <data name="AppServerGitDiffPreferenceService.Operation.AppServerDiffLoaded" xml:space="preserve">
     <value>已从 App Server 加载 Git diff。</value>
   </data>
-  <data name="AppServerClient.Approval.Source.FullAccessMode" xml:space="preserve">
-    <value>完全访问模式</value>
-  </data>
   <data name="AppServerClient.Approval.Source.CustomPermission" xml:space="preserve">
     <value>自定义权限</value>
   </data>
@@ -1546,20 +1475,89 @@
   <data name="AppServerClient.SubAgent.Activity.Template" xml:space="preserve">
     <value>子代理活动（{0}）：{1}</value>
   </data>
+  <data name="AppServerClient.SubAgent.Started.Template" xml:space="preserve">
+    <value>子代理已启动：{0}</value>
+  </data>
+  <data name="AppServerClient.SubAgent.Interacted.Template" xml:space="preserve">
+    <value>子代理收到消息：{0}</value>
+  </data>
+  <data name="AppServerClient.SubAgent.Completed.Template" xml:space="preserve">
+    <value>子代理已完成：{0}</value>
+  </data>
+  <data name="AppServerClient.SubAgent.Interrupted.Template" xml:space="preserve">
+    <value>子代理已中断：{0}</value>
+  </data>
+  <data name="AppServerClient.SubAgent.Settings.Template" xml:space="preserve">
+    <value>{0}（{1}）</value>
+  </data>
+  <data name="AppServerClient.Collab.Spawn" xml:space="preserve">
+    <value>创建子代理</value>
+  </data>
+  <data name="AppServerClient.Collab.SendInput.Template" xml:space="preserve">
+    <value>给子代理发消息（{0} 个）</value>
+  </data>
+  <data name="AppServerClient.Collab.Resume.Template" xml:space="preserve">
+    <value>恢复子代理（{0} 个）</value>
+  </data>
+  <data name="AppServerClient.Collab.Wait.Template" xml:space="preserve">
+    <value>等待子代理（{0} 个）</value>
+  </data>
+  <data name="AppServerClient.Collab.Close.Template" xml:space="preserve">
+    <value>关闭子代理（{0} 个）</value>
+  </data>
+  <data name="AppServerClient.Collab.Interrupt.Template" xml:space="preserve">
+    <value>中断子代理（{0} 个）</value>
+  </data>
+  <data name="AppServerClient.Collab.List" xml:space="preserve">
+    <value>列出子代理</value>
+  </data>
+  <data name="AppServerClient.Collab.Other.Template" xml:space="preserve">
+    <value>子代理工具 {0}</value>
+  </data>
+  <data name="AppServerClient.Collab.Detail.Template" xml:space="preserve">
+    <value>{0}：{1}</value>
+  </data>
+  <data name="AppServerClient.Collab.Status.Template" xml:space="preserve">
+    <value>{0}（{1}）</value>
+  </data>
+  <data name="AppServerClient.Collab.Status.InProgress" xml:space="preserve">
+    <value>进行中</value>
+  </data>
+  <data name="AppServerClient.Collab.Status.Failed" xml:space="preserve">
+    <value>失败</value>
+  </data>
+  <data name="AppServerClient.Collab.Status.Interrupted" xml:space="preserve">
+    <value>已中断</value>
+  </data>
+  <data name="AppServerClient.Collab.StateCount.Template" xml:space="preserve">
+    <value>{0} {1} 个</value>
+  </data>
+  <data name="AppServerClient.Collab.StateSeparator" xml:space="preserve">
+    <value>，</value>
+  </data>
+  <data name="AppServerClient.Collab.State.PendingInit" xml:space="preserve">
+    <value>启动中</value>
+  </data>
+  <data name="AppServerClient.Collab.State.Running" xml:space="preserve">
+    <value>运行中</value>
+  </data>
+  <data name="AppServerClient.Collab.State.Interrupted" xml:space="preserve">
+    <value>已中断</value>
+  </data>
+  <data name="AppServerClient.Collab.State.Completed" xml:space="preserve">
+    <value>已完成</value>
+  </data>
+  <data name="AppServerClient.Collab.State.Errored" xml:space="preserve">
+    <value>出错</value>
+  </data>
+  <data name="AppServerClient.Collab.State.Shutdown" xml:space="preserve">
+    <value>已关闭</value>
+  </data>
+  <data name="AppServerClient.Collab.State.NotFound" xml:space="preserve">
+    <value>找不到</value>
+  </data>
   <data name="AppServerClient.Error.SessionBudgetExceeded" xml:space="preserve">
     <value>当前会话已达到预算上限。</value>
-  </data>
-  <data name="RemoteRelay.Error.NonLoopbackRequiresTls" xml:space="preserve">
-    <value>内嵌远程服务通过局域网访问时必须启用 TLS。</value>
-  </data>
-  <data name="RemoteRelay.Error.InvalidCertificateFingerprint" xml:space="preserve">
-    <value>内嵌远程服务未返回有效的证书指纹。</value>
-  </data>
-  <data name="RemoteRelay.Error.CertificateValidationFailed" xml:space="preserve">
-    <value>内嵌远程服务证书验证失败。</value>
-  </data>
-  <data name="RemoteRelay.Error.InvalidInternalEndpoint" xml:space="preserve">
-    <value>内嵌远程服务未返回安全的本机回环端点。</value>
   </data>
   <data name="SessionFork.UnsupportedAnchor" xml:space="preserve"><value>当前运行时不支持从选定轮次分叉，请更新运行时或使用完整分叉。</value></data>
   <data name="SessionFork.InvalidAnchor" xml:space="preserve"><value>所选轮次不存在或尚未结束，请刷新会话后选择已结束的轮次。</value></data>
@@ -1572,6 +1570,9 @@
   <data name="SubAgent.Error.NotLoaded" xml:space="preserve">
     <value>尚未确认代理处于空闲或运行状态。请由父代理恢复后刷新。</value>
   </data>
+  <data name="SubAgent.Error.DirectInputRejected" xml:space="preserve">
+    <value>这个代理目前不接受直接发送的消息。请让父代理转交。消息未发送。</value>
+  </data>
   <data name="AppServerClient.Approval.Source.FullAccessAutoApprove" xml:space="preserve">
     <value>按完全访问设置自动批准</value>
   </data>
@@ -1582,56 +1583,7 @@
   <data name="AppServerClient.McpApproval.Once" xml:space="preserve"><value>本次允许</value></data>
   <data name="AppServerClient.McpApproval.Session" xml:space="preserve"><value>本会话允许</value></data>
   <data name="AppServerClient.McpApproval.Always" xml:space="preserve"><value>始终允许此工具</value></data>
-  <data name="AppServerClient.McpApproval.AlwaysApp" xml:space="preserve"><value>始终允许此应用</value></data>
   <data name="AppServerClient.McpApproval.AlwaysSite" xml:space="preserve"><value>始终允许此网站</value></data>
-  <data name="ComputerUse.Status.Ready" xml:space="preserve">
-    <value>Computer Use 已就绪，可在此本机 Windows 会话中使用。</value>
-  </data>
-  <data name="ComputerUse.Status.PluginDisabled" xml:space="preserve">
-    <value>Computer Use 不可用：插件已禁用或未能启用。</value>
-  </data>
-  <data name="ComputerUse.Status.PolicyDenied" xml:space="preserve">
-    <value>Computer Use 已被当前策略禁用。</value>
-  </data>
-  <data name="ComputerUse.Status.PolicyUnsupported" xml:space="preserve">
-    <value>Computer Use 不可用：无法将当前托管策略安全地传递给本机执行器。</value>
-  </data>
-  <data name="ComputerUse.Status.ConfigConflict" xml:space="preserve">
-    <value>Computer Use 不可用：现有 node_repl 配置已禁用，或与已验证组件冲突。</value>
-  </data>
-  <data name="ComputerUse.Status.ComponentsMissing" xml:space="preserve">
-    <value>Computer Use 不可用：MyCodex 的组件缺失、损坏或存在冲突。请准备或重新安装组件包。</value>
-  </data>
-  <data name="ComputerUse.Status.Incompatible" xml:space="preserve">
-    <value>Computer Use 不可用：当前运行时或组件不支持所需接口。请更新 MyCodex 或选择兼容的运行时；普通聊天仍可继续。</value>
-  </data>
-  <data name="ComputerUse.Status.CleanupFailed" xml:space="preserve">
-    <value>Computer Use 已停止，但无法确认执行器已退出。在退出 MyCodex 前将继续阻止桌面访问。</value>
-  </data>
-  <data name="ComputerUse.Status.ReconnectRequired" xml:space="preserve">
-    <value>此已加载会话暂不可使用 Computer Use。请重新连接运行时，再恢复会话以应用桌面配置。</value>
-  </data>
-  <data name="ComputerUse.Status.ExecutionFailed" xml:space="preserve">
-    <value>Computer Use 因执行器故障而停止，未重放任何输入；可在新回合重试。</value>
-  </data>
-  <data name="ComputerUse.Status.PreparationFailed" xml:space="preserve">
-    <value>Computer Use 不可用：组件或策略准备失败，普通聊天仍可使用。</value>
-  </data>
-  <data name="ComputerUse.Status.DesktopBusy" xml:space="preserve">
-    <value>其他会话或 MyCodex 实例正在使用 Computer Use。本次请求未排队，请在对方操作结束后重试。</value>
-  </data>
-  <data name="ComputerUse.Status.GeometryUnavailable" xml:space="preserve">
-    <value>Computer Use 点击失败：缺少截图几何信息。会话仍可继续，请重新获取截图后再选择操作。</value>
-  </data>
-  <data name="ComputerUse.Status.WindowObserverNotReady" xml:space="preserve">
-    <value>官方 Computer Use 执行器未能初始化窗口打开事件监听。会话仍可继续，请先检查当前窗口，再决定后续操作。</value>
-  </data>
-  <data name="ComputerUse.Status.TargetObscured" xml:space="preserve">
-    <value>Computer Use 未执行点击：目标位置被其他窗口遮挡。会话仍可继续，请激活目标窗口并重新截图后再选择操作。</value>
-  </data>
-  <data name="ComputerUse.Status.ObservationStale" xml:space="preserve">
-    <value>Computer Use 检测到上次观察之后有用户输入。会话仍可继续，请重新读取窗口状态后再选择操作。</value>
-  </data>
   <data name="AppServerClient.Error.ThreadReferencedByFork" xml:space="preserve">
     <value>仍有分叉会话引用待删除的历史，无法永久删除。可以改用归档保留历史。</value>
   </data>
@@ -1684,10 +1636,10 @@
     <value>当前插件或功能设置已禁用浏览器自动化。</value>
   </data>
   <data name="BrowserUse.Status.Unavailable" xml:space="preserve">
-    <value>无法准备浏览器自动化组件或授权策略，其他桌面工具仍可使用。</value>
+    <value>浏览器自动化无法准备组件包或授权策略。其他工具仍可使用。</value>
   </data>
   <data name="BrowserUse.Status.ReconnectRequired" xml:space="preserve">
-    <value>浏览器授权宿主已重新启动，请重新连接运行时并恢复此会话，以建立新的浏览器绑定。</value>
+    <value>请在当前任务结束后重新连接运行时，再恢复此会话以建立新的浏览器连接。</value>
   </data>
   <data name="BrowserUse.Status.ConfigConflict" xml:space="preserve">
     <value>现有浏览器工具配置与 MyCodex 集成冲突，已保留原配置。</value>
@@ -1756,7 +1708,7 @@
     <value>文件搜索结果已更新。</value>
   </data>
   <data name="AppServerClient.Operation.HandleDynamicToolCall" xml:space="preserve">
-    <value>处理内部工具调用</value>
+    <value>拒绝动态工具调用</value>
   </data>
   <data name="AppServerClient.Thread.Closed" xml:space="preserve">
     <value>会话已关闭。</value>
@@ -1898,5 +1850,23 @@
   </data>
   <data name="HookEvent.WithOfficialName" xml:space="preserve">
     <value>{0}（{1}）</value>
+  </data>
+  <data name="BrowserUse.Status.CleanupFailed" xml:space="preserve">
+    <value>浏览器自动化已停止，但无法确认授权宿主已退出。请重新连接运行时后再使用浏览器自动化。</value>
+  </data>
+  <data name="WorkspaceService.Error.InvalidDirectory" xml:space="preserve">
+    <value>请选择当前执行目标上的绝对目录路径。</value>
+  </data>
+  <data name="UpdatePackage.Error.NotNewer" xml:space="preserve">
+    <value>安装包版本必须高于当前版本，已停止安装。</value>
+  </data>
+  <data name="UpdatePackage.Error.Signature" xml:space="preserve">
+    <value>无法验证 MyCodex 安装包的数字签名、时间戳或版本，已停止安装。</value>
+  </data>
+  <data name="UpdatePackage.Error.SizeMissing" xml:space="preserve">
+    <value>更新清单缺少安装包大小，已停止安装。</value>
+  </data>
+  <data name="WorkspaceService.Error.InvalidScan" xml:space="preserve">
+    <value>远程工作区检查结果不完整或无效。</value>
   </data>
 </root>

@@ -13,7 +13,7 @@ namespace MyCodex.Infrastructure.AppServer
             {
                 SessionId = AppServerJsonValueReader.GetString(parameters, "sessionId"),
                 Query = AppServerJsonValueReader.GetString(parameters, "query"),
-                Files = GetArray(parameters, "files")
+                Files = AppServerJsonValueReader.GetArray(parameters, "files")
                     .Select(item => BuildResult(item as IDictionary<string, object>))
                     .Where(item => item != null)
                     .ToList(),
@@ -34,7 +34,7 @@ namespace MyCodex.Infrastructure.AppServer
         {
             return new AppServerFuzzyFileSearchSessionEvent
             {
-                Files = GetArray(parameters, "files")
+                Files = AppServerJsonValueReader.GetArray(parameters, "files")
                     .Select(item => BuildResult(item as IDictionary<string, object>))
                     .Where(item => item != null)
                     .ToList(),
@@ -56,24 +56,12 @@ namespace MyCodex.Infrastructure.AppServer
                 Path = AppServerJsonValueReader.GetString(source, "path"),
                 Root = AppServerJsonValueReader.GetString(source, "root"),
                 Score = GetUInt32(source, "score"),
-                Indices = GetArray(source, "indices")
+                Indices = AppServerJsonValueReader.GetArray(source, "indices")
                     .Select(ToNullableUInt32)
                     .Where(item => item.HasValue)
                     .Select(item => item.Value)
                     .ToList()
             };
-        }
-
-        private static IEnumerable<object> GetArray(IDictionary<string, object> source, string key)
-        {
-            object value;
-            if (source == null || !source.TryGetValue(key, out value) || value == null || value is string)
-            {
-                return Enumerable.Empty<object>();
-            }
-
-            var array = value as IEnumerable<object>;
-            return array ?? Enumerable.Empty<object>();
         }
 
         private static uint GetUInt32(IDictionary<string, object> source, string key)

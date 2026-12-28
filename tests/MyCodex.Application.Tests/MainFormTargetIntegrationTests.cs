@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -17,6 +18,7 @@ using MyCodex.Infrastructure.AppServer;
 using MyCodex.Infrastructure.Codex;
 using MyCodex.Infrastructure.Instances;
 using MyCodex.Infrastructure.Persistence;
+using MyCodex.Infrastructure.RemoteRelay;
 using MyCodex.WinForms.Controls;
 using MyCodex.WinForms.Forms;
 using MyCodex.WinForms.Localization;
@@ -29,6 +31,32 @@ namespace MyCodex.Application.Tests
     [NonParallelizable]
     public sealed partial class MainFormTargetIntegrationTests
     {
+        [TestCase(0x010E)] // WM_IME_ENDCOMPOSITION
+        [TestCase(0x0008)] // WM_KILLFOCUS
+        public void ComposerEscapeOnlyHidesMainWindowOutsideImeComposition(int endMessage)
+        {
+            using (var host = new Panel())
+            using (var fixture = new TargetFormFixture())
+            {
+                // Keep visibility and command routing real without activating a desktop window or connecting.
+                var form = fixture.Form;
+                FormTestDriver.AttachOfflineMainForm(host, form);
+                form.Show();
+                var input = FormTestDriver.Field<AttachmentComposerTextBox>(form, "_inputBox");
+                input.Enabled = true;
+                input.Text = "测试，";
+                SendMessage(input.Handle, 0x010D, IntPtr.Zero, IntPtr.Zero); // WM_IME_STARTCOMPOSITION
+                Assert.That(FormTestDriver.PreprocessPlainKey(input, Keys.Oemcomma), Is.Not.EqualTo(PreProcessControlState.MessageProcessed));
+                Assert.That(FormTestDriver.PreprocessPlainKey(input, Keys.Escape), Is.EqualTo(PreProcessControlState.MessageProcessed));
+                Assert.That(form.Visible, Is.True);
+                Assert.That(input.Text, Is.EqualTo("测试，"));
+
+                SendMessage(input.Handle, endMessage, IntPtr.Zero, IntPtr.Zero);
+                FormTestDriver.PreprocessPlainKey(input, Keys.Escape);
+                Assert.That(form.Visible, Is.False);
+            }
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void UnchangedHistoryRefreshDoesNotInvalidateOrReselect(bool withSelection)
@@ -61,7 +89,12 @@ namespace MyCodex.Application.Tests
                 history.SelectedIndexChanged += (sender, args) => selectionChanges++;
 
                 for (var iteration = 0; iteration < 3; iteration++)
-                    replace.Invoke(fixture.Form, new object[] { items(), true });
+                {
+                    var confirmed = items();
+                    confirmed[confirmed.Length - 1].TurnId = "accepted-turn";
+                    replace.Invoke(fixture.Form, new object[] { confirmed, withSelection });
+                }
+                Assert.That(((ChatHistoryItem)history.Items[history.Items.Count - 1]).TurnId, Is.EqualTo("accepted-turn"));
 
                 Assert.Multiple(() =>
                 {
@@ -186,12 +219,11 @@ namespace MyCodex.Application.Tests
         [TestCase("Windows", null)]
         [TestCase("Wsl", "Ubuntu")]
         [TestCase("Ssh", "Mac")]
-        public void NativePhoneConnectionOpensGlobalSettingsFromItsButtonAndRestoresFocusWithoutSaving(string kind, string name)
+        public void DeviceConnectionsShortcutPromptsForSignInWithoutChangingLocalTargets(string kind, string name)
         {
             using (var fixture = new TargetFormFixture())
             {
                 FormTestDriver.SetField(fixture.Form, "_fixedTarget", new TargetProfileSnapshot { Id = "windows", Kind = kind, Name = name });
-                var targetName = (string)FormTestDriver.Invoke(fixture.Form, "GetCurrentRuntimeDisplayName");
                 var store = new JsonRemoteServiceConfigStore(fixture.Paths);
                 var snapshot = store.Load();
                 RemoteServiceConfigPlanner.SelectMode(snapshot, "External");
@@ -201,53 +233,36 @@ namespace MyCodex.Application.Tests
                 var sharedPath = Path.Combine(fixture.Paths.GetSharedDataDirectory(), "config", "relay-service.json");
                 var sharedBefore = File.ReadAllBytes(sharedPath);
                 var identityBefore = File.ReadAllBytes(fixture.Paths.GetRemoteServiceConfigFilePath());
-                var settings = FormTestDriver.Field<MenuItem>(fixture.Form, "_settingsMenuItem");
-                var connection = FormTestDriver.Field<MenuItem>(fixture.Form, "_remoteServiceMenuItem");
-                Assert.That(connection.Parent, Is.SameAs(settings));
+                var account = FormTestDriver.Field<MenuItem>(fixture.Form, "_accountMenuItem");
+                var connection = FormTestDriver.Field<MenuItem>(fixture.Form, "_deviceConnectionsMenuItem");
+                Assert.That(connection.Parent, Is.SameAs(account));
                 Assert.That(connection.MenuItems.Count, Is.Zero);
-                Assert.That(settings.MenuItems.Count, Is.EqualTo(6));
-                Assert.That(connection.Text, Is.EqualTo(UiLocalization.Text("Settings.Menu.RemoteService", "Phone Connection(&R)...")));
+                Assert.That(FormTestDriver.Field<MenuItem>(fixture.Form, "_cloudAccountMenuItem").Parent,
+                    Is.SameAs(FormTestDriver.Field<MenuItem>(fixture.Form, "_accountMenuItem")));
+                Assert.That(connection.Text, Is.EqualTo(UiLocalization.Text("MainMenu.DeviceConnections")));
 
-                var opened = false;
-                var focused = false;
-                var restoredFocus = false;
-                var correctOwner = false;
-                Form managementOwner = null;
                 string title = null;
+                bool ownedByMain = false, accessibleLogin = false;
                 using (var closer = new System.Windows.Forms.Timer { Interval = 20 })
                 {
                     closer.Tick += (sender, args) =>
                     {
-                        var dialog = System.Windows.Forms.Application.OpenForms.OfType<RemoteServiceSettingsForm>().FirstOrDefault();
-                        if (dialog != null && dialog.Visible)
-                        {
-                            opened = true;
-                            focused = dialog.ActiveControl == dialog.InitialFocusControlForTests;
-                            correctOwner = dialog.Owner == managementOwner;
-                            FormTestDriver.Field<TargetWindowGroup>(fixture.Form, "_targetWindowGroup").RefreshTitles();
-                            FormTestDriver.Field<TargetWindowGroup>(fixture.Form, "_targetWindowGroup").RefreshTitles();
-                            title = dialog.Text;
-                            dialog.Close();
-                            return;
-                        }
-                        var management = System.Windows.Forms.Application.OpenForms.OfType<RemoteServiceManagementForm>().FirstOrDefault();
-                        if (management == null || !management.Visible || !management.Enabled) return;
-                        managementOwner = management;
-                        var button = FormTestDriver.Field<Button>(management, "_serverSettingsButton");
-                        button.PerformClick();
-                        restoredFocus = management.ActiveControl == button;
-                        management.Close();
+                        var dialog = System.Windows.Forms.Application.OpenForms.OfType<OfficialCloudForm>().FirstOrDefault();
+                        if (dialog == null || !dialog.Visible) return;
+                        title = dialog.Text;
+                        ownedByMain = dialog.Owner == fixture.Form;
+                        var email = FormTestDriver.Field<TextBox>(dialog, "_email");
+                        accessibleLogin = email.Enabled && email.TabStop && !string.IsNullOrEmpty(email.AccessibleName);
+                        dialog.Close();
                     };
                     closer.Start();
-                    var command = GetMenuItemID(settings.Handle, connection.Index);
+                    var command = GetMenuItemID(account.Handle, connection.Index);
                     SendMessage(fixture.Form.Handle, 0x0111, new IntPtr(command), IntPtr.Zero);
-                    closer.Stop();
                 }
-                Assert.That(opened, Is.True);
-                Assert.That(focused, Is.True);
-                Assert.That(correctOwner, Is.True);
-                Assert.That(restoredFocus, Is.True);
-                Assert.That(title, Is.EqualTo(UiLocalization.Text("SharedRemoteService.Title", "Phone Connection Settings") + " - " + targetName));
+                var expectedTitle = UiLocalization.Text("Cloud.SignInTitle");
+                Assert.That(title, Is.EqualTo(name == null ? expectedTitle : name + " - " + expectedTitle));
+                Assert.That(ownedByMain, Is.True);
+                Assert.That(accessibleLogin, Is.True);
                 Assert.That(File.ReadAllBytes(sharedPath), Is.EqualTo(sharedBefore));
                 Assert.That(File.ReadAllBytes(fixture.Paths.GetRemoteServiceConfigFilePath()), Is.EqualTo(identityBefore));
                 Assert.That(fixture.Client.ConnectCalls + fixture.Client.RestartCalls, Is.Zero);
@@ -255,7 +270,77 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
-        public void DecliningTheNativeRuntimePromptDoesNotStartInstallationOrExit()
+        public void PartialSubAgentUpdateKeepsRestoredMetadata()
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                var workspace = new WorkspaceInfo { Id = "workspace", RootPath = fixture.Root };
+                FormTestDriver.Field<List<WorkspaceInfo>>(form, "_recentWorkspaces").Add(workspace);
+                var parent = new ChatSession { Id = "parent", ThreadId = "parent", WorkspaceId = workspace.Id };
+                var child = new ChatSession { Id = "child", ThreadId = "child", WorkspaceId = workspace.Id,
+                    IsSubAgent = true, ParentThreadId = "parent", SubAgentNickname = "Bee", SubAgentRole = "reviewer", SubAgentDepth = 1 };
+                FormTestDriver.Field<List<ChatSession>>(form, "_sessions").AddRange(new[] { parent, child });
+                var partial = new AppServerThreadSummary { ThreadId = "child", ParentThreadId = "parent" };
+                var changed = FormTestDriver.Invoke<bool>(form, "MergeSubAgentSessions", parent, new[] { partial });
+                Assert.That(child.SubAgentNickname, Is.EqualTo("Bee"));
+                Assert.That(child.SubAgentRole, Is.EqualTo("reviewer"));
+                Assert.That(child.SubAgentDepth, Is.EqualTo(1));
+                Assert.That(changed, Is.False);
+            }
+        }
+
+        [TestCase(true, true)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public void SubAgentMenuDeletionReturnsToTheList(bool deleteAll, bool accept)
+        {
+            var children = new[] { new ChatSession { Id = "one" }, new ChatSession { Id = "two" } }.ToList();
+            var operations = new SubAgentWorkbenchOperations();
+            operations.DeleteAsync = (owner, targets) =>
+            {
+                if (!FormInteractionConventions.ConfirmPermanentDeletion(owner, "Delete the test sessions?"))
+                    return Task.FromResult(0);
+                var count = children.RemoveAll(child => targets.Contains(child));
+                ((SubAgentWorkbenchForm)owner).RefreshSubAgents(children);
+                return Task.FromResult(count);
+            };
+            using (var main = new Form())
+            using (var workbench = new SubAgentWorkbenchForm(new ChatSession { Id = "parent" }, children, operations))
+            using (var responder = new System.Windows.Forms.Timer { Interval = 20 })
+            {
+                operations.RefreshAsync = () => throw new AssertionException("Deletion must not re-read the parent.");
+                main.Show();
+                workbench.Show(main);
+                var list = FormTestDriver.Single<ListView>(workbench);
+                list.Focus();
+                PumpUntil(() => list.Focused);
+                var confirmationOwner = IntPtr.Zero;
+                responder.Tick += (sender, args) => EnumerateExitThreadWindows(GetExitCurrentThreadId(), (window, state) =>
+                {
+                    var name = new System.Text.StringBuilder(64);
+                    GetExitWindowClass(window, name, name.Capacity);
+                    if (name.ToString() != "#32770") return true;
+                    confirmationOwner = GetExitWindow(window, 4);
+                    PostExitWindowMessage(window, 0x0111, new IntPtr(accept ? 6 : 7), IntPtr.Zero);
+                    return false;
+                }, IntPtr.Zero);
+                responder.Start();
+                list.ContextMenu.MenuItems[deleteAll ? 3 : 2].PerformClick();
+                responder.Stop();
+
+                Assert.That(confirmationOwner, Is.EqualTo(workbench.Handle));
+                Assert.That(list.Items.Count, Is.EqualTo(accept ? (deleteAll ? 0 : 1) : 2));
+                Assert.That(list.Focused, Is.True);
+                SendMessage(list.Handle, 0x0100, new IntPtr((int)Keys.Escape), IntPtr.Zero);
+                Assert.That(workbench.IsDisposed, Is.True);
+                Assert.That(main.Visible, Is.True);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DecliningTheNativeRuntimePromptDoesNotRestartInstallOrExit(bool reloadTarget)
         {
             using (var fixture = new TargetFormFixture())
             using (var responder = new System.Windows.Forms.Timer { Interval = 20 })
@@ -273,12 +358,23 @@ namespace MyCodex.Application.Tests
                     return true;
                 }, IntPtr.Zero);
                 responder.Start();
-                var offered = (Task<bool>)FormTestDriver.Invoke(fixture.Form, "OfferBundledRuntimeUpdateAsync", new CodexRuntimeUpdateInfo
+                if (reloadTarget)
                 {
-                    InstalledVersion = "0.162.1", LatestVersion = "0.163.0", TargetTriple = "x86_64-pc-windows-msvc"
-                }, CancellationToken.None);
+                    var item = FormTestDriver.Field<MenuItem>(fixture.Form, "_targetReloadMenuItem");
+                    FormTestDriver.Invoke(fixture.Form, "FileMenuItem_Popup", null, EventArgs.Empty);
+                    Assert.That(item.Parent, Is.SameAs(FormTestDriver.Field<MenuItem>(fixture.Form, "_fileMenuItem")));
+                    Assert.That(item.Visible && item.Enabled, Is.True);
+                    item.PerformClick();
+                }
+                else
+                {
+                    var offered = (Task<bool>)FormTestDriver.Invoke(fixture.Form, "OfferBundledRuntimeUpdateAsync", new CodexRuntimeUpdateInfo
+                    {
+                        InstalledVersion = "0.162.1", LatestVersion = "0.163.0", TargetTriple = "x86_64-pc-windows-msvc"
+                    }, CancellationToken.None);
+                    Assert.That(offered.GetAwaiter().GetResult(), Is.False);
+                }
                 responder.Stop();
-                Assert.That(offered.GetAwaiter().GetResult(), Is.False);
                 Assert.That(sawConfirmation, Is.True);
                 Assert.That(defaultedToNo, Is.True);
                 Assert.That(FormTestDriver.Field<bool>(fixture.Form, "_isExitRequested"), Is.False);
@@ -304,7 +400,7 @@ namespace MyCodex.Application.Tests
                 var updating = coordinator.EnsureAsync(MyCodex.Shared.Constants.CodexRuntimeSources.Bundled, CancellationToken.None);
                 FormTestDriver.SetField(fixture.Form, "_bundledRuntimeUpdates", coordinator);
                 var args = method == "RestartAppServerForRuntimeSettingsAsync"
-                    ? new object[] { MyCodex.Domain.Enums.AppInteractionMode.Coding, false, null, null } : new object[0];
+                    ? new object[] { MyCodex.Domain.Enums.AppInteractionMode.Coding, false } : new object[0];
                 var task = (Task)FormTestDriver.Invoke(fixture.Form, method, args);
                 Assert.That(task.IsCompleted, Is.False);
                 Assert.That(fixture.Client.ConnectCalls + fixture.Client.RestartCalls, Is.Zero);
@@ -631,13 +727,44 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        private sealed class OfflineClient : AppServerClient, IAppServerClient
+        private sealed partial class OfflineClient : AppServerClient, IAppServerClient, IAppServerLocalMarketplaceClient
         {
+            public Func<CancellationToken, Task<bool>> Probe;
+            AppServerProtocolCapabilities IAppServerConnectionClient.ProtocolCapabilities => Probe == null ? DeletionCapabilities ?? base.ProtocolCapabilities :
+                new AppServerProtocolCapabilities { RuntimeSource = "System", SupportsMarketplaceRegistration = true };
+            Task<bool> IAppServerLocalMarketplaceClient.HasLocalMarketplaceAsync(string name, CancellationToken token) => Probe(token);
             public int ConnectCalls;
             public int RestartCalls;
+            public Func<Task> Connect;
             public Func<Task<AppServerAuthenticationState>> ReadAuthentication;
+            public Func<CancellationToken, Task<AppServerConfigSnapshot>> ReadOptions;
+            public string WrittenVersion;
+            public IReadOnlyCollection<AppServerConfigWriteEdit> WrittenEdits;
+            public new Task WriteConfigBatchAsync(IReadOnlyCollection<AppServerConfigWriteEdit> edits,
+                string filePath, string expectedVersion, bool reloadUserConfig)
+            {
+                WrittenEdits = edits;
+                WrittenVersion = expectedVersion;
+                return Task.CompletedTask;
+            }
+            public new Task<AppServerConfigSnapshot> ReadConfigAsync(string path, bool includeLayers) =>
+                ReadOptions(CancellationToken.None);
+            public new Task<List<AppServerModelOption>> ListModelsAsync() => Task.FromResult(new List<AppServerModelOption>());
+            public new Task<AppServerConfigRequirementsSnapshot> ReadConfigRequirementsAsync() =>
+                Task.FromResult(new AppServerConfigRequirementsSnapshot());
+            public Func<CancellationToken, Task<AppServerPermissionProfileListResult>> OptionsProfiles;
+            public new Task<AppServerConfigSnapshot> ReadConfigAsync(string path, bool includeLayers, CancellationToken token) =>
+                ReadOptions != null ? ReadOptions(token) : base.ReadConfigAsync(path, includeLayers, token);
+            public new Task<AppServerPermissionProfileListResult> ListPermissionProfilesAsync(string path, int? limit, string cursor, CancellationToken token) =>
+                OptionsProfiles != null ? OptionsProfiles(token) : base.ListPermissionProfilesAsync(path, limit, cursor, token);
             public OfflineClient(CodexRuntimeManager runtime, IAppConfigStore config) : base(runtime, config) { }
-            public new Task ConnectAsync() { ConnectCalls++; throw new InvalidOperationException("Unexpected connection in an isolated UI test."); }
+            public new Task ConnectAsync()
+            {
+                ConnectCalls++;
+                return Connect != null ? Connect() : throw new InvalidOperationException("Unexpected connection in an isolated UI test.");
+            }
+            public new Task<AppServerRateLimitsSnapshot> GetRateLimitsAsync() =>
+                Task.FromException<AppServerRateLimitsSnapshot>(new InvalidOperationException("No rate limits in an isolated UI test."));
             public new Task RestartAsync() { RestartCalls++; throw new InvalidOperationException("Unexpected restart in an isolated UI test."); }
             public new Task<AppServerAuthenticationState> GetAuthenticationStateAsync(bool refreshToken)
             {

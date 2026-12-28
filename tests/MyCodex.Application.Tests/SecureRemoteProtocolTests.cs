@@ -16,24 +16,12 @@ namespace MyCodex.Application.Tests
         public void TranscriptVector_UsesExactBytes()
         {
             var vector = SecureRemoteVector.Load();
-            var package = CreatePairingPackage(vector);
-            var claim = CreatePairingClaim(vector);
-            var header = CreatePairingClaimHeader(vector);
             var challenge = CreateChallenge(vector);
             var clientHello = CreateClientHello(vector);
             var serverHello = CreateServerHello(vector);
             var androidEnvelope = CreateEnvelope(vector, "androidToWindows");
             var windowsEnvelope = CreateEnvelope(vector, "windowsToAndroid");
 
-            Assert.That(
-                SecureRemoteTranscript.EncodePairingPackage(package),
-                Is.EqualTo(vector.Bytes("transcripts", "pairingPackage")));
-            Assert.That(
-                SecureRemoteTranscript.EncodePairingClaim(claim),
-                Is.EqualTo(vector.Bytes("transcripts", "pairingClaimWithoutProof")));
-            Assert.That(
-                SecureRemoteTranscript.EncodeVisiblePairingClaimHeader(header),
-                Is.EqualTo(vector.Bytes("transcripts", "visibleClaimHeader")));
             Assert.That(
                 SecureRemoteTranscript.EncodeRelayChallenge(challenge),
                 Is.EqualTo(vector.Bytes("transcripts", "relayChallenge")));
@@ -52,12 +40,12 @@ namespace MyCodex.Application.Tests
             Assert.That(
                 SecureRemoteTranscript.EncodeConfirmationTranscript(
                     vector.Bytes("transcripts", "sessionComplete"),
-                    SecureRelayRoles.Android),
+                    SecureRelayRoles.Android, 1),
                 Is.EqualTo(vector.Bytes("transcripts", "sessionConfirmAndroid")));
             Assert.That(
                 SecureRemoteTranscript.EncodeConfirmationTranscript(
                     vector.Bytes("transcripts", "sessionComplete"),
-                    SecureRelayRoles.Windows),
+                    SecureRelayRoles.Windows, 1),
                 Is.EqualTo(vector.Bytes("transcripts", "sessionConfirmWindows")));
             Assert.That(
                 SecureRemoteTranscript.EncodeEnvelopeAad(androidEnvelope),
@@ -68,35 +56,10 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
-        public void ShortCodeVector_MatchesSixDigits()
-        {
-            var vector = SecureRemoteVector.Load();
-
-            var actual = SecureRemotePairingRules.ComputeShortCode(
-                vector.Bytes("pairing", "claimPlaintext"));
-
-            Assert.That(actual, Is.EqualTo(vector.String("pairing", "pairingCode")));
-            Assert.That(actual, Does.Match("^[0-9]{6}$"));
-        }
-
-        [Test]
         public void WireDtos_SerializeBinaryFieldsAsUnpaddedBase64UrlStrings()
         {
             var vector = SecureRemoteVector.Load();
 
-            AssertBinaryJsonStrings(
-                CreatePairingPackage(vector),
-                "relay.signingPublicKey",
-                "relay.signingKeyFingerprint",
-                "relay.embeddedTlsCertificateSha256",
-                "inviteSecret",
-                "hostSigningPublicKey",
-                "hostAgreementPublicKey",
-                "hostSignature");
-            AssertBinaryJsonStrings(
-                CreatePairingClaimHeader(vector),
-                "deviceAgreementPublicKey",
-                "clientNonce");
             AssertBinaryJsonStrings(
                 CreateChallenge(vector),
                 "relayFingerprint",
@@ -138,73 +101,6 @@ namespace MyCodex.Application.Tests
         public void Base64Url_StrictDecoderRejectsNonCanonicalValues(string value)
         {
             Assert.Throws<FormatException>(() => SecureRemoteBase64Url.Decode(value));
-        }
-
-        private static PairingPackage CreatePairingPackage(SecureRemoteVector vector)
-        {
-            return new PairingPackage
-            {
-                Version = vector.Long("protocolVersion"),
-                Relay = new PairingRelay
-                {
-                    Url = vector.String("inputs", "strings", "relayUrl"),
-                    SigningPublicKey = vector.String("publicKeys", "relaySigning"),
-                    SigningKeyFingerprint = vector.String("publicKeys", "relayFingerprintSha256"),
-                    EmbeddedTlsCertificateSha256 = string.Empty
-                },
-                TenantId = vector.String("inputs", "ids", "tenantId"),
-                HostId = vector.String("inputs", "ids", "hostId"),
-                HostName = vector.String("inputs", "strings", "hostName"),
-                InviteId = vector.String("inputs", "ids", "inviteId"),
-                InviteSecret = SecureRemoteBase64Url.Encode(
-                    vector.HexBytes("inputs", "inviteSecretHex")),
-                ExpiresAt = vector.Long("inputs", "unixMilliseconds", "inviteExpiresAt"),
-                HostSigningPublicKey = vector.String("publicKeys", "hostSigning"),
-                HostAgreementPublicKey = vector.String("publicKeys", "hostAgreement"),
-                HostKeyVersion = 1,
-                HostSignature = vector.String("signatures", "hostPairingPackage")
-            };
-        }
-
-        private static PairingClaim CreatePairingClaim(SecureRemoteVector vector)
-        {
-            return new PairingClaim
-            {
-                ProtocolVersion = vector.Long("protocolVersion"),
-                ClaimId = vector.String("inputs", "ids", "claimId"),
-                InviteId = vector.String("inputs", "ids", "inviteId"),
-                TenantId = vector.String("inputs", "ids", "tenantId"),
-                HostId = vector.String("inputs", "ids", "hostId"),
-                DeviceId = vector.String("inputs", "ids", "deviceId"),
-                DeviceName = vector.String("inputs", "strings", "deviceName"),
-                Platform = vector.String("inputs", "strings", "platform"),
-                AppVersion = vector.String("inputs", "strings", "appVersion"),
-                DeviceSigningPublicKey = vector.Bytes("publicKeys", "deviceSigning"),
-                DeviceAgreementPublicKey = vector.Bytes("publicKeys", "deviceAgreement"),
-                DeviceKeyVersion = 1,
-                ClientNonce = vector.HexBytes("inputs", "clientNonceHex"),
-                CreatedAt = vector.Long("inputs", "unixMilliseconds", "claimCreatedAt"),
-                InviteProof = vector.Bytes("pairing", "inviteProof"),
-                DeviceSignature = vector.Bytes("signatures", "devicePairingClaim")
-            };
-        }
-
-        private static PairingClaimHeader CreatePairingClaimHeader(SecureRemoteVector vector)
-        {
-            return new PairingClaimHeader
-            {
-                ProtocolVersion = vector.Long("protocolVersion"),
-                InviteId = vector.String("inputs", "ids", "inviteId"),
-                TenantId = vector.String("inputs", "ids", "tenantId"),
-                HostId = vector.String("inputs", "ids", "hostId"),
-                ClaimId = vector.String("inputs", "ids", "claimId"),
-                DeviceId = vector.String("inputs", "ids", "deviceId"),
-                DeviceAgreementPublicKey = vector.String("publicKeys", "deviceAgreement"),
-                DeviceKeyVersion = 1,
-                ClientNonce = SecureRemoteBase64Url.Encode(
-                    vector.HexBytes("inputs", "clientNonceHex")),
-                CiphertextLength = vector.Bytes("pairing", "claimCiphertext").Length
-            };
         }
 
         private static AuthChallenge CreateChallenge(SecureRemoteVector vector)
@@ -330,7 +226,7 @@ namespace MyCodex.Application.Tests
             _root = root;
         }
 
-        public static SecureRemoteVector Load()
+        public static SecureRemoteVector Load(int version = 1)
         {
             var directory = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
             while (directory != null && !File.Exists(Path.Combine(directory.FullName, "MyCodex.sln")))
@@ -348,10 +244,15 @@ namespace MyCodex.Application.Tests
                 "tests",
                 "MyCodex.Application.Tests",
                 "TestData",
-                "secure-remote-v1.json");
+                "secure-remote-v" + version + ".json");
             var serializer = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
             return new SecureRemoteVector(
                 serializer.Deserialize<IDictionary<string, object>>(File.ReadAllText(path)));
+        }
+
+        public string FrameJson(string name)
+        {
+            return new JavaScriptSerializer().Serialize(_root[name]);
         }
 
         public string String(params string[] path)

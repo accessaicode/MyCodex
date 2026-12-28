@@ -22,18 +22,18 @@ namespace MyCodex.Application.Tests
             using (var relayKey = CngKey.Create(CngAlgorithm.ECDsaP256))
             {
                 var fixture = CreateFixture(relayKey);
-                var challenge = CreateChallenge(relayKey, fixture.Config, RelayTicketPurpose.DeviceList, string.Empty, Now, Now + 60000);
+                var challenge = CreateChallenge(relayKey, fixture.Config, RelayTicketPurpose.DeviceRevoke, string.Empty, Now, Now + 60000);
                 fixture.Transport.Enqueue(JsonResponse(challenge));
                 fixture.Transport.Enqueue(JsonResponse(new Dictionary<string, object>
                 {
                     { "ticket", SecureRemoteBase64Url.Encode(CreateBytes(32, 80)) },
-                    { "purpose", "device_list" },
+                    { "purpose", "device_revoke" },
                     { "expiresAt", Now + 60000 }
                 }));
 
                 var ticket = await fixture.Authenticator.GetTicketAsync(
                     fixture.Config,
-                    RelayTicketPurpose.DeviceList,
+                    RelayTicketPurpose.DeviceRevoke,
                     HostId,
                     string.Empty,
                     CancellationToken.None);
@@ -44,7 +44,7 @@ namespace MyCodex.Application.Tests
                 Assert.That(fixture.Transport.Requests[0].Headers.ContainsKey("Authorization"), Is.False);
                 Assert.That(fixture.Transport.Requests[0].Body, Does.Contain("\"subjectType\":\"host\""));
                 Assert.That(fixture.Transport.Requests[0].Body, Does.Contain("\"subjectId\":\"" + HostId + "\""));
-                Assert.That(fixture.Transport.Requests[0].Body, Does.Contain("\"purpose\":\"device_list\""));
+                Assert.That(fixture.Transport.Requests[0].Body, Does.Contain("\"purpose\":\"device_revoke\""));
                 Assert.That(fixture.Transport.Requests[1].Url, Does.EndWith("/v1/auth/prove"));
                 Assert.That(fixture.Transport.Requests[1].Headers.ContainsKey("Authorization"), Is.False);
 
@@ -70,7 +70,7 @@ namespace MyCodex.Application.Tests
                 var challenge = CreateChallenge(
                     relayKey,
                     fixture.Config,
-                    RelayTicketPurpose.DeviceList,
+                    RelayTicketPurpose.DeviceRevoke,
                     string.Empty,
                     Now + relayClockLead,
                     Now + relayClockLead + 60000);
@@ -78,13 +78,13 @@ namespace MyCodex.Application.Tests
                 fixture.Transport.Enqueue(JsonResponse(new Dictionary<string, object>
                 {
                     { "ticket", SecureRemoteBase64Url.Encode(CreateBytes(32, 80)) },
-                    { "purpose", "device_list" },
+                    { "purpose", "device_revoke" },
                     { "expiresAt", Now + relayClockLead + 60000 }
                 }));
 
                 var ticket = await fixture.Authenticator.GetTicketAsync(
                     fixture.Config,
-                    RelayTicketPurpose.DeviceList,
+                    RelayTicketPurpose.DeviceRevoke,
                     HostId,
                     string.Empty,
                     CancellationToken.None);
@@ -100,7 +100,7 @@ namespace MyCodex.Application.Tests
             using (var relayKey = CngKey.Create(CngAlgorithm.ECDsaP256))
             {
                 var fixture = CreateFixture(relayKey);
-                var challenge = CreateChallenge(relayKey, fixture.Config, RelayTicketPurpose.DeviceList, string.Empty, Now, Now + 60000);
+                var challenge = CreateChallenge(relayKey, fixture.Config, RelayTicketPurpose.DeviceRevoke, string.Empty, Now, Now + 60000);
                 if (wrongFingerprint)
                 {
                     challenge.RelaySigningKeyFingerprint = SecureRemoteBase64Url.Encode(new byte[32]);
@@ -116,7 +116,7 @@ namespace MyCodex.Application.Tests
                 Assert.ThrowsAsync<InvalidOperationException>(
                     async () => await fixture.Authenticator.GetTicketAsync(
                         fixture.Config,
-                        RelayTicketPurpose.DeviceList,
+                        RelayTicketPurpose.DeviceRevoke,
                         HostId,
                         string.Empty,
                         CancellationToken.None));
@@ -136,7 +136,7 @@ namespace MyCodex.Application.Tests
                 fixture.Transport.Enqueue(JsonResponse(CreateChallenge(
                     relayKey,
                     fixture.Config,
-                    RelayTicketPurpose.DeviceList,
+                    RelayTicketPurpose.DeviceRevoke,
                     string.Empty,
                     Now,
                     Now + 60000)));
@@ -144,7 +144,7 @@ namespace MyCodex.Application.Tests
                 Assert.ThrowsAsync<InvalidOperationException>(
                     async () => await fixture.Authenticator.GetTicketAsync(
                         fixture.Config,
-                        RelayTicketPurpose.DeviceList,
+                        RelayTicketPurpose.DeviceRevoke,
                         HostId,
                         string.Empty,
                         CancellationToken.None));
@@ -163,7 +163,7 @@ namespace MyCodex.Application.Tests
                 var challenge = CreateChallenge(
                     relayKey,
                     fixture.Config,
-                    RelayTicketPurpose.DeviceList,
+                    RelayTicketPurpose.DeviceRevoke,
                     string.Empty,
                     Now,
                     Now + 60000);
@@ -188,7 +188,7 @@ namespace MyCodex.Application.Tests
                 Assert.ThrowsAsync<InvalidOperationException>(
                     async () => await fixture.Authenticator.GetTicketAsync(
                         fixture.Config,
-                        RelayTicketPurpose.DeviceList,
+                        RelayTicketPurpose.DeviceRevoke,
                         HostId,
                         string.Empty,
                         CancellationToken.None));
@@ -196,9 +196,9 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        [TestCase("device_list", "22222222-2222-4222-8222-222222222222", "", "scope")]
-        [TestCase("device_list", HostId, "device-a", "target")]
-        [TestCase("device_revoke", HostId, "", "purpose")]
+        [TestCase("device_revoke", "22222222-2222-4222-8222-222222222222", "", "scope")]
+        [TestCase("device_revoke", HostId, "device-a", "target")]
+        [TestCase("device_list", HostId, "", "purpose")]
         public void GetTicketAsync_RejectsChangedSubjectTargetOrPurpose(
             string challengePurpose,
             string challengeSubjectId,
@@ -221,7 +221,7 @@ namespace MyCodex.Application.Tests
                 var ex = Assert.ThrowsAsync<InvalidOperationException>(
                     async () => await fixture.Authenticator.GetTicketAsync(
                         fixture.Config,
-                        RelayTicketPurpose.DeviceList,
+                        RelayTicketPurpose.DeviceRevoke,
                         HostId,
                         string.Empty,
                         CancellationToken.None),
@@ -242,7 +242,7 @@ namespace MyCodex.Application.Tests
                 fixture.Transport.Enqueue(JsonResponse(CreateChallenge(
                     relayKey,
                     fixture.Config,
-                    RelayTicketPurpose.DeviceList,
+                    RelayTicketPurpose.DeviceRevoke,
                     string.Empty,
                     issuedAt,
                     expiresAt)));
@@ -250,7 +250,7 @@ namespace MyCodex.Application.Tests
                 Assert.ThrowsAsync<InvalidOperationException>(
                     async () => await fixture.Authenticator.GetTicketAsync(
                         fixture.Config,
-                        RelayTicketPurpose.DeviceList,
+                        RelayTicketPurpose.DeviceRevoke,
                         HostId,
                         string.Empty,
                         CancellationToken.None),
@@ -259,9 +259,9 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        [TestCase("device_revoke", 1784870460000L, "purpose")]
-        [TestCase("device_list", 1784870760001L, "lifetime")]
-        [TestCase("device_list", 1784870099999L, "expired")]
+        [TestCase("device_list", 1784870460000L, "purpose")]
+        [TestCase("device_revoke", 1784870760001L, "lifetime")]
+        [TestCase("device_revoke", 1784870099999L, "expired")]
         public void GetTicketAsync_RejectsInvalidTicketScopeOrLifetime(
             string ticketPurpose,
             long ticketExpiresAt,
@@ -273,7 +273,7 @@ namespace MyCodex.Application.Tests
                 fixture.Transport.Enqueue(JsonResponse(CreateChallenge(
                     relayKey,
                     fixture.Config,
-                    RelayTicketPurpose.DeviceList,
+                    RelayTicketPurpose.DeviceRevoke,
                     string.Empty,
                     Now,
                     Now + 60000)));
@@ -287,7 +287,7 @@ namespace MyCodex.Application.Tests
                 Assert.ThrowsAsync<InvalidOperationException>(
                     async () => await fixture.Authenticator.GetTicketAsync(
                         fixture.Config,
-                        RelayTicketPurpose.DeviceList,
+                        RelayTicketPurpose.DeviceRevoke,
                         HostId,
                         string.Empty,
                         CancellationToken.None),
@@ -308,7 +308,7 @@ namespace MyCodex.Application.Tests
                 var ex = Assert.ThrowsAsync<InvalidOperationException>(
                     async () => await fixture.Authenticator.GetTicketAsync(
                         fixture.Config,
-                        RelayTicketPurpose.DeviceList,
+                        RelayTicketPurpose.DeviceRevoke,
                         HostId,
                         string.Empty,
                         CancellationToken.None));

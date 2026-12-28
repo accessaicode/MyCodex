@@ -10,7 +10,7 @@ namespace MyCodex.WinForms.Forms
 {
     public partial class MainForm
     {
-        private async Task<bool> InstallDownloadedUpdateAsync(string installerPath)
+        private async Task<bool> InstallDownloadedUpdateAsync(AppUpdateDownloadResult download)
         {
             if (_targetCatalog == null || _targetInstance == null || IsTargetExitPreparing || _isExitRequested) return false;
             using (var current = Process.GetCurrentProcess())
@@ -22,12 +22,7 @@ namespace MyCodex.WinForms.Forms
                 }
             // Use the same standalone entry as a manual installation. The installer
             // coordinates save/exit and can recover from an old client's broken exit UI.
-            return await Task.Run(() =>
-            {
-                using (var installer = Process.Start(AppUpdateService.CreateInstallerStartInfo(
-                    installerPath, AppDomain.CurrentDomain.BaseDirectory)))
-                    return installer != null;
-            });
+            return await Task.Run(() => AppUpdateService.StartInstaller(download, AppDomain.CurrentDomain.BaseDirectory));
         }
     }
 }

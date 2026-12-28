@@ -528,85 +528,24 @@ namespace MyCodex.Application.Tests
             Assert.That(state.Enqueue("c1"), Is.True);
         }
 
-        [Test]
-        public void ChatHistorySpeechFormatter_BuildAutoReadTextUsesPreviewForLongMessages()
+        [TestCase("en-US", 'x', 5000)]
+        [TestCase("zh-CN", '\u6D4B', 2500)]
+        public void ChatHistorySpeechFormatter_ReadsCompleteLongMessages(string culture, char letter, int count)
         {
-            using (UseCulture("en-US"))
+            using (UseCulture(culture))
             {
                 var item = new ChatHistoryItem
                 {
                     DisplayText = "codex: short preview",
-                    FullText = "codex: " + new string('x', 5000)
+                    FullText = "codex: " + new string(letter, count) + "\ncomplete tail"
                 };
 
-                var text = ChatHistorySpeechFormatter.BuildAutoReadText(item);
-
-                Assert.That(text.Length, Is.LessThan(1000));
-                Assert.That(text, Does.Contain("codex:"));
-                Assert.That(text, Does.Contain("Content is long"));
-                Assert.That(text, Does.Not.Contain(new string('x', 1000)));
+                Assert.That(ChatHistorySpeechFormatter.BuildSpeechText(item), Is.EqualTo(item.FullText));
             }
         }
 
         [Test]
-        public void ChatHistorySpeechFormatter_BuildAutoReadTextCanKeepCompleteLongMessages()
-        {
-            using (UseCulture("en-US"))
-            {
-                var content = new string('x', 5000);
-                var item = new ChatHistoryItem
-                {
-                    DisplayText = "codex: short preview",
-                    FullText = "codex: " + content
-                };
-
-                var text = ChatHistorySpeechFormatter.BuildAutoReadText(item, true);
-
-                Assert.That(text, Is.EqualTo("codex: " + content));
-                Assert.That(text, Does.Not.Contain("Content is long"));
-            }
-        }
-
-        [Test]
-        public void ChatHistorySpeechFormatter_BuildBrowseTextCanKeepCompleteLongMessages()
-        {
-            using (UseCulture("en-US"))
-            {
-                var content = new string('x', 5000);
-                var item = new ChatHistoryItem
-                {
-                    DisplayText = "codex: short preview",
-                    FullText = "codex: " + content
-                };
-
-                var text = ChatHistorySpeechFormatter.BuildBrowseText(item, true);
-
-                Assert.That(text, Is.EqualTo("codex: " + content));
-                Assert.That(text, Does.Not.Contain("Content is long"));
-            }
-        }
-
-        [Test]
-        public void ChatHistorySpeechFormatter_BuildAutoReadTextDoesNotPreviewThousandChineseCharacters()
-        {
-            using (UseCulture("en-US"))
-            {
-                var content = new string('\u6D4B', 1000);
-                var item = new ChatHistoryItem
-                {
-                    DisplayText = "codex: short preview",
-                    FullText = "codex: " + content
-                };
-
-                var text = ChatHistorySpeechFormatter.BuildAutoReadText(item);
-
-                Assert.That(text, Does.Not.Contain("Content is long"));
-                Assert.That(text, Does.Contain(content));
-            }
-        }
-
-        [Test]
-        public void ChatHistorySpeechFormatter_BuildAutoReadTextPreservesSanitizedLineBreaksForCodexMessages()
+        public void ChatHistorySpeechFormatter_BuildSpeechTextPreservesSanitizedLineBreaksForCodexMessages()
         {
             var item = ChatHistoryItemFactory.Create(
                 "codex",
@@ -614,7 +553,7 @@ namespace MyCodex.Application.Tests
                 ChatHistoryCategory.Conversation);
             var prefix = UiLocalization.Text("MainForm.Chat.Prefix.Codex", "codex:");
 
-            var text = ChatHistorySpeechFormatter.BuildAutoReadText(item);
+            var text = ChatHistorySpeechFormatter.BuildSpeechText(item);
 
             Assert.That(text, Is.EqualTo(prefix + " Title" + Environment.NewLine + "Bold"));
         }
@@ -1712,7 +1651,6 @@ namespace MyCodex.Application.Tests
             var canFork = SessionHistoryAnchorPlanner.TryGetForkTrimTurns(
                 session,
                 item,
-                sender => string.Equals(sender, "user", StringComparison.OrdinalIgnoreCase),
                 out var trimTurns);
 
             Assert.That(canFork, Is.True);
@@ -1865,8 +1803,9 @@ namespace MyCodex.Application.Tests
                 Id = "session-1",
                 ThreadId = "thread-1"
             };
+            var history = new SessionHistoryStateStore();
             var workflow = CreateSessionHistoryLoadWorkflow(
-                new SessionHistoryStateStore(),
+                history,
                 threadId => Task.FromResult(new AppServerThreadDetails
                 {
                     SessionPath = "stale-path.json"
@@ -1880,6 +1819,9 @@ namespace MyCodex.Application.Tests
             Assert.That(result.Kind, Is.EqualTo(SessionHistoryLoadResultKind.Stale));
             Assert.That(result.ShouldReplaceHistory, Is.False);
             Assert.That(session.SessionPath, Is.Null);
+            Assert.That(history.HasPendingReload(session.ThreadId), Is.True);
+            Assert.That(workflow.BuildRequest(session, false).ImmediateResult.Kind, Is.EqualTo(SessionHistoryLoadResultKind.CachedHistory));
+            Assert.That(history.HasPendingReload(session.ThreadId), Is.False);
         }
 
         [Test]
@@ -2309,8 +2251,7 @@ namespace MyCodex.Application.Tests
                 string workspacePath,
                 ApprovalMode? approvalMode,
                 string modelId,
-                string reasoningEffort,
-                AppServerThreadToolContext toolContext = null)
+                string reasoningEffort, string[] additionalDirectories = null)
             {
                 throw new NotSupportedException();
             }
@@ -2322,7 +2263,7 @@ namespace MyCodex.Application.Tests
                 ApprovalMode? approvalMode,
                 string modelId,
                 string reasoningEffort,
-                AppServerCollaborationMode collaborationMode = null)
+                AppServerCollaborationMode collaborationMode = null, string[] additionalDirectories = null)
             {
                 throw new NotSupportedException();
             }
@@ -2393,7 +2334,7 @@ namespace MyCodex.Application.Tests
                 return Task.FromResult(summary);
             }
 
-            public override Task CompactThreadAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId)
+            public override Task CompactThreadAsync(string threadId, string workspacePath, ApprovalMode? approvalMode)
             {
                 throw new NotSupportedException();
             }
@@ -2408,7 +2349,7 @@ namespace MyCodex.Application.Tests
                 return Task.CompletedTask;
             }
 
-            public override Task<AppServerReviewStartResult> StartReviewAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, AppServerReviewTarget target, bool runDetached, string reasoningEffort = null, string reviewModelId = null)
+            public override Task<AppServerReviewStartResult> StartReviewAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, AppServerReviewTarget target, bool runDetached, string reasoningEffort = null, string reviewModelId = null, string[] additionalDirectories = null)
             {
                 throw new NotSupportedException();
             }
@@ -2433,17 +2374,17 @@ namespace MyCodex.Application.Tests
                 throw new NotSupportedException();
             }
 
-            public override Task<AppServerThreadGoal> SetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId, string objective, long? tokenBudget = null)
+            public override Task<AppServerThreadGoal> SetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string objective, long? tokenBudget = null)
             {
                 throw new NotSupportedException();
             }
 
-            public override Task<AppServerThreadGoal> GetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId)
+            public override Task<AppServerThreadGoal> GetThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode)
             {
                 throw new NotSupportedException();
             }
 
-            public override Task ClearThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode, string modelId)
+            public override Task ClearThreadGoalAsync(string threadId, string workspacePath, ApprovalMode? approvalMode)
             {
                 throw new NotSupportedException();
             }
@@ -2479,13 +2420,9 @@ namespace MyCodex.Application.Tests
             Assert.That(AppServerEventRouting.Resolve(new AppServerEventArgs("protocol_warning", "warning")), Is.EqualTo(AppServerEventRoute.ProtocolWarning));
             Assert.That(AppServerEventRouting.Resolve(new AppServerEventArgs("windows_world_writable_warning", "warning")), Is.EqualTo(AppServerEventRoute.ProtocolWarning));
             Assert.That(AppServerEventRouting.Resolve(new AppServerEventArgs("mcp_startup_status_updated", "ready")), Is.EqualTo(AppServerEventRoute.McpStartupStatusUpdated));
-            Assert.That(AppServerEventRouting.Resolve(new AppServerEventArgs("internal_tool_running", "tool")), Is.EqualTo(AppServerEventRoute.InternalToolStatus));
-            Assert.That(AppServerEventRouting.Resolve(new AppServerEventArgs("internal_tool_completed", "tool")), Is.EqualTo(AppServerEventRoute.InternalToolStatus));
-            Assert.That(AppServerEventRouting.Resolve(new AppServerEventArgs("internal_tool_failed", "tool")), Is.EqualTo(AppServerEventRoute.InternalToolStatus));
-            Assert.That(AppServerEventRouting.Resolve(new AppServerEventArgs("auto_approval_review_started", "review started")), Is.EqualTo(AppServerEventRoute.InternalToolStatus));
-            Assert.That(AppServerEventRouting.Resolve(new AppServerEventArgs("auto_approval_review_completed", "review completed")), Is.EqualTo(AppServerEventRoute.InternalToolStatus));
+            Assert.That(AppServerEventRouting.Resolve(new AppServerEventArgs("auto_approval_review_started", "review started")), Is.EqualTo(AppServerEventRoute.GuardianApprovalReview));
+            Assert.That(AppServerEventRouting.Resolve(new AppServerEventArgs("auto_approval_review_completed", "review completed")), Is.EqualTo(AppServerEventRoute.GuardianApprovalReview));
             Assert.That(AppServerEventRouting.Resolve(new AppServerEventArgs("turn_moderation_metadata", "moderation metadata")), Is.EqualTo(AppServerEventRoute.ProtocolNotice));
-            Assert.That(AppServerEventRouting.Resolve(new AppServerEventArgs("internal_tools_registered", "tools")), Is.EqualTo(AppServerEventRoute.SystemNotice));
 
             Assert.That(AppServerEventRouting.IsBufferedCommandOutputEvent(new AppServerEventArgs("command_output", "running")), Is.True);
             Assert.That(AppServerEventRouting.IsBufferedCommandOutputEvent(new AppServerEventArgs("command_exec_output", "running")), Is.True);
@@ -2639,6 +2576,22 @@ namespace MyCodex.Application.Tests
                 path => path == @"C:\repo");
 
             Assert.That(result.Select(thread => thread.ThreadId).ToArray(), Is.EqualTo(new[] { "fresh" }));
+        }
+
+        [Test]
+        public void AutomaticSyncProbesOnlyDistinctImportablePaths()
+        {
+            var checkedPaths = new List<string>();
+            var result = ThreadImportWorkflowPlanner.FilterAutomaticSyncThreads(
+                new[] { Thread("known", @"C:\old"), Thread("unloaded", @"C:\idle"),
+                    Thread("other", @"C:\other"), Thread("one", @"C:\repo"), Thread("two", @"C:\repo") },
+                new HashSet<string> { "known" },
+                new HashSet<string> { "known", "other", "one", "two" }, true,
+                path => { checkedPaths.Add(path); return true; },
+                path => path == @"C:\repo");
+
+            Assert.That(result.Select(t => t.ThreadId), Is.EqualTo(new[] { "one", "two" }));
+            Assert.That(checkedPaths, Is.EqualTo(new[] { @"C:\repo" }));
         }
 
         [Test]
@@ -3052,6 +3005,18 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void ApplyThreadTitlesPreservesFirstDifferentMatchForSharedThreads()
+        {
+            var first = new ChatSession { ThreadId = "id", Title = "New" };
+            var second = new ChatSession { ThreadId = "ID", Title = "Old" };
+            var updated = ThreadImportSessionMerger.ApplyThreadTitles(
+                new[] { new AppServerThreadSummary { ThreadId = "id", Title = " New " } },
+                new[] { null, first, second });
+            Assert.That(updated, Is.EqualTo(new[] { second }));
+            Assert.That(second.Title, Is.EqualTo("New"));
+        }
+
+        [Test]
         public void ThreadImportSessionMerger_ApplyThreadTitlesUpdatesKnownSessionsOnly()
         {
             var knownSession = new ChatSession
@@ -3382,8 +3347,7 @@ namespace MyCodex.Application.Tests
                     false,
                     (path, requireExisting) => officeWorkspaceService.ResolveOfficeWorkspaceForImport(
                         tempDirectory,
-                        path,
-                        upsertedWorkspaces),
+                        path),
                     AppInteractionMode.Office,
                     tempDirectory);
 
@@ -4456,7 +4420,7 @@ namespace MyCodex.Application.Tests
         public void SessionStorageOperationPlanner_FileDeletionIgnoresUnusedSessions(string runtime)
         {
             var workspace = new WorkspaceInfo { Id = "workspace", Name = "Workspace" };
-            var blank = new SessionService().CreateSession(workspace, 1);
+            var blank = new SessionService().CreateSession(workspace);
             blank.RuntimeProfileId = runtime;
             var thread = new ChatSession
             {

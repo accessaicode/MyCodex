@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
-using MyCodex.Application.InternalTools;
 using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
 using MyCodex.Infrastructure.AppServer;
@@ -31,6 +30,11 @@ namespace MyCodex.WinForms
             // The directory MyCodex was started from may be a cloned repository, so it must not stay current.
             var launchDirectory = Environment.CurrentDirectory;
             Directory.SetCurrentDirectory(AppDomain.CurrentDomain.BaseDirectory);
+            if (MyCodex.Infrastructure.Updates.InstallerMaintenance.TryRun(args, out var installerExitCode))
+            {
+                Environment.ExitCode = installerExitCode;
+                return;
+            }
             if (MyCodex.Infrastructure.AuthenticationCenter.AuthenticationInstallationMaintenance.TryRun(args, out var authenticationInstallExitCode))
             {
                 Environment.ExitCode = authenticationInstallExitCode;
@@ -46,9 +50,10 @@ namespace MyCodex.WinForms
                 Environment.ExitCode = maintenanceExitCode;
                 return;
             }
-            if (MyCodex.Infrastructure.RemoteRelay.SharedEmbeddedRelayHost.TryRun(args, out var relayHostExitCode))
+            // The phone wake helper waits instead: at sign-in, authentication hosts can hold the reservation for a while.
+            if (!PhoneWakeHelper.IsRequested(args) && TargetInstanceCoordinator.IsInstallationBusy())
             {
-                Environment.ExitCode = relayHostExitCode;
+                Environment.ExitCode = 1;
                 return;
             }
             System.Windows.Forms.Application.EnableVisualStyles();
@@ -60,6 +65,13 @@ namespace MyCodex.WinForms
             ConfigureDiagnostics(legacyPaths);
             var catalog = new TargetCatalogStore(legacyPaths, appChannel.AppDataDirectoryName);
             var options = StartupCommandLineOptions.Empty;
+            if (PhoneWakeHelper.IsRequested(args))
+            {
+                // No window and no dialogs: nobody asked for anything at the computer.
+                try { Environment.ExitCode = PhoneWakeHelper.Run(args, appChannel.Id, legacyPaths, catalog); }
+                catch (Exception exception) { LogStartupFailure(exception); Environment.ExitCode = 1; }
+                return;
+            }
             try
             {
                 using (var legacyLease = LegacyStartupLease.TryAcquire(appChannel.Id))
@@ -90,23 +102,30 @@ namespace MyCodex.WinForms
                 {
                     if (!instance.IsPrimaryInstance)
                     {
-                        var reply = TargetInstanceCoordinator.Send(appChannel.Id, selection.Target.Id,
-                            legacyPaths.GetSharedDataDirectory(), new TargetInstanceRequest
-                            {
-                                Operation = TargetInstanceOperation.Activate, WorkspacePath = selection.WorkspacePath
-                            });
+                        if (options.StartInTray) return;
+                        var reply = TargetWindowLauncher.ActivateExisting(appChannel.Id, selection.Target.Id,
+                            legacyPaths.GetSharedDataDirectory(), selection.WorkspacePath);
                         if (reply.Success) catalog.RememberOpened(selection.Target.Id);
+                        else if (reply.Instance != null && reply.Status?.Lifecycle == TargetInstanceLifecycle.Starting)
+                        {
+                            if (!string.IsNullOrEmpty(selection.WorkspacePath) || !TargetWindowLauncher.HasWindow(reply.Instance.ProcessId))
+                                MessageBox.Show(TargetWindowLauncher.ActivationMessage(reply), AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
                         else TargetManagerForm.ShowStartup(catalog, appChannel.Id, appChannel.DisplayName,
-                            UiLocalization.Text("Program.Target.ActivationFailed", "The target did not confirm activation. It may be starting or closing; retry later or review its settings in the target manager.") +
-                            Environment.NewLine + reply.Error);
+                            TargetWindowLauncher.ActivationMessage(reply));
                         return;
                     }
 
                     var appConfigService = catalog.GetPaths(selection.Target.Id);
                     args = string.IsNullOrEmpty(selection.WorkspacePath)
                         ? new string[0] : new[] { "--workspace", selection.WorkspacePath };
-                    RunTargetWindow(args, appConfigService, appChannel, catalog, instance, selection.Target.Id);
+                    RunTargetWindow(args, appConfigService, appChannel, catalog, instance, selection.Target.Id, options.StartInTray);
                 }
+            }
+            catch (InvalidOperationException) when (TargetInstanceCoordinator.IsInstallationBusy())
+            {
+                // Setup acquired the lock during startup. A recovery dialog would keep our files open.
+                Environment.ExitCode = 1;
             }
             catch (Exception exception)
             {
@@ -120,7 +139,7 @@ namespace MyCodex.WinForms
         }
 
         private static void RunTargetWindow(string[] args, AppConfigService appConfigService, AppChannel appChannel,
-            TargetCatalogStore catalog, TargetInstanceCoordinator instance, string targetId)
+            TargetCatalogStore catalog, TargetInstanceCoordinator instance, string targetId, bool startInTray)
         {
             ConfigureDiagnostics(appConfigService);
             RemoteSshSensitiveFileDirectory.Configure(appConfigService.GetTempDirectory());
@@ -143,13 +162,11 @@ namespace MyCodex.WinForms
             System.Threading.Tasks.TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
             var appStateStore = new JsonAppStateStore(appConfigService, appConfigStore);
-            var screenReaderService = new ConfigurableScreenReaderService(appConfigService, appConfigStore);
+            var screenReaderService = new ConfigurableScreenReaderService(appConfigStore);
             var codexRuntimeManager = new CodexRuntimeManager(appConfigService);
-            var internalToolRegistry = CreateInternalToolRegistry();
             var appServerClient = new AppServerClient(
                 codexRuntimeManager,
-                appConfigStore,
-                internalToolRegistry);
+                appConfigStore);
             var automationStore = new JsonAutomationStore(appConfigService);
             var automationScheduleCalculator = new AutomationScheduleCalculator();
             var automationService = new AutomationService(automationStore, automationScheduleCalculator);
@@ -179,7 +196,6 @@ namespace MyCodex.WinForms
                 pluginMarketCatalogClient,
                 gitHostingProviderService,
                 appChannel.DisplayName,
-                internalToolRegistry,
                 automationStore,
                 automationService,
                 automationRuntimeHost,
@@ -191,7 +207,10 @@ namespace MyCodex.WinForms
                 mainForm.ApplyStartupArguments(args);
                 _ = new MinimizedActivationRestorer(mainForm);
                 instance.StartServer(mainForm.HandleTargetInstanceRequestAsync);
-                System.Windows.Forms.Application.Run(mainForm);
+                try { new PhoneWakeStartup(appChannel.Id).EnsureStarted(); }
+                catch (Exception exception) { Trace.TraceWarning("Phone wake helper was not started ({0}).", exception.GetType().Name); }
+                if (startInTray) System.Windows.Forms.Application.Run(TrayStartupContext.Start(mainForm, mainForm.StartInTray));
+                else System.Windows.Forms.Application.Run(mainForm);
             }
         }
 
@@ -216,11 +235,6 @@ namespace MyCodex.WinForms
 
             UiTheme.InitializeUiFontScale(100);
             UiTheme.InitializeUiFontFamily(System.Globalization.CultureInfo.CurrentUICulture.Name);
-        }
-
-        private static IInternalToolRegistry CreateInternalToolRegistry()
-        {
-            return new InternalToolRegistry(new IInternalToolExecutor[0]);
         }
 
         internal static void ConfigureDiagnostics(AppConfigService appConfigService)

@@ -25,7 +25,7 @@ namespace MyCodex.WinForms.Forms
             };
             UiTheme.ApplyTextBox(details, false, true);
             var ok = AuthenticationCenterUiText.Button(UiLocalization.Text("Common.OK", "&OK"), 0);
-            var cancel = AuthenticationCenterUiText.Button(UiLocalization.Text("Common.Cancel", "Cancel(&A)"), 1);
+            var cancel = AuthenticationCenterUiText.Button(UiLocalization.Text("Common.Cancel", "&Cancel"), 1);
             ok.DialogResult = DialogResult.OK;
             cancel.DialogResult = DialogResult.Cancel;
             AcceptButton = ok;

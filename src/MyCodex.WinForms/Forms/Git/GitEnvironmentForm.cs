@@ -12,7 +12,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    internal sealed class GitEnvironmentForm : Form
+    internal sealed class GitEnvironmentForm : DismissibleDialog
     {
         private readonly IGitEnvironmentService _environmentService;
         private readonly IScreenReaderService _screenReaderService;
@@ -24,7 +24,6 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _setEmailButton;
         private readonly Button _copySummaryButton;
         private readonly Button _copyDetailsButton;
-        private readonly Button _closeButton;
         private CancellationTokenSource _refreshCancellation;
         private GitEnvironmentSnapshot _snapshot;
 
@@ -57,7 +56,6 @@ namespace MyCodex.WinForms.Forms
             _setEmailButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitEnvironmentForm.Button.SetEmail", "Set Email(&E)"), UiLocalization.Text("GitEnvironmentForm.Accessible.SetEmail", "Set email"), 2, 120);
             _copySummaryButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitEnvironmentForm.Button.CopySummary", "Copy Summary(&S)"), UiLocalization.Text("GitEnvironmentForm.Accessible.CopySummary", "Copy summary"), 3, 140);
             _copyDetailsButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitEnvironmentForm.Button.CopyDetails", "Copy Details(&D)"), UiLocalization.Text("GitEnvironmentForm.Accessible.CopyDetails", "Copy details"), 4, 132);
-            _closeButton = UiControlFactory.CreateRaisedActionButton(UiLocalization.Text("GitEnvironmentForm.Button.Close", "Close(&C)"), UiLocalization.Text("GitEnvironmentForm.Accessible.Close", "Close"), 5, 112);
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
 
             UiTheme.ApplyButton(_refreshButton, UiGlyph.Refresh);
@@ -65,15 +63,12 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_setEmailButton, UiGlyph.Account);
             UiTheme.ApplyButton(_copySummaryButton, UiGlyph.Info);
             UiTheme.ApplyButton(_copyDetailsButton, UiGlyph.CommandOutput);
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
             _refreshButton.Click += async (sender, e) => await RefreshStatusAsync();
             _setNameButton.Click += async (sender, e) => await SetUserNameAsync();
             _setEmailButton.Click += async (sender, e) => await SetUserEmailAsync();
             _copySummaryButton.Click += (sender, e) => CopySummary();
             _copyDetailsButton.Click += (sender, e) => CopyDetails();
-            _closeButton.Click += (sender, e) => Close();
-            CancelButton = _closeButton;
             FormClosing += GitEnvironmentForm_FormClosing;
             KeyDown += GitEnvironmentForm_KeyDown;
 
@@ -320,7 +315,6 @@ namespace MyCodex.WinForms.Forms
             _setEmailButton.Enabled = !busy;
             _copySummaryButton.Enabled = !busy;
             _copyDetailsButton.Enabled = !busy;
-            _closeButton.Enabled = true;
         }
 
         private void SetStatus(string text, bool speak)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,8 +19,11 @@ namespace MyCodex.Application.CodingRemote
         private readonly ICodingRemotePlanExecutionResponder _planExecutionResponder;
         private readonly IHostSettingsOperator _hostSettingsOperator;
         private readonly IAppServerAuthenticationClient _accountClient;
+        private readonly Func<IAuthenticationCenterClient> _providerUsageClient;
         private readonly Func<IReadOnlyList<RemoteRelayEvent>> _pendingInteractions;
         private readonly ICodingRemoteAsyncInputResponder _asyncInputResponder;
+        private readonly IRemoteSessionInsights _sessionInsights;
+        private readonly RemoteAuthenticationProviders _authenticationProviders;
 
         public RemoteCommandDispatcher(ICodingRemoteService codingRemoteService, RemoteWriteCoordinator writeCoordinator)
             : this(codingRemoteService, writeCoordinator, null)
@@ -49,7 +53,10 @@ namespace MyCodex.Application.CodingRemote
             IHostSettingsOperator hostSettingsOperator = null,
             IAppServerAuthenticationClient accountClient = null,
             Func<IReadOnlyList<RemoteRelayEvent>> pendingInteractions = null,
-            ICodingRemoteAsyncInputResponder asyncInputResponder = null)
+            ICodingRemoteAsyncInputResponder asyncInputResponder = null,
+            Func<IAuthenticationCenterClient> providerUsageClient = null,
+            IRemoteSessionInsights sessionInsights = null,
+            RemoteAuthenticationProviders authenticationProviders = null)
         {
             _codingRemoteService = codingRemoteService ?? throw new ArgumentNullException(nameof(codingRemoteService));
             _officeRemoteService = officeRemoteService;
@@ -58,11 +65,14 @@ namespace MyCodex.Application.CodingRemote
             _planExecutionResponder = planExecutionResponder;
             _hostSettingsOperator = hostSettingsOperator;
             _accountClient = accountClient;
+            _providerUsageClient = providerUsageClient;
             _pendingInteractions = pendingInteractions;
             _asyncInputResponder = asyncInputResponder;
+            _sessionInsights = sessionInsights;
+            _authenticationProviders = authenticationProviders;
         }
 
-        private async Task<RemoteRelayEvent> DispatchCoreAsync(RemoteRelayCommand command, CancellationToken cancellationToken)
+        private async Task<RemoteRelayEvent> DispatchCoreAsync(RemoteRelayCommand command, CancellationToken cancellationToken, Func<bool> stillAuthorized)
         {
             if (command == null)
             {
@@ -73,6 +83,15 @@ namespace MyCodex.Application.CodingRemote
             {
                 switch (command.CommandType)
                 {
+                    case "coding.session.statistics.get":
+                    case "office.session.statistics.get":
+                    case "coding.session.goal.get":
+                    case "office.session.goal.get":
+                    case "coding.session.goal.set":
+                    case "office.session.goal.set":
+                    case "coding.session.goal.clear":
+                    case "office.session.goal.clear":
+                        return await DispatchSessionInsightsAsync(command, cancellationToken).ConfigureAwait(false);
                     case RemoteCommandTypes.InteractionPendingList:
                         return DispatchPendingInteractions(command);
                     case RemoteCommandTypes.CodingWorkspacesList:
@@ -128,7 +147,9 @@ namespace MyCodex.Application.CodingRemote
                     case RemoteCommandTypes.HostCapabilitiesGet:
                         return CreateEvent(command, RemoteEventTypes.HostCapabilitiesResult, new Dictionary<string, object>
                         {
-                            { "capabilities", new[] { "conversation.messages.pagination.v1", "conversation.message.contentChunks.v1" } }
+                            { "capabilities", new[] { "conversation.messages.pagination.v1", "conversation.message.contentChunks.v1" }
+                                .Concat(_sessionInsights == null ? new string[0] : new[] { "conversation.statistics.v1", "conversation.goals.v1" })
+                                .Concat(_authenticationProviders == null ? new string[0] : new[] { "authentication.providers.v1" }).ToArray() }
                         });
                     case RemoteCommandTypes.OfficeMessageSend:
                         return await DispatchMessageSendAsync(command, GetOfficeRemoteService(), RemoteEventTypes.OfficeMessageAccepted, cancellationToken).ConfigureAwait(false);
@@ -158,6 +179,9 @@ namespace MyCodex.Application.CodingRemote
                         return await DispatchHostSettingsUpdateAsync(command, cancellationToken).ConfigureAwait(false);
                     case RemoteCommandTypes.HostAccountGet:
                         return await DispatchHostAccountGetAsync(command, cancellationToken).ConfigureAwait(false);
+                    case RemoteCommandTypes.HostProvidersList:
+                    case RemoteCommandTypes.HostProviderApply:
+                        return await DispatchProvidersAsync(command, stillAuthorized, cancellationToken).ConfigureAwait(false);
                     case RemoteCommandTypes.WriteLockAcquire:
                         return DispatchWriteLockAcquire(command);
                     case RemoteCommandTypes.WriteLockRelease:
@@ -704,10 +728,9 @@ namespace MyCodex.Application.CodingRemote
                 return CreateError(command.RequestId, command.OperationId, command.DeviceId, RemoteErrorCodes.InvalidCommand, "Only one paging target is allowed.");
             }
 
-            var pagingVersion = GetInt(command.Payload, "pagingVersion", 0);
-            var requestedLimit = GetInt(command.Payload, "limit", pagingVersion > 0 ? 100 : 50);
-            var page = await remoteService.ListMessagesAsync(
-                new CodingRemoteMessagesListRequest
+            var pagingVersion = JsonValueReader.GetInt32OrDefault(command.Payload, "pagingVersion", 0);
+            var requestedLimit = JsonValueReader.GetInt32OrDefault(command.Payload, "limit", pagingVersion > 0 ? 100 : 50);
+            var request = new CodingRemoteMessagesListRequest
                 {
                     SessionId = sessionId,
                     BeforeCursor = JsonValueReader.GetString(command.Payload, "beforeCursor"),
@@ -715,36 +738,37 @@ namespace MyCodex.Application.CodingRemote
                     AnchorMessageId = JsonValueReader.GetString(command.Payload, "anchorMessageId"),
                     KnownHistoryRevision = JsonValueReader.GetString(command.Payload, "knownHistoryRevision"),
                     PagingVersion = pagingVersion,
-                    Limit = requestedLimit
-                },
-                cancellationToken).ConfigureAwait(false);
-            page = page ?? new CodingRemoteMessagePage { SessionId = sessionId };
+                    Limit = Math.Max(1,Math.Min(requestedLimit,100))
+                };
+            while (true)
+            {
+                var page = await remoteService.ListMessagesAsync(request,cancellationToken).ConfigureAwait(false)
+                    ?? new CodingRemoteMessagePage { SessionId = sessionId };
 
-            var result = CreateEvent(command, resultEventType, new Dictionary<string, object>
-            {
-                { "sessionId", page.SessionId },
-                { "messages", MapMessages(page.Messages) },
-                { "nextCursor", page.NextCursor },
-                { "olderCursor", page.OlderCursor },
-                { "newerCursor", page.NewerCursor },
-                { "hasOlder", page.HasOlder },
-                { "hasNewer", page.HasNewer },
-                { "tailConnected", page.TailConnected },
-                { "tailMessageId", page.TailMessageId },
-                { "latestAssistantMessageId", page.LatestAssistantMessageId },
-                { "historyRevision", page.HistoryRevision },
-                { "anchorFound", page.AnchorFound },
-                { "resolvedAnchorMessageId", page.ResolvedAnchorMessageId },
-                { "generating", page.IsGenerating }
-            });
-            if (!FitsResponseBudget(result))
-            {
-                return CreateError(command.RequestId, command.OperationId, command.DeviceId,
-                    pagingVersion > 0 ? RemoteErrorCodes.ResponseTooLarge : RemoteErrorCodes.MobileUpgradeRequired,
-                    "The requested conversation response is too large for this device version.");
+                var result = CreateEvent(command, resultEventType, new Dictionary<string, object>
+                {
+                    { "sessionId", page.SessionId },
+                    { "messages", MapMessages(page.Messages) },
+                    { "nextCursor", page.NextCursor },
+                    { "olderCursor", page.OlderCursor },
+                    { "newerCursor", page.NewerCursor },
+                    { "hasOlder", page.HasOlder },
+                    { "hasNewer", page.HasNewer },
+                    { "tailConnected", page.TailConnected },
+                    { "tailMessageId", page.TailMessageId },
+                    { "latestAssistantMessageId", page.LatestAssistantMessageId },
+                    { "historyRevision", page.HistoryRevision },
+                    { "anchorFound", page.AnchorFound },
+                    { "resolvedAnchorMessageId", page.ResolvedAnchorMessageId },
+                    { "generating", page.IsGenerating }
+                });
+                if (FitsResponseBudget(result)) return result;
+                if (pagingVersion <= 0 || request.Limit <= 1)
+                    return CreateError(command.RequestId,command.OperationId,command.DeviceId,
+                        pagingVersion > 0 ? RemoteErrorCodes.ResponseTooLarge : RemoteErrorCodes.MobileUpgradeRequired,
+                        "The conversation page exceeds the size supported by this device.");
+                request.Limit = Math.Max(1, Math.Min(request.Limit, page.Messages?.Count ?? request.Limit) / 2);
             }
-
-            return result;
         }
 
         private async Task<RemoteRelayEvent> DispatchMessageContentAsync(
@@ -779,7 +803,7 @@ namespace MyCodex.Application.CodingRemote
         {
             try
             {
-                return new UTF8Encoding(false, true).GetByteCount(RemoteRelayPayloadJsonSerializer.SerializeResponse(response)) <= 4 * 1024 * 1024;
+                return new UTF8Encoding(false, true).GetByteCount(RemoteRelayPayloadJsonSerializer.SerializeResponse(response)) <= RemoteRelayPayloadJsonSerializer.MaxBusinessJsonCharacters;
             }
             catch
             {
@@ -1540,28 +1564,6 @@ namespace MyCodex.Application.CodingRemote
             }
 
             return null;
-        }
-
-        private static int GetInt(IDictionary<string, object> payload, string key, int defaultValue)
-        {
-            object value;
-            if (payload == null || !payload.TryGetValue(key, out value) || value == null)
-            {
-                return defaultValue;
-            }
-
-            try
-            {
-                return Convert.ToInt32(value);
-            }
-            catch (FormatException)
-            {
-                return defaultValue;
-            }
-            catch (InvalidCastException)
-            {
-                return defaultValue;
-            }
         }
 
         private static bool GetBool(IDictionary<string, object> payload, string key)

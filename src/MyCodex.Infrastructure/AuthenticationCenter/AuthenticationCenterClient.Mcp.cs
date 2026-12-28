@@ -28,7 +28,13 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             if (string.IsNullOrEmpty(Text(result, "version")) ||
                 !result.TryGetValue("servers", out var items) || !(items is IEnumerable sequence))
                 throw new AuthenticationCenterException("invalid_response");
-            var snapshot = new AuthenticationMcpSnapshot { Version = Text(result, "version") };
+            var snapshot = new AuthenticationMcpSnapshot
+            {
+                Version = Text(result, "version"),
+                ApplicationsOwnedElsewhere = Flag(result, "applicationsOwnedElsewhere"),
+                ExternalChangesPending = Flag(result, "externalChangesPending"),
+                FollowsConfigurationFiles = result.ContainsKey("applications")
+            };
             foreach (var item in sequence)
             {
                 var row = item as IDictionary<string, object>;
@@ -36,10 +42,26 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
                     !row.TryGetValue("config", out var config) || !(config is IDictionary<string, object> values) ||
                     !row.TryGetValue("enabled", out var enabled) || !(enabled is bool))
                     throw new AuthenticationCenterException("invalid_response");
-                snapshot.Servers.Add(new AuthenticationMcpServer
+                var server = new AuthenticationMcpServer
                 {
                     Id = Text(row, "id"), Enabled = (bool)enabled,
                     Config = new Dictionary<string, object>(values)
+                };
+                // Backends before per-application management send no flags; Codex follows "enabled" there.
+                if (row.TryGetValue("apps", out var apps) && apps is IDictionary<string, object> flags)
+                {
+                    foreach (var flag in flags)
+                        server.Applications[flag.Key] = flag.Value is bool on ? on : throw new AuthenticationCenterException("invalid_response");
+                }
+                else server.Applications[AuthenticationMcpApplication.Codex] = server.Enabled;
+                snapshot.Servers.Add(server);
+            }
+            foreach (var application in Objects(result, "applications"))
+            {
+                if (string.IsNullOrEmpty(Text(application, "id"))) throw new AuthenticationCenterException("invalid_response");
+                snapshot.Applications.Add(new AuthenticationMcpApplication
+                {
+                    Id = Text(application, "id"), Detected = Flag(application, "detected"), Authorized = Flag(application, "authorized")
                 });
             }
             return snapshot;
@@ -64,16 +86,24 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             if (!Flag(result, "deleted")) throw new AuthenticationCenterException("operation_unknown");
         }
 
-        public async Task<int> ImportMcpAsync(string expectedVersion, CancellationToken cancellationToken)
+        public async Task ToggleMcpApplicationAsync(string serverId, string application, bool enabled,
+            string expectedVersion, CancellationToken cancellationToken)
         {
-            var result = await _request("mcp/import", new Dictionary<string, object>
+            var result = await _request("mcp/toggle", new Dictionary<string, object>
             {
-                { "expectedVersion", expectedVersion }
+                { "serverId", serverId }, { "app", application }, { "enabled", enabled }, { "expectedVersion", expectedVersion }
             }, cancellationToken).ConfigureAwait(false);
-            if (!result.TryGetValue("imported", out var count) || !(count is int imported) || imported < 0)
-                throw new AuthenticationCenterException("operation_unknown");
-            return imported;
+            if (!Flag(result, "saved")) throw new AuthenticationCenterException("operation_unknown");
         }
 
+        public async Task SetMcpApplicationAuthorizedAsync(string application, bool authorized,
+            string expectedVersion, CancellationToken cancellationToken)
+        {
+            var result = await _request("mcp/apps/set", new Dictionary<string, object>
+            {
+                { "app", application }, { "authorized", authorized }, { "expectedVersion", expectedVersion }
+            }, cancellationToken).ConfigureAwait(false);
+            if (!Flag(result, "saved")) throw new AuthenticationCenterException("operation_unknown");
+        }
     }
 }

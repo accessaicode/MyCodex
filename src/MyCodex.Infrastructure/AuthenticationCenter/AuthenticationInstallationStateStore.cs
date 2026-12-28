@@ -38,7 +38,9 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             public List<Target> targets { get; set; } = new List<Target>();
             public bool hadPackage { get; set; }
             public bool completed { get; set; }
+            public bool uninstallPrepared { get; set; }
             public Dictionary<string, object> expectedPackage { get; set; }
+            public Dictionary<string, object> previousExpectedPackage { get; set; }
         }
 
         internal State Read()
@@ -112,6 +114,9 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
         internal void Complete(State state)
         {
             state.completed = true;
+            // A cancelled reinstall keeps the last completed identity without making its backup eligible for recovery.
+            state.expectedPackage = state.expectedPackage ?? state.previousExpectedPackage;
+            state.previousExpectedPackage = null;
             Write(state);
             if (File.Exists(ExpectedPath)) File.Delete(ExpectedPath);
         }

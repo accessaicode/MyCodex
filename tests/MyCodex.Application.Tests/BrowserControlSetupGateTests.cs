@@ -48,6 +48,16 @@ namespace MyCodex.Application.Tests
             var transport = new AppServerProtocolTransport(() => writer, new JavaScriptSerializer(),
                 new SemaphoreSlim(1), new object(), (_, __) => new TimeoutException());
             var installed = false;
+            var manifest = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(
+                File.ReadAllText(Path.Combine(installation, "browser-use/plugins/browser-use/.codex-plugin/plugin.json")));
+            var cache = Path.Combine(installation, "plugins", "cache", BrowserUsePluginSetup.Marketplace,
+                "browser-use", (string)manifest["version"]);
+            foreach (var relative in new[] { ".codex-plugin/plugin.json", "skills/browser-use/SKILL.md" })
+            {
+                var destination = Path.Combine(cache, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                File.Copy(Path.Combine(installation, "browser-use/plugins/browser-use", relative), destination);
+            }
             var methods = new List<string>();
             writer.Reply = json =>
             {
@@ -63,7 +73,7 @@ namespace MyCodex.Application.Tests
                         { "plugins", installed ? new object[] { new Dictionary<string, object>
                             {
                                 { "id", BrowserUsePluginSetup.PluginId }, { "name", "browser-use" },
-                                { "installed", true }, { "enabled", true },
+                                { "installed", true }, { "enabled", true }, { "localVersion", manifest["version"] },
                                 { "source", new Dictionary<string, object>
                                     {
                                         { "type", "local" }, { "path", Path.Combine(installation, "browser-use", "plugins", "browser-use") }
@@ -72,6 +82,14 @@ namespace MyCodex.Application.Tests
                             }
                         } : new object[0] }
                     } };
+                else if (method == "skills/list") result["data"] = new object[] { new Dictionary<string, object>
+                {
+                    { "cwd", Path.Combine(installation, "browser-use") }, { "skills", new object[] { new Dictionary<string, object>
+                        {
+                            { "name", "browser-use:browser-use" }, { "path", Path.Combine(cache, "skills/browser-use/SKILL.md") },
+                            { "enabled", true }
+                        } } }
+                } };
                 else if (method == "marketplace/add") result["marketplaceName"] = BrowserUsePluginSetup.Marketplace;
                 else if (method == "plugin/install") installed = true;
                 else Assert.That(method, Is.EqualTo("config/batchWrite"));
@@ -81,8 +99,8 @@ namespace MyCodex.Application.Tests
             FormTestDriver.SetField(runtime, "_operations", new AppServerClientOperations(() => { }, () => new AppServerProtocolCapabilities
             {
                 SupportsInstalledPluginObservation = true, SupportsMarketplaceRegistration = true,
-                SupportsPluginManagement = true, SupportsPluginMutation = true
-            }, send, (path, _) => path, path => path, path => path, (_, __, ___) => null, (_, __, ___) => { }, _ => { }));
+                SupportsPluginManagement = true, SupportsPluginMutation = true, SupportsSkills = true
+            }, send, (path, _) => path, path => path, path => path, (path, _, __) => path, (_, __, ___) => { }, _ => { }));
             using (var transition = RuntimeOperationGate.Shared.TryEnterTransition())
             {
                 Assert.That(transition, Is.Not.Null);
@@ -90,7 +108,7 @@ namespace MyCodex.Application.Tests
                 {
                     await Task.Yield();
                     Assert.That(await BrowserUsePluginSetup.EnableAsync(runtime, installation, CancellationToken.None), Is.True);
-                    Assert.That(methods, Is.EqualTo(new[] { "plugin/installed", "marketplace/add", "plugin/install", "config/batchWrite", "plugin/installed" }));
+                    Assert.That(methods, Is.EqualTo(new[] { "plugin/installed", "marketplace/add", "plugin/install", "config/batchWrite", "plugin/installed", "skills/list" }));
                     Assert.That(await BrowserUsePluginSetup.EnableAsync(runtime, installation, CancellationToken.None), Is.False);
                     Assert.ThrowsAsync<MyCodex.Application.Interfaces.AuthenticationCenterException>(async () =>
                         await send("plugin/installed", new Dictionary<string, object>(), CancellationToken.None, 1000));
@@ -145,6 +163,12 @@ namespace MyCodex.Application.Tests
                 editRequest["filePath"] = "other-config";
                 Assert.That(AppServerBrowserSetupScope.Allows(runtime, "config/batchWrite", editRequest), Is.False);
                 Assert.That(AppServerBrowserSetupScope.Allows(runtime, "marketplace/add", new Dictionary<string, object> { { "source", "foreign" } }), Is.False);
+                var skillRead = new Dictionary<string, object> { { "cwds", new[] { root } }, { "forceReload", true } };
+                Assert.That(AppServerBrowserSetupScope.Allows(runtime, "skills/list", skillRead), Is.True);
+                skillRead["cwds"] = new[] { root, "foreign" };
+                Assert.That(AppServerBrowserSetupScope.Allows(runtime, "skills/list", skillRead), Is.False);
+                skillRead["cwds"] = new[] { "foreign" };
+                Assert.That(AppServerBrowserSetupScope.Allows(runtime, "skills/list", skillRead), Is.False);
                 Assert.That(AppServerBrowserSetupScope.Allows(runtime, "turn/start", new Dictionary<string, object>()), Is.False);
                 Task unrelated;
                 using (ExecutionContext.SuppressFlow()) unrelated = Task.Run(() =>

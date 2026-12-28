@@ -48,7 +48,7 @@ namespace MyCodex.Infrastructure.AppServer
 
         private static IDictionary<string, object> MapAction(IDictionary<string, object> action)
         {
-            var type = AppServerJsonValue.GetString(action, "type");
+            var type = AppServerJsonValueReader.GetString(action, "type");
             string coreType;
             switch (type)
             {
@@ -71,7 +71,7 @@ namespace MyCodex.Infrastructure.AppServer
             Rename(result, "toolTitle", "tool_title");
             if (type == "writeStdin")
             {
-                var cwd = AppServerJsonValue.GetString(action, "cwd");
+                var cwd = AppServerJsonValueReader.GetString(action, "cwd");
                 Uri uri;
                 if (cwd != null && cwd.StartsWith("/", StringComparison.Ordinal))
                 {
@@ -90,14 +90,14 @@ namespace MyCodex.Infrastructure.AppServer
 
             if (type == "networkAccess")
             {
-                var protocol = AppServerJsonValue.GetString(action, "protocol");
+                var protocol = AppServerJsonValueReader.GetString(action, "protocol");
                 result["protocol"] = protocol == "socks5Tcp" ? "socks5_tcp" :
                     protocol == "socks5Udp" ? "socks5_udp" : protocol;
             }
 
             if (type == "command" || type == "execve")
             {
-                var source = AppServerJsonValue.GetString(action, "source");
+                var source = AppServerJsonValueReader.GetString(action, "source");
                 if (source != "shell" && source != "unifiedExec")
                 {
                     return null;
@@ -108,7 +108,7 @@ namespace MyCodex.Infrastructure.AppServer
 
             if (type == "requestPermissions")
             {
-                var permissions = AppServerJsonValue.GetDictionary(action, "permissions");
+                var permissions = AppServerJsonValueReader.GetDictionary(action, "permissions");
                 if (permissions == null)
                 {
                     return null;
@@ -116,7 +116,7 @@ namespace MyCodex.Infrastructure.AppServer
 
                 var mapped = new Dictionary<string, object>(permissions);
                 Rename(mapped, "fileSystem", "file_system");
-                var fileSystem = AppServerJsonValue.GetDictionary(mapped, "file_system");
+                var fileSystem = AppServerJsonValueReader.GetDictionary(mapped, "file_system");
                 if (fileSystem != null)
                 {
                     var mappedFileSystem = new Dictionary<string, object>();

@@ -64,6 +64,33 @@ namespace MyCodex.Application.Tests
             }
         }
 
+        [Test]
+        public void ApprovalRequestForm_NamesTheSubagentThatAsked()
+        {
+            var request = new AppServerEventArgs(
+                "approval_requested",
+                "Received command approval request: dotnet test",
+                threadId: "child",
+                requestId: "approval-agent",
+                commandText: "dotnet test",
+                workingDirectory: @"E:\MyCodex",
+                approvalKind: AppServerApprovalRequestKind.Command);
+            var plainQuestion = ApprovalRequestSummaryBuilder.Build(request).QuestionText;
+
+            using (var form = new ApprovalRequestForm(request, "Darwin"))
+            {
+                var expected = SubAgentDisplayPlanner.WithRequester("Darwin", plainQuestion);
+                var question = FindControl<Control>(form, expected);
+                Assert.That(question.Text, Is.EqualTo(expected));
+                Assert.That(question.TabIndex, Is.EqualTo(0), "The screen reader reads who asked before anything else.");
+            }
+
+            using (var form = new ApprovalRequestForm(request))
+            {
+                Assert.That(FindControl<Control>(form, plainQuestion).Text, Is.EqualTo(plainQuestion));
+            }
+        }
+
         [TestCase(150)]
         [TestCase(400)]
         public void ApprovalRequestForm_LongQuestionGrowsWithoutCoveringDetails(int wordCount)

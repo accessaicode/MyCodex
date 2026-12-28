@@ -62,7 +62,7 @@ namespace MyCodex.Infrastructure.Codex
                     break;
                 default:
                     string version;
-                    launchInfo = TryCreateBundledLaunchInfo(GetCurrentTargetTriple(), CodexRuntimeSources.Bundled, appServerEnvironmentVariables, out version);
+                    launchInfo = TryCreateBundledLaunchInfo(_appConfigService.GetBundledCodexTargetTriple(), CodexRuntimeSources.Bundled, appServerEnvironmentVariables, out version);
                     break;
             }
             return launchInfo ?? throw new CodexRuntimeUnavailableException(GetStatus(config));
@@ -121,7 +121,7 @@ namespace MyCodex.Infrastructure.Codex
         {
             config = config ?? new AppConfigSnapshot();
 
-            var targetTriple = GetCurrentTargetTriple();
+            var targetTriple = _appConfigService.GetBundledCodexTargetTriple();
             var normalizedSource = CodexRuntimeSources.CanonicalizeForExecution(config.CodexRuntimeSource);
             var customLaunchInfo = TryCreateCustomLaunchInfo(
                 config.CodexCustomExecutablePath,
@@ -439,7 +439,7 @@ namespace MyCodex.Infrastructure.Codex
         {
             var launchInfo = BuildLaunchInfo(
                 executablePath,
-                BuildAppServerArgumentsForSource(source),
+                BuildWindowsAppServerArguments(),
                 additionalPathDirectory);
             ApplyUtf8Environment(launchInfo.EnvironmentVariables);
             launchInfo.EnvironmentVariables["MYCODEX_CODEX_SOURCE"] = source;
@@ -475,9 +475,15 @@ namespace MyCodex.Infrastructure.Codex
                 File.Exists);
         }
 
-        private static string BuildAppServerArgumentsForSource(string source)
+        private static string BuildWindowsAppServerArguments()
         {
-            var parts = BuildAppServerCommandParts();
+            // Scope the desktop opt-out to this host process. Other MCP servers and user settings stay independent.
+            var parts = new List<string>(BuildAppServerCommandParts())
+            {
+                "-c", "features.computer_use=false",
+                "-c", "plugins." + RetiredDesktopIntegration.PluginId + ".enabled=false",
+                "-c", "plugins." + RetiredDesktopIntegration.LegacyPluginId + ".enabled=false"
+            }.ToArray();
             var quotedParts = new string[parts.Length];
             for (var index = 0; index < parts.Length; index++)
             {
@@ -790,19 +796,6 @@ namespace MyCodex.Infrastructure.Codex
                 cancellationToken.ThrowIfCancellationRequested();
                 await Task.Yield();
             }
-        }
-
-        private static string GetCurrentTargetTriple()
-        {
-            var primaryArchitecture = (Environment.GetEnvironmentVariable("PROCESSOR_ARCHITECTURE") ?? string.Empty).Trim();
-            var redirectedArchitecture = (Environment.GetEnvironmentVariable("PROCESSOR_ARCHITEW6432") ?? string.Empty).Trim();
-            if (string.Equals(primaryArchitecture, "ARM64", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(redirectedArchitecture, "ARM64", StringComparison.OrdinalIgnoreCase))
-            {
-                return "aarch64-pc-windows-msvc";
-            }
-
-            return "x86_64-pc-windows-msvc";
         }
 
         private static string InferAdditionalPathDirectory(string executablePath)

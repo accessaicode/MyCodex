@@ -13,7 +13,7 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    public sealed partial class AuthenticationCenterForm : Form
+    public sealed partial class AuthenticationCenterForm : DismissibleDialog
     {
         private readonly IAuthenticationCenterClient _client;
         private readonly IScreenReaderService _screenReader;
@@ -124,11 +124,8 @@ namespace MyCodex.WinForms.Forms
             FormInteractionConventions.ConfigureRefreshButton(_refreshButton);
             _updateBackendButton = AuthenticationCenterUiText.Button(UiLocalization.Text("AuthenticationCenter.Button.UpdateBackend", "&Update backend"), 6);
             _retryButton = AuthenticationCenterUiText.Button(UiLocalization.Text("AuthenticationCenter.Button.RetryConnection", "Retry co&nnection"), 7);
-            var close = AuthenticationCenterUiText.Button(UiLocalization.Text("AuthenticationCenter.Button.Close", "&Close"), 9);
-            close.DialogResult = DialogResult.Cancel;
-            CancelButton = close;
             var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, TabStop = false, TabIndex = 3 };
-            actions.Controls.AddRange(new Control[] { _addButton, _accountsButton, _refreshButton, _updateBackendButton, _retryButton, close });
+            actions.Controls.AddRange(new Control[] { _addButton, _accountsButton, _refreshButton, _updateBackendButton, _retryButton });
             _sessionHistoryCheckBox = CreateSessionHistoryCheckBox();
             _sessionHistoryRetryButton = AuthenticationCenterUiText.Button(UiLocalization.Text("SessionHistory.Button.Retry", "Retry movin&g sessions"), 1);
             _sessionHistoryRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, TabStop = false, TabIndex = 2, Visible = false };
@@ -158,11 +155,11 @@ namespace MyCodex.WinForms.Forms
             root.Controls.Add(actions, 0, 6);
             Controls.Add(root);
             _providerContextMenu = new ContextMenu();
-            _enableMenuItem = new MenuItem(UiLocalization.Text("AuthenticationCenter.Button.Enable", "&Enable"));
+            _enableMenuItem = new MenuItem(UiLocalization.Text("AuthenticationCenter.Button.Enable", "Enable(&Y)"));
             _editMenuItem = new MenuItem(UiLocalization.Text("AuthenticationCenter.Button.Edit", "&Edit"));
             _copyMenuItem = new MenuItem(UiLocalization.Text("AuthenticationCenter.Button.Copy", "Co&py"));
             _deleteMenuItem = new MenuItem(UiLocalization.Text("AuthenticationCenter.Button.Delete", "&Delete"));
-            _reauthenticateMenuItem = new MenuItem(UiLocalization.Text("AuthenticationCenter.Button.Reauthenticate", "Sign in &again"));
+            _reauthenticateMenuItem = new MenuItem(UiLocalization.Text("AuthenticationCenter.Button.Reauthenticate", "Sign in again(&L)"));
             _aggregationMemberMenuItem = new MenuItem(MemberButtonText(false)) { Visible = false };
             // Shortcuts work while the list has focus, because ListView forwards keys to its context menu.
             _moveUpMenuItem = new MenuItem(UiLocalization.Text("AuthenticationCenter.Button.MoveUp", "Move &up"),
@@ -428,7 +425,7 @@ namespace MyCodex.WinForms.Forms
                 finally { _busy = false; if (!IsDisposed) UpdateActions(); }
             }
             if (IsDisposed) return;
-            using (var editor = new AuthenticationProviderEditForm(_client, provider, null, template, reauthenticate, SaveForEditor(), _supportsContextSettings, _supportsConfigEditing, _modelMetadata, _supportsFullConfigEditor))
+            using (var editor = new AuthenticationProviderEditForm(_client, provider, template, reauthenticate, SaveForEditor(), _supportsContextSettings, _supportsConfigEditing, _modelMetadata, _supportsFullConfigEditor))
             {
                 if (editor.ShowDialog(this) == DialogResult.OK)
                 {
@@ -655,17 +652,14 @@ namespace MyCodex.WinForms.Forms
             _moveUpMenuItem.Visible = _moveDownMenuItem.Visible = _supportsProviderOrdering;
             _moveUpMenuItem.Enabled = !_busy && _loaded && _supportsProviderOrdering && index > 0;
             _moveDownMenuItem.Enabled = !_busy && _loaded && _supportsProviderOrdering && index >= 0 && index < _providersList.Items.Count - 1;
-            // ChatGPT accounts show their quota in User Center through the App Server.
+            // ChatGPT accounts show their quota in Quota and Usage through the App Server.
             _usageMenuItem.Visible = _supportsProviderUsage && provider != null && provider.Kind != "chatgpt";
             _usageMenuItem.Enabled = !_busy && _loaded && _usageMenuItem.Visible;
             _refreshButton.Enabled = !_busy;
             _updateBackendButton.Visible = _updateBackend != null && _updateAvailable;
             _updateBackendButton.Enabled = !_busy && _updateAvailable;
             _enableMenuItem.Enabled = !_busy && _loaded && !_reconnectPending && _apply != null && provider != null &&
-                (provider.Kind == "chatgpt"
-                    ? !string.IsNullOrWhiteSpace(provider.AccountId) && !provider.NeedsReauthentication
-                    : (provider.Kind == "official_api" || provider.Kind == "responses" || provider.Kind == "chat_completions" || provider.Kind == "anthropic") &&
-                        (provider.HasApiKey || (provider.Advanced != null && provider.Advanced.TryGetValue("envKey", out var envKey) && !string.IsNullOrWhiteSpace(envKey as string))));
+                AuthenticationProviderAvailability.UnavailableReason(provider) == null;
             _retryButton.Enabled = !_busy && _reconnectPending && _reconnect != null;
             _retryButton.Visible = _reconnectPending;
             UpdateSessionHistoryControls();

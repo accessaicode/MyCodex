@@ -10,7 +10,7 @@ param(
 
     [string]$Token = $env:GITCODE_TOKEN,
 
-    [string]$Channel = "stable",
+    [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9._-]*$')][string]$Channel = "stable",
 
     [string]$ReleaseNotesZhCn = "",
 
@@ -18,7 +18,7 @@ param(
 
     [string]$BundledCodexVersion = "latest",
 
-    [string]$UniqueSuffix,
+    [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9._-]*$')][string]$UniqueSuffix,
 
     [string]$StandardRuntimePath,
 
@@ -35,6 +35,11 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+
+if (-not $PrepareOnly -and (-not [string]::IsNullOrWhiteSpace($StandardRuntimePath) -or
+    -not [string]::IsNullOrWhiteSpace($StandardRuntimeVersion))) {
+    throw 'GitCode does not upload runtime archives. Use -BundledCodexVersion for verified npm URLs or -PrepareOnly for a local archive.'
+}
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $versionPropsPath = Join-Path $repoRoot "Version.props"
@@ -73,14 +78,15 @@ $releaseTag = "app-v$version"
 # Republishing a version must not delete the release the live pointer still downloads from.
 if (-not $PrepareOnly -and (Test-RemoteTagExists -TagName $releaseTag)) {
     $releaseTag = "app-v$version-$UniqueSuffix"
+    if (Test-RemoteTagExists -TagName $releaseTag) { throw 'Installer release tag already exists. Use a new suffix.' }
 }
 $stableTag = "updates-$Channel"
 $packageBaseUrl = "$gitCodeApiBase/repos/$Owner/$Repo/releases/$releaseTag/attach_files/"
-$installerPath = Join-Path $repoRoot ("artifacts\installer\MyCodex_v" + $version + "_Setup.exe")
+$installerPath = Join-Path $repoRoot "artifacts\signed\$version\MyCodex_v$($version)_Setup.exe"
 
 if (-not $SkipInstallerBuild) {
     & $installerScript `
-        -Configuration $Configuration `
+        -Configuration $Configuration -Sign `
         -BundledCodexVersion $BundledCodexVersion
     if ($LASTEXITCODE -ne 0) {
         throw "Installer build failed."
@@ -91,23 +97,28 @@ if (-not (Test-Path -LiteralPath $installerPath)) {
     throw "Installer was not found: $installerPath"
 }
 
-$installerDirectory = Split-Path -Parent $installerPath
 . (Join-Path $repoRoot 'tools\authentication-center\Test-AuthenticationHostPackage.ps1')
+. (Join-Path $repoRoot 'tools\installer\WindowsSigning.ps1')
 Test-AuthenticationInstallerReceipt -InstallerPath $installerPath
+Assert-MyCodexInstallerSignature $installerPath $version
+# Previews and interrupted uploads must never change the input of a later runtime publication.
+$installerDirectory = Join-Path (Split-Path -Parent $installerPath) ('release-' + [guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($installerDirectory)
+$channelPath = Join-Path $repoRoot "updates\$Channel.json"
+$manifestPath = Join-Path $installerDirectory "$Channel.json"
+if (Test-Path -LiteralPath $channelPath) { Copy-Item -LiteralPath $channelPath -Destination $manifestPath }
 $uniqueInstallerName = "MyCodex_v$version`_Setup_$UniqueSuffix.exe"
 $uniqueInstallerPath = Join-Path $installerDirectory $uniqueInstallerName
 Copy-Item -LiteralPath $installerPath -Destination $uniqueInstallerPath -Force
 Copy-Item -LiteralPath ($installerPath + '.auth.json') -Destination ($uniqueInstallerPath + '.auth.json') -Force
 
-if (-not $PrepareOnly -and -not $SkipStandardRuntimePublish -and
-    [string]::IsNullOrWhiteSpace($StandardRuntimePath) -and
-    [string]::IsNullOrWhiteSpace($StandardRuntimeVersion)) {
+if (-not $PrepareOnly -and -not $SkipStandardRuntimePublish) {
     $runtimePublishArguments = @{
         Owner = $Owner
         Repo = $Repo
         RepoUrl = $RepoUrl
         Token = Get-GitCodeToken
-        ManifestPath = Join-Path $repoRoot "updates\$Channel.json"
+        ManifestPath = $manifestPath
         # This script publishes the distribution repo and pointer after the installer upload.
         LocalManifestOnly = $true
     }
@@ -122,7 +133,6 @@ if (-not $PrepareOnly -and -not $SkipStandardRuntimePublish -and
     }
 }
 
-$manifestPath = Join-Path $repoRoot "updates\$Channel.json"
 & $manifestScript `
     -Version $version `
     -InstallerPath $uniqueInstallerPath `
@@ -136,10 +146,6 @@ $manifestPath = Join-Path $repoRoot "updates\$Channel.json"
     -AssetUrlSuffix "/download" `
     -PreserveExistingRuntimes `
     -EscapeNonAscii
-if ($LASTEXITCODE -ne 0) {
-    throw "Manifest generation failed."
-}
-
 if ($PrepareOnly) {
     Write-Host ""
     Write-Host "Release prepared without publishing:"
@@ -153,37 +159,59 @@ $gitCodeTokenForPublish = Get-GitCodeToken
 
 # Clients read only the stable pointer. Publish and verify the installer first, so a failed
 # upload leaves the previous pointer (and every client's update check) untouched.
-$manifestAsset = (Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json).app.asset
-$assetUrl = "$packageBaseUrl$($manifestAsset.url)"
-Remove-RemoteTagIfExists -TagName $releaseTag
-$releaseBody = "$ReleaseNotesZhCn`n`n$ReleaseNotesEnUs".Trim()
-New-GitCodeRelease -TagName $releaseTag -Name "MyCodex $version" -Body $releaseBody
-Send-GitCodeReleaseFile -TagName $releaseTag -Path $uniqueInstallerPath
-Assert-GitCodePublicDownloadSize -Url $assetUrl -ExpectedSize ([long]$manifestAsset.size) -Name "Installer"
-
-# The distribution repository feeds the daily runtime sync, which can republish the
-# pointer from it; push the new manifest there only once its installer exists.
-if (-not $SkipDistributionRepoPublish) {
-    & $distributionScript `
-        -RepoUrl $RepoUrl `
-        -CommitMessage "Publish MyCodex $version $Channel update manifest" `
-        -GitUsername $Owner `
-        -GitPassword $gitCodeTokenForPublish
-    if ($LASTEXITCODE -ne 0) {
-        throw "Distribution repository publish failed."
+$manifestLock = [IO.File]::OpenRead($manifestPath)
+try {
+    $expected = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    $manifestAsset = $expected.app.asset
+    if ($expected.app.version -cne $version -or $expected.packageBaseUrl -cne $packageBaseUrl -or
+        $manifestAsset.fileName -cne $uniqueInstallerName -or $manifestAsset.url -cne "$uniqueInstallerName/download") {
+        throw 'The manifest does not target the prepared installer.'
     }
-}
+    # The new release changes packageBaseUrl, so inherited relative runtime URLs would point at missing attachments.
+    foreach ($runtime in $expected.runtimes) {
+        if ($runtime.source -ne 'Bundled') { continue }
+        $asset = $runtime.asset
+        if ($asset.url -cnotmatch '\Ahttps://registry\.(npmjs\.org|npmmirror\.com)/@openai/codex/-/codex-[A-Za-z0-9.+-]+\.tgz\z') {
+            throw 'Bundled runtime entries require direct npm URLs. Refresh the runtime manifest before publishing.'
+        }
+        if ($SkipStandardRuntimePublish) {
+            Assert-GitCodePublicDownloadSize -Url $asset.url -ExpectedSize ([long]$asset.size) -Name "Runtime package $($runtime.targetTriple)"
+        }
+    }
+    $installer = [IO.File]::OpenRead($uniqueInstallerPath)
+    try {
+        if ($installer.Length -ne $manifestAsset.size -or (Get-FileHash -InputStream $installer -Algorithm SHA256).Hash -ine $manifestAsset.sha256) {
+            throw 'Installer changed after manifest verification. Refusing to publish.'
+        }
+        Assert-MyCodexInstallerSignature $uniqueInstallerPath $version
+        $releaseBody = "$ReleaseNotesZhCn`n`n$ReleaseNotesEnUs".Trim()
+        New-GitCodeRelease -TagName $releaseTag -Name "MyCodex $version" -Body $releaseBody
+        Send-GitCodeReleaseFile -TagName $releaseTag -Path $uniqueInstallerPath
+    } finally { $installer.Dispose() }
+    $assetUrl = "$packageBaseUrl$($manifestAsset.url)"
+    Assert-GitCodePublicDownloadSize -Url $assetUrl -ExpectedSize ([long]$manifestAsset.size) -Name "Installer"
 
-# GitCode cannot overwrite an attachment; the pointer is missing only while this small file uploads.
-Remove-RemoteTagIfExists -TagName $stableTag
-New-GitCodeRelease -TagName $stableTag -Name "Stable Update Manifest" -Body "Stable manifest pointer for MyCodex update checks."
-Send-GitCodeReleaseFile -TagName $stableTag -Path $manifestPath
+    Copy-Item -LiteralPath $manifestPath -Destination $channelPath -Force
+    if (-not $SkipDistributionRepoPublish) {
+        & $distributionScript `
+            -RepoUrl $RepoUrl `
+            -CommitMessage "Publish MyCodex $version $Channel update manifest" `
+            -GitUsername $Owner `
+            -GitPassword $gitCodeTokenForPublish
+        if ($LASTEXITCODE -ne 0) {
+            throw "Distribution repository publish failed."
+        }
+    }
+
+    # GitCode cannot overwrite an attachment; the pointer is missing only while this small file uploads.
+    Remove-RemoteTagIfExists -TagName $stableTag
+    New-GitCodeRelease -TagName $stableTag -Name "Stable Update Manifest" -Body "Stable manifest pointer for MyCodex update checks."
+    Send-GitCodeReleaseFile -TagName $stableTag -Path $manifestPath
+} finally { $manifestLock.Dispose() }
 
 $manifestUrl = "$gitCodeApiBase/repos/$Owner/$Repo/releases/$stableTag/attach_files/$Channel.json/download"
 $manifest = Invoke-RestMethod -Uri $manifestUrl -TimeoutSec 120
-if ($manifest.app.version -ne $version) {
-    throw "Published manifest version mismatch. Expected $version, got $($manifest.app.version)."
-}
+Assert-GitCodeAppManifest $expected $manifest
 
 Write-Host ""
 Write-Host "GitCode release published:"

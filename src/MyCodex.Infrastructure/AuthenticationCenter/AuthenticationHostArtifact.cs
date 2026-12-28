@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Web.Script.Serialization;
 using MyCodex.Application.Interfaces;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Infrastructure.AuthenticationCenter
 {
@@ -12,7 +13,7 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
     {
         internal const string ManifestFileName = "mycodex-auth-host.manifest.json";
         private const int ProtocolVersion = 3;
-        private const string HostVersion = "0.5.0";
+        private const string HostVersion = "0.6.2";
         private const string UpstreamRevision = "768eec9ca94db629f086e8c01ca91e2f63bb273d";
         // Earlier releases may only be replaced: 0.2.x (protocol 2, 3.x upstream),
         // 0.3.0-0.3.2 (protocol 3, v4.0.5 upstream), 0.3.3-0.3.10 (v4.0.7 upstream),
@@ -64,23 +65,23 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
                 }
                 var manifest = new JavaScriptSerializer { MaxJsonLength = 65536 }
                     .DeserializeObject(File.ReadAllText(manifestPath)) as IDictionary<string, object>;
-                if (manifest == null || !Equals(Value(manifest, "schemaVersion"), 1) ||
-                    !string.Equals(Value(manifest, "executable") as string, Path.GetFileName(executable), StringComparison.Ordinal) ||
-                    !(Value(manifest, "sourceDirty") is bool) ||
-                    !IsHex(Value(manifest, "sourceRevision") as string, 40) ||
-                    !IsHex(Value(manifest, "sha256") as string, 64))
+                if (manifest == null || !Equals(JsonValueReader.GetValue(manifest, "schemaVersion"), 1) ||
+                    !string.Equals(JsonValueReader.GetValue(manifest, "executable") as string, Path.GetFileName(executable), StringComparison.Ordinal) ||
+                    !(JsonValueReader.GetValue(manifest, "sourceDirty") is bool) ||
+                    !IsHex(JsonValueReader.GetValue(manifest, "sourceRevision") as string, 40) ||
+                    !IsHex(JsonValueReader.GetValue(manifest, "sha256") as string, 64))
                 {
                     throw new AuthenticationCenterException("backend_manifest_invalid");
                 }
-                var currentProtocol = Equals(Value(manifest, "protocolVersion"), ProtocolVersion) &&
-                    Equals(Value(manifest, "upstreamRevision"), UpstreamRevision);
+                var currentProtocol = Equals(JsonValueReader.GetValue(manifest, "protocolVersion"), ProtocolVersion) &&
+                    Equals(JsonValueReader.GetValue(manifest, "upstreamRevision"), UpstreamRevision);
                 var olderProtocol = allowOlderRelease && UpdatableIdentities.Any(identity =>
-                    Equals(Value(manifest, "protocolVersion"), identity.Key) && Equals(Value(manifest, "upstreamRevision"), identity.Value));
+                    Equals(JsonValueReader.GetValue(manifest, "protocolVersion"), identity.Key) && Equals(JsonValueReader.GetValue(manifest, "upstreamRevision"), identity.Value));
                 var validVersion = allowOlderRelease
-                    ? Version.TryParse(Value(manifest, "hostVersion") as string, out var version) && version <= new Version(HostVersion)
-                    : Equals(Value(manifest, "hostVersion"), HostVersion);
+                    ? Version.TryParse(JsonValueReader.GetValue(manifest, "hostVersion") as string, out var version) && version <= new Version(HostVersion)
+                    : Equals(JsonValueReader.GetValue(manifest, "hostVersion"), HostVersion);
                 if (!(currentProtocol || olderProtocol) || !validVersion ||
-                    !Equals(Value(manifest, "target"), "x86_64-pc-windows-msvc"))
+                    !Equals(JsonValueReader.GetValue(manifest, "target"), "x86_64-pc-windows-msvc"))
                 {
                     throw new AuthenticationCenterException("backend_incompatible");
                 }
@@ -88,7 +89,7 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
                 using (var sha = SHA256.Create())
                 {
                     var hash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", string.Empty);
-                    if (!string.Equals(hash, (string)Value(manifest, "sha256"), StringComparison.OrdinalIgnoreCase))
+                    if (!string.Equals(hash, (string)JsonValueReader.GetValue(manifest, "sha256"), StringComparison.OrdinalIgnoreCase))
                     {
                         throw new AuthenticationCenterException("backend_integrity_failed");
                     }
@@ -127,34 +128,34 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
                 }
                 var manifest = new JavaScriptSerializer { MaxJsonLength = 65536 }
                     .DeserializeObject(manifestText) as IDictionary<string, object>;
-                if (manifest == null || !Equals(Value(manifest, "schemaVersion"), 1) ||
-                    !Equals(Value(manifest, "executable"), "mycodex-auth-host") ||
-                    !(Value(manifest, "sourceDirty") is bool) ||
-                    !IsHex(Value(manifest, "sourceRevision") as string, 40) ||
-                    !IsHex(Value(manifest, "sha256") as string, 64))
+                if (manifest == null || !Equals(JsonValueReader.GetValue(manifest, "schemaVersion"), 1) ||
+                    !Equals(JsonValueReader.GetValue(manifest, "executable"), "mycodex-auth-host") ||
+                    !(JsonValueReader.GetValue(manifest, "sourceDirty") is bool) ||
+                    !IsHex(JsonValueReader.GetValue(manifest, "sourceRevision") as string, 40) ||
+                    !IsHex(JsonValueReader.GetValue(manifest, "sha256") as string, 64))
                 {
                     throw new AuthenticationCenterException("backend_manifest_invalid");
                 }
                 if (allowDifferentRelease)
                 {
                     // An update only ever moves a target forward, also across protocol and upstream changes.
-                    if (!Version.TryParse(Value(manifest, "hostVersion") as string, out var installed))
+                    if (!Version.TryParse(JsonValueReader.GetValue(manifest, "hostVersion") as string, out var installed))
                         throw new AuthenticationCenterException("backend_incompatible");
                     if (installed > new Version(HostVersion))
                         throw new AuthenticationCenterException("backend_newer_than_app");
                 }
-                var current = Equals(Value(manifest, "protocolVersion"), ProtocolVersion) &&
-                    Equals(Value(manifest, "upstreamRevision"), UpstreamRevision);
-                var legacy = UpdatableIdentities.Any(identity => Equals(Value(manifest, "protocolVersion"), identity.Key) &&
-                    Equals(Value(manifest, "upstreamRevision"), identity.Value));
+                var current = Equals(JsonValueReader.GetValue(manifest, "protocolVersion"), ProtocolVersion) &&
+                    Equals(JsonValueReader.GetValue(manifest, "upstreamRevision"), UpstreamRevision);
+                var legacy = UpdatableIdentities.Any(identity => Equals(JsonValueReader.GetValue(manifest, "protocolVersion"), identity.Key) &&
+                    Equals(JsonValueReader.GetValue(manifest, "upstreamRevision"), identity.Value));
                 if (!(current || (allowDifferentRelease && legacy)) ||
-                    !Equals(Value(manifest, "target"), expectedTarget) ||
-                    !(Value(manifest, "hostVersion") is string hostVersion) || string.IsNullOrWhiteSpace(hostVersion) ||
+                    !Equals(JsonValueReader.GetValue(manifest, "target"), expectedTarget) ||
+                    !(JsonValueReader.GetValue(manifest, "hostVersion") is string hostVersion) || string.IsNullOrWhiteSpace(hostVersion) ||
                     (!allowDifferentRelease && !Equals(hostVersion, HostVersion)))
                 {
                     throw new AuthenticationCenterException("backend_incompatible");
                 }
-                if (!string.Equals(Value(manifest, "sha256") as string, actualHash, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(JsonValueReader.GetValue(manifest, "sha256") as string, actualHash, StringComparison.OrdinalIgnoreCase))
                 {
                     throw new AuthenticationCenterException("backend_integrity_failed");
                 }
@@ -170,23 +171,25 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             }
         }
 
+        internal string ExecutableHash => ((string)JsonValueReader.GetValue(_manifest, "sha256")).ToLowerInvariant();
+
+        internal bool IsKnownUpgradeSource =>
+            Equals(JsonValueReader.GetValue(_manifest, "sourceDirty"), false) && AuthenticationHostUpgradeSources.Contains(
+                JsonValueReader.GetValue(_manifest, "hostVersion") as string, JsonValueReader.GetValue(_manifest, "sourceRevision") as string,
+                JsonValueReader.GetValue(_manifest, "target") as string, JsonValueReader.GetValue(_manifest, "sha256") as string);
+
         internal void ValidateIdentity(IDictionary<string, object> identity)
         {
             foreach (var field in IdentityFields)
             {
                 var matches = identity != null && (field == "sha256"
-                    ? string.Equals(Value(identity, field) as string, Value(_manifest, field) as string, StringComparison.OrdinalIgnoreCase)
-                    : Equals(Value(identity, field), Value(_manifest, field)));
+                    ? string.Equals(JsonValueReader.GetValue(identity, field) as string, JsonValueReader.GetValue(_manifest, field) as string, StringComparison.OrdinalIgnoreCase)
+                    : Equals(JsonValueReader.GetValue(identity, field), JsonValueReader.GetValue(_manifest, field)));
                 if (!matches)
                 {
                     throw new AuthenticationCenterException("backend_version_mismatch");
                 }
             }
-        }
-
-        private static object Value(IDictionary<string, object> values, string name)
-        {
-            return values.TryGetValue(name, out var value) ? value : null;
         }
 
         private static bool IsHex(string value, int length)

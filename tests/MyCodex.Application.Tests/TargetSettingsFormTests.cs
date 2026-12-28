@@ -38,6 +38,8 @@ namespace MyCodex.Application.Tests
                 Assert.That(FormTestDriver.Field<Button>(form, "_deleteRemoteProfileButton").Enabled, Is.False);
                 Assert.That(form.FormBorderStyle, Is.EqualTo(FormBorderStyle.Sizable));
                 Assert.That(form.MinimumSize.Width, Is.GreaterThanOrEqualTo(760));
+                var nameLabel = FormTestDriver.Field<TableLayoutPanel>(form, "_settingsLayout").GetControlFromPosition(0, 1);
+                Assert.That(nameLabel.AccessibleName, Is.EqualTo(UiLocalization.Text("TargetSettingsForm.Accessible.Name", "Name")));
                 Assert.That(FormTestDriver.Field<TextBox>(form, "_targetNameTextBox").AccessibleName, Is.Not.Empty);
                 Assert.That(FormTestDriver.Field<TextBox>(form, "_targetNameTextBox").TabIndex, Is.LessThan(sources.TabIndex));
                 Assert.That(FormTestDriver.Field<FlowLayoutPanel>(form, "_buttonPanel").Controls.Count, Is.EqualTo(3));
@@ -315,6 +317,24 @@ namespace MyCodex.Application.Tests
                 await form.DetectWindowsSandboxForTestsAsync();
                 Assert.That(client.Calls, Is.Zero);
                 Assert.That(form.WindowsSandboxDetectEnabledForTests, Is.False);
+            }
+        }
+
+        [TestCase(null, true)]
+        [TestCase(false, false)]
+        [TestCase(true, true)]
+        public void ExistingTargetDefaultsOnAndKeepsExplicitChoice(bool? saved, bool expected)
+        {
+            var settings = Settings("Windows");
+            settings.AllowRemoteControl = saved;
+            using (var form = CreateForm("Windows", settings: settings))
+            {
+                var check = FormTestDriver.Field<CheckBox>(form, "_allowRemoteControl");
+                Assert.That(check.Checked, Is.EqualTo(expected));
+                FormTestDriver.Field<TextBox>(form, "_targetNameTextBox").Text = "Renamed";
+                Assert.That(FormTestDriver.Invoke<TargetRuntimeSettings>(form, "BuildTargetRuntimeSettings").AllowRemoteControl, Is.EqualTo(expected));
+                check.Checked = !expected;
+                Assert.That(FormTestDriver.Invoke<TargetRuntimeSettings>(form, "BuildTargetRuntimeSettings").AllowRemoteControl, Is.EqualTo(!expected));
             }
         }
 

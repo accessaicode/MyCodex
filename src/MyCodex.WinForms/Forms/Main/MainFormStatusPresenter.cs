@@ -1,9 +1,17 @@
+using MyCodex.Application.DTOs;
 using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
     internal static class MainFormStatusPresenter
     {
+        internal static string GetEventStatusText(AppServerEventRoute route, AppServerEventArgs status)
+        {
+            return route == AppServerEventRoute.CommandCompleted
+                ? ActivityCommandTextFormatter.CompactCompletionText(status.Content, status.CommandText, status.WorkingDirectory)
+                : status.Content;
+        }
+
         internal static UiTheme.StatusType DetermineStatusType(string statusText)
         {
             var lowerText = statusText.ToLowerInvariant();

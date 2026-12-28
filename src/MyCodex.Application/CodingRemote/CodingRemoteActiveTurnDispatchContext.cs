@@ -20,8 +20,6 @@ namespace MyCodex.Application.CodingRemote
 
         public AppServerCollaborationMode CollaborationMode { get; set; }
 
-        public AppServerThreadToolContext ToolContext { get; set; }
-
         public string DispatchText { get; set; }
 
         public string PreviewText { get; set; }

@@ -30,6 +30,9 @@ namespace MyCodex.WinForms.Controls
 
         public Func<ChatWorkbenchSendRequest, Task<ChatWorkbenchSendResult>> SendAsync { get; set; }
 
+        /// <summary>Held from submission, attachment checks included, until sent; closing the window does not end it.</summary>
+        public Func<IDisposable> BeginSend { get; set; }
+
         public Func<Task> StopAsync { get; set; }
 
         public Func<bool> CanSend { get; set; }

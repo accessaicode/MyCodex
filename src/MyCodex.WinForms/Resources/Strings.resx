@@ -13,7 +13,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
 <data name="Menu.Settings" xml:space="preserve">
-    <value>&amp;Settings</value>
+    <value>Se&amp;ttings</value>
   </data>
 <data name="OptionsForm.Language.FollowSystem" xml:space="preserve">
     <value>Follow System</value>
@@ -133,7 +133,7 @@
     <value>An unknown unhandled exception occurred.</value>
   </data>
 <data name="Program.ErrorDialogTemplate" xml:space="preserve">
-    <value>{0}\r\n\r\n{1}\r\n\r\nDetails have been written to the log directory.</value>
+    <value>{0}&#xD;&#xA;&#xD;&#xA;{1}&#xD;&#xA;&#xD;&#xA;Details have been written to the log directory.</value>
   </data>
 <data name="ChatSearch.NoMessages" xml:space="preserve">
     <value>No searchable messages in the current list.</value>
@@ -177,12 +177,6 @@
 <data name="MessageSearchForm.Accessible.FindPrevious" xml:space="preserve">
     <value>Find Previous</value>
   </data>
-<data name="MessageSearchForm.Close" xml:space="preserve">
-    <value>&amp;Close</value>
-  </data>
-<data name="MessageSearchForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="MessageSearchForm.EmptyKeyword" xml:space="preserve">
     <value>Please enter a keyword to search.</value>
   </data>
@@ -193,13 +187,10 @@
     <value>OK</value>
   </data>
 <data name="Common.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="Common.Accessible.Cancel" xml:space="preserve">
     <value>Cancel</value>
-  </data>
-<data name="CommandTerminalForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
   </data>
 <data name="CommandTerminalForm.Accessible.Input" xml:space="preserve">
     <value>Input</value>
@@ -213,9 +204,6 @@
 <data name="CommandTerminalForm.Accessible.Stop" xml:space="preserve">
     <value>Stop</value>
   </data>
-<data name="CommandTerminalForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
-  </data>
 <data name="CommandTerminalForm.Button.Send" xml:space="preserve">
     <value>Send(&amp;S)</value>
   </data>
@@ -227,9 +215,6 @@
   </data>
 <data name="CommandPresetForm.Accessible.Add" xml:space="preserve">
     <value>Add</value>
-  </data>
-<data name="CommandPresetForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
   </data>
 <data name="CommandPresetForm.Accessible.Delete" xml:space="preserve">
     <value>Delete</value>
@@ -248,9 +233,6 @@
   </data>
 <data name="CommandPresetForm.Button.Add" xml:space="preserve">
     <value>Add(&amp;A)</value>
-  </data>
-<data name="CommandPresetForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
   </data>
 <data name="CommandPresetForm.Button.Delete" xml:space="preserve">
     <value>Delete(&amp;D)</value>
@@ -349,19 +331,13 @@
     <value>Play sound after sending a message</value>
   </data>
 <data name="UserCenterForm.Title" xml:space="preserve">
-    <value>User Center</value>
+    <value>Quota and Usage</value>
   </data>
 <data name="UserCenterForm.Button.Refresh" xml:space="preserve">
     <value>&amp;Refresh</value>
   </data>
 <data name="UserCenterForm.Accessible.Refresh" xml:space="preserve">
     <value>Refresh</value>
-  </data>
-<data name="UserCenterForm.Button.Close" xml:space="preserve">
-    <value>&amp;Close</value>
-  </data>
-<data name="UserCenterForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
   </data>
 <data name="UserCenterForm.Accessible.ResetCredit" xml:space="preserve">
     <value>Reset credit</value>
@@ -435,7 +411,7 @@ Selected credit: {0}</value>
     <value>User info refreshed. Quota information is temporarily unavailable.</value>
   </data>
 <data name="UserCenterForm.Status.UnavailableForApi" xml:space="preserve">
-    <value>User Center is only available when signed in with a ChatGPT account.</value>
+    <value>Sign in with a ChatGPT account to view its quota and usage.</value>
   </data>
 <data name="UserCenterForm.Status.ActionFailedDisconnected" xml:space="preserve">
     <value>{0} failed because App Server is not connected.</value>
@@ -456,7 +432,7 @@ Selected credit: {0}</value>
     <value>(No quota information yet)</value>
   </data>
 <data name="UserCenterForm.Details.UnavailableForApi" xml:space="preserve">
-    <value>Current authentication is an API profile. User Center is only available for ChatGPT accounts.</value>
+    <value>The current API profile cannot report quota and usage for a ChatGPT account.</value>
   </data>
 <data name="UserCenterForm.Details.Credits" xml:space="preserve">
     <value>Credits: {0}</value>
@@ -587,6 +563,9 @@ Selected credit: {0}</value>
 <data name="ReasoningEffort.Ultra" xml:space="preserve">
     <value>Ultra</value>
   </data>
+<data name="ReasoningEffort.Persistent" xml:space="preserve">
+    <value>Persistent</value>
+  </data>
 <data name="ReasoningEffort.None" xml:space="preserve">
     <value>None</value>
   </data>
@@ -594,13 +573,13 @@ Selected credit: {0}</value>
     <value>E&amp;xtensions</value>
   </data>
 <data name="Settings.Menu.McpManagement" xml:space="preserve">
-    <value>MCP Management...</value>
+    <value>&amp;MCP Management...</value>
   </data>
 <data name="Settings.Menu.SkillsManagement" xml:space="preserve">
-    <value>Skills Management...</value>
+    <value>S&amp;kills Management...</value>
   </data>
 <data name="Settings.Menu.PluginManagement" xml:space="preserve">
-    <value>Plugin Management...</value>
+    <value>&amp;Plugin Management...</value>
   </data>
 <data name="Settings.Menu.SessionReset" xml:space="preserve">
     <value>&amp;Reset to Defaults</value>
@@ -624,10 +603,10 @@ Selected credit: {0}</value>
     <value>Open &amp;WSL Workspace...</value>
   </data>
   <data name="MainForm.File.OpenOfficeDirectory" xml:space="preserve">
-    <value>Open Office Directory(&amp;O)...</value>
+    <value>Open Office Directory(&amp;O)</value>
   </data>
 <data name="MainMenu.OpenGlobalFileBrowser" xml:space="preserve">
-    <value>Open Global File Browser(&amp;E)...</value>
+    <value>Open Global File Browser(&amp;E)</value>
   </data>
 <data name="MainMenu.NewSession" xml:space="preserve">
     <value>&amp;New Session</value>
@@ -642,10 +621,10 @@ Selected credit: {0}</value>
     <value>S&amp;ync Thread History...</value>
   </data>
 <data name="MainForm.ImportSync.ImportOtherSessions" xml:space="preserve">
-    <value>Import Other Sessions(&amp;O)...</value>
+    <value>Import Other Sessions(&amp;O)</value>
   </data>
 <data name="MainForm.ImportSync.ExternalAgentConfigImport" xml:space="preserve">
-    <value>Import External Agent Config(&amp;C)...</value>
+    <value>Import External Agent Config(&amp;C)</value>
   </data>
 <data name="MainMenu.Exit" xml:space="preserve">
     <value>E&amp;xit</value>
@@ -660,19 +639,22 @@ Selected credit: {0}</value>
     <value>&amp;Clone Repository...</value>
   </data>
 <data name="MainMenu.GitRemoteRepositories" xml:space="preserve">
-    <value>Remote Repositories(&amp;P)...</value>
+    <value>Remote Repositories(&amp;P)</value>
   </data>
 <data name="MainMenu.GitMarket" xml:space="preserve">
-    <value>GitHub Store(&amp;M)...</value>
+    <value>GitHub Store(&amp;M)</value>
   </data>
 <data name="MainMenu.GitEnvironment" xml:space="preserve">
     <value>Git &amp;Environment...</value>
   </data>
+<data name="MainMenu.AccountServices" xml:space="preserve">
+    <value>Account and Cloud Services(&amp;M)</value>
+  </data>
 <data name="MainMenu.UserCenter" xml:space="preserve">
-    <value>&amp;User Center</value>
+    <value>Quota and &amp;Usage</value>
   </data>
 <data name="MainMenu.UserManual" xml:space="preserve">
-    <value>&amp;User Manual</value>
+    <value>User &amp;Manual</value>
   </data>
 <data name="MainMenu.OfficialWebsite" xml:space="preserve">
     <value>Visit &amp;Website</value>
@@ -690,7 +672,7 @@ Selected credit: {0}</value>
     <value>The log directory could not be opened.</value>
   </data>
 <data name="MainMenu.DonateSupport" xml:space="preserve">
-    <value>Support the Project(&amp;D)...</value>
+    <value>Support the Project(&amp;D)</value>
   </data>
 <data name="MainMenu.About" xml:space="preserve">
     <value>&amp;About...</value>
@@ -720,7 +702,7 @@ Selected credit: {0}</value>
     <value>Send</value>
   </data>
 <data name="MainForm.Button.Stop" xml:space="preserve">
-    <value>&amp;Stop</value>
+    <value>Stop(&amp;Q)</value>
   </data>
 <data name="MainForm.Accessible.Stop" xml:space="preserve">
     <value>Stop</value>
@@ -832,7 +814,10 @@ Latest: {1}</value>
     <value>Download progress</value>
   </data>
 <data name="AppUpdateDownloadForm.Status.Completed" xml:space="preserve">
-    <value>Download completed. Press OK to start the installer.</value>
+    <value>Download complete. Setup will save and close all MyCodex targets using this installation, including those in the system tray. Running tasks will be interrupted.</value>
+  </data>
+<data name="AppUpdateDownloadForm.Accessible.Install" xml:space="preserve">
+    <value>Exit all and install update</value>
   </data>
 <data name="AppUpdateDownloadForm.Status.Downloading.Template" xml:space="preserve">
     <value>Downloading update... {0}% ({1} / {2})</value>
@@ -1206,12 +1191,6 @@ Latest: {1}</value>
 <data name="ToolUserInputForm.Accessible.Header" xml:space="preserve">
     <value>Prompt</value>
   </data>
-<data name="ToolUserInputForm.Accessible.Details" xml:space="preserve">
-    <value>Details</value>
-  </data>
-<data name="ToolUserInputForm.Accessible.OptionDetails" xml:space="preserve">
-    <value>Option details</value>
-  </data>
 <data name="ToolUserInputForm.Accessible.OtherInput" xml:space="preserve">
     <value>New idea</value>
   </data>
@@ -1222,7 +1201,7 @@ Latest: {1}</value>
     <value>OK</value>
   </data>
 <data name="ToolUserInputForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="ToolUserInputForm.Accessible.Cancel" xml:space="preserve">
     <value>Cancel</value>
@@ -1285,7 +1264,7 @@ Latest: {1}</value>
     <value>OK</value>
   </data>
 <data name="CommandDefinitionEditForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="CommandDefinitionEditForm.Accessible.Cancel" xml:space="preserve">
     <value>Cancel</value>
@@ -1315,7 +1294,7 @@ Latest: {1}</value>
     <value>Save</value>
   </data>
 <data name="SessionTitleForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="SessionTitleForm.Accessible.Cancel" xml:space="preserve">
     <value>Cancel</value>
@@ -1331,12 +1310,6 @@ Latest: {1}</value>
   </data>
 <data name="SkillErrorsForm.Accessible.Details" xml:space="preserve">
     <value>Details</value>
-  </data>
-<data name="SkillErrorsForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
-  </data>
-<data name="SkillErrorsForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
   </data>
 <data name="SkillErrorsForm.Details.Template" xml:space="preserve">
     <value>Path: {0}{1}{1}Error: {2}</value>
@@ -1373,12 +1346,6 @@ Latest: {1}</value>
   </data>
 <data name="InsertSkillForm.Accessible.Insert" xml:space="preserve">
     <value>Insert</value>
-  </data>
-<data name="InsertSkillForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
-  </data>
-<data name="InsertSkillForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
   </data>
 <data name="InsertSkillForm.Value.Yes" xml:space="preserve">
     <value>Yes</value>
@@ -1418,12 +1385,6 @@ Latest: {1}</value>
   </data>
 <data name="InsertPluginForm.Accessible.Insert" xml:space="preserve">
     <value>Insert</value>
-  </data>
-<data name="InsertPluginForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
-  </data>
-<data name="InsertPluginForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
   </data>
 <data name="InsertPluginForm.Value.Yes" xml:space="preserve">
     <value>Yes</value>
@@ -1474,7 +1435,7 @@ Latest: {1}</value>
     <value>Start Review</value>
   </data>
 <data name="ReviewStartForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="ReviewStartForm.Accessible.Cancel" xml:space="preserve">
     <value>Cancel</value>
@@ -1519,7 +1480,7 @@ Latest: {1}</value>
     <value>Create</value>
   </data>
 <data name="ForkSessionForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="ForkSessionForm.Accessible.Cancel" xml:space="preserve">
     <value>Cancel</value>
@@ -1561,7 +1522,7 @@ Latest: {1}</value>
     <value>OK</value>
   </data>
 <data name="PermissionSettingsForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="PermissionSettingsForm.Accessible.Cancel" xml:space="preserve">
     <value>Cancel</value>
@@ -1619,9 +1580,6 @@ Latest: {1}</value>
   </data>
 <data name="StructuredMessageViewerForm.Text.CodeBlockLanguageTemplate" xml:space="preserve">
     <value>Code Block {0} ({1})</value>
-  </data>
-<data name="MainForm.ScreenReader.ManualItemPreviewSuffix" xml:space="preserve">
-    <value>. Content is long. Press Alt+Left/Right to read line by line, or Alt+Enter to open the message viewer.</value>
   </data>
 <data name="MainForm.ScreenReader.Status.ReadTargetPrefix" xml:space="preserve">
     <value>Read target: </value>
@@ -1706,12 +1664,6 @@ Latest: {1}</value>
   </data>
 <data name="ThreadAssociationForm.Accessible.Associate" xml:space="preserve">
     <value>Import</value>
-  </data>
-<data name="ThreadAssociationForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
-  </data>
-<data name="ThreadAssociationForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
   </data>
 <data name="ThreadAssociationForm.Accessible.Sessions" xml:space="preserve">
     <value>Sessions</value>
@@ -1811,12 +1763,6 @@ Latest: {1}</value>
   </data>
 <data name="ThreadImportForm.Accessible.Import" xml:space="preserve">
     <value>Sync</value>
-  </data>
-<data name="ThreadImportForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
-  </data>
-<data name="ThreadImportForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
   </data>
 <data name="ThreadImportForm.Action.LoadThreadHistory" xml:space="preserve">
     <value>Load thread history</value>
@@ -1924,7 +1870,7 @@ Latest: {1}</value>
     <value>Restore</value>
   </data>
 <data name="ArchivedThreadRestoreForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="ArchivedThreadRestoreForm.Accessible.Cancel" xml:space="preserve">
     <value>Cancel</value>
@@ -2028,11 +1974,8 @@ Latest: {1}</value>
 <data name="ScreenReaderSettingsForm.Provider.Auto" xml:space="preserve">
     <value>Auto</value>
   </data>
-<data name="ScreenReaderSettingsForm.Provider.ByCtrl" xml:space="preserve">
-    <value>BaoYi YueTing</value>
-  </data>
 <data name="ScreenReaderSettingsForm.Provider.BaoYiWebApi" xml:space="preserve">
-    <value>保益悦听新接口</value>
+    <value>BaoYi YueTing</value>
   </data>
 <data name="ScreenReaderSettingsForm.Provider.Zdsr" xml:space="preserve">
     <value>ZDSR</value>
@@ -2052,26 +1995,14 @@ Latest: {1}</value>
 <data name="ScreenReaderSettingsForm.Description.ProviderGuideTitle" xml:space="preserve">
     <value>Interface details:</value>
   </data>
-<data name="ScreenReaderSettingsForm.Description.ByCtrl.Line1" xml:space="preserve">
-    <value>BaoYi YueTing uses the new byctrl interface.</value>
-  </data>
-<data name="ScreenReaderSettingsForm.Description.ByCtrl.Line2" xml:space="preserve">
-    <value>Automatic reading uses the configured independent channel by default.</value>
-  </data>
-<data name="ScreenReaderSettingsForm.Description.ByCtrl.Line3" xml:space="preserve">
-    <value>Manual browse can use the main screen reader channel when the option above is checked.</value>
-  </data>
-<data name="ScreenReaderSettingsForm.Description.ByCtrl.Line4" xml:space="preserve">
-    <value>If independent channel name is provided, it is passed to the new interface directly.</value>
-  </data>
 <data name="ScreenReaderSettingsForm.Description.BaoYiWebApi.Line1" xml:space="preserve">
-    <value>BaoYi YueTing Web API uses the local Web API service.</value>
+    <value>BaoYi YueTing uses its local Web API at 127.0.0.1:26609.</value>
   </data>
 <data name="ScreenReaderSettingsForm.Description.BaoYiWebApi.Line2" xml:space="preserve">
-    <value>The service must be running at 127.0.0.1:26609.</value>
+    <value>Automatic reading uses the independent channel.</value>
   </data>
 <data name="ScreenReaderSettingsForm.Description.BaoYiWebApi.Line3" xml:space="preserve">
-    <value>This stage only supports manual selection and does not change the automatic order.</value>
+    <value>Select the main channel option above to use it for manual browsing.</value>
   </data>
   <data name="ScreenReaderSettingsForm.Description.Zdsr.Line1" xml:space="preserve">
     <value>ZDSR uses the updated API with main and independent channel support.</value>
@@ -2089,10 +2020,10 @@ Latest: {1}</value>
     <value>Automatic reading and manual browse share the same channel.</value>
   </data>
 <data name="ScreenReaderSettingsForm.Description.Nvda.Line3" xml:space="preserve">
-    <value>BaoYi main/independent channel settings do not apply under this interface.</value>
+    <value>Main and independent channel settings do not apply to NVDA.</value>
   </data>
   <data name="ScreenReaderSettingsForm.Description.Auto.Line1" xml:space="preserve">
-    <value>Auto mode prefers BaoYi YueTing new interface, then falls back to the older BaoYi interface and other available interfaces.</value>
+    <value>Auto tries BaoYi YueTing, ZDSR, then NVDA. It reuses the last working interface while available.</value>
   </data>
   <data name="ScreenReaderSettingsForm.Description.Auto.Line2" xml:space="preserve">
     <value>If a multi-channel interface is selected at runtime, the main channel option and independent channel name are used.</value>
@@ -2104,7 +2035,7 @@ Latest: {1}</value>
     <value>Usage scenarios:</value>
   </data>
 <data name="ScreenReaderSettingsForm.Description.Scenarios.AutoRead" xml:space="preserve">
-    <value>Automatic reading is used for new messages and important status announcements.</value>
+    <value>The screen reader reads new replies in full and announces important status changes.</value>
   </data>
 <data name="ScreenReaderSettingsForm.Description.Scenarios.ManualBrowse" xml:space="preserve">
     <value>Manual browse is used with Alt+Arrow keys to read messages and terminal output line by line.</value>
@@ -2149,7 +2080,7 @@ Latest: {1}</value>
     <value>Save</value>
   </data>
 <data name="McpServerSettingsForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="McpServerSettingsForm.Accessible.Cancel" xml:space="preserve">
     <value>Cancel</value>
@@ -2252,12 +2183,6 @@ Latest: {1}</value>
   </data>
 <data name="SkillsManagementForm.Accessible.Errors" xml:space="preserve">
     <value>Errors</value>
-  </data>
-<data name="SkillsManagementForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
-  </data>
-<data name="SkillsManagementForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
   </data>
 <data name="SkillsManagementForm.Menu.Enable" xml:space="preserve">
     <value>Enable(&amp;E)</value>
@@ -2529,14 +2454,8 @@ Latest: {1}</value>
 <data name="McpManagementForm.Accessible.Delete" xml:space="preserve">
     <value>Delete</value>
   </data>
-<data name="McpManagementForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
-  </data>
-<data name="McpManagementForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="McpManagementForm.Menu.Add" xml:space="preserve">
-    <value>Add(&amp;A)...</value>
+    <value>Add(&amp;A)</value>
   </data>
 <data name="McpManagementForm.Menu.Delete" xml:space="preserve">
     <value>Delete(&amp;X)</value>
@@ -2548,10 +2467,10 @@ Latest: {1}</value>
     <value>Disable(&amp;D)</value>
   </data>
 <data name="McpManagementForm.Menu.Settings" xml:space="preserve">
-    <value>Settings(&amp;S)...</value>
+    <value>Settings(&amp;S)</value>
   </data>
 <data name="McpManagementForm.Menu.AdvancedDiagnostics" xml:space="preserve">
-    <value>Advanced Diagnostics(&amp;V)...</value>
+    <value>Advanced Diagnostics(&amp;V)</value>
   </data>
 <data name="McpManagementForm.Menu.Login" xml:space="preserve">
     <value>Login(&amp;G)</value>
@@ -2604,26 +2523,11 @@ Latest: {1}</value>
 <data name="McpManagementForm.Message.ResourceReadUnexpectedResponse.Template" xml:space="preserve">
     <value>This MCP resource cannot be displayed because the server returned an unsupported resource response format.&#xD;&#xA;&#xD;&#xA;Server: {0}&#xD;&#xA;URI: {1}&#xD;&#xA;&#xD;&#xA;Details: {2}</value>
   </data>
-<data name="McpManagementForm.Message.NoWritableConfigForToggle" xml:space="preserve">
-    <value>Current server has no writable config source and cannot switch enabled state directly.</value>
-  </data>
-<data name="McpManagementForm.Status.SavingServerSettings" xml:space="preserve">
-    <value>Saving settings for {0}...</value>
-  </data>
-<data name="McpManagementForm.Status.SaveServerSettingsFailed" xml:space="preserve">
-    <value>Failed to save settings for {0}.</value>
-  </data>
 <data name="McpManagementForm.Status.ServerEnabledTemplate" xml:space="preserve">
     <value>{0} has been enabled.</value>
   </data>
 <data name="McpManagementForm.Status.ServerDisabledTemplate" xml:space="preserve">
     <value>{0} has been disabled.</value>
-  </data>
-<data name="McpManagementForm.Status.AddingServer" xml:space="preserve">
-    <value>Adding {0}...</value>
-  </data>
-<data name="McpManagementForm.Status.AddServerFailed" xml:space="preserve">
-    <value>Failed to add {0}.</value>
   </data>
 <data name="McpManagementForm.Status.ServerAdded" xml:space="preserve">
     <value>{0} has been added.</value>
@@ -2631,26 +2535,14 @@ Latest: {1}</value>
 <data name="McpManagementForm.Message.RequiredServerCannotDelete" xml:space="preserve">
     <value>Current server is marked as required and cannot be deleted.</value>
   </data>
-<data name="McpManagementForm.Message.NoWritableConfigForDelete" xml:space="preserve">
-    <value>Current server has no writable config source and cannot be deleted directly.</value>
-  </data>
 <data name="McpManagementForm.Message.ConfirmDeleteServer" xml:space="preserve">
     <value>Are you sure to delete {0}? Its config will be removed from MCP server list.</value>
-  </data>
-<data name="McpManagementForm.Status.DeletingServer" xml:space="preserve">
-    <value>Deleting {0}...</value>
-  </data>
-<data name="McpManagementForm.Status.DeleteServerFailed" xml:space="preserve">
-    <value>Failed to delete {0}.</value>
   </data>
 <data name="McpManagementForm.Status.ServerDeleted" xml:space="preserve">
     <value>{0} has been deleted.</value>
   </data>
 <data name="McpManagementForm.Status.ServerSettingsSaved" xml:space="preserve">
     <value>Settings for {0} have been saved.</value>
-  </data>
-<data name="McpManagementForm.Action.WriteConfig" xml:space="preserve">
-    <value>Write MCP config</value>
   </data>
 <data name="McpManagementForm.Detail.NoMoreDetails" xml:space="preserve">
     <value>Current server did not return additional details.</value>
@@ -2742,14 +2634,8 @@ Latest: {1}</value>
 <data name="McpManagementForm.Message.OpenBrowserFailedPrefix" xml:space="preserve">
     <value>Cannot open browser automatically. Please visit this URL manually:</value>
   </data>
-<data name="McpServerDetailsForm.Title" xml:space="preserve">
-    <value>MCP Server Details</value>
-  </data>
 <data name="McpServerDetailsForm.Title.Template" xml:space="preserve">
     <value>MCP Server Details - {0}</value>
-  </data>
-<data name="McpServerDetailsForm.Header" xml:space="preserve">
-    <value>MCP Server Details</value>
   </data>
 <data name="McpServerDetailsForm.Header.Template" xml:space="preserve">
     <value>Details for {0}</value>
@@ -2757,17 +2643,11 @@ Latest: {1}</value>
 <data name="McpServerDetailsForm.Accessible.Details" xml:space="preserve">
     <value>MCP Server Details</value>
   </data>
-<data name="McpServerDetailsForm.Button.Close" xml:space="preserve">
-    <value>&amp;Close</value>
-  </data>
-<data name="McpServerDetailsForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="Settings.Menu.SessionModel" xml:space="preserve">
-    <value>Model</value>
+    <value>&amp;Model</value>
   </data>
 <data name="Settings.Menu.SessionPermission" xml:space="preserve">
-    <value>Permission</value>
+    <value>&amp;Permission</value>
   </data>
 <data name="MainForm.Chat.Sender.Status" xml:space="preserve">
     <value>Status</value>
@@ -2854,16 +2734,16 @@ Latest: {1}</value>
     <value>Session restored to follow default config</value>
   </data>
 <data name="MainForm.SessionSettings.Menu.DefaultModel.Template" xml:space="preserve">
-    <value>Default Model: {0}</value>
+    <value>Default &amp;Model: {0}</value>
   </data>
 <data name="MainForm.SessionSettings.Menu.DefaultPermission.Template" xml:space="preserve">
-    <value>Default Permission: {0}</value>
+    <value>Default &amp;Permission: {0}</value>
   </data>
 <data name="MainForm.SessionSettings.Menu.SessionModel.Template" xml:space="preserve">
-    <value>Model: {0}</value>
+    <value>&amp;Model: {0}</value>
   </data>
 <data name="MainForm.SessionSettings.Menu.SessionPermission.Template" xml:space="preserve">
-    <value>Permission: {0}</value>
+    <value>&amp;Permission: {0}</value>
   </data>
 <data name="MainForm.SessionSettings.Summary.FollowDefault.Template" xml:space="preserve">
     <value>Follow default - {0}</value>
@@ -2918,12 +2798,6 @@ Latest: {1}</value>
   </data>
 <data name="PluginManagementForm.Accessible.OpenFolder" xml:space="preserve">
     <value>Open Folder</value>
-  </data>
-<data name="PluginManagementForm.Button.Close" xml:space="preserve">
-    <value>&amp;Close</value>
-  </data>
-<data name="PluginManagementForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
   </data>
 <data name="PluginManagementForm.Tab.Installed" xml:space="preserve">
     <value>Installed</value>
@@ -3366,12 +3240,6 @@ Latest: {1}</value>
 <data name="PluginDetailsForm.Status.SkillPreviewUnavailable.Template" xml:space="preserve">
     <value>Skill description preview is unavailable: {0}</value>
   </data>
-<data name="PluginDetailsForm.Button.Close" xml:space="preserve">
-    <value>&amp;Close</value>
-  </data>
-<data name="PluginDetailsForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="PluginSkillPreviewForm.Title.Template" xml:space="preserve">
     <value>Skill Description - {0}</value>
   </data>
@@ -3387,26 +3255,14 @@ Latest: {1}</value>
 <data name="PluginSkillPreviewForm.Accessible.OK" xml:space="preserve">
     <value>OK</value>
   </data>
-<data name="SkillDetailsForm.Title" xml:space="preserve">
-    <value>Skill Details</value>
-  </data>
 <data name="SkillDetailsForm.Title.Template" xml:space="preserve">
     <value>Skill Details - {0}</value>
-  </data>
-<data name="SkillDetailsForm.Header" xml:space="preserve">
-    <value>Skill Details</value>
   </data>
 <data name="SkillDetailsForm.Header.Template" xml:space="preserve">
     <value>Details for {0}</value>
   </data>
 <data name="SkillDetailsForm.Accessible.Details" xml:space="preserve">
     <value>Skill Details</value>
-  </data>
-<data name="SkillDetailsForm.Button.Close" xml:space="preserve">
-    <value>&amp;Close</value>
-  </data>
-<data name="SkillDetailsForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
   </data>
 <data name="SkillSourceResolver.Source.PluginWithMarketplace" xml:space="preserve">
     <value>Plugin: {0} ({1})</value>
@@ -3447,6 +3303,9 @@ Latest: {1}</value>
 <data name="ChatHistoryListBox.Context.CopyMessage" xml:space="preserve">
     <value>Copy Message(&amp;C)</value>
   </data>
+<data name="MessageClipboard.Busy" xml:space="preserve">
+    <value>The clipboard is in use. Retry copying?</value>
+  </data>
 <data name="ChatHistoryListBox.Selection.AllSelected.Template" xml:space="preserve">
     <value>Selected all {0} messages.</value>
   </data>
@@ -3463,19 +3322,19 @@ Latest: {1}</value>
     <value>Fork from this turn...</value>
   </data>
 <data name="MainForm.Context.FindCurrentMessage" xml:space="preserve">
-    <value>Find Current Message(&amp;H)...</value>
+    <value>Find Current Message(&amp;H)</value>
   </data>
 <data name="MainForm.Context.CompactContext" xml:space="preserve">
     <value>Compact Context(&amp;M)</value>
   </data>
 <data name="MainForm.Context.ReviewUncommittedCode" xml:space="preserve">
-    <value>Review(&amp;V)...</value>
+    <value>Review(&amp;V)</value>
   </data>
 <data name="MainForm.Workspace.New" xml:space="preserve">
-    <value>Open Workspace(&amp;O)...</value>
+    <value>Open Workspace(&amp;O)</value>
   </data>
 <data name="MainForm.Workspace.OpenWsl" xml:space="preserve">
-    <value>Open WSL Workspace(&amp;W)...</value>
+    <value>Open WSL Workspace(&amp;W)</value>
   </data>
 <data name="MainForm.Workspace.Delete" xml:space="preserve">
     <value>Delete(&amp;D)</value>
@@ -3484,7 +3343,7 @@ Latest: {1}</value>
     <value>Archive(&amp;A)</value>
   </data>
 <data name="MainForm.Workspace.RestoreArchivedThreads" xml:space="preserve">
-    <value>Restore Archived Threads(&amp;R)...</value>
+    <value>Restore Archived Threads(&amp;R)</value>
   </data>
 <data name="MainForm.Workspace.ShowHistoricalRepo" xml:space="preserve">
     <value>Show Historical Repositories(&amp;H)</value>
@@ -3496,7 +3355,7 @@ Latest: {1}</value>
     <value>Open in New Window(&amp;W)</value>
   </data>
 <data name="MainForm.Session.Rename" xml:space="preserve">
-    <value>Rename Title(&amp;E)...</value>
+    <value>Rename Title(&amp;E)</value>
   </data>
 <data name="MainForm.Session.SubAgents" xml:space="preserve">
     <value>View Suba&amp;gents...</value>
@@ -3526,19 +3385,19 @@ Latest: {1}</value>
     <value>Delete</value>
   </data>
 <data name="MainForm.Attachment.Image" xml:space="preserve">
-    <value>Image(&amp;I)...</value>
+    <value>Image(&amp;I)</value>
   </data>
 <data name="MainForm.Attachment.File" xml:space="preserve">
-    <value>File(&amp;F)...</value>
+    <value>File(&amp;F)</value>
   </data>
 <data name="MainForm.Attachment.Folder" xml:space="preserve">
-    <value>Folder(&amp;D)...</value>
+    <value>Folder(&amp;D)</value>
   </data>
 <data name="MainForm.Attachment.Skill" xml:space="preserve">
-    <value>Skill(&amp;K)...</value>
+    <value>Skill(&amp;K)</value>
   </data>
 <data name="MainForm.Attachment.Plugin" xml:space="preserve">
-    <value>Plugin(&amp;P)...</value>
+    <value>Plugin(&amp;P)</value>
   </data>
 <data name="MainForm.Attachment.RemoveSelected" xml:space="preserve">
     <value>Remove Selected(&amp;R)</value>
@@ -3718,7 +3577,7 @@ Latest: {1}</value>
     <value>Load plugin</value>
   </data>
 <data name="MainForm.Action.OpenUserCenter" xml:space="preserve">
-    <value>Open user center</value>
+    <value>Open Quota and Usage</value>
   </data>
 <data name="MainForm.Action.ReadArchivedSessions" xml:space="preserve">
     <value>Read archived sessions</value>
@@ -3871,7 +3730,7 @@ Latest: {1}</value>
     <value>Sync existing local history sessions now? After syncing, MyCodex can continue sessions already present in CLI and the official app.</value>
   </data>
 <data name="MainForm.DialogDescription.SelectWorkspaceToOpen" xml:space="preserve">
-    <value>Select a workspace to open</value>
+    <value>Select a workspace to open and trust</value>
   </data>
 <data name="MainForm.DialogDescription.SelectFolderToAttach" xml:space="preserve">
     <value>Select folder to attach</value>
@@ -3932,36 +3791,6 @@ Trust this host key for the selected Remote Unix profile and retry? Only continu
   </data>
 <data name="MainForm.FileDialog.File.Title" xml:space="preserve">
     <value>Select file</value>
-  </data>
-<data name="RemotePathInputForm.Accessible.Path" xml:space="preserve">
-    <value>Path</value>
-  </data>
-<data name="RemotePathInputForm.Button.Attach" xml:space="preserve">
-    <value>Attach(&amp;A)</value>
-  </data>
-<data name="RemotePathInputForm.Label.File" xml:space="preserve">
-    <value>Remote file path</value>
-  </data>
-<data name="RemotePathInputForm.Label.Folder" xml:space="preserve">
-    <value>Remote folder path</value>
-  </data>
-<data name="RemotePathInputForm.Message.AbsolutePathRequired" xml:space="preserve">
-    <value>Please enter an absolute remote path, such as /home/name/file.txt or /Users/name/file.txt.</value>
-  </data>
-<data name="RemotePathInputForm.Message.PathRequired" xml:space="preserve">
-    <value>Please enter a remote path.</value>
-  </data>
-<data name="RemotePathInputForm.Tip.File" xml:space="preserve">
-    <value>Example: /home/name/repo/README.md or /Users/name/repo/README.md. This path is resolved on the remote machine.</value>
-  </data>
-<data name="RemotePathInputForm.Tip.Folder" xml:space="preserve">
-    <value>Example: /home/name/repo/docs or /Users/name/repo/docs. This path is resolved on the remote machine.</value>
-  </data>
-<data name="RemotePathInputForm.Title.File" xml:space="preserve">
-    <value>Attach Remote File</value>
-  </data>
-<data name="RemotePathInputForm.Title.Folder" xml:space="preserve">
-    <value>Attach Remote Folder</value>
   </data>
 <data name="MainForm.FileDialog.Image.Filter" xml:space="preserve">
     <value>Image Files|*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp|All Files|*.*</value>
@@ -4258,7 +4087,7 @@ Trust this host key for the selected Remote Unix profile and retry? Only continu
     <value>Create</value>
   </data>
 <data name="MainForm.SessionTitle.CreatePainting.ConfirmButton" xml:space="preserve">
-    <value>Create(&amp;C)</value>
+    <value>Create(&amp;O)</value>
   </data>
 <data name="MainForm.SessionTitle.CreatePainting.Description" xml:space="preserve">
     <value>You can keep the default title and edit it later.</value>
@@ -4639,7 +4468,7 @@ Trust this host key for the selected Remote Unix profile and retry? Only continu
     <value>Clear All Activity(&amp;C)</value>
   </data>
 <data name="MainForm.Activity.Settings" xml:space="preserve">
-    <value>Message Settings(&amp;S)...</value>
+    <value>Message Settings(&amp;S)</value>
   </data>
 <data name="MainForm.ActivityTimeline.FileListSeparator" xml:space="preserve">
     <value>: </value>
@@ -4873,7 +4702,7 @@ Trust this host key for the selected Remote Unix profile and retry? Only continu
     <value>Edit</value>
   </data>
 <data name="SkillsManagementForm.Menu.Edit" xml:space="preserve">
-    <value>Edit(&amp;T)...</value>
+    <value>Edit(&amp;T)</value>
   </data>
 <data name="SkillsManagementForm.Message.EditNotAllowed.Template" xml:space="preserve">
     <value>This skill cannot be edited here.
@@ -5001,7 +4830,7 @@ Describe when this skill should be used and the workflow it should follow.
     <value>Open Folder(&amp;O)</value>
   </data>
 <data name="SkillEditForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="SkillEditForm.Hint" xml:space="preserve">
     <value>Internal name is the folder name and must use lowercase letters, numbers, and hyphens. Trigger description is written to SKILL.md front matter and decides when Codex should use this skill.</value>
@@ -5450,48 +5279,6 @@ Describe when this skill should be used and the workflow it should follow.
 <data name="WslAppServerSettingsForm.Message.RemotePasswordRequired" xml:space="preserve">
     <value>Enter the SSH password. It will be saved with Windows user protection.</value>
   </data>
-<data name="WslWorkspacePathForm.Title" xml:space="preserve">
-    <value>Open WSL Workspace</value>
-  </data>
-<data name="WslWorkspacePathForm.Title.RemoteMac" xml:space="preserve">
-    <value>Open Remote Unix Workspace</value>
-  </data>
-<data name="WslWorkspacePathForm.Accessible.Path" xml:space="preserve">
-    <value>WSL workspace path</value>
-  </data>
-<data name="WslWorkspacePathForm.Accessible.Path.RemoteMac" xml:space="preserve">
-    <value>Remote Unix workspace path</value>
-  </data>
-<data name="WslWorkspacePathForm.Button.Open" xml:space="preserve">
-    <value>Open(&amp;O)</value>
-  </data>
-<data name="WslWorkspacePathForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
-  </data>
-<data name="WslWorkspacePathForm.Message.PathRequired" xml:space="preserve">
-    <value>Please enter a WSL workspace path.</value>
-  </data>
-<data name="WslWorkspacePathForm.Message.PathRequired.RemoteMac" xml:space="preserve">
-    <value>Please enter a Remote Unix workspace path.</value>
-  </data>
-<data name="WslWorkspacePathForm.Message.AbsolutePathRequired" xml:space="preserve">
-    <value>Please enter an absolute WSL path, such as /home/user/repo.</value>
-  </data>
-<data name="WslWorkspacePathForm.Message.AbsolutePathRequired.RemoteMac" xml:space="preserve">
-    <value>Please enter an absolute Remote Unix path, such as /home/name/repo or /Users/name/repo.</value>
-  </data>
-<data name="WslWorkspacePathForm.Label.Path" xml:space="preserve">
-    <value>WSL workspace path</value>
-  </data>
-<data name="WslWorkspacePathForm.Label.Path.RemoteMac" xml:space="preserve">
-    <value>Remote Unix workspace path</value>
-  </data>
-<data name="WslWorkspacePathForm.Tip" xml:space="preserve">
-    <value>Example: /home/user/repo. Windows drive paths can still be opened with the normal workspace picker.</value>
-  </data>
-<data name="WslWorkspacePathForm.Tip.RemoteMac" xml:space="preserve">
-    <value>Example: /home/name/repo or /Users/name/repo. This path is resolved on the remote machine.</value>
-  </data>
 <data name="MainMenu.PlanMode" xml:space="preserve">
     <value>&amp;Plan Mode</value>
   </data>
@@ -5553,7 +5340,7 @@ Describe when this skill should be used and the workflow it should follow.
     <value>Goal(&amp;G)</value>
   </data>
 <data name="MainForm.Goal.Set" xml:space="preserve">
-    <value>Set Goal(&amp;S)...</value>
+    <value>Set Goal(&amp;S)</value>
   </data>
 <data name="MainForm.Goal.View" xml:space="preserve">
     <value>View Goal(&amp;V)</value>
@@ -5691,7 +5478,7 @@ Describe when this skill should be used and the workflow it should follow.
     <value>&amp;Objective</value>
   </data>
 <data name="SessionGoalForm.Label.TokenBudget" xml:space="preserve">
-    <value>Token budget in 10k units(&amp;T), optional</value>
+    <value>&amp;Token budget in 10k units, optional</value>
   </data>
 <data name="SessionGoalForm.Accessible.TokenBudget" xml:space="preserve">
     <value>Token budget</value>
@@ -5706,7 +5493,7 @@ Describe when this skill should be used and the workflow it should follow.
     <value>Set</value>
   </data>
 <data name="SessionGoalForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="SessionGoalForm.Accessible.Cancel" xml:space="preserve">
     <value>Cancel</value>
@@ -5744,12 +5531,6 @@ Describe when this skill should be used and the workflow it should follow.
   <data name="DonateForm.SupportMotivation" xml:space="preserve">
     <value>Your support helps keep development going.</value>
   </data>
-  <data name="DonateForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
-  </data>
-<data name="DonateForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="DonateForm.Accessible.WechatCode" xml:space="preserve">
     <value>WeChat QR</value>
   </data>
@@ -5766,10 +5547,10 @@ Describe when this skill should be used and the workflow it should follow.
     <value>Office Workspace</value>
   </data>
 <data name="RuntimeFileBrowserForm.Title.OpenRemoteWorkspace" xml:space="preserve">
-    <value>Open Remote Unix Workspace</value>
+    <value>Open and trust remote Unix workspace</value>
   </data>
 <data name="RuntimeFileBrowserForm.Title.OpenWslWorkspace" xml:space="preserve">
-    <value>Open WSL Workspace</value>
+    <value>Open and trust WSL workspace</value>
   </data>
 <data name="RuntimeFileBrowserForm.Title.AttachFolder" xml:space="preserve">
     <value>Attach Runtime Folder</value>
@@ -5816,12 +5597,6 @@ Describe when this skill should be used and the workflow it should follow.
 <data name="RuntimeFileBrowserForm.Accessible.Select" xml:space="preserve">
     <value>Select</value>
   </data>
-<data name="RuntimeFileBrowserForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
-  </data>
-<data name="RuntimeFileBrowserForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="RuntimeFileBrowserForm.Accessible.Content" xml:space="preserve">
     <value>Items</value>
   </data>
@@ -5858,7 +5633,8 @@ Describe when this skill should be used and the workflow it should follow.
 <data name="RuntimeFileBrowserForm.EntryType.File" xml:space="preserve">
     <value>File</value>
   </data>
-<data name="RuntimeFileBrowserForm.Message.PathRequired" xml:space="preserve">
+<data name="RuntimeFileBrowserForm.Message.UnsafeTrustPath" xml:space="preserve"><value>This path would change when opened. Use an exact absolute path before trusting a workspace.</value></data>
+  <data name="RuntimeFileBrowserForm.Message.PathRequired" xml:space="preserve">
     <value>Please enter a path.</value>
   </data>
 <data name="RuntimeFileBrowserForm.Message.AbsolutePathRequired" xml:space="preserve">
@@ -5957,9 +5733,6 @@ Describe when this skill should be used and the workflow it should follow.
 <data name="GitWorkbenchForm.Accessible.PushSetUpstream" xml:space="preserve">
     <value>Set upstream and push</value>
   </data>
-<data name="GitWorkbenchForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="GitWorkbenchForm.Button.Initialize" xml:space="preserve">
     <value>Initialize(&amp;I)</value>
   </data>
@@ -5993,9 +5766,6 @@ Describe when this skill should be used and the workflow it should follow.
 <data name="GitWorkbenchForm.Button.PushSetUpstream" xml:space="preserve">
     <value>Set Upstream and Push(&amp;P)</value>
   </data>
-<data name="GitWorkbenchForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;E)</value>
-  </data>
 <data name="GitWorkbenchForm.Menu.Stage" xml:space="preserve">
     <value>Stage(&amp;S)</value>
   </data>
@@ -6006,7 +5776,7 @@ Describe when this skill should be used and the workflow it should follow.
     <value>Unstage(&amp;U)</value>
   </data>
 <data name="GitWorkbenchForm.Menu.UnstageAll" xml:space="preserve">
-    <value>Unstage All(&amp;L)</value>
+    <value>Unstage All(&amp;T)</value>
   </data>
 <data name="GitWorkbenchForm.Menu.Discard" xml:space="preserve">
     <value>Discard Unstaged Changes(&amp;D)</value>
@@ -6514,17 +6284,11 @@ This runs: git push</value>
 <data name="GitCommitHistoryForm.Accessible.LoadDetails" xml:space="preserve">
     <value>Load details</value>
   </data>
-<data name="GitCommitHistoryForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="GitCommitHistoryForm.Button.Refresh" xml:space="preserve">
     <value>Refresh(&amp;R)</value>
   </data>
 <data name="GitCommitHistoryForm.Button.LoadDetails" xml:space="preserve">
     <value>Load Details(&amp;D)</value>
-  </data>
-<data name="GitCommitHistoryForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;E)</value>
   </data>
 <data name="GitCommitHistoryForm.Column.ShortSha" xml:space="preserve">
     <value>ID</value>
@@ -6768,7 +6532,7 @@ Commits after this point are removed from the current branch history. This opera
     <value>Roll Back(&amp;R)</value>
   </data>
 <data name="GitResetCommitForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="GitResetCommitForm.Mode.Soft" xml:space="preserve">
     <value>Soft - move the branch pointer only; keep later commit changes staged.</value>
@@ -6802,17 +6566,11 @@ Continue?</value>
 <data name="GitConflictDetailsForm.Accessible.Copy" xml:space="preserve">
     <value>Copy</value>
   </data>
-<data name="GitConflictDetailsForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="GitConflictDetailsForm.Button.Refresh" xml:space="preserve">
     <value>Refresh(&amp;R)</value>
   </data>
 <data name="GitConflictDetailsForm.Button.Copy" xml:space="preserve">
     <value>Copy(&amp;C)</value>
-  </data>
-<data name="GitConflictDetailsForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;E)</value>
   </data>
 <data name="GitConflictDetailsForm.Status.Preparing.Template" xml:space="preserve">
     <value>Preparing conflict details for {0}...</value>
@@ -6845,7 +6603,7 @@ Continue?</value>
     <value>Save</value>
   </data>
 <data name="GitStashCreateForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="GitStashCreateForm.Accessible.Cancel" xml:space="preserve">
     <value>Cancel</value>
@@ -6880,9 +6638,6 @@ Continue?</value>
 <data name="GitStashManagementForm.Accessible.Refresh" xml:space="preserve">
     <value>Refresh</value>
   </data>
-<data name="GitStashManagementForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="GitStashManagementForm.Button.Save" xml:space="preserve">
     <value>Save(&amp;S)</value>
   </data>
@@ -6900,9 +6655,6 @@ Continue?</value>
   </data>
 <data name="GitStashManagementForm.Button.Refresh" xml:space="preserve">
     <value>Refresh(&amp;R)</value>
-  </data>
-<data name="GitStashManagementForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;E)</value>
   </data>
 <data name="GitStashManagementForm.Menu.Apply" xml:space="preserve">
     <value>Apply(&amp;A)</value>
@@ -7115,7 +6867,7 @@ This cannot be undone.</value>
     <value>Create(&amp;O)</value>
   </data>
 <data name="GitBranchCreateForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="GitBranchCreateForm.Message.NameRequired" xml:space="preserve">
     <value>Enter a branch name first.</value>
@@ -7177,9 +6929,6 @@ This cannot be undone.</value>
 <data name="GitCloneForm.Accessible.OpenGitWorkbench" xml:space="preserve">
     <value>Open Git Workbench</value>
   </data>
-<data name="GitCloneForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="GitCloneForm.Check.RecurseSubmodules" xml:space="preserve">
     <value>Recurse submodules(&amp;S)</value>
   </data>
@@ -7193,10 +6942,10 @@ This cannot be undone.</value>
     <value>Browse(&amp;B)...</value>
   </data>
 <data name="GitCloneForm.Button.Clone" xml:space="preserve">
-    <value>Clone(&amp;C)</value>
+    <value>Clone(&amp;E)</value>
   </data>
 <data name="GitCloneForm.Button.CancelClone" xml:space="preserve">
-    <value>Cancel(&amp;N)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="GitCloneForm.Button.CopyOutput" xml:space="preserve">
     <value>Copy Output(&amp;O)</value>
@@ -7206,9 +6955,6 @@ This cannot be undone.</value>
   </data>
 <data name="GitCloneForm.Button.OpenGitWorkbench" xml:space="preserve">
     <value>Open Git Workbench(&amp;G)</value>
-  </data>
-<data name="GitCloneForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;E)</value>
   </data>
 <data name="GitCloneForm.Label.RepositoryUrl" xml:space="preserve">
     <value>Git &amp;URL</value>
@@ -7336,9 +7082,6 @@ No: Windows directory, mapped to /mnt/&lt;drive&gt;/... and still cloned by WSL 
 <data name="GitEnvironmentForm.Accessible.CopyDetails" xml:space="preserve">
     <value>Copy details</value>
   </data>
-<data name="GitEnvironmentForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="GitEnvironmentForm.Button.Refresh" xml:space="preserve">
     <value>Refresh(&amp;R)</value>
   </data>
@@ -7353,9 +7096,6 @@ No: Windows directory, mapped to /mnt/&lt;drive&gt;/... and still cloned by WSL 
   </data>
 <data name="GitEnvironmentForm.Button.CopyDetails" xml:space="preserve">
     <value>Copy Details(&amp;D)</value>
-  </data>
-<data name="GitEnvironmentForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
   </data>
 <data name="GitEnvironmentForm.Item.Runtime" xml:space="preserve">
     <value>Runtime</value>
@@ -7448,7 +7188,7 @@ No: Windows directory, mapped to /mnt/&lt;drive&gt;/... and still cloned by WSL 
     <value>Save(&amp;S)</value>
   </data>
 <data name="GitConfigValueForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="GitConfigValueForm.Message.ValueRequired" xml:space="preserve">
     <value>Enter a value first.</value>
@@ -7697,19 +7437,13 @@ No: Windows directory, mapped to /mnt/&lt;drive&gt;/... and still cloned by WSL 
     <value>Copied SSH key details.</value>
   </data>
 <data name="MainMenu.GitRemoteCredentials" xml:space="preserve">
-    <value>Remote Credentials(&amp;R)...</value>
+    <value>Remote Credentials(&amp;R)</value>
   </data>
 <data name="GitRemoteCredentialsForm.Title" xml:space="preserve">
     <value>Remote Credentials</value>
   </data>
 <data name="GitRemoteCredentialsForm.Heading" xml:space="preserve">
     <value>Remote Credentials</value>
-  </data>
-<data name="GitRemoteCredentialsForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
-<data name="GitRemoteCredentialsForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;X)</value>
   </data>
 <data name="GitRemoteCredentialsForm.Tab.GitHub" xml:space="preserve">
     <value>GitHub</value>
@@ -7757,7 +7491,7 @@ No: Windows directory, mapped to /mnt/&lt;drive&gt;/... and still cloned by WSL 
     <value>Create(&amp;O)</value>
   </data>
 <data name="GitHubRepositoryCreateForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="GitHubRepositoryCreateForm.Message.NameRequired" xml:space="preserve">
     <value>Enter a repository name first.</value>
@@ -7844,7 +7578,7 @@ No: Windows directory, mapped to /mnt/&lt;drive&gt;/... and still cloned by WSL 
     <value>Continue(&amp;O)</value>
   </data>
 <data name="GitRepositoryPublishForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="GitRepositoryPublishForm.Message.GitHubRepositoryRequired" xml:space="preserve">
     <value>Select a GitHub repository first.</value>
@@ -7903,9 +7637,6 @@ This will initialize Git first if needed. This step only binds the remote; it wi
 <data name="GitRemoteRepositoriesForm.Accessible.CreateRepository" xml:space="preserve">
     <value>Create repository</value>
   </data>
-<data name="GitRemoteRepositoriesForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="GitRemoteRepositoriesForm.Accessible.OnlyForks" xml:space="preserve">
     <value>Only forked repositories</value>
   </data>
@@ -7917,9 +7648,6 @@ This will initialize Git first if needed. This step only binds the remote; it wi
   </data>
 <data name="GitRemoteRepositoriesForm.Button.CreateRepository" xml:space="preserve">
     <value>Create Repository(&amp;C)</value>
-  </data>
-  <data name="GitRemoteRepositoriesForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;L)</value>
   </data>
 <data name="GitRemoteRepositoriesForm.Menu.ViewDetails" xml:space="preserve">
     <value>View Details(&amp;D)</value>
@@ -7958,7 +7686,7 @@ This will initialize Git first if needed. This step only binds the remote; it wi
     <value>Private</value>
   </data>
 <data name="GitRemoteRepositoriesForm.CheckBox.OnlyForks" xml:space="preserve">
-    <value>Fork(&amp;F)</value>
+    <value>Fork(&amp;K)</value>
   </data>
 <data name="GitRemoteRepositoriesForm.CheckBox.OnlyArchived" xml:space="preserve">
     <value>Archived(&amp;A)</value>
@@ -8089,9 +7817,6 @@ This will initialize Git first if needed. This step only binds the remote; it wi
 <data name="GitHubRepositoryDetailsForm.Accessible.Refresh" xml:space="preserve">
     <value>Refresh</value>
   </data>
-<data name="GitHubRepositoryDetailsForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="GitHubRepositoryDetailsForm.Tab.Overview" xml:space="preserve">
     <value>Overview</value>
   </data>
@@ -8115,9 +7840,6 @@ This will initialize Git first if needed. This step only binds the remote; it wi
   </data>
 <data name="GitHubRepositoryDetailsForm.Button.Refresh" xml:space="preserve">
     <value>Refresh(&amp;R)</value>
-  </data>
-<data name="GitHubRepositoryDetailsForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
   </data>
 <data name="GitHubRepositoryDetailsForm.Menu.ViewReleaseDetails" xml:space="preserve">
     <value>View Release Details(&amp;D)</value>
@@ -8377,14 +8099,8 @@ This will initialize Git first if needed. This step only binds the remote; it wi
 <data name="GitHubDiscussionForm.Accessible.Refresh" xml:space="preserve">
     <value>Refresh</value>
   </data>
-<data name="GitHubDiscussionForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="GitHubDiscussionForm.Button.Refresh" xml:space="preserve">
     <value>Refresh(&amp;R)</value>
-  </data>
-<data name="GitHubDiscussionForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;L)</value>
   </data>
 <data name="GitHubDiscussionForm.Status.Ready" xml:space="preserve">
     <value>Discussion is not loaded.</value>
@@ -8449,14 +8165,8 @@ This will initialize Git first if needed. This step only binds the remote; it wi
 <data name="GitHubReleaseDetailsForm.Accessible.Refresh" xml:space="preserve">
     <value>Refresh</value>
   </data>
-<data name="GitHubReleaseDetailsForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="GitHubReleaseDetailsForm.Button.Refresh" xml:space="preserve">
     <value>Refresh(&amp;R)</value>
-  </data>
-<data name="GitHubReleaseDetailsForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
   </data>
 <data name="GitHubReleaseDetailsForm.Status.Ready" xml:space="preserve">
     <value>Release details are not loaded.</value>
@@ -8555,7 +8265,6 @@ This will initialize Git first if needed. This step only binds the remote; it wi
     <value>plugin management</value>
   </data>
 <data name="ToolUserInputForm.Title.McpElicitation" xml:space="preserve"><value>MCP Request</value></data>
-<data name="ToolUserInputForm.Header.McpElicitation.Template" xml:space="preserve"><value>MCP server {0} needs additional input before it can continue.</value></data>
 <data name="MainForm.Status.McpElicitationRequested" xml:space="preserve"><value>Received MCP input request</value></data>
 <data name="MainForm.Status.McpConfirmationRequested" xml:space="preserve"><value>Received MCP confirmation request</value></data>
 <data name="MainForm.Status.UnsupportedMcpInputCanceled" xml:space="preserve"><value>Unsupported MCP input request canceled</value></data>
@@ -8628,7 +8337,7 @@ Open it and continue?</value></data>
     <value>Fetch(&amp;F)</value>
   </data>
 <data name="GitCommitHistoryForm.Menu.PullCurrent" xml:space="preserve">
-    <value>Pull Current(&amp;U)</value>
+    <value>Pull Current(&amp;T)</value>
   </data>
 <data name="GitCommitHistoryForm.Menu.PushCurrent" xml:space="preserve">
     <value>Push Current(&amp;P)</value>
@@ -8778,7 +8487,7 @@ Open it and continue?</value></data>
     <value>Prune(&amp;P)</value>
   </data>
 <data name="GitWorkbenchForm.Menu.CopyWorktreePath" xml:space="preserve">
-    <value>Copy Path(&amp;C)</value>
+    <value>Copy Path(&amp;Y)</value>
   </data>
 <data name="GitWorkbenchForm.Menu.RefreshWorktrees" xml:space="preserve">
     <value>Refresh(&amp;F)</value>
@@ -8850,10 +8559,10 @@ Open it and continue?</value></data>
     <value>Cancel</value>
   </data>
 <data name="GitStashBranchCreateForm.Button.Create" xml:space="preserve">
-    <value>Create(&amp;C)</value>
+    <value>Create(&amp;O)</value>
   </data>
 <data name="GitStashBranchCreateForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="GitStashBranchCreateForm.Label.BranchName" xml:space="preserve">
     <value>Branch name(&amp;B)</value>
@@ -8873,14 +8582,8 @@ Open it and continue?</value></data>
 <data name="GitRepositoryDiagnosticsForm.Accessible.Refresh" xml:space="preserve">
     <value>Refresh</value>
   </data>
-<data name="GitRepositoryDiagnosticsForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
 <data name="GitRepositoryDiagnosticsForm.Button.Refresh" xml:space="preserve">
     <value>Refresh(&amp;R)</value>
-  </data>
-<data name="GitRepositoryDiagnosticsForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;E)</value>
   </data>
 <data name="GitRepositoryDiagnosticsForm.Column.Status" xml:space="preserve">
     <value>Status</value>
@@ -8953,10 +8656,10 @@ Suggestion:
     <value>Browse(&amp;B)</value>
   </data>
 <data name="GitWorktreeCreateForm.Button.Create" xml:space="preserve">
-    <value>Create(&amp;C)</value>
+    <value>Create(&amp;O)</value>
   </data>
 <data name="GitWorktreeCreateForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
 <data name="GitWorktreeCreateForm.Label.TargetPath" xml:space="preserve">
     <value>Target path(&amp;T)</value>
@@ -9113,12 +8816,6 @@ Suggestion:
   </data>
   <data name="GitRemoteManagementForm.Accessible.CopyPushUrl" xml:space="preserve">
     <value>Copy push URL</value>
-  </data>
-  <data name="GitRemoteManagementForm.Button.Close" xml:space="preserve">
-    <value>&amp;Close</value>
-  </data>
-  <data name="GitRemoteManagementForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
   </data>
   <data name="GitRemoteManagementForm.Menu.Add" xml:space="preserve">
     <value>Add(&amp;A)</value>
@@ -9335,7 +9032,7 @@ Suggestion:
     <value>Archive Repository(&amp;A)</value>
   </data>
   <data name="GitRemoteRepositoriesForm.Menu.DeleteRepository" xml:space="preserve">
-    <value>Delete Repository(&amp;D)</value>
+    <value>Delete Repository(&amp;X)</value>
   </data>
   <data name="GitRemoteRepositoriesForm.Menu.UnarchiveRepository" xml:space="preserve">
     <value>Unarchive Repository(&amp;U)</value>
@@ -9641,7 +9338,7 @@ Suggestion:
     <value>&amp;OK</value>
   </data>
   <data name="GitHubCommentForm.Label.Body" xml:space="preserve">
-    <value>Comment(&amp;C)</value>
+    <value>Comment(&amp;B)</value>
   </data>
   <data name="GitHubCommentForm.Message.BodyRequired" xml:space="preserve">
     <value>Comment cannot be empty.</value>
@@ -9683,10 +9380,10 @@ Suggestion:
     <value>Title</value>
   </data>
   <data name="GitHubPullRequestCreateForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;N)</value>
+    <value>&amp;Cancel</value>
   </data>
   <data name="GitHubPullRequestCreateForm.Button.OK" xml:space="preserve">
-    <value>Create(&amp;C)</value>
+    <value>Create(&amp;O)</value>
   </data>
   <data name="GitHubPullRequestCreateForm.CheckBox.Draft" xml:space="preserve">
     <value>Draft(&amp;D)</value>
@@ -9839,10 +9536,10 @@ Suggestion:
     <value>Title</value>
   </data>
   <data name="GitHubIssueCreateForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;N)</value>
+    <value>&amp;Cancel</value>
   </data>
   <data name="GitHubIssueCreateForm.Button.OK" xml:space="preserve">
-    <value>Create(&amp;C)</value>
+    <value>Create(&amp;O)</value>
   </data>
   <data name="GitHubIssueCreateForm.Label.Body" xml:space="preserve">
     <value>Body(&amp;B)</value>
@@ -9979,9 +9676,6 @@ Suggestion:
   <data name="GitHubStoreForm.Preset.RecentCreated" xml:space="preserve">
     <value>Recent Created</value>
   </data>
-  <data name="GitHubStoreForm.Label.Preset" xml:space="preserve">
-    <value>Preset(&amp;P)</value>
-  </data>
   <data name="GitHubStoreForm.Column.License" xml:space="preserve">
     <value>License</value>
   </data>
@@ -10033,9 +9727,6 @@ Suggestion:
   <data name="GitHubStoreForm.Accessible.Search" xml:space="preserve">
     <value>Search</value>
   </data>
-  <data name="GitHubStoreForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
   <data name="GitHubStoreForm.Accessible.Repositories" xml:space="preserve">
     <value>Repositories</value>
   </data>
@@ -10044,9 +9735,6 @@ Suggestion:
   </data>
   <data name="GitHubStoreForm.Button.Search" xml:space="preserve">
     <value>Search(&amp;S)</value>
-  </data>
-  <data name="GitHubStoreForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
   </data>
   <data name="GitHubStoreForm.Status.Ready" xml:space="preserve">
     <value>Ready to search GitHub repositories.</value>
@@ -10172,7 +9860,7 @@ Suggestion:
     <value>Clone(&amp;L)</value>
   </data>
   <data name="GitHubStoreForm.Menu.ForkAndClone" xml:space="preserve">
-    <value>Fork and Clone(&amp;F)</value>
+    <value>Fork and Clone(&amp;K)</value>
   </data>
   <data name="GitHubStoreForm.Menu.Fetch" xml:space="preserve">
     <value>Fetch(&amp;F)</value>
@@ -10217,7 +9905,7 @@ Suggestion:
     <value>Limit(&amp;I)</value>
   </data>
   <data name="GitHubStoreForm.Label.License" xml:space="preserve">
-    <value>License(&amp;A)</value>
+    <value>License(&amp;C)</value>
   </data>
   <data name="GitHubStoreForm.Label.MinStars" xml:space="preserve">
     <value>Min Stars(&amp;N)</value>
@@ -10286,7 +9974,7 @@ Suggestion:
     <value>Load Rankings(&amp;R)</value>
   </data>
   <data name="GitHubStoreForm.Label.Ranking" xml:space="preserve">
-    <value>Ranking(&amp;R)</value>
+    <value>Ranking(&amp;K)</value>
   </data>
   <data name="GitHubStoreForm.Label.RankingLanguage" xml:space="preserve">
     <value>Language(&amp;G)</value>
@@ -10309,7 +9997,7 @@ Suggestion:
   </data>
 '
   <data name="MainForm.Workspace.ProjectInstructions" xml:space="preserve">
-    <value>Project Instructions(&amp;I)...</value>
+    <value>Project Instructions(&amp;P)</value>
   </data>
   <data name="MainForm.ProjectInstructions.Message.OpenWorkspaceFirst" xml:space="preserve">
     <value>Please open a workspace first.</value>
@@ -10375,10 +10063,10 @@ Suggestion:
     <value>Save(&amp;S)</value>
   </data>
   <data name="ProjectInstructionsForm.Button.Create" xml:space="preserve">
-    <value>Create(&amp;C)</value>
+    <value>Create(&amp;S)</value>
   </data>
   <data name="ProjectInstructionsForm.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;N)</value>
+    <value>&amp;Cancel</value>
   </data>
   <data name="ProjectInstructionsForm.Button.UseTemplate" xml:space="preserve">
     <value>Use Template(&amp;T)</value>
@@ -10441,7 +10129,7 @@ Suggestion:
     <value>Project Instructions - Generating</value>
   </data>
   <data name="ProjectInstructionsForm.Button.CancelGeneration" xml:space="preserve">
-    <value>Cancel Generation(&amp;N)</value>
+    <value>Cancel Generation(&amp;C)</value>
   </data>
   <data name="ProjectInstructionsForm.Accessible.CancelGeneration" xml:space="preserve">
     <value>Cancel generation</value>
@@ -10482,7 +10170,7 @@ Describe what this repository is for and the main application entry points.
 Describe what should be checked before considering work complete.</value>
   </data>
   <data name="GitWorkbenchForm.Message.SafeDirectoryBlocked.Template" xml:space="preserve">
-    <value>Git blocked this repository because its owner does not match the current Windows account.\r\n\r\nRepository: {0}\r\nRun this command, then refresh Git Workbench:\r\n\r\ngit config --global --add safe.directory {1}</value>
+    <value>Git blocked this repository because its owner does not match the current Windows account.&#xD;&#xA;&#xD;&#xA;Repository: {0}&#xD;&#xA;Run this command, then refresh Git Workbench:&#xD;&#xA;&#xD;&#xA;git config --global --add safe.directory {1}</value>
   </data>
   <data name="GitWorkbenchForm.Value.WorktreesBlockedBySafeDirectory" xml:space="preserve">
     <value>Git safe.directory is blocking worktree loading. Check the operation log for the command to run.</value>
@@ -10494,7 +10182,7 @@ Describe what should be checked before considering work complete.</value>
     <value>Git Workbench</value>
   </data>
   <data name="MainForm.Button.DiffWorkbench" xml:space="preserve">
-    <value>Git Workbench(&amp;H)</value>
+    <value>Git Workbench(&amp;B)</value>
   </data>
   <data name="MainForm.DiffWorkbench.Message.OpenWorkspaceFirst" xml:space="preserve">
     <value>Please open an available workspace first.</value>
@@ -10522,6 +10210,9 @@ Describe what should be checked before considering work complete.</value>
   </data>
   <data name="SubAgentWorkbenchForm.Value.UnknownRole" xml:space="preserve">
     <value>(Unknown)</value>
+  </data>
+  <data name="SubAgentWorkbenchForm.Value.MainAgent" xml:space="preserve">
+    <value>Main agent</value>
   </data>
   <data name="SubAgentWorkbenchForm.Message.NoActiveSubAgent" xml:space="preserve">
     <value>No subagent is active.</value>
@@ -10626,16 +10317,16 @@ Describe what should be checked before considering work complete.</value>
     <value>Clear Items(&amp;C)</value>
   </data>
   <data name="ChatWorkbenchControl.Attachment.Image" xml:space="preserve">
-    <value>Image(&amp;I)...</value>
+    <value>Image(&amp;I)</value>
   </data>
   <data name="ChatWorkbenchControl.Attachment.File" xml:space="preserve">
-    <value>File(&amp;F)...</value>
+    <value>File(&amp;F)</value>
   </data>
   <data name="ChatWorkbenchControl.Attachment.Folder" xml:space="preserve">
-    <value>Folder(&amp;D)...</value>
+    <value>Folder(&amp;D)</value>
   </data>
   <data name="ChatWorkbenchControl.Attachment.Skill" xml:space="preserve">
-    <value>Skill(&amp;K)...</value>
+    <value>Skill(&amp;K)</value>
   </data>
   <data name="ChatWorkbenchControl.Label.PendingItems" xml:space="preserve">
     <value>Pending Items</value>
@@ -10679,9 +10370,6 @@ Describe what should be checked before considering work complete.</value>
   <data name="ExternalAgentConfigImportForm.Button.Import" xml:space="preserve">
     <value>Import(&amp;I)</value>
   </data>
-  <data name="ExternalAgentConfigImportForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
-  </data>
   <data name="ExternalAgentConfigImportForm.Accessible.Detect" xml:space="preserve">
     <value>Detect</value>
   </data>
@@ -10693,9 +10381,6 @@ Describe what should be checked before considering work complete.</value>
   </data>
   <data name="ExternalAgentConfigImportForm.Accessible.Import" xml:space="preserve">
     <value>Import</value>
-  </data>
-  <data name="ExternalAgentConfigImportForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
   </data>
   <data name="ExternalAgentConfigImportForm.Column.Type" xml:space="preserve">
     <value>Type</value>
@@ -10755,10 +10440,10 @@ Describe what should be checked before considering work complete.</value>
     <value>Please open an available workspace before browsing App Server files.</value>
   </data>
   <data name="MainForm.Workspace.AppServerFiles" xml:space="preserve">
-    <value>File Browser(&amp;F)...</value>
+    <value>File Browser(&amp;F)</value>
   </data>
   <data name="MainForm.Workspace.CreateAutomation" xml:space="preserve">
-    <value>Create Project Automation(&amp;A)...</value>
+    <value>Create Project Automation(&amp;T)</value>
   </data>
   <data name="AppServerFileBrowserForm.Title" xml:space="preserve">
     <value>File Browser</value>
@@ -10845,10 +10530,10 @@ Describe what should be checked before considering work complete.</value>
     <value>Attach(&amp;A)</value>
   </data>
   <data name="AppServerFileBrowserForm.Menu.NewFolder" xml:space="preserve">
-    <value>New Folder(&amp;F)...</value>
+    <value>New Folder(&amp;F)</value>
   </data>
   <data name="AppServerFileBrowserForm.Menu.NewFile" xml:space="preserve">
-    <value>New File(&amp;N)...</value>
+    <value>New File(&amp;N)</value>
   </data>
   <data name="AppServerFileBrowserForm.Menu.Delete" xml:space="preserve">
     <value>Delete(&amp;X)</value>
@@ -10944,13 +10629,13 @@ Describe what should be checked before considering work complete.</value>
     <value>Name</value>
   </data>
   <data name="AppServerFileBrowserForm.NameDialog.Button.Create" xml:space="preserve">
-    <value>Create(&amp;C)</value>
+    <value>Create(&amp;O)</value>
   </data>
   <data name="AppServerFileBrowserForm.NameDialog.Accessible.Create" xml:space="preserve">
     <value>Create</value>
   </data>
   <data name="AppServerFileBrowserForm.NameDialog.Button.Cancel" xml:space="preserve">
-    <value>Cancel(&amp;A)</value>
+    <value>&amp;Cancel</value>
   </data>
   <data name="AppServerFileBrowserForm.NameDialog.Accessible.Cancel" xml:space="preserve">
     <value>Cancel</value>
@@ -10978,12 +10663,6 @@ Describe what should be checked before considering work complete.</value>
   </data>
   <data name="AppServerFilePreviewForm.Accessible.Save" xml:space="preserve">
     <value>Save</value>
-  </data>
-  <data name="AppServerFilePreviewForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
-  </data>
-  <data name="AppServerFilePreviewForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
   </data>
   <data name="AppServerFilePreviewForm.Message.PreviewUnavailable" xml:space="preserve">
     <value>Preview is unavailable for this file.</value>
@@ -11170,11 +10849,6 @@ Describe what should be checked before considering work complete.</value>
   <data name="MainForm.OfficeWorkspace.Status.OpenedDirectory" xml:space="preserve"><value>Opened Office directory</value></data>
   <data name="MainForm.OfficeWorkspace.Status.OpenDirectoryFailed" xml:space="preserve"><value>Failed to open Office directory</value></data>
   <data name="MainForm.Status.OfficeDirectoryChangedFilesNotMoved" xml:space="preserve"><value>Office directory changed. Existing files were not moved.</value></data>
-  <data name="MainForm.Status.InternalToolRunning" xml:space="preserve"><value>Running internal tool: {0}</value></data>
-  <data name="MainForm.Status.InternalToolCompleted" xml:space="preserve"><value>Internal tool completed: {0}</value></data>
-  <data name="MainForm.Status.InternalToolFailed" xml:space="preserve"><value>Internal tool failed: {0}</value></data>
-  <data name="MainForm.Log.InternalToolRunning" xml:space="preserve"><value>Internal tool running: {0}</value></data>
-  <data name="MainForm.Log.InternalToolCompleted" xml:space="preserve"><value>Internal tool finished: {0}</value></data>
   <data name="AutomationsForm.Title" xml:space="preserve"><value>Automations</value></data>
   <data name="AutomationsForm.Accessible.Automations" xml:space="preserve"><value>Automations</value></data>
   <data name="AutomationsForm.Accessible.RunHistory" xml:space="preserve"><value>Run results</value></data>
@@ -11184,7 +10858,7 @@ Describe what should be checked before considering work complete.</value>
   <data name="AutomationsForm.Accessible.New" xml:space="preserve"><value>New</value></data>
   <data name="AutomationsForm.Accessible.RunNow" xml:space="preserve"><value>Run now</value></data>
   <data name="AutomationsForm.Accessible.StopRun" xml:space="preserve"><value>Stop run</value></data>
-  <data name="AutomationsForm.Menu.EditAutomation" xml:space="preserve"><value>Edit(&amp;E)...</value></data>
+  <data name="AutomationsForm.Menu.EditAutomation" xml:space="preserve"><value>Edit(&amp;E)</value></data>
   <data name="AutomationsForm.Menu.EnableAutomation" xml:space="preserve"><value>Enable(&amp;N)</value></data>
   <data name="AutomationsForm.Menu.DisableAutomation" xml:space="preserve"><value>Disable(&amp;B)</value></data>
   <data name="AutomationsForm.Menu.DeleteAutomation" xml:space="preserve"><value>Delete(&amp;D)</value></data>
@@ -11289,7 +10963,7 @@ Describe what should be checked before considering work complete.</value>
   <data name="Automation.RunStatus.WaitingForInput" xml:space="preserve"><value>Waiting for input</value></data>
   <data name="Automation.RunStatus.Skipped" xml:space="preserve"><value>Skipped</value></data>
   <data name="MainMenu.Automations" xml:space="preserve"><value>Automations(&amp;A)</value></data>
-  <data name="MainForm.SessionMenu.CreateAutomation" xml:space="preserve"><value>Create Automation(&amp;A)</value></data>
+  <data name="MainForm.SessionMenu.CreateAutomation" xml:space="preserve"><value>Create Automation(&amp;T)</value></data>
   <data name="MainForm.Automation.Status.Unavailable" xml:space="preserve"><value>Automation service is unavailable.</value></data>
   <data name="MainForm.Automation.Status.SessionUnavailable" xml:space="preserve"><value>Current session cannot create an automation.</value></data>
   <data name="AutomationsForm.Button.Details" xml:space="preserve"><value>Details(&amp;D)</value></data>
@@ -11324,7 +10998,6 @@ Describe what should be checked before considering work complete.</value>
   <data name="AutomationRunDetailsForm.Button.Refresh" xml:space="preserve"><value>Refresh(&amp;R)</value></data>
   <data name="AutomationRunDetailsForm.Button.OpenThread" xml:space="preserve"><value>Open in main window(&amp;T)</value></data>
   <data name="AutomationRunDetailsForm.Button.OpenWorkspace" xml:space="preserve"><value>Open workspace(&amp;W)</value></data>
-  <data name="AutomationRunDetailsForm.Button.Close" xml:space="preserve"><value>Close(&amp;C)</value></data>
   <data name="AutomationRunDetailsForm.Activity.Empty" xml:space="preserve"><value>No activity records currently.</value></data>
   <data name="AutomationRunDetailsForm.Conversation.NotLoaded" xml:space="preserve"><value>Messages have not been loaded yet.</value></data>
   <data name="AutomationRunDetailsForm.Conversation.Loading" xml:space="preserve"><value>Loading messages...</value></data>
@@ -11339,136 +11012,7 @@ Describe what should be checked before considering work complete.</value>
   <data name="AutomationRunDetailsForm.Status.ActivityUpdated" xml:space="preserve"><value>Activity updated.</value></data>
   <data name="AutomationRunDetailsForm.Status.ConversationUnavailable" xml:space="preserve"><value>Messages are unavailable.</value></data>
   <data name="AutomationRunDetailsForm.Status.LoadFailed.Template" xml:space="preserve"><value>Failed to load messages: {0}</value></data>
-  <data name="RemoteServiceManagementForm.Title" xml:space="preserve"><value>Phone Connection</value></data>
-  <data name="RemoteServiceManagementForm.Label.Server" xml:space="preserve"><value>Server</value></data>
-  <data name="RemoteServiceManagementForm.Label.Devices" xml:space="preserve"><value>Paired Devices</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Devices" xml:space="preserve"><value>Paired devices</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.GeneratePairingCode" xml:space="preserve"><value>Generate pairing code</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.RefreshDevices" xml:space="preserve"><value>Refresh</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.Close" xml:space="preserve"><value>Close</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.StartEmbeddedRelay" xml:space="preserve"><value>Start remote service</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.StopEmbeddedRelay" xml:space="preserve"><value>Stop remote service</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.Diagnostics" xml:space="preserve"><value>Diagnostics</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.AllowFirewall" xml:space="preserve"><value>Allow local network access</value></data>
-  <data name="RemoteServiceManagementForm.Button.StartEmbeddedRelay" xml:space="preserve"><value>Start Remote Service(&amp;T)</value></data>
-  <data name="RemoteServiceManagementForm.Button.AllowFirewall" xml:space="preserve"><value>Allow Local Network Access(&amp;A)</value></data>
-  <data name="RemoteServiceManagementForm.Button.GeneratePairingCode" xml:space="preserve"><value>Generate Pairing Code(&amp;G)</value></data>
-  <data name="RemoteServiceManagementForm.Button.StopEmbeddedRelay" xml:space="preserve"><value>Stop Remote Service(&amp;P)</value></data>
-  <data name="RemoteServiceManagementForm.Button.RefreshDevices" xml:space="preserve"><value>Refresh(&amp;F)</value></data>
-  <data name="RemoteServiceManagementForm.Menu.ReviewPairingRequest" xml:space="preserve"><value>Review Pairing Request(&amp;R)...</value></data>
-  <data name="RemoteServiceManagementForm.Menu.RemoveDevice" xml:space="preserve"><value>Remove Device(&amp;D)...</value></data>
-  <data name="RemoteServiceManagementForm.Button.Diagnostics" xml:space="preserve"><value>Diagnostics(&amp;I)</value></data>
-  <data name="RemoteServiceManagementForm.Button.Close" xml:space="preserve"><value>C&amp;lose</value></data>
-  <data name="RemoteServiceManagementForm.Button.ServerSettings" xml:space="preserve"><value>Connection Settings(&amp;S)...</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.Button.ServerSettings" xml:space="preserve"><value>Connection settings</value></data>
-  <data name="RemoteServiceManagementForm.Column.Device" xml:space="preserve"><value>Device</value></data>
-  <data name="RemoteServiceManagementForm.Column.Target" xml:space="preserve"><value>Target</value></data>
-  <data name="RemoteServiceManagementForm.Column.Platform" xml:space="preserve"><value>Platform</value></data>
-  <data name="RemoteServiceManagementForm.Column.BoundAt" xml:space="preserve"><value>Verification / bound at</value></data>
-  <data name="RemoteServiceManagementForm.Column.Status" xml:space="preserve"><value>Status</value></data>
-  <data name="RemoteServiceManagementForm.Status.ConfigMissing" xml:space="preserve"><value>Open Connection Settings to configure the service.</value></data>
-  <data name="RemoteServiceManagementForm.Status.ServerConfigured" xml:space="preserve"><value>Server settings are saved.</value></data>
-  <data name="RemoteServiceManagementForm.Status.DevicesRefreshFailed" xml:space="preserve"><value>Failed to refresh devices.</value></data>
-  <data name="RemoteServiceManagementForm.Status.DeviceRevokeFailed" xml:space="preserve"><value>Failed to revoke device.</value></data>
-  <data name="RemoteServiceManagementForm.Status.PairingRefreshFailed" xml:space="preserve"><value>Pairing requests could not be refreshed.</value></data>
-  <data name="RemoteServiceManagementForm.Status.PairingApproved" xml:space="preserve"><value>Pairing approved.</value></data>
-  <data name="RemoteServiceManagementForm.Status.PairingRejected" xml:space="preserve"><value>Pairing rejected.</value></data>
-  <data name="RemoteServiceManagementForm.Status.PairingApprovalFailed" xml:space="preserve"><value>Pairing could not be approved.</value></data>
-  <data name="RemoteServiceManagementForm.Status.PairingRejectionFailed" xml:space="preserve"><value>Pairing could not be rejected.</value></data>
-  <data name="RemoteServiceManagementForm.Status.NewPairingClaim.Template" xml:space="preserve"><value>Pairing request from {0}. Verification code {1}.</value></data>
-  <data name="RemoteServiceManagementForm.PairingStatus.Pending" xml:space="preserve"><value>Pending</value></data>
-  <data name="RemoteServiceManagementForm.Status.HostChannelConnecting" xml:space="preserve"><value>Windows channel is connecting.</value></data>
-  <data name="RemoteServiceManagementForm.Status.HostChannelConnected" xml:space="preserve"><value>Windows channel is connected.</value></data>
-  <data name="RemoteServiceManagementForm.Status.HostChannelDisconnected" xml:space="preserve"><value>Windows channel is not connected.</value></data>
-  <data name="RemoteServiceManagementForm.Status.HostChannelFailed" xml:space="preserve"><value>Windows channel connection failed.</value></data>
-  <data name="RemoteServiceManagementForm.Status.StartingEmbeddedRelay" xml:space="preserve"><value>Remote service is starting...</value></data>
-  <data name="RemoteServiceManagementForm.Status.EmbeddedNotStarted" xml:space="preserve"><value>Status: not started.</value></data>
-  <data name="RemoteServiceManagementForm.Status.EmbeddedRunning" xml:space="preserve"><value>Status: running.</value></data>
-  <data name="RemoteServiceManagementForm.Status.EmbeddedRunningWithEndpoint.Template" xml:space="preserve"><value>Status: running. Local address: {0}.</value></data>
-  <data name="RemoteServiceManagementForm.Status.EmbeddedStopped" xml:space="preserve"><value>Status: stopped.</value></data>
-  <data name="RemoteServiceManagementForm.Status.EmbeddedFailed" xml:space="preserve"><value>Status: failed.</value></data>
-  <data name="RemoteServiceManagementForm.Status.FirewallChecking" xml:space="preserve"><value>Checking Windows Firewall status...</value></data>
-  <data name="RemoteServiceManagementForm.Status.FirewallAllowed" xml:space="preserve"><value>Windows Firewall allows the built-in Remote Service to receive connections from the private local subnet.</value></data>
-  <data name="RemoteServiceManagementForm.Status.FirewallMissing" xml:space="preserve"><value>Windows Firewall may block phone access to the built-in Remote Service. Select Allow Local Network Access before pairing.</value></data>
-  <data name="RemoteServiceManagementForm.Status.FirewallNonPrivateNetwork" xml:space="preserve"><value>Windows does not identify the active network as Private. Change it to Private before allowing phone access.</value></data>
-  <data name="RemoteServiceManagementForm.Status.FirewallUnavailable" xml:space="preserve"><value>Windows Firewall status could not be checked.</value></data>
-  <data name="RemoteServiceManagementForm.Status.FirewallRequestingAdministrator" xml:space="preserve"><value>Requesting administrator permission to update Windows Firewall...</value></data>
-  <data name="RemoteServiceManagementForm.Status.FirewallCanceled" xml:space="preserve"><value>Windows Firewall was not changed.</value></data>
-  <data name="RemoteServiceManagementForm.DeviceStatus.Online" xml:space="preserve"><value>Online</value></data>
-  <data name="RemoteServiceManagementForm.DeviceStatus.Offline" xml:space="preserve"><value>Offline</value></data>
-  <data name="RemoteServiceManagementForm.DeviceNameFallback.Template" xml:space="preserve"><value>Device {0}</value></data>
-  <data name="RemoteServiceManagementForm.Message.PairingCodeCopied" xml:space="preserve"><value>Pairing code copied to the clipboard. Import it on your phone to pair this PC.</value></data>
-  <data name="RemoteServiceManagementForm.Message.GeneratePairingCodeFailed" xml:space="preserve"><value>Failed to generate pairing code. Check Connection Settings.</value></data>
-  <data name="RemoteServiceManagementForm.Message.PairingRequiresHttps" xml:space="preserve"><value>Pairing requires HTTPS. Turn on TLS in Connection Settings.</value></data>
-  <data name="RemoteServiceManagementForm.Message.StartEmbeddedRelaySucceeded" xml:space="preserve"><value>Remote service started.</value></data>
-  <data name="RemoteServiceManagementForm.Message.StartEmbeddedRelayFailed" xml:space="preserve"><value>Failed to start remote service.</value></data>
-  <data name="RemoteServiceManagementForm.Message.StopEmbeddedRelayFailed" xml:space="preserve"><value>Failed to stop remote service.</value></data>
-  <data name="RemoteServiceManagementForm.Message.ApplyServerSettingsFailed" xml:space="preserve"><value>Failed to apply server settings.</value></data>
-  <data name="RemoteServiceManagementForm.Message.FirewallGuidance" xml:space="preserve"><value>Before pairing, select Allow Local Network Access so the phone can reach this PC.</value></data>
-  <data name="RemoteServiceManagementForm.Message.FirewallNonPrivateNetworkGuidance" xml:space="preserve"><value>Windows does not currently identify this network as Private; change it to Private before pairing.</value></data>
-  <data name="RemoteServiceManagementForm.Message.FirewallAllowSucceeded" xml:space="preserve"><value>Windows Firewall now allows devices on the private local network to connect to the built-in Remote Service.</value></data>
-  <data name="RemoteServiceManagementForm.Message.FirewallAllowFailed" xml:space="preserve"><value>Failed to allow local-network access through Windows Firewall.</value></data>
-  <data name="RemoteServiceManagementForm.Message.ConfirmRevokeDevice.Template" xml:space="preserve"><value>Revoke access for "{0}"?</value></data>
-  <data name="RemotePairingConfirmationForm.Title" xml:space="preserve"><value>Confirm Pairing</value></data>
-  <data name="RemotePairingConfirmationForm.Button.Allow" xml:space="preserve"><value>Allow(&amp;A)</value></data>
-  <data name="RemotePairingConfirmationForm.Button.Reject" xml:space="preserve"><value>Reject(&amp;R)</value></data>
-  <data name="RemotePairingConfirmationForm.Button.Later" xml:space="preserve"><value>Later(&amp;L)</value></data>
-  <data name="RemotePairingConfirmationForm.Accessible.Allow" xml:space="preserve"><value>Allow pairing</value></data>
-  <data name="RemotePairingConfirmationForm.Accessible.Reject" xml:space="preserve"><value>Reject pairing</value></data>
-  <data name="RemotePairingConfirmationForm.Accessible.Later" xml:space="preserve"><value>Decide later</value></data>
-  <data name="RemotePairingConfirmationForm.Accessible.Details" xml:space="preserve"><value>Pairing details</value></data>
-  <data name="RemotePairingConfirmationForm.Detail.Target.Template" xml:space="preserve"><value>Target: {0}</value></data>
-  <data name="RemotePairingConfirmationForm.Detail.Device.Template" xml:space="preserve"><value>Device: {0}</value></data>
-  <data name="RemotePairingConfirmationForm.Detail.Platform.Template" xml:space="preserve"><value>Platform: {0}</value></data>
-  <data name="RemotePairingConfirmationForm.Detail.Code.Template" xml:space="preserve"><value>Verification code: {0}</value></data>
-  <data name="RemotePairingConfirmationForm.Detail.RequestTime.Template" xml:space="preserve"><value>Requested: {0}</value></data>
-  <data name="RemotePairingConfirmationForm.Detail.RequestTime.Unknown" xml:space="preserve"><value>Unknown</value></data>
-  <data name="RemotePairingConfirmationForm.Instruction" xml:space="preserve"><value>Compare the six-digit code with the phone before allowing access.</value></data>
-  <data name="RemoteServiceDiagnosticsForm.Title" xml:space="preserve"><value>Remote Service Diagnostics</value></data>
-  <data name="RemoteServiceDiagnosticsForm.Accessible.Diagnostics" xml:space="preserve"><value>Diagnostics</value></data>
-  <data name="RemoteServiceDiagnosticsForm.Button.Close" xml:space="preserve"><value>C&amp;lose</value></data>
-  <data name="RemoteServiceDiagnosticsForm.Accessible.Close" xml:space="preserve"><value>Close</value></data>
-  <data name="Settings.Menu.RemoteService" xml:space="preserve"><value>Phone Connection(&amp;R)...</value></data>
-  <data name="MainForm.SessionSettings.Action.OpenRemoteService" xml:space="preserve"><value>Open Phone Connection</value></data>
-  <data name="MainForm.Status.RemoteServiceOpened" xml:space="preserve"><value>Phone Connection opened.</value></data>
-  <data name="RemoteServiceSettingsForm.Title" xml:space="preserve"><value>Server Settings</value></data>
-  <data name="RemoteServiceSettingsForm.Label.ServerMode" xml:space="preserve"><value>Service type</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.ServerMode" xml:space="preserve"><value>Service type</value></data>
-  <data name="RemoteServiceSettingsForm.Mode.Embedded" xml:space="preserve"><value>Built-in service</value></data>
-  <data name="RemoteServiceSettingsForm.Mode.External" xml:space="preserve"><value>Public service</value></data>
-  <data name="RemoteServiceSettingsForm.Label.ServiceHost" xml:space="preserve"><value>Public address</value></data>
-  <data name="RemoteServiceSettingsForm.Label.Port" xml:space="preserve"><value>Port</value></data>
-  <data name="RemoteServiceSettingsForm.Label.UseTls" xml:space="preserve"><value>Use TLS</value></data>
-  <data name="RemoteServiceSettingsForm.Label.TenantId" xml:space="preserve"><value>Tenant ID</value></data>
-  <data name="RemoteServiceSettingsForm.Label.AccessSecret" xml:space="preserve"><value>Access secret</value></data>
-  <data name="RemoteServiceSettingsForm.Label.ThisPcName" xml:space="preserve"><value>This PC name</value></data>
-  <data name="RemoteServiceSettingsForm.Label.HostId" xml:space="preserve"><value>Host ID</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.ServiceHost" xml:space="preserve"><value>Public address</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.Port" xml:space="preserve"><value>Port</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.UseTls" xml:space="preserve"><value>Use TLS</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.TenantId" xml:space="preserve"><value>Tenant ID</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.AccessSecret" xml:space="preserve"><value>Access secret</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.ThisPcName" xml:space="preserve"><value>This PC name</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.HostId" xml:space="preserve"><value>Host ID</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.ServerInfoStatus" xml:space="preserve"><value>Server information status</value></data>
-  <data name="RemoteServiceSettingsForm.Button.ImportServerInfo" xml:space="preserve"><value>Import Server Info(&amp;I)</value></data>
-  <data name="RemoteServiceSettingsForm.Button.DetectServer" xml:space="preserve"><value>Detect Server(&amp;T)</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.Button.ImportServerInfo" xml:space="preserve"><value>Import server information</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.Button.DetectServer" xml:space="preserve"><value>Detect server</value></data>
-  <data name="RemoteServiceSettingsForm.Status.ServerInfoInstruction" xml:space="preserve"><value>Import deployment JSON or detect the public server before saving.</value></data>
-  <data name="RemoteServiceSettingsForm.Status.Imported" xml:space="preserve"><value>Server information was imported. Review the settings and save.</value></data>
-  <data name="RemoteServiceSettingsForm.Status.ImportedWithoutSecret" xml:space="preserve"><value>Server information was imported. Enter or rotate the access secret before saving.</value></data>
-  <data name="RemoteServiceSettingsForm.Status.AccessSecretRequired" xml:space="preserve"><value>Enter the access secret before saving.</value></data>
-  <data name="RemoteServiceSettingsForm.Status.ImportFailed" xml:space="preserve"><value>Server information could not be imported. Copy the complete deployment JSON and try again.</value></data>
-  <data name="RemoteServiceSettingsForm.Status.AddressRequired" xml:space="preserve"><value>Enter the public server address before detection.</value></data>
-  <data name="RemoteServiceSettingsForm.Status.Detecting" xml:space="preserve"><value>Detecting the public server...</value></data>
-  <data name="RemoteServiceSettingsForm.Status.Detected.Template" xml:space="preserve"><value>Server available. Protocol: {0}; signing fingerprint: {1}; maximum message: {2} bytes.</value></data>
-  <data name="RemoteServiceSettingsForm.Status.DetectFailed" xml:space="preserve"><value>Server detection failed.</value></data>
-  <data name="RemoteServiceSettingsForm.Button.Save" xml:space="preserve"><value>Save(&amp;S)</value></data>
-  <data name="RemoteServiceSettingsForm.Button.Cancel" xml:space="preserve"><value>Cancel(&amp;C)</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.Button.Save" xml:space="preserve"><value>Save</value></data>
-  <data name="RemoteServiceSettingsForm.Accessible.Button.Cancel" xml:space="preserve"><value>Cancel</value></data>
-  <data name="WebMessageViewerForm.Accessible.Content" xml:space="preserve"><value>Message content</value></data>
+  <data name="MainMenu.DeviceConnections" xml:space="preserve"><value>Device Connections(&amp;R)</value></data>
   <data name="WebMessageViewerForm.Title.Content" xml:space="preserve"><value>Message Content</value></data>
   <data name="WebMessageViewerForm.Title.SenderContent" xml:space="preserve"><value>{0} Message Content</value></data>
   <data name="WebMessageViewerForm.Button.CopyCode" xml:space="preserve"><value>Copy</value></data>
@@ -11954,19 +11498,13 @@ Describe what should be checked before considering work complete.</value>
     <value>Unknown request</value>
   </data>
   <data name="MainForm.Session.Statistics" xml:space="preserve">
-    <value>Statistics(&amp;S)...</value>
-  </data>
-  <data name="SessionStatisticsForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
+    <value>Statistics(&amp;S)</value>
   </data>
   <data name="SessionStatisticsForm.Accessible.Details" xml:space="preserve">
     <value>Statistics details</value>
   </data>
   <data name="SessionStatisticsForm.Accessible.Refresh" xml:space="preserve">
     <value>Refresh</value>
-  </data>
-  <data name="SessionStatisticsForm.Button.Close" xml:space="preserve">
-    <value>&amp;Close</value>
   </data>
   <data name="SessionStatisticsForm.Button.Refresh" xml:space="preserve">
     <value>&amp;Refresh</value>
@@ -12107,26 +11645,17 @@ Local configuration directory: {1}</value>
   <data name="MainForm.GlobalHotKey.Status.Unavailable" xml:space="preserve">
     <value>Global shortcut {0} is unavailable. It may be used by another application or MyCodex channel.</value>
   </data>
+  <data name="OptionsForm.CustomApprovalConflict" xml:space="preserve">
+    <value>Custom approvals changed while Options was open. Reopen Options to review the latest permissions before saving.</value>
+  </data>
+  <data name="OptionsForm.Loading" xml:space="preserve">
+    <value>Loading settings...</value>
+  </data>
   <data name="OptionsForm.ModeSettings.Unavailable" xml:space="preserve">
     <value>Mode settings are unavailable for the current runtime.</value>
   </data>
   <data name="OptionsForm.ModeSettings.SaveFailed.Template" xml:space="preserve">
     <value>The mode settings for the current runtime could not be saved: {0}</value>
-  </data>
-  <data name="RemoteServiceSettingsForm.Label.StartEmbeddedWithApplication" xml:space="preserve">
-    <value>Start the built-in service with MyCodex</value>
-  </data>
-  <data name="RemoteServiceSettingsForm.Accessible.StartEmbeddedWithApplication" xml:space="preserve">
-    <value>Start with MyCodex</value>
-  </data>
-  <data name="RemoteServiceSettingsForm.Status.EmbeddedSettings" xml:space="preserve">
-    <value>The built-in service manages TLS, tenant identity, and its access secret automatically.</value>
-  </data>
-  <data name="RemoteServiceSettingsForm.Announcement.EmbeddedMode" xml:space="preserve">
-    <value>Built-in service settings</value>
-  </data>
-  <data name="RemoteServiceSettingsForm.Announcement.ExternalMode" xml:space="preserve">
-    <value>Public service settings</value>
   </data>
   <data name="MainForm.Status.MessageQueued" xml:space="preserve">
     <value>Message queued</value>
@@ -12143,12 +11672,10 @@ Local configuration directory: {1}</value>
   <data name="AuthenticationBootstrapForm.Accessible.ApiKey" xml:space="preserve"><value>OpenAI API key</value></data>
   <data name="AuthenticationBootstrapForm.Button.ApiKey" xml:space="preserve"><value>Use &amp;API key</value></data>
   <data name="AuthenticationBootstrapForm.Accessible.ApiKeySubmit" xml:space="preserve"><value>Use API key</value></data>
-  <data name="AuthenticationBootstrapForm.Button.Refresh" xml:space="preserve"><value>&amp;Check sign-in</value></data>
+  <data name="AuthenticationBootstrapForm.Button.Refresh" xml:space="preserve"><value>Check sign-in(&amp;R)</value></data>
   <data name="AuthenticationBootstrapForm.Accessible.Refresh" xml:space="preserve"><value>Check sign-in</value></data>
   <data name="AuthenticationBootstrapForm.Button.CancelLogin" xml:space="preserve"><value>Cancel sign-&amp;in</value></data>
   <data name="AuthenticationBootstrapForm.Accessible.CancelLogin" xml:space="preserve"><value>Cancel sign-in</value></data>
-  <data name="AuthenticationBootstrapForm.Button.Close" xml:space="preserve"><value>&amp;Close</value></data>
-  <data name="AuthenticationBootstrapForm.Accessible.Close" xml:space="preserve"><value>Close</value></data>
   <data name="AuthenticationBootstrapForm.Accessible.Status" xml:space="preserve"><value>Sign-in status</value></data>
   <data name="AuthenticationBootstrapForm.Instruction" xml:space="preserve"><value>Choose an official sign-in method. MyCodex does not save your credentials.</value></data>
   <data name="AuthenticationBootstrapForm.Status.Required" xml:space="preserve"><value>Codex requires an OpenAI sign-in.</value></data>
@@ -12165,8 +11692,6 @@ Local configuration directory: {1}</value>
   <data name="AuthenticationBootstrapForm.Status.CheckFailed" xml:space="preserve"><value>Unable to check sign-in status.</value></data>
   <data name="AuthenticationBootstrapForm.Status.Canceled" xml:space="preserve"><value>Sign-in canceled.</value></data>
   <data name="AuthenticationBootstrapForm.Status.CancelFailed" xml:space="preserve"><value>Unable to cancel sign-in.</value></data>
-  <data name="McpManagementForm.Status.ConfigWriteRequiresReload" xml:space="preserve"><value>MCP configuration changed or could not be verified. Use Target Reload, review it, and try again.</value></data>
-  <data name="McpManagementForm.Message.ConfigWriteConflict" xml:space="preserve"><value>MCP configuration was not changed. Another client may have changed it. Use Target Reload, review the effective configuration, and try again.</value></data>
   <data name="OfficialCodexSettingsForm.PermissionProfiles.Title" xml:space="preserve"><value>Official permission profiles:</value></data>
   <data name="OfficialCodexSettingsForm.PermissionProfiles.Empty" xml:space="preserve"><value>Current runtime did not return permission profiles.</value></data>
   <data name="MainForm.SessionSettings.Action.WriteOfficialConfig" xml:space="preserve">
@@ -12395,7 +11920,7 @@ Local configuration directory: {1}</value>
   <data name="AsyncInputForm.Status.NewTurnBusy" xml:space="preserve"><value>A newer turn is still running. Your draft was kept; send it after that turn finishes.</value></data>
   <data name="MainForm.Accessible.PendingAsyncInput" xml:space="preserve"><value>Pending questions</value></data>
   <data name="MainForm.Accessible.PendingAsyncInput.Template" xml:space="preserve"><value>Pending questions, {0}</value></data>
-  <data name="MainForm.Button.PendingAsyncInput.Template" xml:space="preserve"><value>&amp;Questions ({0})</value></data>
+  <data name="MainForm.Button.PendingAsyncInput.Template" xml:space="preserve"><value>Questions ({0})(&amp;P)</value></data>
   <data name="MainForm.Status.AsyncInputRequested.Template" xml:space="preserve"><value>Received a request for additional information. {0} pending.</value></data>
   <data name="MainForm.Status.AsyncInputSent" xml:space="preserve"><value>Additional information sent</value></data>
   <data name="MainForm.Status.AsyncInputSendFailed" xml:space="preserve"><value>Additional information was not sent; your draft was kept</value></data>
@@ -12438,7 +11963,7 @@ Local configuration directory: {1}</value>
     <value>Refresh (&amp;R)</value>
   </data>
   <data name="SubAgentWorkbenchForm.Observation" xml:space="preserve">
-    <value>Read-only refresh every 5 seconds; Enter opens history, F5 refreshes.</value>
+    <value>Updates as the agents work; Enter opens history, F5 refreshes.</value>
   </data>
   <data name="SubAgentWorkbenchForm.RefreshFailed" xml:space="preserve">
     <value>Refresh failed; status may be outdated. Press F5 to retry.</value>
@@ -12453,7 +11978,7 @@ Local configuration directory: {1}</value>
     <value>Updated</value>
   </data>
   <data name="SubAgentWorkbenchForm.Column.Parent" xml:space="preserve">
-    <value>Parent thread</value>
+    <value>Parent</value>
   </data>
   <data name="SubAgentWorkbenchForm.State.Running" xml:space="preserve">
     <value>Running</value>
@@ -12485,17 +12010,26 @@ Local configuration directory: {1}</value>
   <data name="SubAgentWorkbenchForm.State.Starting" xml:space="preserve">
     <value>Starting</value>
   </data>
+  <data name="SubAgentWorkbenchForm.State.NotFound" xml:space="preserve">
+    <value>Agent not found</value>
+  </data>
   <data name="SubAgentWorkbenchForm.State.Unknown" xml:space="preserve">
     <value>Unknown</value>
   </data>
   <data name="SubAgentWorkbenchForm.RecentWork" xml:space="preserve">
     <value>View recent work (&amp;W)</value>
   </data>
-  <data name="SubAgentWorkbenchForm.State.Template" xml:space="preserve">
-    <value>Thread: {0}; agent reported: {1}</value>
-  </data>
   <data name="SubAgentWorkbenchForm.ThreadUnavailable" xml:space="preserve">
     <value>The agent thread is unavailable. Its identity is retained; no replacement will be created.</value>
+  </data>
+  <data name="SubAgentWorkbenchForm.NameWithRole.Template" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="SubAgentWorkbenchForm.Requester.Label.Template" xml:space="preserve">
+    <value>Subagent {0}</value>
+  </data>
+  <data name="SubAgentWorkbenchForm.Requester.Template" xml:space="preserve">
+    <value>{0} asks: {1}</value>
   </data>
   <data name="MainMenu.AuthenticationCenter" xml:space="preserve">
     <value>&amp;Authentication Center…</value>
@@ -12537,10 +12071,7 @@ Local configuration directory: {1}</value>
     <value>&amp;Refresh</value>
   </data>
   <data name="AuthenticationCenter.Button.Enable" xml:space="preserve">
-    <value>&amp;Enable</value>
-  </data>
-  <data name="AuthenticationCenter.Button.Close" xml:space="preserve">
-    <value>&amp;Close</value>
+    <value>Enable(&amp;Y)</value>
   </data>
   <data name="AuthenticationCenter.Kind.Official" xml:space="preserve">
     <value>Official OpenAI API</value>
@@ -12737,6 +12268,15 @@ Local configuration directory: {1}</value>
   <data name="AuthenticationCenter.Error.Busy" xml:space="preserve">
     <value>Work or a configuration operation is active. Finish it before applying a provider; no work was stopped.</value>
   </data>
+  <data name="AuthenticationCenter.Error.PrepareAccountNetwork" xml:space="preserve">
+    <value>The account switch has not started. The authentication service could not be reached. Check the connection and try again.</value>
+  </data>
+  <data name="AuthenticationCenter.Error.PrepareAccount" xml:space="preserve">
+    <value>The account switch has not started. Its credentials could not be prepared. Check the account state and try again.</value>
+  </data>
+  <data name="AuthenticationCenter.Error.ReadOnlyFiles" xml:space="preserve">
+    <value>auth.json or config.toml is read-only. Clear the file's read-only attribute and try again.</value>
+  </data>
   <data name="AuthenticationCenter.Error.UnknownOperation" xml:space="preserve">
     <value>The application result could not be confirmed. Check the global configuration before starting another switch.</value>
   </data>
@@ -12807,7 +12347,7 @@ Local configuration directory: {1}</value>
     <value>Account</value>
   </data>
   <data name="AuthenticationCenter.Button.Reauthenticate" xml:space="preserve">
-    <value>Sign in &amp;again</value>
+    <value>Sign in again(&amp;L)</value>
   </data>
   <data name="AuthenticationCenter.Button.MoveUp" xml:space="preserve">
     <value>Move &amp;up</value>
@@ -12846,7 +12386,7 @@ Local configuration directory: {1}</value>
     <value>Model &amp;ID</value>
   </data>
   <data name="AuthenticationModel.Context" xml:space="preserve">
-    <value>&amp;Context length</value>
+    <value>Conte&amp;xt length</value>
   </data>
   <data name="AuthenticationModel.Levels" xml:space="preserve">
     <value>Reasoning &amp;levels</value>
@@ -12861,7 +12401,7 @@ Local configuration directory: {1}</value>
     <value>&amp;Save</value>
   </data>
   <data name="AuthenticationModel.Cancel" xml:space="preserve">
-    <value>C&amp;ancel</value>
+    <value>&amp;Cancel</value>
   </data>
   <data name="AuthenticationModel.Automatic" xml:space="preserve">
     <value>Automatic</value>
@@ -13069,12 +12609,6 @@ Local configuration directory: {1}</value>
   <data name="AuthenticationLogin.UseSaved" xml:space="preserve">
     <value>Use saved acco&amp;unt</value>
   </data>
-  <data name="McpManagementForm.Native.Import" xml:space="preserve">
-    <value>Import global settings (&amp;I)</value>
-  </data>
-  <data name="McpManagementForm.Native.ImportName" xml:space="preserve">
-    <value>Import global settings</value>
-  </data>
   <data name="McpManagementForm.Native.Reload" xml:space="preserve">
     <value>Retry loading MCP (&amp;L)</value>
   </data>
@@ -13083,12 +12617,6 @@ Local configuration directory: {1}</value>
   </data>
   <data name="McpManagementForm.Native.ReloadPending" xml:space="preserve">
     <value>MCP changes may already be saved. Refresh to review them, then retry loading MCP. Do not repeat the change.</value>
-  </data>
-  <data name="McpManagementForm.Native.Hint" xml:space="preserve">
-    <value>Managed MCP settings are kept when switching providers. Use Import global settings for manually registered servers; existing managed parameters are retained. Other runtime entries are read-only.</value>
-  </data>
-  <data name="McpManagementForm.Native.Imported" xml:space="preserve">
-    <value>Import completed. Existing managed parameters were retained; review the server list.</value>
   </data>
   <data name="McpManagementForm.Native.Working" xml:space="preserve">
     <value>Updating managed MCP settings...</value>
@@ -13131,6 +12659,9 @@ Local configuration directory: {1}</value>
   </data>
   <data name="AuthenticationCenter.Status.UpdatingBackend" xml:space="preserve">
     <value>Checking active requests and updating the target backend…</value>
+  </data>
+  <data name="AuthenticationCenter.Status.BackendUpdated" xml:space="preserve">
+    <value>The authentication backend is up to date.</value>
   </data>
   <data name="AuthenticationCenter.Status.BackendUpdateOptional" xml:space="preserve">
     <value>A backend update is available for this target. The installed version still works; for the latest fixes and features, choose Update backend in Authentication Center.</value>
@@ -13274,19 +12805,18 @@ Local configuration directory: {1}</value>
   <data name="TargetMigrationForm.Accessible.Retry" xml:space="preserve"><value>Retry</value></data>
   <data name="TargetMigrationForm.Button.Continue" xml:space="preserve"><value>Continue(&amp;C)</value></data>
   <data name="TargetMigrationForm.Accessible.Continue" xml:space="preserve"><value>Continue</value></data>
-  <data name="TargetMigrationForm.Button.Close" xml:space="preserve"><value>Close(&amp;L)</value></data>
-  <data name="TargetMigrationForm.Accessible.Close" xml:space="preserve"><value>Close</value></data>
+  <data name="TargetMigrationForm.Button.Exit" xml:space="preserve"><value>Exit(&amp;X)</value></data>
+  <data name="TargetMigrationForm.Accessible.Exit" xml:space="preserve"><value>Exit</value></data>
   <data name="TargetMigrationForm.Status.Starting" xml:space="preserve"><value>Preserving legacy files and generating the new target layout...</value></data>
   <data name="TargetMigrationForm.Status.Complete" xml:space="preserve"><value>Upgrade complete. Legacy files and a migration-backup copy are retained; the original target keeps its settings and phone pairing.</value></data>
   <data name="TargetMigrationForm.Status.Failed" xml:space="preserve"><value>Upgrade failed. No partial target was opened. Close other instances, check the original files and migration-backup, then retry.</value></data>
   <data name="TargetMigrationForm.Status.ErrorCategory" xml:space="preserve"><value>Error category: {0}</value></data>
   <data name="Program.Migration.OtherInstance" xml:space="preserve"><value>Another instance is using the legacy layout or performing an upgrade. Exit it normally before upgrading; running tasks will not be stopped.</value></data>
-  <data name="RemoteServiceManagementForm.Status.SharedRunningTargetDisabled" xml:space="preserve"><value>Phone connection for this target is disabled. Other targets' connections remain available.</value></data>
   <data name="Settings.Menu.Targets" xml:space="preserve">
     <value>Targets(&amp;T)</value>
   </data>
   <data name="Settings.Menu.TargetManager" xml:space="preserve">
-    <value>Target Manager(&amp;G)...</value>
+    <value>Target Manager(&amp;G)</value>
   </data>
   <data name="TargetManagerForm.Title" xml:space="preserve">
     <value>Target Manager</value>
@@ -13381,12 +12911,6 @@ Local configuration directory: {1}</value>
   <data name="TargetManagerForm.Accessible.Button.Edit" xml:space="preserve">
     <value>Edit</value>
   </data>
-  <data name="TargetManagerForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
-  </data>
-  <data name="TargetManagerForm.Accessible.Button.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
   <data name="Target.Name.Local" xml:space="preserve">
     <value>This PC</value>
   </data>
@@ -13435,6 +12959,9 @@ Local configuration directory: {1}</value>
   <data name="Program.Target.StartupFailed" xml:space="preserve">
     <value>The target could not be opened. Review it in the target manager.</value>
   </data>
+  <data name="Program.Target.Starting" xml:space="preserve">
+    <value>The target is still starting. Check its window for progress.</value>
+  </data>
   <data name="Program.Target.ActivationFailed" xml:space="preserve">
     <value>The target did not confirm activation. It may be starting or closing; retry later or review its settings in the target manager.</value>
   </data>
@@ -13466,10 +12993,16 @@ Local configuration directory: {1}</value>
     <value>Visibility shortcut: {0}</value>
   </data>
   <data name="MainForm.Tray.ExitTarget" xml:space="preserve">
-    <value>Exit {0}(&amp;X)...</value>
+    <value>Exit {0}(&amp;X)</value>
   </data>
-  <data name="OptionsForm.TargetScope.Template" xml:space="preserve">
-    <value>These options apply only to {0}.</value>
+  <data name="OptionsForm.Check.RememberLastTarget" xml:space="preserve">
+    <value>Reopen the last target at startup</value>
+  </data>
+  <data name="OptionsForm.RememberLastTarget.Unavailable" xml:space="preserve">
+    <value>Could not read the startup target setting</value>
+  </data>
+  <data name="OptionsForm.RememberLastTarget.SaveFailed" xml:space="preserve">
+    <value>Could not save the startup target setting. Reopen Options and try again.</value>
   </data>
   <data name="OptionsForm.Check.MainWindowHotKeyEnabled" xml:space="preserve">
     <value>Enable this target&apos;s show/hide shortcut</value>
@@ -13531,36 +13064,10 @@ Local configuration directory: {1}</value>
   <data name="Automation.Assignment.Failed" xml:space="preserve">
     <value>Assignment failed: {0}</value>
   </data>
-  <data name="Dialog.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
-  </data>
-  <data name="Dialog.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
   <data name="ScreenReaderSettingsForm.Description.SharedChannel" xml:space="preserve">
     <value>Supported interfaces use MyCodex when the channel name is empty. New targets copy This PC&apos;s channel name; you can change each target separately afterward. Identical names share reader settings and speech; stopping that channel may affect other targets. Closing a target only releases its connection.</value>
   </data>
-  <data name="SharedRemoteService.Status.RefreshFailed" xml:space="preserve"><value>Phone connection settings could not be applied; retry from Connection Settings in Phone Connection.</value></data>
-  <data name="SharedRemoteService.Targets.None" xml:space="preserve"><value>No running targets are using phone connections.</value></data>
-  <data name="SharedRemoteService.Message.Apply" xml:space="preserve"><value>Apply phone connection settings to all targets? Phone connections may reconnect; desktop tasks continue. Affected targets:</value></data>
-  <data name="SharedRemoteService.Message.PairingImpact" xml:space="preserve"><value>The service security identity or certificate will change. Existing devices may need to pair again.</value></data>
-  <data name="SharedRemoteService.Title" xml:space="preserve"><value>Phone Connection Settings</value></data>
-  <data name="SharedRemoteService.Status.External" xml:space="preserve"><value>Public service selected. Check each target's connection under Phone Connection.</value></data>
-  <data name="SharedRemoteService.Status.Running" xml:space="preserve"><value>The built-in service is running.</value></data>
-  <data name="SharedRemoteService.Status.Failed" xml:space="preserve"><value>The built-in service failed. Apply again to retry.</value></data>
-  <data name="SharedRemoteService.Status.Stopped" xml:space="preserve"><value>The built-in service is stopped. Enable a target's phone connection to start it.</value></data>
-  <data name="SharedRemoteService.Button.Apply" xml:space="preserve"><value>Apply(&amp;S)</value></data>
-  <data name="SharedRemoteService.Accessible.Apply" xml:space="preserve"><value>Apply settings</value></data>
-  <data name="SharedRemoteService.Button.Close" xml:space="preserve"><value>Close(&amp;C)</value></data>
-  <data name="SharedRemoteService.Accessible.Close" xml:space="preserve"><value>Close</value></data>
-  <data name="RemoteServiceManagementForm.Button.EnableTarget" xml:space="preserve"><value>Enable phone connection(&amp;T)</value></data>
-  <data name="RemoteServiceManagementForm.Button.DisableTarget" xml:space="preserve"><value>Disable phone connection(&amp;T)</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.EnableTarget" xml:space="preserve"><value>Enable phone connection for this target</value></data>
-  <data name="RemoteServiceManagementForm.Accessible.DisableTarget" xml:space="preserve"><value>Disable phone connection for this target</value></data>
-  <data name="RemoteServiceManagementForm.Status.TargetDisabled" xml:space="preserve"><value>Phone connection for this target is disabled.</value></data>
-  <data name="SharedRemoteService.Firewall.Title" xml:space="preserve"><value>Local network access</value></data>
-  <data name="SharedRemoteService.Button.Firewall" xml:space="preserve"><value>Local network access(&amp;A)...</value></data>
-  <data name="SharedRemoteService.Description" xml:space="preserve"><value>These settings apply to all targets. Manage pairing and device access under Phone Connection in each target.</value></data>
+  <data name="SharedRemoteService.Status.RefreshFailed" xml:space="preserve"><value>Could not refresh device connections. MyCodex will retry automatically.</value></data>
   <data name="TargetManagerForm.Removal.Button.Remove" xml:space="preserve"><value>Remove(&amp;D)...</value></data>
   <data name="TargetManagerForm.Removal.Accessible.Remove" xml:space="preserve"><value>Remove target</value></data>
   <data name="TargetManagerForm.Removal.Button.Confirm" xml:space="preserve"><value>Remove this target(&amp;D)</value></data>
@@ -13650,7 +13157,7 @@ Local configuration directory: {1}</value>
   <data name="MainForm.Removal.RelayPending" xml:space="preserve"><value>Local device access was revoked; relay cleanup is pending. Offline phones have not confirmed removal.</value></data>
   <data name="MainForm.Removal.Archive" xml:space="preserve"><value>Local cleanup is incomplete. Remaining files: {0}</value></data>
   <data name="MainForm.Removal.Inspect" xml:space="preserve"><value>Removal was not completed. Check the actual target state and local removal archive before retrying.</value></data>
-  <data name="MainForm.ExitAll.Menu" xml:space="preserve"><value>Exit all MyCodex targets(&amp;Q)...</value></data>
+  <data name="MainForm.ExitAll.Menu" xml:space="preserve"><value>Exit all MyCodex targets(&amp;Q)</value></data>
   <data name="MainForm.Update.DevInstaller" xml:space="preserve"><value>This installer updates the release application. Build and replace the development version to update this development window.</value></data>
   <data name="MainForm.Exit.Stopped" xml:space="preserve">
     <value>The target exited.</value>
@@ -13976,10 +13483,6 @@ Backup file: {1}</value>
   <data name="MainForm.SessionSettings.Chat.UnsupportedFlexServiceTier" xml:space="preserve"><value>The selected target does not support the Flex service tier. Update the target configuration outside MyCodex, then use Target Reload and review the effective settings.</value></data>
   <data name="MainForm.SessionSettings.Status.UnsupportedFlexServiceTier" xml:space="preserve"><value>Flex service tier is unsupported. Use Target Reload after reviewing target settings.</value></data>
   <data name="MainForm.Value.UnknownWorkspace" xml:space="preserve"><value>Workspace</value></data>
-  <data name="RemoteServiceManagementForm.Status.ChannelRestartPending" xml:space="preserve"><value>Remaining device channels need reconnection.</value></data>
-  <data name="RemoteServiceManagementForm.Status.DeviceRevokedLocally" xml:space="preserve"><value>Device access was revoked locally.</value></data>
-  <data name="RemoteServiceManagementForm.Status.RefreshPending" xml:space="preserve"><value>The device list may be out of date.</value></data>
-  <data name="RemoteServiceManagementForm.Status.RelayRevokePending" xml:space="preserve"><value>Relay cleanup is pending.</value></data>
   <data name="SkillsManagementForm.Message.OpenFolderUnavailable" xml:space="preserve"><value>Skill folders are managed through the selected App Server and cannot be opened directly.</value></data>
   <data name="WslAppServerSettingsForm.Diagnostics.RemoteHostKeyTrusted" xml:space="preserve"><value>Host key trusted. Retrying Remote Unix Codex detection...</value></data>
   <data name="WslAppServerSettingsForm.Diagnostics.RemotePasswordBackend" xml:space="preserve"><value>Password authentication uses the bundled Plink runtime. Host key trust is detected during remote checks.</value></data>
@@ -13995,7 +13498,7 @@ Trust this host key and retry detection?</value></data>
     <value>Usage queries are not turned on for this provider.</value>
   </data>
   <data name="AuthenticationCenter.Error.UsageUnsupported" xml:space="preserve">
-    <value>ChatGPT accounts show their quota in User Center; usage query settings do not apply.</value>
+    <value>ChatGPT accounts do not use these query settings. Open Quota and Usage to view the account quota.</value>
   </data>
   <data name="AuthenticationUsage.Template.TokenPlan" xml:space="preserve">
     <value>Coding plan usage</value>
@@ -14050,9 +13553,6 @@ Trust this host key and retry detection?</value></data>
   </data>
   <data name="AuthenticationUsage.Save" xml:space="preserve">
     <value>S&amp;ave and test</value>
-  </data>
-  <data name="AuthenticationUsage.Close" xml:space="preserve">
-    <value>&amp;Close</value>
   </data>
   <data name="AuthenticationUsage.Hint" xml:space="preserve">
     <value>An empty query URL or key uses the provider's own address and key.</value>
@@ -14193,7 +13693,7 @@ Trust this host key and retry detection?</value></data>
     <value>Volcengine queries usage with the account AccessKey, not the inference API key.</value>
   </data>
   <data name="Settings.Menu.HooksManagement" xml:space="preserve">
-    <value>Hooks Management...</value>
+    <value>&amp;Hooks Management...</value>
   </data>
   <data name="MainForm.SessionSettings.Action.OpenHooksManagement" xml:space="preserve">
     <value>Open Hooks Management</value>
@@ -14222,9 +13722,6 @@ Trust this host key and retry detection?</value></data>
   <data name="HooksManagementForm.Accessible.Disable" xml:space="preserve">
     <value>Disable</value>
   </data>
-  <data name="HooksManagementForm.Accessible.Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
   <data name="HooksManagementForm.Button.Refresh" xml:space="preserve">
     <value>Refresh(&amp;R)</value>
   </data>
@@ -14239,9 +13736,6 @@ Trust this host key and retry detection?</value></data>
   </data>
   <data name="HooksManagementForm.Button.Disable" xml:space="preserve">
     <value>Disable(&amp;D)</value>
-  </data>
-  <data name="HooksManagementForm.Button.Close" xml:space="preserve">
-    <value>Close(&amp;C)</value>
   </data>
   <data name="HooksManagementForm.Column.Handler" xml:space="preserve">
     <value>Handler</value>
@@ -14387,6 +13881,9 @@ Trust this host key and retry detection?</value></data>
   <data name="MainForm.ActivityTimeline.HookInterrupted" xml:space="preserve">
     <value>connection lost, result unknown</value>
   </data>
+  <data name="MainForm.ActivityTimeline.RestoredFromHistory" xml:space="preserve">
+    <value>The activity below was restored from the conversation record</value>
+  </data>
   <data name="ActivitySettingsForm.Check.Hook" xml:space="preserve">
     <value>Show hook messages(&amp;K)</value>
   </data>
@@ -14507,6 +14004,197 @@ Trust this host key and retry detection?</value></data>
   <data name="HooksManagementForm.Status.Ignored" xml:space="preserve">
     <value>The runtime did not accept this change. Built-in hooks cannot be changed.</value>
   </data>
+  <data name="Cloud.Email" xml:space="preserve"><value>Email or mobile number</value></data>
+  <data name="Cloud.Code" xml:space="preserve"><value>Six-digit verification code</value></data>
+  <data name="Cloud.Approved" xml:space="preserve"><value>Approved</value></data>
+  <data name="Cloud.Revoked" xml:space="preserve"><value>Revoked</value></data>
+  <data name="Cloud.RequestCode" xml:space="preserve"><value>Send verification code</value></data>
+  <data name="Cloud.ResendCountdown" xml:space="preserve"><value>Resend ({0} s)</value></data>
+  <data name="Cloud.ResendCode" xml:space="preserve"><value>Resend verification code</value></data>
+  <data name="Cloud.CodeSendFailed" xml:space="preserve"><value>Could not send the verification code. {0}</value></data>
+  <data name="Cloud.CodeSent" xml:space="preserve"><value>Verification code sent.</value></data>
+  <data name="Cloud.SendingCode" xml:space="preserve"><value>Sending</value></data>
+  <data name="Cloud.EmailFailed" xml:space="preserve"><value>Email is unavailable. Please try again later.</value></data>
+  <data name="Cloud.PasswordTooShort" xml:space="preserve"><value>Use at least eight characters for the login password.</value></data>
+  <data name="Cloud.WaitForCode" xml:space="preserve"><value>Wait {0} seconds to request a code for this action.</value></data>
+  <data name="Cloud.EnterCode" xml:space="preserve"><value>Enter the six-digit verification code.</value></data>
+  <data name="Cloud.EnterPassword" xml:space="preserve"><value>Enter your current login password.</value></data>
+  <data name="Cloud.PasswordLength" xml:space="preserve"><value>Use at least eight characters and no more than 256 bytes for the login password.</value></data>
+  <data name="Cloud.ResetPassword" xml:space="preserve"><value>Reset password</value></data>
+  <data name="Cloud.Registered" xml:space="preserve"><value>Account created.</value></data>
+  <data name="Cloud.PasswordChanged" xml:space="preserve"><value>Login password updated. Sign in again on your other devices.</value></data>
+  <data name="Cloud.ContactRefreshFailed" xml:space="preserve"><value>Could not refresh contacts. Reopen Email and mobile number.</value></data>
+  <data name="Cloud.SignedIn" xml:space="preserve"><value>Signed in.</value></data>
+  <data name="Cloud.SignedOut" xml:space="preserve"><value>Signed out.</value></data>
+  <data name="Cloud.AccountDeleted" xml:space="preserve"><value>Account deleted.</value></data>
+  <data name="Cloud.PairChanged" xml:space="preserve"><value>The pairing status changed. Check the device list.</value></data>
+  <data name="Cloud.PairRefreshFailed" xml:space="preserve"><value>The action completed. The device list could not be refreshed and will retry shortly.</value></data>
+  <data name="Vault.Enabled" xml:space="preserve"><value>Credential cloud sync enabled.</value></data>
+  <data name="Vault.AccessRestored" xml:space="preserve"><value>Access to cloud backups restored.</value></data>
+  <data name="Vault.Cleared" xml:space="preserve"><value>Cloud backups cleared.</value></data>
+  <data name="Vault.BackupRemoved" xml:space="preserve"><value>Selected cloud backup removed.</value></data>
+  <data name="Vault.RemovalRequested" xml:space="preserve"><value>Removal from all synced targets requested.</value></data>
+  <data name="Vault.PermissionGranted" xml:space="preserve"><value>Access to cloud backups granted.</value></data>
+  <data name="Vault.PermissionRevoked" xml:space="preserve"><value>Computer access revoked.</value></data>
+  <data name="Vault.RefreshFailed" xml:space="preserve"><value>Could not refresh the status. Refresh to check the result.</value></data>
+  <data name="Vault.SelectedMode" xml:space="preserve"><value>Syncing only selected credentials.</value></data>
+  <data name="Cloud.InvitationUnconfirmed" xml:space="preserve"><value>Invitation sent. Device authorization has not been verified. Check the pairing status in the device list.</value></data>
+  <data name="Vault.FollowUpFailed" xml:space="preserve"><value>The following sync did not complete. Refresh and retry syncing.</value></data>
+  <data name="Vault.ConflictResolved" xml:space="preserve"><value>Your selection has been applied.</value></data>
+  <data name="Cloud.Bound" xml:space="preserve"><value>Contact linked.</value></data>
+  <data name="Cloud.Unbound" xml:space="preserve"><value>Contact unlinked.</value></data>
+  <data name="Cloud.Invited" xml:space="preserve"><value>Pairing invitation sent.</value></data>
+  <data name="Cloud.Paired" xml:space="preserve"><value>Pairing complete.</value></data>
+  <data name="Cloud.PairCancelled" xml:space="preserve"><value>Pairing cancelled.</value></data>
+  <data name="Vault.PinChanged" xml:space="preserve"><value>Sync PIN updated.</value></data>
+  <data name="Cloud.SignIn" xml:space="preserve"><value>Sign in</value></data>
+  <data name="Cloud.Approve" xml:space="preserve"><value>Approve selected phone</value></data>
+  <data name="Cloud.SignOut" xml:space="preserve"><value>Sign out</value></data>
+  <data name="Cloud.LoginAgain" xml:space="preserve"><value>Sign in again using your email or mobile number and password.</value></data>
+  <data name="Cloud.Failed" xml:space="preserve"><value>Could not complete the cloud request.</value></data>
+  <data name="Vault.Status" xml:space="preserve"><value>Sync status</value></data>
+  <data name="Vault.Loading" xml:space="preserve"><value>Checking cloud sync…</value></data>
+  <data name="Vault.OpenRestore" xml:space="preserve"><value>Restore from cloud</value></data>
+  <data name="Vault.OpenSecurity" xml:space="preserve"><value>Sync settings</value></data>
+  <data name="Vault.Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Vault.NotTrusted" xml:space="preserve"><value>Not authorized</value></data>
+  <data name="Vault.NoLocal" xml:space="preserve"><value>This target has no API keys to back up.</value></data>
+  <data name="Vault.NoRemote" xml:space="preserve"><value>No cloud backups yet. Back up a credential from the computer that has it first.</value></data>
+  <data name="Vault.ConfirmApiBackup" xml:space="preserve"><value>Back up this API key to your MyCodex account using end-to-end encryption?</value></data>
+  <data name="Vault.BackedUp" xml:space="preserve"><value>Selected credential backed up.</value></data>
+  <data name="Vault.Restored" xml:space="preserve"><value>Selected backup restored to this target.</value></data>
+  <data name="Vault.Title" xml:space="preserve"><value>Credential cloud sync</value></data>
+  <data name="Vault.Automatic" xml:space="preserve"><value>Keep changes to this API key in sync</value></data>
+  <data name="Vault.Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Vault.Create" xml:space="preserve"><value>Turn on cloud sync</value></data>
+  <data name="Vault.Recover" xml:space="preserve"><value>Restore access</value></data>
+  <data name="Vault.Local" xml:space="preserve"><value>Select a credential to back up from {0}</value></data>
+  <data name="Vault.Upload" xml:space="preserve"><value>Back up selected credential</value></data>
+  <data name="Vault.Pause" xml:space="preserve"><value>Pause automatic sync for this credential</value></data>
+  <data name="Vault.Paused" xml:space="preserve"><value>Synchronization paused for this entry.</value></data>
+  <data name="Vault.PausedTarget" xml:space="preserve"><value>Automatic synchronization paused for this target.</value></data>
+  <data name="Vault.Remote" xml:space="preserve"><value>Select a backup to restore to {0}</value></data>
+  <data name="Vault.Restore" xml:space="preserve"><value>Restore to this target</value></data>
+  <data name="Vault.Remove" xml:space="preserve"><value>Delete selected backup</value></data>
+  <data name="Vault.Computers" xml:space="preserve"><value>Other computers on this account</value></data>
+  <data name="Vault.Approve" xml:space="preserve"><value>Allow selected computer</value></data>
+  <data name="Vault.Revoke" xml:space="preserve"><value>Revoke selected computer</value></data>
+  <data name="Vault.Stop" xml:space="preserve"><value>Pause automatic sync on this target</value></data>
+  <data name="Vault.Delete" xml:space="preserve"><value>Clear cloud backups and start again</value></data>
+  <data name="Vault.ConfirmDelete" xml:space="preserve"><value>Your existing cloud credential backups will be unrecoverable. Clear them and start again? Your account, paired phones and local credentials are kept.</value></data>
+  <data name="Vault.ConfirmRestore" xml:space="preserve"><value>Import this credential into the selected local execution target?</value></data>
+  <data name="Vault.ConfirmReplace" xml:space="preserve"><value>Replace the displayed local API configuration with this cloud copy?</value></data>
+  <data name="Vault.ConfirmRemove" xml:space="preserve"><value>Delete this cloud copy and keep local credentials?</value></data>
+  <data name="Vault.ConfirmTrust" xml:space="preserve"><value>Allow this computer to open your encrypted backups? Check its name and device ID.</value></data>
+  <data name="Vault.ConfirmRevoke" xml:space="preserve"><value>Revoke this computer’s access to cloud backups?</value></data>
+  <data name="Vault.Conflict" xml:space="preserve"><value>Cloud backups or device permissions have changed. Refresh and check the latest status.</value></data>
+  <data name="Vault.Denied" xml:space="preserve"><value>Authorization expired or access was denied. Check device trust and sign in again if needed.</value></data>
+  <data name="Vault.CloudError" xml:space="preserve"><value>Cloud request failed.</value></data>
+  <data name="Vault.WrongKey" xml:space="preserve"><value>Unable to verify this backup's encryption.</value></data>
+  <data name="Vault.LocalError" xml:space="preserve"><value>The target could not complete the operation. Check the selected entry and the authentication backend version.</value></data>
+  <data name="Vault.LegacyBackup" xml:space="preserve"><value>{0} (legacy backup, removal only)</value></data>
+  <data name="Vault.Inactive" xml:space="preserve"><value>Set a six-digit sync PIN to recover backups on a new computer.</value></data>
+  <data name="Vault.AwaitTrust" xml:space="preserve"><value>Enter your six-digit sync PIN to recover backups on this computer.</value></data>
+  <data name="Vault.Ready" xml:space="preserve"><value>Cloud sync is on. You can back up selected API keys.</value></data>
+  <data name="Vault.Trusted" xml:space="preserve"><value>Trusted</value></data>
+  <data name="Vault.KeepLocal" xml:space="preserve"><value>The cloud copy of “{0}” changed from version {1} to {2}. Replace cloud version {2} with this computer's entry? Choose No to inspect or restore the cloud copy.</value></data>
+  <data name="Cloud.DeleteAccount" xml:space="preserve"><value>Delete MyCodex account</value></data>
+  <data name="Cloud.ConfirmDeletion" xml:space="preserve"><value>Permanently delete account {0}? All devices will be signed out. Device authorizations, task reminders and cloud backups will be deleted. Local projects, chat history and credentials will stay on your computer.</value></data>
+  <data name="Cloud.FreshLogin" xml:space="preserve"><value>Sign out and sign in again, then confirm account deletion within five minutes.</value></data>
+  <data name="Vault.BackendUpgrade" xml:space="preserve"><value>Update the authentication service on this target to back up or restore credentials.</value></data>
+  <data name="TargetSettings.AllowRemote" xml:space="preserve"><value>Allow remote control of this target</value></data>
+  <data name="Cloud.GlobalAccount" xml:space="preserve"><value>MyCodex account</value></data>
+  <data name="Cloud.DeviceConnections" xml:space="preserve"><value>Device Connections</value></data>
+  <data name="Cloud.AccountServices" xml:space="preserve"><value>Account and Cloud Services</value></data>
+  <data name="Cloud.SignInTitle" xml:space="preserve"><value>Sign in to MyCodex</value></data>
+  <data name="Cloud.PeerList" xml:space="preserve"><value>Phones on this account</value></data>
+  <data name="Cloud.Incoming" xml:space="preserve"><value>Waiting for your approval</value></data>
+  <data name="Cloud.Outgoing" xml:space="preserve"><value>Waiting for the phone</value></data>
+  <data name="Cloud.Unpaired" xml:space="preserve"><value>Not paired</value></data>
+  <data name="Cloud.Invite" xml:space="preserve"><value>Invite selected phone</value></data>
+  <data name="Cloud.RemovePair" xml:space="preserve"><value>Cancel pairing</value></data>
+  <data name="Cloud.PhoneWake" xml:space="preserve"><value>Let phones open MyCodex after it is closed</value></data>
+  <data name="Cloud.PhoneWakeAsk" xml:space="preserve"><value>Let your paired phones open MyCodex on this computer after it is closed?
+
+A small background process will start when you sign in to Windows. The computer must be on and signed in. You can change this in Device Connections.</value></data>
+  <data name="Cloud.PhoneWakeFailed" xml:space="preserve"><value>This setting could not be saved or started. Try again in Device Connections.</value></data>
+  <data name="Cloud.PhoneListStatus" xml:space="preserve"><value>Phone list status</value></data>
+  <data name="Cloud.LoadingPhones" xml:space="preserve"><value>Loading phones…</value></data>
+  <data name="Cloud.NoPhones" xml:space="preserve"><value>Sign in on your phone to see it here.</value></data>
+  <data name="Cloud.Register" xml:space="preserve"><value>Register</value></data>
+  <data name="Cloud.Reset" xml:space="preserve"><value>Forgot password</value></data>
+  <data name="Cloud.Password" xml:space="preserve"><value>Set a login password (at least eight characters)</value></data>
+  <data name="Cloud.InvalidLogin" xml:space="preserve"><value>Check your email or mobile number and password.</value></data>
+  <data name="Cloud.AccountExists" xml:space="preserve"><value>This contact is already registered. Sign in or reset your password.</value></data>
+  <data name="Cloud.InvitePrompt" xml:space="preserve"><value>Allow {0} to remotely control this computer’s shared targets?</value></data>
+  <data name="Cloud.ManagePassword" xml:space="preserve"><value>Change login password</value></data>
+  <data name="Cloud.PeerOnline" xml:space="preserve"><value>Online</value></data>
+  <data name="Cloud.PeerOffline" xml:space="preserve"><value>Offline</value></data>
+  <data name="Cloud.LoginPassword" xml:space="preserve"><value>Login password</value></data>
+  <data name="Cloud.NewPassword" xml:space="preserve"><value>New login password (at least eight characters)</value></data>
+  <data name="Cloud.Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Cloud.NeedCode" xml:space="preserve"><value>Request and enter the six-digit verification code.</value></data>
+  <data name="TargetSettings.AllowRemoteHint" xml:space="preserve"><value>Phones paired with this computer can view and control this target.</value></data>
+  <data name="Cloud.InvalidCode" xml:space="preserve"><value>The code is incorrect or expired. Check the code or request another one.</value></data>
+  <data name="Cloud.NoAccount" xml:space="preserve"><value>No account is registered with this contact.</value></data>
+  <data name="Cloud.Legacy" xml:space="preserve"><value>Access to previously approved targets only</value></data>
+  <data name="Cloud.InviteAll" xml:space="preserve"><value>Invite phone to all shared targets</value></data>
+  <data name="Cloud.RevokeAll" xml:space="preserve"><value>Remove all access for selected phone</value></data>
+  <data name="Cloud.InviteDecisionFailed" xml:space="preserve"><value>Could not save your decision for {0}. MyCodex will retry. You can also retry in Device Connections.</value></data>
+  <data name="Cloud.LegacyInvitePrompt" xml:space="preserve"><value>Allow {0} to control all shared targets on this computer? Choosing No also removes its access to previously approved targets.</value></data>
+  <data name="Cloud.ApproveAll" xml:space="preserve"><value>Approve phone for all shared targets</value></data>
+  <data name="Cloud.SessionChanged" xml:space="preserve"><value>The signed-in account changed. Review the current account and try again.</value></data>
+  <data name="Cloud.Contacts" xml:space="preserve"><value>Email and mobile number</value></data>
+  <data name="Cloud.BindEmail" xml:space="preserve"><value>Link email</value></data>
+  <data name="Cloud.UnbindEmail" xml:space="preserve"><value>Unlink email</value></data>
+  <data name="Cloud.BindPhone" xml:space="preserve"><value>Link mobile number</value></data>
+  <data name="Cloud.UnbindPhone" xml:space="preserve"><value>Unlink mobile number</value></data>
+  <data name="Cloud.Phone" xml:space="preserve"><value>Mobile number</value></data>
+  <data name="Cloud.EmailOnly" xml:space="preserve"><value>Email</value></data>
+  <data name="Cloud.KeepOne" xml:space="preserve"><value>Keep at least one verified contact.</value></data>
+  <data name="Cloud.WrongPassword" xml:space="preserve"><value>The current password is incorrect.</value></data>
+  <data name="Cloud.InvalidContact" xml:space="preserve"><value>Enter a valid email or mainland China mobile number.</value></data>
+  <data name="Cloud.ContactInUse" xml:space="preserve"><value>This contact is already linked, or your account already has this contact type.</value></data>
+  <data name="Cloud.TooFrequent" xml:space="preserve"><value>Too many requests. Try again later.</value></data>
+  <data name="Cloud.SmsFailed" xml:space="preserve"><value>The SMS service is unavailable. Try again later.</value></data>
+  <data name="Vault.EnableAll" xml:space="preserve"><value>Sync all API keys</value></data>
+  <data name="Vault.SyncNow" xml:space="preserve"><value>Sync now</value></data>
+  <data name="Vault.NeedsAttention" xml:space="preserve"><value>Needs attention</value></data>
+  <data name="Vault.UseLocal" xml:space="preserve"><value>Use local version</value></data>
+  <data name="Vault.UseCloud" xml:space="preserve"><value>Use cloud version</value></data>
+  <data name="Vault.SelectedOnly" xml:space="preserve"><value>Sync selected credentials only</value></data>
+  <data name="Vault.RemoveEverywhere" xml:space="preserve"><value>Remove from all syncing targets</value></data>
+  <data name="Vault.ConfirmEverywhere" xml:space="preserve"><value>Remove “{0}” from the cloud and all participating targets? Offline targets will process this on their next sync.</value></data>
+  <data name="Vault.ConfirmAll" xml:space="preserve"><value>Enable sync for all API keys on {0}? Existing and future keys will be encrypted and shared in both directions with participating targets. ChatGPT sign-ins stay on this device.</value></data>
+  <data name="Vault.AllRetry" xml:space="preserve"><value>Sync for {0} is waiting to retry.</value></data>
+  <data name="Vault.InUse" xml:space="preserve"><value>This provider is in use. Switch providers here to allow removal on the next sync.</value></data>
+  <data name="Vault.TargetChanged" xml:space="preserve"><value>The authentication target changed. Pause sync and enable it again for the new target.</value></data>
+  <data name="Vault.OnlyLocal" xml:space="preserve"><value>Keep only on this target</value></data>
+  <data name="Vault.NewCopy" xml:space="preserve"><value>The previous cloud copy of {0} was removed. Create a new backup? Other participating targets can receive it.</value></data>
+  <data name="Vault.InvalidEndpoint" xml:space="preserve"><value>Sync requires an HTTPS endpoint without embedded credentials, a query or a fragment.</value></data>
+  <data name="Vault.Full" xml:space="preserve"><value>The cloud backup limit has been reached. Review your cloud copies in sync settings.</value></data>
+  <data name="Vault.AllWaiting" xml:space="preserve"><value>Current target: {0}. All-keys sync is on and the first sync is pending.</value></data>
+  <data name="Vault.AllStatus" xml:space="preserve"><value>{0}. Last sync: {1:g}. Uploaded {2}, received {3}, removed {4}, already up to date {5}. Need attention: {6}.</value></data>
+  <data name="Vault.DifferentCopies" xml:space="preserve"><value>Versions differ. Local service address: {0}. Cloud service address: {1}.</value></data>
+  <data name="Vault.SameName" xml:space="preserve"><value>Another configuration uses the same name. Rename one in Authentication Center and sync again.</value></data>
+  <data name="Vault.Duplicate" xml:space="preserve"><value>There are competing cloud backups. Review the backups in sync settings and remove the duplicate.</value></data>
+  <data name="Vault.RemovedEdited" xml:space="preserve"><value>Removed in the cloud, with local changes. Review this configuration in Authentication Center.</value></data>
+  <data name="Vault.ItemRetry" xml:space="preserve"><value>This item could not sync. Check the target and credential, then choose Sync now to retry.</value></data>
+  <data name="Vault.OpenBackup" xml:space="preserve"><value>Back up credentials</value></data>
+  <data name="Vault.SyncPin" xml:space="preserve"><value>Six-digit sync PIN</value></data>
+  <data name="Vault.RepeatPin" xml:space="preserve"><value>Confirm sync PIN</value></data>
+  <data name="Vault.Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Vault.OtherComputer" xml:space="preserve"><value>Approve from another computer</value></data>
+  <data name="Vault.ApprovalHint" xml:space="preserve"><value>On an authorized computer, open Credential cloud sync, then Sync settings. Approve this computer, then refresh here.</value></data>
+  <data name="Vault.ChangePin" xml:space="preserve"><value>Change sync PIN</value></data>
+  <data name="Vault.PinWait" xml:space="preserve"><value>Please wait before trying again. {0} attempts remain.</value></data>
+  <data name="Vault.PinWrong" xml:space="preserve"><value>Incorrect sync PIN. {0} attempts remain.</value></data>
+  <data name="Vault.PinLocked" xml:space="preserve"><value>PIN recovery is locked. Set a new PIN on an authorized computer.</value></data>
+  <data name="Vault.PinFormat" xml:space="preserve"><value>Enter six digits. Leading zeros are allowed.</value></data>
+  <data name="Vault.PinMismatch" xml:space="preserve"><value>The two PINs differ. Enter them again.</value></data>
+  <data name="Vault.VerifyAccount" xml:space="preserve"><value>Verify MyCodex account</value></data>
+  <data name="Vault.AccountPassword" xml:space="preserve"><value>Login password</value></data>
+  <data name="Vault.AccountWrong" xml:space="preserve"><value>Incorrect login password. Try again.</value></data>
 <data name="GitHubRepositoryList.Value.Private" xml:space="preserve">
     <value>Private</value>
   </data>
@@ -14521,5 +14209,287 @@ Trust this host key and retry detection?</value></data>
   </data>
 <data name="GitHubRepositoryList.Status.TruncatedUnknown.Template" xml:space="preserve">
     <value>Only the first {0} repositories were loaded.</value>
+  </data>
+  <data name="BrowserControl.BridgeUpdate" xml:space="preserve"><value>MyCodex bridge update available; select OK to update.</value></data>
+  <data name="BrowserControl.BridgeNewer" xml:space="preserve"><value>Bridge managed by a newer MyCodex version; kept without downgrading.</value></data>
+  <data name="BrowserControl.BridgeOwn" xml:space="preserve"><value>MyCodex bridge registered and matches this installation.</value></data>
+  <data name="BrowserControl.BridgeExternal" xml:space="preserve"><value>Using another application's registered bridge; MyCodex leaves it unchanged.</value></data>
+  <data name="BrowserControl.BridgeUnknown" xml:space="preserve"><value>Unable to verify the bridge; existing registration is preserved.</value></data>
+  <data name="BrowserControl.BridgeMissing" xml:space="preserve"><value>Bridge missing or invalid; select OK to configure it.</value></data>
+  <data name="BrowserControl.BridgeRestart" xml:space="preserve"><value>The browser is still using a previous bridge. Save your pages, fully exit this browser and reopen it.</value></data>
+  <data name="McpManagementForm.Column.Source" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="McpManagementForm.Ownership.AuthenticationCenter" xml:space="preserve">
+    <value>Authentication center</value>
+  </data>
+  <data name="McpManagementForm.Ownership.UserConfig" xml:space="preserve">
+    <value>Global config</value>
+  </data>
+  <data name="McpManagementForm.Ownership.ProjectConfig" xml:space="preserve">
+    <value>Project config</value>
+  </data>
+  <data name="McpManagementForm.Ownership.Policy" xml:space="preserve">
+    <value>System policy</value>
+  </data>
+  <data name="McpManagementForm.Ownership.Plugin" xml:space="preserve">
+    <value>Plugin: {0}</value>
+  </data>
+  <data name="McpManagementForm.Ownership.Runtime" xml:space="preserve">
+    <value>Runtime</value>
+  </data>
+  <data name="McpManagementForm.Message.PluginOwned" xml:space="preserve">
+    <value>{0} is provided by plugin {1}. Disable or uninstall that plugin in Plugin Management.</value>
+  </data>
+  <data name="McpManagementForm.Message.ProjectOwned" xml:space="preserve">
+    <value>{0} is defined by {1}. Edit that project's config file to change it.</value>
+  </data>
+  <data name="McpManagementForm.Message.PolicyOwned" xml:space="preserve">
+    <value>{0} is set by a system or managed policy and cannot be changed here.</value>
+  </data>
+  <data name="McpManagementForm.Message.RuntimeOwned" xml:space="preserve">
+    <value>{0} is provided by the runtime and cannot be changed here.</value>
+  </data>
+  <data name="McpApplicationChoiceForm.Button.Ok" xml:space="preserve">
+    <value>&amp;OK</value>
+  </data>
+  <data name="McpApplicationChoiceForm.Accessible.Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="McpApplicationChoiceForm.Button.Cancel" xml:space="preserve">
+    <value>&amp;Cancel</value>
+  </data>
+  <data name="McpApplicationChoiceForm.Accessible.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="McpManagementForm.Native.Applications" xml:space="preserve">
+    <value>Applications(&amp;P)...</value>
+  </data>
+  <data name="McpManagementForm.Native.ApplicationsName" xml:space="preserve">
+    <value>Applications</value>
+  </data>
+  <data name="McpManagementForm.Native.ReadOnly" xml:space="preserve">
+    <value>The authentication center is not available for this target, so MCP servers are shown read-only.</value>
+  </data>
+  <data name="McpManagementForm.Native.ExternalPending" xml:space="preserve">
+    <value>A configuration file was changed outside MyCodex and is not fully synchronized yet: the authentication center is busy, or another application's configuration file cannot be written. Refresh again shortly.</value>
+  </data>
+  <data name="McpManagementForm.Native.Hint" xml:space="preserve">
+    <value>The authentication center keeps these servers. Edits made directly in configuration files are picked up when the list refreshes. Plugin, project and policy servers are changed where they are defined.</value>
+  </data>
+  <data name="McpManagementForm.Native.Busy" xml:space="preserve">
+    <value>MyCodex is switching provider or runtime, so MCP was not changed. Try again when it finishes.</value>
+  </data>
+  <data name="McpManagementForm.Native.NotDetected" xml:space="preserve">
+    <value>That application's configuration was not found, so nothing changed. Install it and run it once first.</value>
+  </data>
+  <data name="McpManagementForm.Native.Partial" xml:space="preserve">
+    <value>Part of the change was saved before this step failed: {0} The list has been refreshed; review it.</value>
+  </data>
+  <data name="AuthenticationCenter.Error.McpSyncPending" xml:space="preserve">
+    <value>A configuration file changed outside MyCodex has not reached the other applications that use the same MCP server yet, so nothing was saved. Fix or close that application's configuration file, then refresh and try again.</value>
+  </data>
+  <data name="McpManagementForm.Native.OwnedElsewhere" xml:space="preserve">
+    <value>Another MyCodex target or channel already manages other applications' MCP on this computer. Stop managing them there first.</value>
+  </data>
+  <data name="McpManagementForm.Applications.Title" xml:space="preserve">
+    <value>Applications</value>
+  </data>
+  <data name="McpManagementForm.Applications.Prompt" xml:space="preserve">
+    <value>Check each application that should use {0}. Unchecking removes it from that application's configuration file.</value>
+  </data>
+  <data name="McpManagementForm.Applications.Saved" xml:space="preserve">
+    <value>Applications for {0} have been saved.</value>
+  </data>
+  <data name="McpManagementForm.Applications.Confirm" xml:space="preserve">
+    <value>MyCodex will manage the MCP servers of {0}. Servers already in its configuration file join this list, and switches here write that file. If CC Switch or another tool also manages it, they may overwrite each other. Continue?</value>
+  </data>
+  <data name="McpManagementForm.Ownership.AuthenticationCenterApps" xml:space="preserve">
+    <value>{0}; also in {1}</value>
+  </data>
+  <data name="McpManagementForm.Message.UserConfigNotFollowed" xml:space="preserve">
+    <value>{0} is in the global config but the authentication center has not taken it in yet. Refresh and try again.</value>
+  </data>
+  <data name="McpManagementForm.Applications.Stop" xml:space="preserve">
+    <value>Stop managing {0}</value>
+  </data>
+  <data name="McpManagementForm.Applications.StopPrompt" xml:space="preserve">
+    <value>To stop MyCodex managing an application, check it below. Its configuration file stays as it is.</value>
+  </data>
+  <data name="McpManagementForm.Native.Unknown" xml:space="preserve">
+    <value>It is not known whether the MCP change was written. The list has been refreshed; review it before trying again.</value>
+  </data>
+  <data name="McpManagementForm.Applications.ManagePrompt" xml:space="preserve">
+    <value>No server is selected. Check each application whose MCP servers MyCodex should manage; unchecking stops managing it and leaves its configuration file as it is.</value>
+  </data>
+  <data name="McpManagementForm.Applications.ManageSaved" xml:space="preserve">
+    <value>Managed applications have been saved.</value>
+  </data>
+  <data name="McpManagementForm.Message.BackendTooOld" xml:space="preserve">
+    <value>{0} is in the global config, and this authentication center cannot take it in. Update MyCodex to manage it here.</value>
+  </data>
+  <data name="Cloud.MembershipRequired" xml:space="preserve">
+    <value>This feature requires membership. Open Account and Cloud Services to subscribe or renew.</value>
+  </data>
+  <data name="Vault.ReadOnlyMember" xml:space="preserve">
+    <value>Membership has expired. You can restore or clear backups. Renew to upload or resume automatic sync.</value>
+  </data>
+  <data name="Membership.Title" xml:space="preserve">
+    <value>MyCodex membership</value>
+  </data>
+  <data name="Membership.Loading" xml:space="preserve">
+    <value>Loading membership plans...</value>
+  </data>
+  <data name="Membership.ChoosePlan" xml:space="preserve">
+    <value>Choose a plan</value>
+  </data>
+  <data name="Membership.PlanItem" xml:space="preserve">
+    <value>{0} — ¥{1} ({2} days)</value>
+  </data>
+  <data name="Membership.NoPlans" xml:space="preserve">
+    <value>No plans available to purchase.</value>
+  </data>
+  <data name="Membership.NoRefundTerms" xml:space="preserve">
+    <value>I understand that membership is a digital service that takes effect immediately and does not support no-reason refunds.</value>
+  </data>
+  <data name="Membership.SubscribeNow" xml:space="preserve">
+    <value>Subscribe now</value>
+  </data>
+  <data name="Membership.QrAccessible" xml:space="preserve">
+    <value>Payment QR code</value>
+  </data>
+  <data name="Membership.QrUnavailable" xml:space="preserve">
+    <value>The payment QR code could not be displayed. Reopen the membership window and select the same plan to request it again.</value>
+  </data>
+  <data name="Membership.PaymentMethod" xml:space="preserve">
+    <value>Payment method</value>
+  </data>
+  <data name="Membership.WeChatPay" xml:space="preserve">
+    <value>WeChat Pay</value>
+  </data>
+  <data name="Membership.Alipay" xml:space="preserve">
+    <value>Alipay</value>
+  </data>
+  <data name="Membership.TrialPaymentPending" xml:space="preserve">
+    <value>A trial order is awaiting payment. Use the original payment method or try again after the order expires.</value>
+  </data>
+  <data name="Membership.WaitingScan" xml:space="preserve">
+    <value>Awaiting payment of ¥{0}. Scan the QR code in the center of your screen with WeChat.</value>
+  </data>
+  <data name="Membership.WaitingScanAlipay" xml:space="preserve">
+    <value>Awaiting payment of ¥{0}. Scan the QR code in the center of your screen with Alipay.</value>
+  </data>
+  <data name="Membership.OrderExpired" xml:space="preserve">
+    <value>Payment order expired. Generate a new QR code to try again.</value>
+  </data>
+  <data name="Membership.PollTimeout" xml:space="preserve">
+    <value>Stopped checking after 15 minutes. If you already paid, reopen this window to check your membership status.</value>
+  </data>
+  <data name="Membership.Activated" xml:space="preserve">
+    <value>Payment successful. Your membership is active.</value>
+  </data>
+  <data name="Membership.StatusUnknown" xml:space="preserve">
+    <value>Membership status unavailable</value>
+  </data>
+  <data name="Membership.StatusActive" xml:space="preserve">
+    <value>Membership active until {0}</value>
+  </data>
+  <data name="Membership.StatusExpired" xml:space="preserve">
+    <value>Membership expired on {0}</value>
+  </data>
+  <data name="Membership.StatusFree" xml:space="preserve">
+    <value>No membership</value>
+  </data>
+  <data name="Membership.PromptOpen" xml:space="preserve">
+    <value>Open membership options?</value>
+  </data>
+  <data name="Membership.TrialAlreadyUsed" xml:space="preserve">
+    <value>This account or bound contact has already used the 1-yuan trial.</value>
+  </data>
+  <data name="Membership.TermsRequired" xml:space="preserve">
+    <value>Please confirm the non-refundable digital service terms before paying.</value>
+  </data>
+  <data name="Membership.PaymentUnavailable" xml:space="preserve">
+    <value>Online payment is currently unavailable.</value>
+  </data>
+  <data name="Membership.MethodUnavailable" xml:space="preserve">
+    <value>This payment method is not enabled yet.</value>
+  </data>
+  <data name="Membership.OrderCreationFailed" xml:space="preserve">
+    <value>Could not create payment order. Please try again shortly.</value>
+  </data>
+  <data name="Cloud.AccountInfo" xml:space="preserve"><value>Account information</value></data>
+  <data name="Cloud.Security" xml:space="preserve"><value>Account and security</value></data>
+  <data name="Cloud.VerificationContact" xml:space="preserve"><value>Send verification code to</value></data>
+  <data name="Cloud.BindPhoneFirst" xml:space="preserve"><value>Link a mobile number to unlink your email.</value></data>
+  <data name="Cloud.BindEmailFirst" xml:space="preserve"><value>Link an email address to unlink your mobile number.</value></data>
+  <data name="Membership.View" xml:space="preserve"><value>View membership</value></data>
+  <data name="Membership.Subscribe" xml:space="preserve"><value>Subscribe</value></data>
+  <data name="Membership.Renew" xml:space="preserve"><value>Renew membership</value></data>
+  <data name="Membership.TrialPlan" xml:space="preserve"><value>Trial pass</value></data>
+  <data name="Membership.AnnualPlan" xml:space="preserve"><value>Annual pass</value></data>
+  <data name="Membership.LoadingStatus" xml:space="preserve"><value>Loading membership status…</value></data>
+  <data name="Membership.StatusActiveNoDate" xml:space="preserve"><value>Membership active</value></data>
+  <data name="Membership.OrderClosed" xml:space="preserve"><value>Order closed.</value></data>
+  <data name="Membership.RefundPending" xml:space="preserve"><value>Refund in progress. Do not pay again.</value></data>
+  <data name="Membership.Refunded" xml:space="preserve"><value>Order refunded.</value></data>
+  <data name="Membership.OrderStatus" xml:space="preserve"><value>Payment status</value></data>
+  <data name="ProjectTrust.OpenFolder" xml:space="preserve"><value>Open and trust workspace</value></data>
+  <data name="ProjectTrust.Title" xml:space="preserve"><value>Trust project</value></data>
+  <data name="ProjectTrust.Explanation" xml:space="preserve"><value>Trust allows Codex to load this project's configuration, hooks and execution policies. New or changed hooks are reviewed separately.</value></data>
+  <data name="ProjectTrust.Question" xml:space="preserve"><value>Trust project {0}?</value></data>
+  <data name="ProjectTrust.Later" xml:space="preserve"><value>Not now</value></data>
+  <data name="ProjectTrust.SaveFailed" xml:space="preserve"><value>Project trust could not be confirmed. You can retry in Hooks Management.</value></data>
+  <data name="ProjectTrust.CreateSession" xml:space="preserve"><value>Trust project and create session</value></data>
+  <data name="ProjectTrust.CreateOnly" xml:space="preserve"><value>Create session only</value></data>
+  <data name="ProjectTrust.Button.CreateSession" xml:space="preserve"><value>&amp;Trust project and create session</value></data>
+  <data name="ProjectTrust.Button.CreateOnly" xml:space="preserve"><value>Create session o&amp;nly</value></data>
+  <data name="ProjectTrust.Button.Trust" xml:space="preserve"><value>&amp;Trust project</value></data>
+  <data name="ProjectTrust.Button.Later" xml:space="preserve"><value>&amp;Not now</value></data>
+  <data name="ProjectTrust.Button.OpenFolder" xml:space="preserve"><value>Open and tru&amp;st workspace</value></data>
+  <data name="MainForm.WorkspaceList.OneDirectory" xml:space="preserve">
+    <value>, plus {0}</value>
+  </data>
+  <data name="MainForm.WorkspaceList.TwoDirectories" xml:space="preserve">
+    <value>, plus {0} and {1}</value>
+  </data>
+  <data name="MainForm.WorkspaceList.MoreDirectories" xml:space="preserve">
+    <value>, plus {0}, {1} and more</value>
+  </data>
+  <data name="MainForm.Workspace.Directories" xml:space="preserve">
+    <value>&amp;Manage additional directories...</value>
+  </data>
+  <data name="WorkspaceDirectories.Title" xml:space="preserve">
+    <value>Additional directories</value>
+  </data>
+  <data name="WorkspaceDirectories.Hint" xml:space="preserve">
+    <value>Starting with the next turn, Codex can use these directories under the session permissions. Removing a directory keeps its files.</value>
+  </data>
+  <data name="WorkspaceDirectories.Button.Add" xml:space="preserve">
+    <value>Add &amp;directory...</value>
+  </data>
+  <data name="WorkspaceDirectories.Accessible.Add" xml:space="preserve">
+    <value>Add directory</value>
+  </data>
+  <data name="WorkspaceDirectories.Button.Remove" xml:space="preserve">
+    <value>&amp;Remove directory</value>
+  </data>
+  <data name="WorkspaceDirectories.Accessible.Remove" xml:space="preserve">
+    <value>Remove directory</value>
+  </data>
+  <data name="WorkspaceDirectories.Duplicate" xml:space="preserve">
+    <value>This directory is already in the workspace.</value>
+  </data>
+  <data name="WorkspaceDirectories.Select" xml:space="preserve">
+    <value>Select an additional directory</value>
+  </data>
+  <data name="WorkspaceDirectories.Saved" xml:space="preserve">
+    <value>Additional directories saved</value>
+  </data>
+  <data name="MainForm.Status.SendAfterTransition" xml:space="preserve">
+    <value>The target is updating. Your message was not sent. Try again when the update finishes.</value>
+  </data>
+  <data name="MainForm.Status.UnconfirmedSend" xml:space="preserve">
+    <value>Delivery was not confirmed. Check the conversation before resending.</value>
   </data>
 </root>

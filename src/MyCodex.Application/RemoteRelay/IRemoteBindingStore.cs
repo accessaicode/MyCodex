@@ -8,10 +8,6 @@ namespace MyCodex.Application.RemoteRelay
 
         RemoteDeviceBinding FindActive(string tenantId, string hostId, string deviceId);
 
-        void SavePending(RemoteDeviceBinding binding);
-
-        void Activate(string claimId, int bindingVersion);
-
         void Revoke(string tenantId, string hostId, string deviceId);
     }
 }

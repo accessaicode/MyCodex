@@ -44,23 +44,24 @@ namespace MyCodex.WinForms.Forms
             _owner.FormClosed += (sender, args) => Dispose();
         }
 
-        internal async Task<BrowserControlOptionsPage> CreatePageAsync(bool? enabled)
+        internal async Task LoadPageAsync(OptionsForm form, bool connected, bool? enabled, CancellationToken token)
         {
-            var supported = _client.ProtocolCapabilities?.SupportsBrowserUseIntegration == true;
+            var supported = connected && _client.ProtocolCapabilities?.SupportsBrowserUseIntegration == true;
             if (!enabled.HasValue && supported)
             {
                 try
                 {
-                    var plugins = await _client.GetInstalledPluginsAsync(_closing.Token);
-                    var servers = await _client.ListMcpServerStatusesAsync();
+                    var plugins = await _client.GetInstalledPluginsAsync(token);
+                    if (token.IsCancellationRequested) return;
                     enabled = plugins.Plugins.Any(plugin => plugin.Installed && plugin.Enabled &&
                         (plugin.PluginId == "browser-use@mycodex-browser-use" || plugin.PluginId == "chrome@openai-bundled" ||
                             plugin.PluginId == "unified-computer-use@openai-bundled")) ||
-                        servers.Any(server => server.ServerName == "cua_repl" && server.Enabled != false);
+                        (await _client.ListMcpServerStatusesAsync()).Any(server => server.ServerName == "cua_repl" && server.Enabled != false);
                 }
                 catch { supported = false; }
             }
-            return new BrowserControlOptionsPage(_service, supported, enabled == true);
+            if (!token.IsCancellationRequested && !_disposed && !form.IsDisposed && !form.Disposing)
+                form.AddBrowserControlPage(new BrowserControlOptionsPage(_service, supported, enabled == true));
         }
 
         // Silent applies (startup restore) show no wait dialog or message box; status text carries the outcome.

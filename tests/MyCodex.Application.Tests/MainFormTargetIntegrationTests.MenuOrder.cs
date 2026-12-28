@@ -26,7 +26,13 @@ namespace MyCodex.Application.Tests
                     FormTestDriver.Field<MenuItem>(form, "_defaultModelMenuItem"), FormTestDriver.Field<MenuItem>(form, "_defaultPermissionMenuItem"),
                     FormTestDriver.Field<MenuItem>(form, "_optionsMenuItem"),
                     FormTestDriver.Field<MenuItem>(form, withTargetContext ? "_targetsMenuItem" : "_appServerRuntimeSettingsMenuItem"),
-                    FormTestDriver.Field<MenuItem>(form, "_extensionsMenuItem"), FormTestDriver.Field<MenuItem>(form, "_remoteServiceMenuItem")
+                    FormTestDriver.Field<MenuItem>(form, "_extensionsMenuItem")
+                }));
+                Assert.That(FormTestDriver.Field<MenuItem>(form, "_accountMenuItem").MenuItems.Cast<MenuItem>(), Is.EqualTo(new[]
+                {
+                    FormTestDriver.Field<MenuItem>(form, "_cloudAccountMenuItem"), FormTestDriver.Field<MenuItem>(form, "_deviceConnectionsMenuItem"),
+                    FormTestDriver.Field<MenuItem>(form, "_userCenterMenuItem"),
+                    FormTestDriver.Field<MenuItem>(form, "_authenticationCenterMenuItem")
                 }));
                 Assert.That(FormTestDriver.Field<MenuItem>(form, "_extensionsMenuItem").MenuItems.Cast<MenuItem>(), Is.EqualTo(new[]
                 {

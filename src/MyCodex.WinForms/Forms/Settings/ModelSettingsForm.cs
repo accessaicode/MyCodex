@@ -310,7 +310,7 @@ namespace MyCodex.WinForms.Forms
                     string.Equals(item.EffortId, preferredEffortId, StringComparison.OrdinalIgnoreCase)))
             {
                 _effortComboBox.Items.Add(new EffortChoiceItem(preferredEffortId,
-                    GetEffortText(preferredEffortId), string.Empty));
+                    MainFormModelOptionComposer.GetReasoningEffortText(preferredEffortId), string.Empty));
             }
 
             for (var i = 0; i < _effortComboBox.Items.Count; i++)
@@ -434,7 +434,7 @@ namespace MyCodex.WinForms.Forms
                         continue;
                     }
 
-                    result.Add(new EffortChoiceItem(effort.EffortId, GetEffortText(effort.EffortId), effort.Description));
+                    result.Add(new EffortChoiceItem(effort.EffortId, MainFormModelOptionComposer.GetReasoningEffortText(effort.EffortId), effort.Description));
                 }
             }
 
@@ -471,33 +471,6 @@ namespace MyCodex.WinForms.Forms
             }
 
             return modelId.Replace("-", " ");
-        }
-
-        private static string GetEffortText(string effortId)
-        {
-            switch ((effortId ?? string.Empty).ToLowerInvariant())
-            {
-                case "minimal":
-                    return UiLocalization.Text("ReasoningEffort.Minimal", "Minimal");
-                case "low":
-                    return UiLocalization.Text("ReasoningEffort.Low", "Low");
-                case "medium":
-                    return UiLocalization.Text("ReasoningEffort.Medium", "Medium");
-                case "high":
-                    return UiLocalization.Text("ReasoningEffort.High", "High");
-                case "xhigh":
-                    return UiLocalization.Text("ReasoningEffort.XHigh", "Extra High");
-                case "max":
-                    return UiLocalization.Text("ReasoningEffort.Max", "Max");
-                case "ultra":
-                    return UiLocalization.Text("ReasoningEffort.Ultra", "Ultra");
-                case "none":
-                    return UiLocalization.Text("ReasoningEffort.None", "None");
-                default:
-                    return string.IsNullOrWhiteSpace(effortId)
-                        ? UiLocalization.Text("Common.Default", "Default")
-                        : effortId;
-            }
         }
 
         private static int GetEffortRank(string effortId)

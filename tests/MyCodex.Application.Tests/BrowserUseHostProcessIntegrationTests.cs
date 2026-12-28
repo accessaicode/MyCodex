@@ -2,13 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Pipes;
-using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
-using MyCodex.Application.Tests.SourceGuards;
-using MyCodex.Infrastructure.ComputerUse;
+using MyCodex.Infrastructure.BrowserUse;
 using NUnit.Framework;
 
 namespace MyCodex.Application.Tests
@@ -20,7 +18,7 @@ namespace MyCodex.Application.Tests
     public sealed class BrowserUseHostProcessIntegrationTests
     {
         [Test]
-        public async Task BlockingPolicyCallbackCannotBlockReadingTheNativeEndReply()
+        public async Task BlockingPolicyCallbackCannotBlockReadingTheEndReply()
         {
             var working = Path.Combine(TestContext.CurrentContext.WorkDirectory, "browser-host-reader-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(working);
@@ -29,16 +27,8 @@ namespace MyCodex.Application.Tests
             {
                 try
                 {
-                    var bundle = ComputerUseBundle.Load();
-                    var runtime = Path.Combine(bundle.RuntimeDirectory, "cua_node");
-                    var codex = Directory.GetFiles(RepositorySource.GetPath("runtime", "codex", "0.164.0"),
-                        "codex.exe", SearchOption.AllDirectories).Single();
-                    var components = new ComputerUseComponents
-                    {
-                        NodePath = Path.Combine(runtime, "bin", "node.exe"), RuntimeRoot = runtime,
-                        SelectedCodexPath = codex
-                    };
-                    using (var host = new ComputerUseHostProcess(components, working, (_, __) => { },
+                    var components = new BrowserUseComponents { NodePath = "node.exe" };
+                    using (var host = new BrowserUseHostProcess(components, working, (_, __) => { },
                         prepareBrowser: (thread, turn, executor, token) =>
                         {
                             entered.Set();
@@ -50,15 +40,11 @@ namespace MyCodex.Application.Tests
                         try
                         {
                             await host.WaitReadyAsync(CancellationToken.None);
-                            var native = await host.RequestAsync("allocate", new Dictionary<string, object>
-                            {
-                                { "helperHome", Path.Combine(working, "helper") }
-                            }) as IDictionary<string, object>;
-                            var slot = (string)native["slot"];
-                            await host.RequestAsync("publish", Slot(slot));
+                            var session = await host.RequestAsync("allocate") as IDictionary<string, object>;
+                            var slot = (string)session["slot"];
                             var access = await host.RequestAsync("allocateBrowser", Slot(slot)) as IDictionary<string, object>;
                             var pipePath = (string)access["pipePath"];
-                            ComputerUsePipeSecurity.Restrict(pipePath);
+                            BrowserUsePipeSecurity.Restrict(pipePath);
                             await host.RequestAsync("publishBrowser", Slot(slot));
                             await host.RequestAsync("bind", new Dictionary<string, object> { { "slot", slot }, { "thread", "thread-1" } });
                             await host.RequestAsync("begin", new Dictionary<string, object> { { "slot", slot }, { "turn", "turn-1" } });

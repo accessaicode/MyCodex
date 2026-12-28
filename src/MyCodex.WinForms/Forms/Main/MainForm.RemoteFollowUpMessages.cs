@@ -80,7 +80,6 @@ namespace MyCodex.WinForms.Forms
                     context.ModelId,
                     context.ReasoningEffort,
                     context.CollaborationMode,
-                    context.ToolContext,
                     context.DispatchText,
                     context.PreviewText,
                     new PendingAttachmentItem[0]);

@@ -200,6 +200,10 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
+            var nextSession = HasUnboundComposeInput() && ReferenceEquals(_currentWorkspace, plan.CurrentWorkspace)
+                ? null : plan.CurrentSession;
+            var sessionChanged = !ReferenceEquals(_currentSession, nextSession);
+            if (sessionChanged && !plan.SessionsToClear.Contains(_currentSession)) SaveCurrentComposeState();
             foreach (var session in plan.SessionsToClear)
             {
                 RemoveSessionCache(session);
@@ -213,8 +217,9 @@ namespace MyCodex.WinForms.Forms
             _inactiveRuntimeSessions.Clear();
             _inactiveRuntimeSessions.AddRange(plan.RetainedInactiveRuntimeSessions);
             _currentWorkspace = plan.CurrentWorkspace;
-            _currentSession = plan.CurrentSession;
+            _currentSession = nextSession;
             UpdateCurrentModeSessionSelection(_currentSession);
+            if (sessionChanged) ApplyComposeState(_currentSession);
         }
 
         private void RemoveSessionCache(ChatSession session)
@@ -252,7 +257,6 @@ namespace MyCodex.WinForms.Forms
                 });
             }
 
-            ApplyComposeState(_currentSession);
             ApplyMainFormRefreshPreset(MainFormRefreshPreset.WorkspaceSessionHeaderInputPersist);
         }
 
@@ -480,9 +484,10 @@ namespace MyCodex.WinForms.Forms
                    string.Equals(entry.Session.ThreadId, currentSession.ParentThreadId, StringComparison.OrdinalIgnoreCase);
         }
 
-        private async Task CreateNewSessionAsync(string title = null)
+        private async Task<bool> CreateNewSessionAsync(string title = null, WorkspaceInfo selectedFolder = null, bool keepUnboundInput = false)
         {
             var sessionWorkspace = ResolveSessionCreationWorkspace();
+            var previousSession = _currentSession;
             if (sessionWorkspace == null)
             {
                 MessageBox.Show(
@@ -491,11 +496,10 @@ namespace MyCodex.WinForms.Forms
                     UiLocalization.Text("MainForm.DialogTitle.CannotCreateSession", "Unable to create session"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
-                return;
+                return false;
             }
 
             SetStatus(UiLocalization.Text("MainForm.Status.CreatingSession", "Creating session..."));
-            SaveCurrentComposeState();
 
             if (!IsWorkspaceAvailable(sessionWorkspace))
             {
@@ -505,31 +509,40 @@ namespace MyCodex.WinForms.Forms
                     UiLocalization.Text("MainForm.DialogTitle.CannotCreateSession", "Unable to create session"),
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
-                return;
+                return false;
             }
 
             if (!await EnsureAppServerAvailableForActionAsync(UiLocalization.Text("MainForm.Action.CreateSession", "Create session")))
             {
-                return;
+                return false;
             }
 
-            var sessionIndex = GetWorkspaceSessionCount(sessionWorkspace.Id) + 1;
+            if (selectedFolder != null)
+            {
+                if (!ReferenceEquals(selectedFolder, sessionWorkspace) || !ReferenceEquals(selectedFolder, _currentWorkspace)) return false;
+                await _hookReviewPrompt.TrustSelectedFolderAsync(selectedFolder.RootPath);
+            }
+            if (!ReferenceEquals(sessionWorkspace, _currentWorkspace) || !ReferenceEquals(previousSession, _currentSession) ||
+                IsTargetExitPreparing || _isExitRequested) return false;
+
             var requestedTitle = string.IsNullOrWhiteSpace(title)
-                ? _sessionService.BuildDefaultSessionTitle(sessionWorkspace, sessionIndex)
+                ? _sessionService.BuildDefaultSessionTitle(sessionWorkspace)
                 : title;
             var uniqueTitle = BuildUniqueSessionTitle(requestedTitle, false, false);
             var session = _sessionService.CreateSession(
                 sessionWorkspace,
-                sessionIndex,
                 uniqueTitle);
             var defaults = ResolveSessionDefaults();
             session.LastActiveAt = DateTime.Now;
             EnsureActiveOfficeSessionScope(session);
 
+            // On first send the editor belongs to the new session, including edits made while connecting.
+            if (keepUnboundInput) ClearCurrentModeUnboundComposeState();
+            else SaveCurrentComposeState();
             _sessions.Insert(0, session);
             _currentSession = session;
             UpdateCurrentModeSessionSelection(session);
-            ApplyComposeState(session);
+            if (!keepUnboundInput) ApplyComposeState(session);
 
             SortSessions();
             ApplyMainFormRefreshPreset(MainFormRefreshPreset.SessionHeaderInputPersist);
@@ -545,6 +558,7 @@ namespace MyCodex.WinForms.Forms
                 SpeakAuxiliaryTextWithScreenReader(fallbackMessage);
             }
             SetLowPriorityStatus(string.Format(UiLocalization.Text("MainForm.Status.SessionCreated.Template", "Session created: {0}"), SessionDisplayFormatter.BuildDisplayTitle(session)));
+            return true;
         }
 
         private async void OnNewSessionButtonClick(object sender, EventArgs e)
@@ -572,27 +586,34 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            var sessionIndex = GetWorkspaceSessionCount(sessionWorkspace.Id) + 1;
-            var defaultTitle = BuildUniqueSessionTitle(
-                _sessionService.BuildDefaultSessionTitle(sessionWorkspace, sessionIndex),
-                false,
-                false);
-            using (var form = new SessionTitleForm(
-                UiLocalization.Text("MainForm.SessionTitle.CreatePainting.Title", "Create New Session"),
-                UiLocalization.Text("MainForm.SessionTitle.CreatePainting.Header", "Set title for new session"),
-                UiLocalization.Text("MainForm.SessionTitle.CreatePainting.Description", "You can keep the default title and edit it later."),
-                defaultTitle,
-                UiLocalization.Text("MainForm.SessionTitle.CreatePainting.ConfirmButton", "Create(&C)"),
-                UiLocalization.Text("MainForm.SessionTitle.CreatePainting.ConfirmAccessible", "Create"),
-                UiLocalization.Text("MainForm.SessionTitle.Validation.EnterPaintingTitle", "Please enter a session title.")))
+            await _hookReviewPrompt.DuringSessionCreationAsync(async () =>
             {
-                if (form.ShowDialog(this) != DialogResult.OK)
+                if (!await EnsureAppServerAvailableForActionAsync(UiLocalization.Text("MainForm.Action.CreateSession", "Create session"))) return;
+                var project = await _hookReviewPrompt.GetNewSessionProjectAsync(sessionWorkspace.RootPath);
+                if (!ReferenceEquals(_currentWorkspace, sessionWorkspace)) return;
+                var defaultTitle = BuildUniqueSessionTitle(
+                    _sessionService.BuildDefaultSessionTitle(sessionWorkspace),
+                    false,
+                    false);
+                using (var form = new SessionTitleForm(
+                    UiLocalization.Text("MainForm.SessionTitle.CreatePainting.Title", "Create New Session"),
+                    UiLocalization.Text("MainForm.SessionTitle.CreatePainting.Header", "Set title for new session"),
+                    UiLocalization.Text("MainForm.SessionTitle.CreatePainting.Description", "You can keep the default title and edit it later."),
+                    defaultTitle,
+                    UiLocalization.Text("MainForm.SessionTitle.CreatePainting.ConfirmButton", "Create(&O)"),
+                    UiLocalization.Text("MainForm.SessionTitle.CreatePainting.ConfirmAccessible", "Create"),
+                    UiLocalization.Text("MainForm.SessionTitle.Validation.EnterPaintingTitle", "Please enter a session title."), project))
                 {
-                    return;
-                }
+                    if (form.ShowDialog(this) != DialogResult.OK)
+                    {
+                        return;
+                    }
 
-                await CreateNewSessionAsync(form.SessionTitle);
-            }
+                    if (!ReferenceEquals(_currentWorkspace, sessionWorkspace)) return;
+                    await _hookReviewPrompt.CompleteNewSessionChoiceAsync(sessionWorkspace.RootPath, project, form.TrustProjectOnCreate);
+                    if (ReferenceEquals(_currentWorkspace, sessionWorkspace)) await CreateNewSessionAsync(form.SessionTitle);
+                }
+            });
         }
 
         private async Task OpenSelectedSessionFromListAsync()
@@ -614,7 +635,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            await ActivateSessionAsync(selectedItem.Session, true);
+            await ActivateSessionAsync(selectedItem.Session, true, fromSessionList: true);
         }
 
         private void RestoreCurrentSession()

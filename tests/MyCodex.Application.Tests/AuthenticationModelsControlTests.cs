@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 using MyCodex.Application.DTOs;
+using MyCodex.Application.Tests.TestSupport;
 using MyCodex.WinForms.Controls;
 using MyCodex.WinForms.Forms;
 using NUnit.Framework;
@@ -97,8 +98,7 @@ namespace MyCodex.Application.Tests
                 var list = Field<ListView>(control, "_list");
                 list.Items[0].Selected = list.Items[0].Focused = true;
                 list.Focus();
-                var message = Message.Create(list.Handle, 0x100, (IntPtr)Keys.Enter, IntPtr.Zero);
-                Assert.That(list.PreProcessControlMessage(ref message), Is.EqualTo(PreProcessControlState.MessageNeeded));
+                Assert.That(FormTestDriver.PreprocessPlainEnter(list), Is.EqualTo(PreProcessControlState.MessageNeeded));
 
                 Exception failure = null;
                 parent.BeginInvoke(new Action(() =>

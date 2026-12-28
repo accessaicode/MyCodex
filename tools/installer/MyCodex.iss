@@ -14,15 +14,32 @@
   #error MaximumInstallRootLength is required; use tools/installer/build-installer.ps1.
 #endif
 
+#ifdef ExcludedCodexTarget
+  #define CodexExcludes "*.pdb,\*\" + ExcludedCodexTarget
+#else
+  #define CodexExcludes "*.pdb"
+#endif
+
 [Setup]
 #ifdef AuthenticationInstallTest
 AppId={#AuthenticationInstallTest}
 CreateUninstallRegKey=no
+DisableFinishedPage=yes
 #else
 AppId={{1C2A4E62-3C4A-4D6B-AB9A-2F6B6A0F6A21}
 #endif
 AppName=MyCodex
 AppVersion={#MyCodexVersion}
+VersionInfoVersion={#MyCodexVersion}
+VersionInfoProductVersion={#MyCodexVersion}
+VersionInfoProductTextVersion={#MyCodexVersion}
+VersionInfoDescription=MyCodex Setup
+#ifdef MyCodexSign
+AppPublisher=Customized Little Blind (Hangzhou) Technology Co., Ltd
+SignTool=winsign
+SignedUninstaller=yes
+SignToolRetryCount=0
+#endif
 AppVerName=MyCodex {#MyCodexVersion}
 DefaultDirName={localappdata}\Programs\MyCodex
 DefaultGroupName=MyCodex
@@ -45,7 +62,7 @@ ChangesAssociations=no
 UsePreviousAppDir=yes
 ShowLanguageDialog=yes
 LanguageDetectionMethod=uilanguage
-UsePreviousLanguage=no
+UsePreviousLanguage=yes
 SetupLogging=yes
 
 [Languages]
@@ -63,8 +80,8 @@ english.AuthenticationMaintenanceFailed=Authentication backend maintenance faile
 chinesesimp.AuthenticationMaintenanceFailed=认证后台维护失败。请完成登录或在途请求后重试；卸载前请将转换供应商切换为直连配置。若旧版认证后台仍在运行，请先切换直连并退出旧版后台。程序没有强制停止认证后台。
 english.AuthenticationRecoveryFailed=Authentication routing could not be restored. The previous backend package was retained for recovery. Check the authentication center before using a converted provider.
 chinesesimp.AuthenticationRecoveryFailed=认证路由未能恢复，先前的后台包已保留用于恢复。使用转换供应商前请检查认证中心。
-english.AuthenticationVerificationFailed=Installation did not complete: authentication files are missing or damaged. MyCodex was not started. Retry installation. Setup log: %1
-chinesesimp.AuthenticationVerificationFailed=安装未完成：认证组件文件缺失或损坏，未启动 MyCodex。请重新运行安装程序。安装日志：%1
+english.AuthenticationVerificationFailed=Installation did not complete: files are missing or damaged. MyCodex was not started. Retry installation. Setup log: %1
+chinesesimp.AuthenticationVerificationFailed=安装未完成：安装文件缺失或损坏，未启动 MyCodex。请重新运行安装程序。安装日志：%1
 english.VerifyingAuthentication=Checking installed authentication files...
 chinesesimp.VerifyingAuthentication=正在检查认证组件文件……
 english.AuthenticationRecoveryPending=MyCodex is installed. Authentication services could not start yet; MyCodex will retry when opened. Your accounts and settings have been kept.
@@ -93,14 +110,37 @@ chinesesimp.ForceCloseTargets=MyCodex 无法正常退出。是否强制关闭本
 english.PreparingForceClose=Force closing this installation's clients and runtimes after your confirmation...
 chinesesimp.PreparingForceClose=正在按您的确认强制关闭本安装目录的客户端和运行时……
 
+english.CheckingComponents=Checking installed components...
+chinesesimp.CheckingComponents=正在检查已安装的组件……
+english.InstallingApp=Installing MyCodex...
+chinesesimp.InstallingApp=正在安装 MyCodex 主程序……
+english.InstallingBrowser=Installing browser components...
+chinesesimp.InstallingBrowser=正在安装浏览器组件……
+english.InstallingCodex=Installing the Codex runtime...
+chinesesimp.InstallingCodex=正在安装 Codex 运行时……
+english.InstallingGit=Installing Git...
+chinesesimp.InstallingGit=正在安装 Git 组件……
+english.CheckingPayload=Verifying installed files...
+chinesesimp.CheckingPayload=正在验证安装文件……
+english.InstallerCheckFailed=Could not check or back up installed files. Check permissions and available disk space, then retry. Setup log: %1
+chinesesimp.InstallerCheckFailed=无法检查或备份安装文件。请检查目录权限和磁盘空间后重试。安装日志：%1
+english.PreviousBackup=A previous update left a backup in %1. It has been preserved. Recover the previous installation before retrying.
+chinesesimp.PreviousBackup=上次更新留下的备份已保留在 %1。请先恢复上次的安装，再重试。
+english.UnownedComponents=This folder contains runtime files from another installation. Choose an empty folder.
+chinesesimp.UnownedComponents=这个目录中已有其他运行时文件。请选择空目录。
+english.RestoringInstallation=Restoring the previous installation...
+chinesesimp.RestoringInstallation=正在恢复原来的安装……
+english.RestoreFailed=Some files could not be restored. Keep the backup at %1 for recovery.
+chinesesimp.RestoreFailed=部分文件未能还原。请保留 %1 中的备份以便恢复。
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
-[InstallDelete]
-Type: filesandordirs; Name: "{app}\runtime\*"; Check: IsExistingMyCodexInstallation
-Type: files; Name: "{app}\tools\Update-AuthenticationHosts.ps1"
-
 [UninstallDelete]
+Type: files; Name: "{app}\runtime\codex\.mycodex-verified"
+Type: files; Name: "{app}\runtime\codex\.mutation.lock"
+Type: dirifempty; Name: "{app}\runtime\codex"
+Type: dirifempty; Name: "{app}\runtime"
 Type: files; Name: "{app}\tools\installation-exit.version"
 
 [Files]
@@ -108,6 +148,8 @@ Type: files; Name: "{app}\tools\installation-exit.version"
 ; decompresses everything stored before it; placed after the payload, each helper cost
 ; several seconds of silent waiting before installation started. Duplicate sources share
 ; their first storage location, so the installed copies below reuse this small chunk.
+Source: "{#InstallerInventory}"; DestDir: "{tmp}"; DestName: "payload.sha256"; Flags: dontcopy
+Source: "InstallerImageGuard.cs"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "Test-MyCodexResourceUsers.ps1"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "Close-LegacyMyCodexTargets.ps1"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "LegacyTargetExit.cs"; DestDir: "{tmp}"; Flags: dontcopy
@@ -121,11 +163,18 @@ Source: "{#SourceDir}\runtime\auth-core\mycodex-auth-host.manifest.json"; DestDi
 Source: "{#SourceDir}\runtime\auth-core\mycodex-auth-host.exe"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "{#SourceDir}\runtime\auth-core\mycodex-auth-host.manifest.json"; DestDir: "{tmp}"; Flags: dontcopy
 Source: "{#SourceDir}\runtime\auth-core\LICENSE"; DestDir: "{tmp}"; Flags: dontcopy
+Source: "InstallerImageGuard.cs"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "Test-MyCodexResourceUsers.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "Stop-MyCodexManagedProcesses.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "Close-LegacyMyCodexTargets.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "LegacyTargetExit.cs"; DestDir: "{app}\tools"; Flags: ignoreversion
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs solidbreak
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb,\relay\*,\runtime\relay,\computer-use,\runtime\cua,\runtime\computer-use,\browser-use\host,\tts\byctrl,\runtime\browser,\runtime\browser-host,\runtime\codex,\runtime\git"; Flags: ignoreversion recursesubdirs createallsubdirs solidbreak; BeforeInstall: ShowComponent('InstallingApp')
+Source: "{#SourceDir}\runtime\browser\*"; DestDir: "{app}\runtime\browser"; Excludes: "*.pdb,\*\bin\node_modules\@oai\sky\bin,\*\bin\node_modules\@oai\cua\bin"; Flags: ignoreversion recursesubdirs createallsubdirs solidbreak skipifsourcedoesntexist; Check: InstallComponent('browser'); BeforeInstall: ShowComponent('InstallingBrowser')
+Source: "{#SourceDir}\runtime\browser-host\*"; DestDir: "{app}\runtime\browser-host"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs solidbreak skipifsourcedoesntexist; Check: InstallComponent('browser-host'); BeforeInstall: ShowComponent('InstallingBrowser')
+Source: "{#SourceDir}\runtime\codex\*"; DestDir: "{app}\runtime\codex"; Excludes: "{#CodexExcludes}"; Flags: ignoreversion recursesubdirs createallsubdirs solidbreak skipifsourcedoesntexist; Check: InstallComponent('codex'); BeforeInstall: ShowComponent('InstallingCodex')
+Source: "{#SourceDir}\runtime\git\*"; DestDir: "{app}\runtime\git"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs solidbreak skipifsourcedoesntexist; Check: InstallComponent('git'); BeforeInstall: ShowComponent('InstallingGit')
+; Resolve the exit marker last. A failed source expansion aborts the file phase before Inno commits its uninstall log.
+Source: "{code:VerifiedExitCapability}"; DestDir: "{app}\tools"; DestName: "installation-exit.version"; ExternalSize: 66; Flags: external ignoreversion
 
 [Icons]
 #ifndef AuthenticationInstallTest
@@ -139,12 +188,19 @@ Filename: "{app}\MyCodex.exe"; Description: "{cm:LaunchProgram,MyCodex}"; Flags:
 #endif
 
 [Code]
+const
+  BM_CLICK = $00F5;
 var
   AuthenticationPrepared: Boolean;
   AuthenticationInstalled: Boolean;
   AuthenticationFinalizationFailed: Boolean;
   AuthenticationRecoveryPending: Boolean;
   AuthenticationStatePath: String;
+  ReusedComponents: TArrayOfString;
+  TransactionStarted, ExpectedManifestChanged: Boolean;
+  OnlineUpdateStarted: Boolean;
+  CurrentComponent: String;
+  ComponentStart: LongWord;
 
 function CheckInstallPath(): String;
 begin
@@ -154,19 +210,31 @@ begin
     Result := '';
 end;
 
-// Stale runtimes exist only where MyCodex is installed. A chosen folder that merely contains
-// its own "runtime" directory keeps it.
-function IsExistingMyCodexInstallation(): Boolean;
-begin
-  Result := FileExists(ExpandConstant('{app}\MyCodex.exe'));
-end;
-
 function CanLaunchInstalledApplication(): Boolean;
 begin
   Result := AuthenticationInstalled;
 end;
 
+function ExistingInstallation(): Boolean;
+begin
+  Result := (Length(WizardDirValue()) <= {#MaximumInstallRootLength}) and
+    FileExists(AddBackslash(WizardDirValue()) + 'MyCodex.exe');
+end;
+
+function ConfirmedOnlineUpdate(): Boolean;
+begin
+  Result := not WizardSilent() and (ExpandConstant('{param:MYCODEXUPDATE|0}') = '1') and
+    (CompareText(ExpandConstant('{param:DIR|}'), WizardDirValue()) = 0) and ExistingInstallation();
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := ((PageID = wpSelectDir) and ExistingInstallation()) or
+    ((PageID = wpSelectTasks) and ConfirmedOnlineUpdate());
+end;
+
 #include "InstallationTargets.iss"
+#include "InstallationPayload.iss"
 
 function AuthenticationMaintenance(Action: String; StatePath: String): Boolean;
 var
@@ -209,16 +277,22 @@ begin
   Result := CheckInstallPath();
   if Result <> '' then Exit;
   SetPreparingStatus(CustomMessage('PreparingCheckInstallation'));
-  ExtractTemporaryFile('Test-MyCodexResourceUsers.ps1');
+  SetArrayLength(ReusedComponents, 0);
+  MaintenanceHelper('payload.sha256');
+  MaintenanceHelper('InstallerImageGuard.cs');
+  MaintenanceHelper('Test-MyCodexResourceUsers.ps1');
+  MaintenanceHelper('MyCodex.exe');
+  MaintenanceHelper('Infrastructure.dll');
+  MaintenanceHelper('Application.dll');
+  MaintenanceHelper('Domain.dll');
+  MaintenanceHelper('Shared.dll');
   try
     Result := PrepareInstallationTargets();
     if Result <> '' then Exit;
+    SetPreparingStatus(CustomMessage('CheckingComponents'));
+    Result := PlanComponents();
+    if Result <> '' then Exit;
     SetPreparingStatus(CustomMessage('PreparingAuthentication'));
-    ExtractTemporaryFile('MyCodex.exe');
-    ExtractTemporaryFile('Infrastructure.dll');
-    ExtractTemporaryFile('Application.dll');
-    ExtractTemporaryFile('Domain.dll');
-    ExtractTemporaryFile('Shared.dll');
     ExtractTemporaryFile('expected-authentication.json');
     ExtractTemporaryFile('mycodex-auth-host.exe');
     ExtractTemporaryFile('mycodex-auth-host.manifest.json');
@@ -231,6 +305,7 @@ begin
       Result := CustomMessage('AuthenticationMaintenanceFailed');
       Exit;
     end;
+    if not HasBundledRelay() then Exit;
     SetPreparingStatus(CustomMessage('PreparingBackgroundProcesses'));
     ExtractTemporaryFile('Stop-MyCodexManagedProcesses.ps1');
     ScriptPath := ExpandConstant('{tmp}\Stop-MyCodexManagedProcesses.ps1');
@@ -272,6 +347,18 @@ begin
   end;
 end;
 
+function VerifiedExitCapability(Param: String): String;
+begin
+  Result := ExpandConstant('{tmp}\installation-exit.version');
+  if not TransactionStarted or AuthenticationInstalled then Exit;
+  ShowComponent('CheckingPayload');
+  AuthenticationInstalled := AuthenticationFilesInstalled() and (RunInstallerMaintenance('verify') = 0);
+  if not AuthenticationInstalled then
+    RaiseException(FmtMessage(CustomMessage('AuthenticationVerificationFailed'), [ExpandConstant('{log}')]));
+  if not SaveStringToFile(Result, '1:' + GetSHA256OfFile(ExpandConstant('{app}\MyCodex.exe')), False) then
+    RaiseException(InstallerCheckError());
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   GuardError: String;
@@ -280,8 +367,14 @@ begin
   begin
     GuardError := ResourceGuardMessage(RunResourceGuard(' -IncludeManagedProcesses'));
     if GuardError <> '' then RaiseException(GuardError);
+    TransactionStarted := True;
+    if RunInstallerMaintenance('stage') <> 0 then RaiseException(InstallerCheckError());
+    if FileExists(AuthenticationStatePath + '.installed') and
+       not CopyFile(AuthenticationStatePath + '.installed', ExpandConstant('{app}\.mc-backup\previous-expected.json'), False) then
+      RaiseException(InstallerCheckError());
+    ExpectedManifestChanged := True;
     // Record the new identity before any files change, even if the helper cannot start afterwards.
-    if not FileCopy(ExpandConstant('{tmp}\expected-authentication.json'), AuthenticationStatePath + '.installed.tmp', False) then
+    if not CopyFile(ExpandConstant('{tmp}\expected-authentication.json'), AuthenticationStatePath + '.installed.tmp', False) then
       RaiseException(CustomMessage('AuthenticationMaintenanceFailed'));
     if FileExists(AuthenticationStatePath + '.installed') and not DeleteFile(AuthenticationStatePath + '.installed') then
       RaiseException(CustomMessage('AuthenticationMaintenanceFailed'));
@@ -290,16 +383,22 @@ begin
   end;
   if CurStep = ssPostInstall then
   begin
-    AuthenticationPrepared := False;
-    WizardForm.StatusLabel.Caption := CustomMessage('VerifyingAuthentication');
     try
-      AuthenticationInstalled := AuthenticationFilesInstalled();
       AuthenticationFinalizationFailed := not AuthenticationInstalled;
       if AuthenticationInstalled then
       begin
-        WriteInstallationExitCapability();
+        TransactionStarted := False;
+        AuthenticationPrepared := False;
+        if RunInstallerMaintenance('commit') <> 0 then
+          Log('Component cleanup incomplete. Check the installation backup before the next update.');
         AuthenticationRecoveryPending := not AuthenticationMaintenance('Finalize', AuthenticationStatePath);
+      end
+      else
+      begin
+        RestoreInstallation();
+        RecoverAuthentication();
       end;
+      Log(Format('Installation verification and finalization elapsedMs=%d', [InstallationTicks() - ComponentStart]));
     finally
       ReleaseInstallationReservation();
     end;
@@ -309,6 +408,7 @@ end;
 procedure DeinitializeSetup();
 begin
   try
+    RestoreInstallation();
     RecoverAuthentication();
   finally
     ReleaseInstallationReservation();
@@ -322,7 +422,14 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  if (CurPageID = wpFinished) and AuthenticationFinalizationFailed then
+  // Inno requires a Ready page if all earlier pages were skipped. Advance only once.
+  if (CurPageID = wpReady) and not OnlineUpdateStarted and ConfirmedOnlineUpdate() then
+  begin
+    OnlineUpdateStarted := True;
+    Log('Starting confirmed online update.');
+    PostMessage(WizardForm.NextButton.Handle, BM_CLICK, 0, 0);
+  end
+  else if (CurPageID = wpFinished) and AuthenticationFinalizationFailed then
   begin
     WizardForm.FinishedHeadingLabel.Caption := CustomMessage('InstallationIncomplete');
     WizardForm.FinishedLabel.Caption := FmtMessage(CustomMessage('AuthenticationVerificationFailed'), [ExpandConstant('{log}')]);
@@ -351,15 +458,20 @@ begin
   SetTargetMaintenanceStatus(CustomMessage('PreparingAuthentication'));
   AuthenticationStatePath := ExpandConstant('{tmp}\authentication-uninstall.json');
   AuthenticationPrepared := True;
-  if not AuthenticationMaintenance('Uninstall', AuthenticationStatePath) then
+  if not AuthenticationMaintenance('PrepareUninstall', AuthenticationStatePath) then
     RaiseException(CustomMessage('AuthenticationMaintenanceFailed'));
-  AuthenticationPrepared := False;
-  SetTargetMaintenanceStatus(CustomMessage('PreparingBackgroundProcesses'));
-  Arguments := '-NoProfile -ExecutionPolicy Bypass -File "' + MaintenanceHelper('Stop-MyCodexManagedProcesses.ps1') + '" -InstallRoot "' + ExpandConstant('{app}') + '"';
-  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Arguments, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then ResultCode := 2;
-  if ResultCode <> 0 then RaiseException(CustomMessage('ManagedProcessesStopFailed'));
+  if HasBundledRelay() then
+  begin
+    SetTargetMaintenanceStatus(CustomMessage('PreparingBackgroundProcesses'));
+    Arguments := '-NoProfile -ExecutionPolicy Bypass -File "' + MaintenanceHelper('Stop-MyCodexManagedProcesses.ps1') + '" -InstallRoot "' + ExpandConstant('{app}') + '"';
+    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Arguments, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then ResultCode := 2;
+    if ResultCode <> 0 then RaiseException(CustomMessage('ManagedProcessesStopFailed'));
+  end;
   GuardError := ResourceGuardMessage(RunResourceGuard(' -IncludeManagedProcesses'));
   if GuardError <> '' then RaiseException(GuardError);
+  if not AuthenticationMaintenance('FinalizeUninstall', AuthenticationStatePath) then
+    RaiseException(CustomMessage('AuthenticationMaintenanceFailed'));
+  AuthenticationPrepared := False;
 end;
 
 procedure DeinitializeUninstall();

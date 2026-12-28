@@ -4,8 +4,12 @@ namespace MyCodex.WinForms
 {
     internal sealed class StartupCommandLineOptions
     {
-        private StartupCommandLineOptions(string workspacePath, string targetId = null)
+        /// <summary>A phone asked for the target, so nobody at the computer expects a window to take the focus.</summary>
+        internal const string InTrayArgument = "--in-tray";
+
+        private StartupCommandLineOptions(string workspacePath, string targetId = null, bool startInTray = false)
         {
+            StartInTray = startInTray;
             WorkspacePath = string.IsNullOrWhiteSpace(workspacePath)
                 ? string.Empty
                 : workspacePath.Trim();
@@ -21,6 +25,8 @@ namespace MyCodex.WinForms
 
         public string TargetId { get; private set; }
 
+        public bool StartInTray { get; private set; }
+
         public bool HasWorkspacePath
         {
             get { return !string.IsNullOrWhiteSpace(WorkspacePath); }
@@ -35,6 +41,7 @@ namespace MyCodex.WinForms
 
             var workspace = string.Empty;
             var target = string.Empty;
+            var startInTray = false;
             for (var i = 0; i < args.Length; i++)
             {
                 var arg = args[i];
@@ -81,6 +88,12 @@ namespace MyCodex.WinForms
                     continue;
                 }
 
+                if (string.Equals(trimmed, InTrayArgument, StringComparison.OrdinalIgnoreCase))
+                {
+                    startInTray = true;
+                    continue;
+                }
+
                 if (trimmed.StartsWith("--", StringComparison.Ordinal))
                 {
                     continue;
@@ -89,7 +102,7 @@ namespace MyCodex.WinForms
                 if (string.IsNullOrWhiteSpace(workspace)) workspace = trimmed;
             }
 
-            return new StartupCommandLineOptions(workspace, target);
+            return new StartupCommandLineOptions(workspace, target, startInTray);
         }
     }
 }

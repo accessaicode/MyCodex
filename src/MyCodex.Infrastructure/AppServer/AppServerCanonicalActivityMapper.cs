@@ -16,7 +16,7 @@ namespace MyCodex.Infrastructure.AppServer
             string turnId,
             Func<string, string> mapServerPathToClient)
         {
-            var itemType = AppServerJsonValue.GetString(item, "type");
+            var itemType = AppServerJsonValueReader.GetString(item, "type");
             switch (itemType)
             {
                 case "imageGeneration":
@@ -37,8 +37,8 @@ namespace MyCodex.Infrastructure.AppServer
             string turnId,
             Func<string, string> mapServerPathToClient)
         {
-            var status = AppServerJsonValue.GetString(item, "status");
-            var revisedPrompt = Abbreviate(AppServerJsonValue.GetString(item, "revisedPrompt"));
+            var status = AppServerJsonValueReader.GetString(item, "status");
+            var revisedPrompt = Abbreviate(AppServerJsonValueReader.GetString(item, "revisedPrompt"));
             var summary = string.IsNullOrWhiteSpace(revisedPrompt)
                 ? Abbreviate(status)
                 : revisedPrompt;
@@ -51,7 +51,7 @@ namespace MyCodex.Infrastructure.AppServer
                     "AppServerClient.ImageGeneration.Started.Template",
                     "Image generation started: {0}",
                     summary);
-            var savedPath = AppServerJsonValue.GetString(item, "savedPath");
+            var savedPath = AppServerJsonValueReader.GetString(item, "savedPath");
             if (!string.IsNullOrWhiteSpace(savedPath) && mapServerPathToClient != null)
             {
                 savedPath = mapServerPathToClient(savedPath);
@@ -62,7 +62,7 @@ namespace MyCodex.Infrastructure.AppServer
                 content,
                 threadId: threadId,
                 turnId: turnId,
-                itemId: AppServerJsonValue.GetString(item, "id"),
+                itemId: AppServerJsonValueReader.GetString(item, "id"),
                 details: savedPath,
                 itemStatus: status);
         }

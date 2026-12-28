@@ -87,6 +87,24 @@ namespace MyCodex.Application.Tests
             Assert.That(MainFormModelOptionComposer.IsAggregatedModelId("ccs-without-separator"), Is.False);
         }
 
+        [Test]
+        public void DirectThirdPartyModelsUseTheNameTheirProviderGave()
+        {
+            var direct = new AppServerModelOption { ModelId = "deepseek-flash", DisplayName = " DeepSeek V4.1 Flash " };
+            var aggregated = new AppServerModelOption { ModelId = "ccs-deepseek/deepseek-flash", DisplayName = "DeepSeek V4.1 Flash（DeepSeek）" };
+            var thirdPartyGpt = new AppServerModelOption { ModelId = "gpt-6-astra", DisplayName = "GPT-6-Astra" };
+            var models = new[] { direct, aggregated, thirdPartyGpt };
+
+            Assert.That(MainFormModelOptionComposer.BuildModelMenuLabel(direct), Is.EqualTo("DeepSeek V4.1 Flash"));
+            Assert.That(MainFormModelOptionComposer.BuildModelMenuLabel(aggregated), Does.StartWith("DeepSeek V4.1 Flash"));
+            Assert.That(MainFormModelOptionComposer.GetModelVersionLabel("DeepSeek-Flash", models), Is.EqualTo("DeepSeek V4.1 Flash"));
+            // GPT ids keep their short label; a model without a display name keeps the id-based one.
+            Assert.That(MainFormModelOptionComposer.BuildModelMenuLabel(thirdPartyGpt), Is.EqualTo("6 astra"));
+            Assert.That(MainFormModelOptionComposer.GetModelVersionLabel("gpt-6-astra", models), Is.EqualTo("6 astra"));
+            Assert.That(MainFormModelOptionComposer.BuildModelMenuLabel(new AppServerModelOption { ModelId = "deepseek-v4-pro" }), Is.EqualTo("deepseek v4 pro"));
+            Assert.That(MainFormModelOptionComposer.GetModelVersionLabel("deepseek-v4-pro", models), Is.EqualTo("deepseek v4 pro"));
+        }
+
         [TestCase("minimal", "Minimal", 1)]
         [TestCase("low", "Low", 2)]
         [TestCase("medium", "Medium", 3)]
@@ -94,6 +112,7 @@ namespace MyCodex.Application.Tests
         [TestCase("xhigh", "Extra High", 5)]
         [TestCase("max", "Max", 6)]
         [TestCase("ultra", "Ultra", 7)]
+        [TestCase("persistent", "Persistent", -1)]
         [TestCase("none", "None", 0)]
         [TestCase("custom", "custom", -1)]
         public void ReasoningEffortTextAndRank_AreStable(string effortId, string expectedText, int expectedRank)
@@ -120,6 +139,8 @@ namespace MyCodex.Application.Tests
                     return UiLocalization.Text("ReasoningEffort.Max", fallback);
                 case "ultra":
                     return UiLocalization.Text("ReasoningEffort.Ultra", fallback);
+                case "persistent":
+                    return UiLocalization.Text("ReasoningEffort.Persistent", "Persistent");
                 case "none":
                     return UiLocalization.Text("ReasoningEffort.None", fallback);
                 default:

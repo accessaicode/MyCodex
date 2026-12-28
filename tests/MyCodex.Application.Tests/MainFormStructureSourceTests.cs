@@ -324,7 +324,7 @@ namespace MyCodex.Application.Tests
             Assert.That(chatHistorySource, Does.Contain("ChatHistoryContextMenuPlanner.BuildPlanModeState"));
             Assert.That(chatHistorySource, Does.Contain("ChatHistoryContextMenuPlanner.BuildGoalState"));
             Assert.That(CountPrivateMethodDeclarations(mainSource, Phase3ChatHistoryMethodNames), Is.EqualTo(0));
-            Assert.That(CountPrivateMethodDeclarations(chatHistorySource, Phase3ChatHistoryMethodNames), Is.GreaterThanOrEqualTo(28));
+            Assert.That(CountPrivateMethodDeclarations(chatHistorySource, Phase3ChatHistoryMethodNames), Is.GreaterThanOrEqualTo(27));
         }
 
         [Category(SourceGuardCategory.Placement)]
@@ -479,7 +479,7 @@ namespace MyCodex.Application.Tests
             var block = ExtractBlock(
                 source,
                 "if (AppServerEventRouting.IsTurnTerminal(route))",
-                "HandleReasoningSummaryChatMessageEvent(e, route);");
+                "if (route == AppServerEventRoute.ThreadStarted && !e.IsHistorical)");
 
             Assert.That(mainSource, Does.Contain("CreateAutomationRunActivityCallbacks()"));
             Assert.That(mainSource, Does.Contain("SubscribeAutomationRunActivityUpdates"));
@@ -731,33 +731,6 @@ namespace MyCodex.Application.Tests
 
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void MainForm_WorkspaceAutomationEntriesAreWired()
-        {
-            var mainSource = RepositorySource.ReadSourceFile("MainForm.cs");
-            var layoutSource = RepositorySource.ReadSourceFile("MainForm.Layout.cs");
-            var workspaceSource = RepositorySource.ReadSourceFile("MainForm.Workspaces.cs");
-            var sessionsSource = RepositorySource.ReadSourceFile("MainForm.Sessions.cs");
-            var modesSource = RepositorySource.ReadSourceFile("MainForm.Modes.cs");
-            var englishResources = RepositorySource.ReadFile("src", "MyCodex.WinForms", "Resources", "Strings.resx");
-
-            Assert.That(mainSource, Does.Contain("private readonly MenuItem _workspaceCreateAutomationMenuItem;"));
-            Assert.That(mainSource, Does.Contain("MainForm.Workspace.CreateAutomation"));
-            Assert.That(mainSource, Does.Contain("_workspaceCreateAutomationMenuItem.Click += (sender, e) => CreateAutomationFromSelectedWorkspace();"));
-            Assert.That(mainSource, Does.Contain("_workspaceContextMenu.MenuItems.Add(_workspaceCreateAutomationMenuItem);"));
-
-            Assert.That(layoutSource, Does.Contain("_workspaceCreateAutomationMenuItem.Text = UiLocalization.Text(\"MainForm.Workspace.CreateAutomation\""));
-            Assert.That(workspaceSource, Does.Contain("private void CreateAutomationFromSelectedWorkspace()"));
-            Assert.That(workspaceSource, Does.Contain("private void CreateAutomationFromWorkspace(WorkspaceInfo workspace)"));
-            Assert.That(workspaceSource, Does.Contain("AutomationCreationContextBuilder.ForProjectWorkspace"));
-            Assert.That(workspaceSource, Does.Contain("_workspaceCreateAutomationMenuItem.Enabled"));
-            Assert.That(sessionsSource, Does.Contain("AutomationCreationContextBuilder.ForThread"));
-            Assert.That(modesSource, Does.Contain("_workspaceCreateAutomationMenuItem.Visible = !isOfficeMode;"));
-            Assert.That(englishResources, Does.Contain("name=\"MainForm.Workspace.CreateAutomation\""));
-            Assert.That(englishResources, Does.Contain("Create Project Automation(&amp;A)..."));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
         public void AppServerEvents_CommandOutputWritesTerminalButNotActivityLog()
         {
             var source = RepositorySource.ReadSourceFile("MainForm.AppServerEvents.cs");
@@ -941,7 +914,7 @@ namespace MyCodex.Application.Tests
             var source = RepositorySource.ReadSourceFile("MainForm.Review.cs");
             Assert.That(source, Does.Contain("await ReadSessionModelSettingsAsync(session, workspace)"));
             Assert.That(source, Does.Contain("observed.WorkspaceConfig.ReviewModelId"));
-            Assert.That(source, Does.Contain("sourceSession.ApprovalMode, sourceSession.ModelId, sourceSession.ReasoningEffort"));
+            Assert.That(RepositorySource.ReadSourceFile("SessionThreadOperationWorkflow.cs"), Does.Contain("sourceSession.ReasoningEffort);"));
             Assert.That(RepositorySource.ReadSourceFile("MainForm.cs"), Does.Not.Contain("private async Task StartDetachedReviewAsync("));
         }
 

@@ -121,6 +121,17 @@ namespace MyCodex.Infrastructure.AppServer
             }
         }
 
+        /// <summary>
+        /// The runtime's notice that complete reads of paginated threads are deprecated. MyCodex makes those reads
+        /// on purpose for speed (see <see cref="ReadAsync"/>), so the notice is logged rather than shown.
+        /// </summary>
+        internal static bool IsCompleteReadDeprecation(IDictionary<string, object> parameters)
+        {
+            var summary = AppServerJsonValueReader.GetString(parameters, "summary") ?? string.Empty;
+            return summary.IndexOf("Full-history hydration", StringComparison.Ordinal) >= 0 &&
+                   summary.IndexOf("includeTurns", StringComparison.Ordinal) >= 0;
+        }
+
         private static async Task<IDictionary<string, object>> TryReadCompleteAsync(
             AppServerRequestInvoker send, string threadId, CancellationToken cancellationToken)
         {

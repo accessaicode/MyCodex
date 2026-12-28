@@ -26,13 +26,14 @@ try {
 $global:gitFixtureDownloads = 0
 function Invoke-WebRequest {
     param([string]$Uri, [string]$OutFile, [switch]$UseBasicParsing, [int]$TimeoutSec)
-    if ($Uri -cne 'https://github.com/git-for-windows/git/releases/download/v1.0.0.windows.1/MinGit-1.0.0-64-bit.zip') { throw 'Unexpected Git download source.' }
+    if ($Uri -cne $expectedUri) { throw 'Unexpected Git download source.' }
     $global:gitFixtureDownloads++
     Copy-Item -LiteralPath $sourceArchive -Destination $OutFile
 }
-function Set-FixturePin([string]$Hash) {
-    [IO.File]::WriteAllText((Join-Path $scripts 'git-runtime.json'), (@{version='1.0.0.windows.1';sha256=$Hash} | ConvertTo-Json), $utf8)
+function Set-FixturePin([string]$Hash, [string]$Version = '1.0.0.windows.1') {
+    [IO.File]::WriteAllText((Join-Path $scripts 'git-runtime.json'), (@{version=$Version;sha256=$Hash} | ConvertTo-Json), $utf8)
 }
+$expectedUri = 'https://github.com/git-for-windows/git/releases/download/v1.0.0.windows.1/MinGit-1.0.0-64-bit.zip'
 try {
     Set-FixturePin (Get-FileHash -LiteralPath $sourceArchive).Hash
     & (Join-Path $scripts 'prepare-git-runtime.ps1') -DestinationRoot $destination
@@ -47,6 +48,13 @@ try {
         throw 'Unpinned Git archive was accepted.'
     } catch { if ($_.Exception.Message -cne 'Git runtime archive checksum mismatch.') { throw } }
     if ([IO.File]::ReadAllText((Join-Path $destination 'cmd\git.exe')) -ne 'git fixture') { throw 'Failed Git verification modified the old runtime.' }
+    $downloadsBeforeRevision = $global:gitFixtureDownloads
+    $firstReleaseUri = $expectedUri
+    $expectedUri = 'https://github.com/git-for-windows/git/releases/download/v1.0.0.windows.2/MinGit-1.0.0.2-64-bit.zip'
+    Set-FixturePin (Get-FileHash -LiteralPath $sourceArchive).Hash '1.0.0.windows.2'
+    & (Join-Path $scripts 'prepare-git-runtime.ps1') -DestinationRoot $destination
+    if ($global:gitFixtureDownloads -ne $downloadsBeforeRevision + 1) { throw 'Git release revision reused another archive name.' }
+    $expectedUri = $firstReleaseUri
     $archive = [IO.Compression.ZipFile]::Open($sourceArchive, [IO.Compression.ZipArchiveMode]::Update)
     try {
         $entry = $archive.CreateEntry('../escape.txt')

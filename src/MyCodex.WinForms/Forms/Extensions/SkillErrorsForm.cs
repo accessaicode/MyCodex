@@ -9,12 +9,11 @@ using MyCodex.WinForms.Theming;
 
 namespace MyCodex.WinForms.Forms
 {
-    public sealed class SkillErrorsForm : Form
+    public sealed class SkillErrorsForm : DismissibleDialog
     {
         private readonly SplitContainer _splitContainer;
         private readonly ListBox _errorListBox;
         private readonly TextBox _detailTextBox;
-        private readonly Button _closeButton;
 
         public SkillErrorsForm(IReadOnlyCollection<AppServerSkillError> errors)
         {
@@ -45,16 +44,7 @@ namespace MyCodex.WinForms.Forms
                 TabIndex = 1
             };
             UiTheme.ApplyTextBox(_detailTextBox, true, true);
-            _closeButton = new Button
-            {
-                Text = UiLocalization.Text("SkillErrorsForm.Button.Close", "Close(&C)"),
-                AutoSize = true,
-                AccessibleName = UiLocalization.Text("SkillErrorsForm.Accessible.Close", "Close"),
-                TabIndex = 2
-            };
-            UiTheme.ApplyButton(_closeButton, UiGlyph.Cancel);
 
-            _closeButton.Click += CloseButton_Click;
             _errorListBox.SelectedIndexChanged += ErrorListBox_SelectedIndexChanged;
             Shown += OnShown;
             Resize += OnResize;
@@ -69,12 +59,6 @@ namespace MyCodex.WinForms.Forms
             };
             BuildLayout();
             BindErrors(errors);
-        }
-
-        private void CloseButton_Click(object sender, EventArgs e)
-        {
-            DialogResult = DialogResult.Cancel;
-            Close();
         }
 
         private void ErrorListBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -97,34 +81,8 @@ namespace MyCodex.WinForms.Forms
             _splitContainer.Panel1.Controls.Add(_errorListBox);
             _splitContainer.Panel2.Controls.Add(_detailTextBox);
 
-            var buttonPanel = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                FlowDirection = FlowDirection.RightToLeft,
-                Padding = new Padding(0),
-                Margin = new Padding(0),
-                WrapContents = false,
-                BackColor = UiTheme.WindowBackColor,
-                TabStop = false
-            };
-            buttonPanel.Controls.Add(_closeButton);
-
-            var root = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 1,
-                RowCount = 2,
-                BackColor = UiTheme.WindowBackColor,
-                Padding = new Padding(UiTheme.OuterPadding),
-                TabStop = false
-            };
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            root.Controls.Add(_splitContainer, 0, 0);
-            root.Controls.Add(buttonPanel, 0, 1);
-
-            Controls.Add(root);
-            CancelButton = _closeButton;
+            Padding = new Padding(UiTheme.OuterPadding);
+            Controls.Add(_splitContainer);
         }
 
         private void ApplySplitLayout()
