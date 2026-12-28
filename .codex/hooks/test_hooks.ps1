@@ -84,19 +84,24 @@ function Assert-HookConfiguration
     }
 }
 
-function ConvertTo-EncodedCommand
+function Get-SessionCommand
 {
     param([Parameter(Mandatory = $true)][string] $Command)
 
-    return [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Command))
+    # Run the registered command once, without nesting another PowerShell process in the test.
+    if ($Command -notmatch '^powershell -NoProfile -ExecutionPolicy Bypass -Command "([^"]+)"$')
+    {
+        throw 'Unexpected SessionStart command format.'
+    }
+    return $Matches[1]
 }
 
 $config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $claudeConfig = Get-Content -LiteralPath $claudeConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
 Assert-HookConfiguration -Config $config -Name 'Codex' -CommandTools @('Bash')
 Assert-HookConfiguration -Config $claudeConfig -Name 'Claude Code' -CommandTools @('Bash', 'PowerShell')
-$encodedSessionCommand = ConvertTo-EncodedCommand -Command ([string]$config.hooks.SessionStart[0].hooks[0].commandWindows)
-$encodedClaudeSessionCommand = ConvertTo-EncodedCommand -Command ([string]$claudeConfig.hooks.SessionStart[0].hooks[0].command)
+$sessionCommand = Get-SessionCommand -Command ([string]$config.hooks.SessionStart[0].hooks[0].commandWindows)
+$claudeSessionCommand = Get-SessionCommand -Command ([string]$claudeConfig.hooks.SessionStart[0].hooks[0].command)
 
 foreach ($toolName in @('Bash', 'PowerShell'))
 {
@@ -114,14 +119,14 @@ Assert-Allowed -ToolName 'Write' -Command 'git reset --hard'
 
 function Invoke-SessionContext
 {
-    param([string] $Source, [string] $SessionId, [string] $EncodedCommand = $encodedSessionCommand)
+    param([string] $Source, [string] $SessionId, [string] $HookCommand = $sessionCommand)
 
     $payload = @{
         hook_event_name = 'SessionStart'
         session_id = $SessionId
         source = $Source
     } | ConvertTo-Json -Compress
-    $output = ($payload | powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand $EncodedCommand) -join "`n"
+    $output = ($payload | powershell -NoProfile -ExecutionPolicy Bypass -Command $HookCommand) -join "`n"
     if ($LASTEXITCODE -ne 0)
     {
         throw "SessionStart hook failed: $Source"
@@ -163,7 +168,7 @@ try
             {
                 throw 'Incorrect missing recovery note handling.'
             }
-            $claudeContext = Invoke-SessionContext -Source $source -SessionId $probeId -EncodedCommand $encodedClaudeSessionCommand
+            $claudeContext = Invoke-SessionContext -Source $source -SessionId $probeId -HookCommand $claudeSessionCommand
             if ($claudeContext -ne $context)
             {
                 throw "Claude Code SessionStart hook must match the Codex context: source=$source, hasState=$hasState"
