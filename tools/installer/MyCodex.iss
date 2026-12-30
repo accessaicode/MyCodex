@@ -76,8 +76,12 @@ english.ResourceUsersRunning=A target or shared runtime is still using installat
 chinesesimp.ResourceUsersRunning=目标或共享运行时仍在使用安装文件。请关闭后重试；相关进程退出前，安装程序不会替换文件。
 english.ManagedProcessesStopFailed=Setup could not stop a backend process owned by this installation. Finish pending work and retry. Provide the Setup log if the problem persists.
 chinesesimp.ManagedProcessesStopFailed=无法停止属于本安装目录的后台进程。请完成待处理工作后重试；若仍失败，请提供安装日志。
-english.AuthenticationMaintenanceFailed=Authentication backend maintenance failed. Finish sign-in or active requests, then retry. Before uninstalling, switch any converted provider to a direct provider. Close any legacy authentication backend after switching it to a direct provider. No backend was forcibly stopped.
-chinesesimp.AuthenticationMaintenanceFailed=认证后台维护失败。请完成登录或在途请求后重试；卸载前请将转换供应商切换为直连配置。若旧版认证后台仍在运行，请先切换直连并退出旧版后台。程序没有强制停止认证后台。
+english.AuthenticationMaintenanceFailed=Authentication backend maintenance failed. Finish any pending sign-in or requests and retry. Before uninstalling, switch any converted provider to a direct provider.
+chinesesimp.AuthenticationMaintenanceFailed=认证后台维护失败。如有登录或请求尚未完成，请等待完成后重试。卸载前请将转换供应商切换为直连配置。
+english.AuthenticationInspectionFailed=Windows could not verify the authentication process for this installation. No backend was forcibly stopped. Close MyCodex and its authentication backend, then retry. If the problem persists, check Windows Management Instrumentation (WMI).
+chinesesimp.AuthenticationInspectionFailed=Windows 无法核实本安装目录的认证后台进程。程序没有强制停止后台。请退出 MyCodex 和认证后台后重试。若仍失败，请检查 Windows 管理规范（WMI）。
+english.LegacyAuthenticationRunning=The legacy authentication backend is running in this installation. Switch to a direct provider and exit the old backend before retrying.
+chinesesimp.LegacyAuthenticationRunning=本安装目录的旧版认证后台仍在运行。请先切换为直连配置，退出旧版后台后重试。
 english.AuthenticationRecoveryFailed=Authentication routing could not be restored. The previous backend package was retained for recovery. Check the authentication center before using a converted provider.
 chinesesimp.AuthenticationRecoveryFailed=认证路由未能恢复，先前的后台包已保留用于恢复。使用转换供应商前请检查认证中心。
 english.AuthenticationVerificationFailed=Installation did not complete: files are missing or damaged. MyCodex was not started. Retry installation. Setup log: %1
@@ -236,8 +240,9 @@ end;
 #include "InstallationTargets.iss"
 #include "InstallationPayload.iss"
 
-function AuthenticationMaintenance(Action: String; StatePath: String): Boolean;
+function AuthenticationMaintenance(Action: String; StatePath: String): String;
 var
+  Started: Boolean;
   ResultCode: Integer;
   Arguments: String;
   Executable: String;
@@ -246,17 +251,22 @@ begin
   if IsUninstaller then Executable := ExpandConstant('{app}\MyCodex.exe')
   else Executable := ExpandConstant('{tmp}\MyCodex.exe');
   ResultCode := -1;
-  Result := Exec(Executable, Arguments, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Log(Format('Authentication maintenance: action=%s result=%d started=%d diagnostics=%s.log', [Action, ResultCode, Ord(Result), StatePath]));
-  if not Result then Log('Authentication maintenance launch error: ' + SysErrorMessage(ResultCode));
-  if Result then Result := ResultCode = 0;
+  Started := Exec(Executable, Arguments, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Log(Format('Authentication maintenance: action=%s result=%d started=%d diagnostics=%s.log', [Action, ResultCode, Ord(Started), StatePath]));
+  Result := CustomMessage('AuthenticationMaintenanceFailed');
+  if not Started then Log('Authentication maintenance launch error: ' + SysErrorMessage(ResultCode))
+  else case ResultCode of
+    0: Result := '';
+    3: Result := CustomMessage('AuthenticationInspectionFailed');
+    4: Result := CustomMessage('LegacyAuthenticationRunning');
+  end;
 end;
 
 procedure RecoverAuthentication();
 begin
   if not AuthenticationPrepared then Exit;
   AuthenticationPrepared := False;
-  if not AuthenticationMaintenance('Resume', AuthenticationStatePath) then
+  if AuthenticationMaintenance('Resume', AuthenticationStatePath) <> '' then
     SuppressibleMsgBox(CustomMessage('AuthenticationRecoveryFailed'), mbError, MB_OK, IDOK);
 end;
 
@@ -300,11 +310,8 @@ begin
     AuthenticationStatePath := ExpandConstant('{localappdata}\MyCodex\authentication-updates\') + GetMD5OfString(ExpandConstant('{app}')) + '\state.json';
     ForceDirectories(ExtractFileDir(AuthenticationStatePath));
     AuthenticationPrepared := True;
-    if not AuthenticationMaintenance('Prepare', AuthenticationStatePath) then
-    begin
-      Result := CustomMessage('AuthenticationMaintenanceFailed');
-      Exit;
-    end;
+    Result := AuthenticationMaintenance('Prepare', AuthenticationStatePath);
+    if Result <> '' then Exit;
     if not HasBundledRelay() then Exit;
     SetPreparingStatus(CustomMessage('PreparingBackgroundProcesses'));
     ExtractTemporaryFile('Stop-MyCodexManagedProcesses.ps1');
@@ -375,11 +382,11 @@ begin
     ExpectedManifestChanged := True;
     // Record the new identity before any files change, even if the helper cannot start afterwards.
     if not CopyFile(ExpandConstant('{tmp}\expected-authentication.json'), AuthenticationStatePath + '.installed.tmp', False) then
-      RaiseException(CustomMessage('AuthenticationMaintenanceFailed'));
+      RaiseException(InstallerCheckError());
     if FileExists(AuthenticationStatePath + '.installed') and not DeleteFile(AuthenticationStatePath + '.installed') then
-      RaiseException(CustomMessage('AuthenticationMaintenanceFailed'));
+      RaiseException(InstallerCheckError());
     if not RenameFile(AuthenticationStatePath + '.installed.tmp', AuthenticationStatePath + '.installed') then
-      RaiseException(CustomMessage('AuthenticationMaintenanceFailed'));
+      RaiseException(InstallerCheckError());
   end;
   if CurStep = ssPostInstall then
   begin
@@ -391,7 +398,7 @@ begin
         AuthenticationPrepared := False;
         if RunInstallerMaintenance('commit') <> 0 then
           Log('Component cleanup incomplete. Check the installation backup before the next update.');
-        AuthenticationRecoveryPending := not AuthenticationMaintenance('Finalize', AuthenticationStatePath);
+        AuthenticationRecoveryPending := AuthenticationMaintenance('Finalize', AuthenticationStatePath) <> '';
       end
       else
       begin
@@ -458,8 +465,8 @@ begin
   SetTargetMaintenanceStatus(CustomMessage('PreparingAuthentication'));
   AuthenticationStatePath := ExpandConstant('{tmp}\authentication-uninstall.json');
   AuthenticationPrepared := True;
-  if not AuthenticationMaintenance('PrepareUninstall', AuthenticationStatePath) then
-    RaiseException(CustomMessage('AuthenticationMaintenanceFailed'));
+  GuardError := AuthenticationMaintenance('PrepareUninstall', AuthenticationStatePath);
+  if GuardError <> '' then RaiseException(GuardError);
   if HasBundledRelay() then
   begin
     SetTargetMaintenanceStatus(CustomMessage('PreparingBackgroundProcesses'));
@@ -469,8 +476,8 @@ begin
   end;
   GuardError := ResourceGuardMessage(RunResourceGuard(' -IncludeManagedProcesses'));
   if GuardError <> '' then RaiseException(GuardError);
-  if not AuthenticationMaintenance('FinalizeUninstall', AuthenticationStatePath) then
-    RaiseException(CustomMessage('AuthenticationMaintenanceFailed'));
+  GuardError := AuthenticationMaintenance('FinalizeUninstall', AuthenticationStatePath);
+  if GuardError <> '' then RaiseException(GuardError);
   AuthenticationPrepared := False;
 end;
 

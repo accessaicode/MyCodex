@@ -7,16 +7,52 @@ using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
 using MyCodex.Application.Interfaces;
+using MyCodexInstaller;
 using Target = MyCodex.Infrastructure.AuthenticationCenter.AuthenticationInstallationStateStore.Target;
 
 namespace MyCodex.Infrastructure.AuthenticationCenter
 {
     internal static class AuthenticationInstallationProcesses
     {
-        internal static List<Target> Find(string root)
+        internal static List<Target> Find(string root, Func<IEnumerable<string>> runningPaths = null,
+            Func<string, string, List<Target>> inspect = null)
         {
             var executable = Path.Combine(root, "runtime", "auth-core", "mycodex-auth-host.exe");
             var legacy = Path.Combine(root, "runtime", "auth-center", "mycodex-auth-host.exe");
+            if (!ImagePresent(executable) && !ImagePresent(legacy)) return new List<Target>();
+
+            // Query WMI for the owner and launch arguments only when this installation might be running.
+            bool InUse() => ImageLock.IsLocked(executable) || ImageLock.IsLocked(legacy);
+            foreach (var path in (runningPaths ?? RunningPaths)())
+            {
+                if (string.IsNullOrWhiteSpace(path) ? InUse() : OwnsPath(path, executable, legacy, InUse))
+                    return (inspect ?? Inspect)(executable, legacy);
+            }
+            return new List<Target>();
+        }
+
+        private static bool ImagePresent(string path)
+        {
+            try { File.GetAttributes(path); return true; }
+            catch (FileNotFoundException) { return false; }
+            catch (DirectoryNotFoundException) { return false; }
+        }
+
+        private static IEnumerable<string> RunningPaths()
+        {
+            var processes = Process.GetProcessesByName("mycodex-auth-host");
+            try
+            {
+                foreach (var process in processes) yield return ReadProcessPath(process.Id);
+            }
+            finally
+            {
+                foreach (var process in processes) process.Dispose();
+            }
+        }
+
+        private static List<Target> Inspect(string executable, string legacy)
+        {
             var targets = new List<Target>();
             using (var identity = WindowsIdentity.GetCurrent())
             using (var searcher = new ManagementObjectSearcher("SELECT Handle, ProcessId, ExecutablePath, CommandLine FROM Win32_Process WHERE Name = 'mycodex-auth-host.exe'"))
@@ -33,7 +69,7 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
                         try { using (Process.GetProcessById(id)) { } }
                         catch (ArgumentException) { continue; }
                     }
-                    if (!OwnsPath(path, executable, legacy, () => ImageLocked(executable) || ImageLocked(legacy))) continue;
+                    if (!OwnsPath(path, executable, legacy, () => ImageLock.IsLocked(executable) || ImageLock.IsLocked(legacy))) continue;
                     using (var owner = candidate.InvokeMethod("GetOwnerSid", null, null))
                     {
                         if (Convert.ToInt32(owner["ReturnValue"]) != 0 || !Equals(owner["Sid"], identity.User.Value))
@@ -92,26 +128,6 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
                 return QueryFullProcessImageName(handle, 0, path, ref size) ? path.ToString() : null;
             }
             finally { CloseHandle(handle); }
-        }
-
-        internal static bool ImageLocked(string path)
-        {
-            for (var attempt = 0; attempt < 3; attempt++)
-            {
-                try
-                {
-                    using (new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) return false;
-                }
-                catch (FileNotFoundException) { return false; }
-                catch (DirectoryNotFoundException) { return false; }
-                catch (UnauthorizedAccessException) { return false; }
-                catch (IOException error)
-                {
-                    if ((error.HResult & 0xffff) != 32 && (error.HResult & 0xffff) != 33) throw;
-                    if (attempt < 2) System.Threading.Thread.Sleep(200);
-                }
-            }
-            return true;
         }
 
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]

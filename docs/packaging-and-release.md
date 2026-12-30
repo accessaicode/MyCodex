@@ -131,6 +131,14 @@ application startup retries the stopped targets and registered routes. A pending
 post-copy recovery never restores an older backend beside the new application.
 Logs remain under `%LOCALAPPDATA%\MyCodex\authentication-updates`.
 
+During preparation, missing current and legacy backend executables let Setup
+skip process discovery. Otherwise Setup checks Windows process paths first.
+Only a possible local match needs WMI to verify the owner and arguments.
+Preparation exit code 3 means the process could not be verified, and 4 means a
+legacy backend is running. The Setup log names the maintenance log in
+`diagnostics=`. Process query failures there include the exception type and
+numeric error code without the command line.
+
 After building the tests, verify the compiled path and the isolated production
 installer with `powershell -NoProfile -ExecutionPolicy Bypass -File
 tests\tools\AuthenticationMaintenance.Tests.ps1`. Its synthetic payload covers

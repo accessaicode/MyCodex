@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Management;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using MyCodex.Application.Interfaces;
@@ -54,12 +56,25 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
             _store.Log(action, "started");
             try
             {
-                if (action == "Prepare" || action == "PrepareUninstall")
-                    await PrepareAsync(action == "PrepareUninstall", token).ConfigureAwait(false);
-                else if (action == "Uninstall" || action == "FinalizeUninstall")
+                if (action == "Finalize" || action == "Resume") return await RestoreAsync(action, token).ConfigureAwait(false);
+                if (action == "Prepare" || action == "PrepareUninstall" || action == "Uninstall")
                 {
-                    // Older uninstallers request both steps in one call.
-                    if (action == "Uninstall") await PrepareAsync(true, token).ConfigureAwait(false);
+                    List<Target> running;
+                    try { running = _findRunning(); }
+                    catch (Exception error) when (error is ManagementException || error is COMException ||
+                        error is System.ComponentModel.Win32Exception || error is UnauthorizedAccessException || error is IOException)
+                    {
+                        var status = error is ManagementException wmi ? (int)wmi.ErrorCode : error.HResult;
+                        _store.Log(action, "authentication_process_inspection_failed " + error.GetType().Name + " 0x" + status.ToString("X8"));
+                        return 3;
+                    }
+                    await PrepareAsync(action != "Prepare", running, token).ConfigureAwait(false);
+                }
+                else if (action != "FinalizeUninstall") throw new AuthenticationCenterException("authentication_update_invalid_action");
+
+                // Older uninstallers request both steps in one call.
+                if (action == "Uninstall" || action == "FinalizeUninstall")
+                {
                     var state = _store.Read();
                     if (state == null || state.completed || !state.uninstallPrepared)
                         throw new AuthenticationCenterException("authentication_update_invalid_action");
@@ -67,21 +82,22 @@ namespace MyCodex.Infrastructure.AuthenticationCenter
                     _store.Complete(state);
                     _clearRegistrations();
                 }
-                else if (action == "Finalize" || action == "Resume") return await RestoreAsync(action, token).ConfigureAwait(false);
-                else throw new AuthenticationCenterException("authentication_update_invalid_action");
                 _store.Log(action, "completed");
                 return 0;
             }
             catch (Exception error)
             {
-                _store.Log(action, ErrorCode(error));
+                var code = ErrorCode(error);
+                _store.Log(action, code);
+                if (code == "authentication_legacy_backend_running") return 4;
+                if (code == "authentication_process_identity_unavailable" || code == "authentication_update_wrong_user" ||
+                    code == "authentication_update_unknown_process") return 3;
                 return 1;
             }
         }
 
-        private async Task PrepareAsync(bool uninstall, CancellationToken token)
+        private async Task PrepareAsync(bool uninstall, List<Target> running, CancellationToken token)
         {
-            var running = _findRunning();
             var previous = _store.Read();
             var state = new State { installRoot = _store.Root, targets = new List<Target>(running) };
             if (previous != null)

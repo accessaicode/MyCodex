@@ -36,10 +36,10 @@ $($messages -join "`r`n")
 [Code]
 #include "$repo\tools\installer\InstallationTargets.iss"
 var AuthenticationStatePath: String; AuthenticationPrepared: Boolean;
-function AuthenticationMaintenance(Action, StatePath: String): Boolean;
+function AuthenticationMaintenance(Action, StatePath: String): String;
 begin
   Log('Authentication test maintenance: ' + Action);
-  Result := True;
+  Result := '';
 end;
 procedure RecoverAuthentication();
 begin

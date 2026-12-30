@@ -231,6 +231,54 @@ namespace MyCodex.Application.Tests
             }
         }
 
+        private List<Target> FindWithoutWmi(Func<IEnumerable<string>> paths)
+        {
+            return AuthenticationInstallationProcesses.Find(_store.Root, paths, (executable, legacy) =>
+                throw new System.Runtime.InteropServices.COMException("synthetic-private-command", unchecked((int)0x80041010)));
+        }
+
+        [Test]
+        public async Task FreshInstallWritesRecoveryStateWithoutProcessQueries()
+        {
+            Directory.Delete(_store.PackageDirectory, true);
+            var maintenance = new AuthenticationInstallationMaintenance(_store.Root, _store.Path,
+                findRunning: () => FindWithoutWmi(() => throw new InvalidOperationException()));
+            Assert.That(await maintenance.RunAsync("Prepare", CancellationToken.None), Is.Zero);
+            Assert.That(_store.Read().targets, Is.Empty);
+            Assert.That(_store.Read().hadPackage, Is.False);
+        }
+
+        [Test]
+        public void IdleAndForeignBackendsDoNotRequireWmi()
+        {
+            Assert.That(FindWithoutWmi(() => Array.Empty<string>()), Is.Empty);
+            Assert.That(FindWithoutWmi(() => new[] { Path.Combine(_root, "other", "mycodex-auth-host.exe"), null }), Is.Empty);
+        }
+
+        [Test]
+        public void LegacyBackendAloneStillBlocksWithoutWmi()
+        {
+            File.Delete(_store.Executable);
+            var legacy = Path.Combine(_store.Root, "runtime", "auth-center", "mycodex-auth-host.exe");
+            Directory.CreateDirectory(Path.GetDirectoryName(legacy));
+            File.WriteAllText(legacy, "fixture");
+            var error = Assert.Throws<AuthenticationCenterException>(() => FindWithoutWmi(() => new[] { legacy }));
+            Assert.That(error.Code, Is.EqualTo("authentication_legacy_backend_running"));
+        }
+
+        [TestCase("Prepare")]
+        [TestCase("PrepareUninstall")]
+        public async Task MatchingBackendWithoutWmiStopsBeforeAnyMutation(string action)
+        {
+            var maintenance = new AuthenticationInstallationMaintenance(_store.Root, _store.Path,
+                findRunning: () => FindWithoutWmi(() => new[] { _store.Executable }));
+            Assert.That(await maintenance.RunAsync(action, CancellationToken.None), Is.EqualTo(3));
+            Assert.That(_store.Read(), Is.Null);
+            var log = File.ReadAllText(_store.Path + ".log");
+            Assert.That(log, Does.Contain("authentication_process_inspection_failed").And.Contain("80041010"));
+            Assert.That(log, Does.Not.Contain("synthetic-private-command"));
+        }
+
         [Test]
         public async Task UnexpectedErrorsDoNotExposeTheirMessagesInDiagnostics()
         {

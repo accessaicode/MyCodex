@@ -8,6 +8,19 @@ internal static class AuthenticationMaintenanceProbe
 {
     private static int Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "hold")
+        {
+            // Keep only the image in use, without loading the client's Infrastructure.dll.
+            var release = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "release");
+            for (int i = 0; i < 900 && !File.Exists(release); i++)
+                System.Threading.Thread.Sleep(100);
+            return 0;
+        }
+        return Run(args);
+    }
+
+    private static int Run(string[] args)
+    {
         var root = AppDomain.CurrentDomain.BaseDirectory;
         int installerExitCode;
         if (MyCodex.Infrastructure.Updates.InstallerMaintenance.TryRun(args, out installerExitCode)) return installerExitCode;

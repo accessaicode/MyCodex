@@ -184,6 +184,18 @@ function Invoke-Reinstall([string]$scenario, [bool]$expectSuccess) {
     return [IO.File]::ReadAllText($logPath)
 }
 $installed = Join-Path $work 'success\installed'
+$backend = Join-Path $installed 'runtime\auth-core\mycodex-auth-host.exe'
+$held = Start-Process -FilePath $backend -ArgumentList 'hold' -WindowStyle Hidden -PassThru
+try {
+    $blocked = Invoke-Reinstall 'unknown-backend' $false
+    Assert (!$held.HasExited -and $blocked.Contains('action=Prepare result=3 started=1')) 'Unverified backend was not protected'
+    Assert ($blocked.Contains('Windows could not verify the authentication process') -and !$blocked.Contains('action=stage')) 'Wrong inspection message or staging started'
+} finally {
+    $release = Join-Path $installed 'runtime\auth-core\release'
+    [IO.File]::WriteAllText($release, 'release')
+    try { Assert ($held.WaitForExit(10000)) 'Backend fixture did not exit' }
+    finally { $held.Dispose(); [IO.File]::Delete($release) }
+}
 $git = Join-Path $installed 'runtime\git\cmd\git.exe'
 $browser = Join-Path $installed 'runtime\browser\b8\bundle.json'
 $custom = Join-Path $installed 'runtime\custom\keep.txt'
