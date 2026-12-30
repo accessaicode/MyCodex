@@ -256,11 +256,11 @@ namespace MyCodex.Infrastructure.Tts
             return null;
         }
 
-        private ScreenReaderProviderKind[] GetProviderOrder()
+        private ScreenReaderProviderKind[] GetProviderOrder(bool navigation = false)
         {
             lock (_syncRoot)
             {
-                if (_preferredProvider != ScreenReaderProviderKind.Auto)
+                if (!navigation && _preferredProvider != ScreenReaderProviderKind.Auto)
                 {
                     return new[] { _preferredProvider };
                 }
@@ -337,21 +337,57 @@ namespace MyCodex.Infrastructure.Tts
             return StopLastOutput(useSlave);
         }
 
-        private bool ExecuteScreenReaderOperation(Func<IScreenReaderService, bool> operation)
+        public Task<bool> SpeakNavigationAsync(string text, CancellationToken cancellation)
+        {
+            lock (_operationQueueLock)
+            {
+                if (_isDisposed || cancellation.IsCancellationRequested || string.IsNullOrWhiteSpace(text))
+                {
+                    return Task.FromResult(false);
+                }
+
+                var pending = _operationQueueTail.ContinueWith(_ =>
+                    ExecuteScreenReaderOperation(service => service.Speak(text, false, false, true),
+                        navigation: true, cancellation: cancellation),
+                    CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+                _operationQueueTail = pending;
+                return pending;
+            }
+        }
+
+        private static bool CanNavigate(IScreenReaderService service)
+        {
+            if (service is BaoYiWebApiScreenReaderService && !BaoYiWebApiScreenReaderService.HasLocalListener())
+            {
+                return false;
+            }
+
+            return service.IsReaderRunning();
+        }
+
+        private bool ExecuteScreenReaderOperation(
+            Func<IScreenReaderService, bool> operation,
+            bool navigation = false,
+            CancellationToken cancellation = default)
         {
             bool automatic;
             string channelName;
             ScreenReaderProviderKind[] providers;
             lock (_syncRoot)
             {
-                automatic = _preferredProvider == ScreenReaderProviderKind.Auto;
+                automatic = navigation || _preferredProvider == ScreenReaderProviderKind.Auto;
                 channelName = _independentChannelName;
-                providers = GetProviderOrder();
+                providers = GetProviderOrder(navigation);
             }
 
             string error = null;
             foreach (var provider in providers)
             {
+                if (cancellation.IsCancellationRequested || _isDisposed)
+                {
+                    return false;
+                }
+
                 var service = ResolveProviderService(provider);
                 try
                 {
@@ -362,11 +398,14 @@ namespace MyCodex.Infrastructure.Tts
 
                     ApplyIndependentChannelName(service, channelName);
                     // A loaded API (or a successful no-op Stop) does not mean its reader is running.
-                    if ((!automatic || service.EnsureInitialized() && service.IsReaderRunning()) && operation(service))
+                    var ready = !automatic || (navigation
+                        ? CanNavigate(service)
+                        : service.EnsureInitialized() && service.IsReaderRunning());
+                    if (ready && !cancellation.IsCancellationRequested && operation(service))
                     {
                         lock (_syncRoot)
                         {
-                            if (automatic && _preferredProvider == ScreenReaderProviderKind.Auto)
+                            if (automatic && (navigation || _preferredProvider == ScreenReaderProviderKind.Auto))
                             {
                                 _lastSuccessfulAutomaticProvider = provider;
                             }

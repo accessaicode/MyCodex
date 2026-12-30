@@ -1831,6 +1831,7 @@ namespace MyCodex.WinForms.Forms
                     SessionThreadService.IsMissingThreadRolloutError,
                     IsAppServerConnectivityFailure),
                 WorkbenchCallbacks = CreateSubAgentWorkbenchCallbacks(),
+                OpenMessageDetail = (owner, session, item) => ShowMessageDetail(owner, item, session, workspace),
                 SendAsync = (session, request) => SendSubAgentInputAsync(session, request),
                 StopAsync = StopSubAgentAsync,
                 CanStop = session => session != null && CanInterruptThread(session.ThreadId),
@@ -1858,7 +1859,6 @@ namespace MyCodex.WinForms.Forms
                 PasteAttachmentsAsync = PasteSubAgentWorkbenchAttachmentsAsync,
                 ReadImageBytes = GetImageAttachmentBytes,
                 ValidateAttachmentsAsync = ValidateSubAgentWorkbenchAttachmentsAsync,
-                OpenMessageDetail = OpenChatMessageDetail,
                 BeginSend = _backendUpdate.BeginSend,
                 GetSendMessageShortcutMode = GetConfiguredSendMessageShortcutMode,
                 DeleteTemporaryAttachment = DeleteTemporaryAttachmentFile
@@ -3174,4 +3174,3 @@ namespace MyCodex.WinForms.Forms
 
     }
 }
-

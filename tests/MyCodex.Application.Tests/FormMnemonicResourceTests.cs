@@ -774,6 +774,21 @@ namespace MyCodex.Application.Tests
         }
 
         [Category(SourceGuardCategory.Assets)]
+        [TestCase("MessageSearchForm.FindNext", "N")]
+        [TestCase("MessageSearchForm.FindPrevious", "P")]
+        [TestCase("MessageText.Run", "R")]
+        [TestCase("MessageText.Stop", "S")]
+        [TestCase("MessageText.Close", "C")]
+        [TestCase("MessageText.CopyImage", "C")]
+        [TestCase("MessageText.OpenImage", "O")]
+        [TestCase("MessageText.ImageLink", "A")]
+        public void MessageViewerActionsUseTheSameKeyInBothLanguages(string key, string expected)
+        {
+            foreach (string file in new[] { "Strings.resx", "Strings.zh-CN.resx" })
+                Assert.That(ExtractMenuMnemonic(LoadResourceValues(file, new[] { key })[key]), Is.EqualTo(expected));
+        }
+
+        [Category(SourceGuardCategory.Assets)]
         [TestCase("确定", "O")]
         [TestCase("取消", "C")]
         public void DialogButtons_KeepStandardMnemonicsInBothLanguages(string caption, string expected)

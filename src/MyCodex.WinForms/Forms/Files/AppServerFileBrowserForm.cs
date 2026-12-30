@@ -499,11 +499,13 @@ namespace MyCodex.WinForms.Forms
             return DeleteSelectedAsync();
         }
 
+        internal string InitialChildName { get; set; }
+
         protected override async void OnShown(EventArgs e)
         {
             base.OnShown(e);
             ActiveControl = _itemListView;
-            await LoadEntriesAsync(_currentPath);
+            await LoadEntriesAsync(_currentPath, InitialChildName);
         }
 
         protected override void Dispose(bool disposing)

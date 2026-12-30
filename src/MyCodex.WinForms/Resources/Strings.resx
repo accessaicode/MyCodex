@@ -1554,9 +1554,6 @@ Latest: {1}</value>
 <data name="StructuredMessageViewerForm.Menu.CopySelection" xml:space="preserve">
     <value>Copy Selected Text(&amp;Y)</value>
   </data>
-<data name="StructuredMessageViewerForm.Menu.Close" xml:space="preserve">
-    <value>Close(&amp;X)</value>
-  </data>
 <data name="StructuredMessageViewerForm.Accessible.Content" xml:space="preserve">
     <value>Message Content</value>
   </data>
@@ -14494,5 +14491,170 @@ A small background process will start when you sign in to Windows. The computer 
   </data>
   <data name="MainForm.Status.UnconfirmedSend" xml:space="preserve">
     <value>Delivery was not confirmed. Check the conversation before resending.</value>
+  </data>
+  <data name="MessageText.Image" xml:space="preserve">
+    <value>Image</value>
+  </data>
+  <data name="MessageText.Unavailable" xml:space="preserve">
+    <value>Speech unavailable</value>
+  </data>
+  <data name="MessageText.UnixShell" xml:space="preserve">
+    <value>Target shell</value>
+  </data>
+  <data name="MessageText.CommandTitle" xml:space="preserve">
+    <value>Review a command from the message</value>
+  </data>
+  <data name="MessageText.CommandInfo" xml:space="preserve">
+    <value>Target {0}   Shell {1}   Permissions {2}</value>
+  </data>
+  <data name="MessageText.CommandText" xml:space="preserve">
+    <value>Command to review</value>
+  </data>
+  <data name="MessageText.Output" xml:space="preserve">
+    <value>Command output</value>
+  </data>
+  <data name="MessageText.Review" xml:space="preserve">
+    <value>Review the whole command and the target before running. Non-interactive, 120 second timeout.</value>
+  </data>
+  <data name="MessageText.Run" xml:space="preserve">
+    <value>&amp;Run command</value>
+  </data>
+  <data name="MessageText.Stop" xml:space="preserve">
+    <value>&amp;Stop</value>
+  </data>
+  <data name="MessageText.Close" xml:space="preserve">
+    <value>&amp;Close</value>
+  </data>
+  <data name="MessageText.TargetChanged" xml:space="preserve">
+    <value>The command or target is no longer available.</value>
+  </data>
+  <data name="MessageText.Running" xml:space="preserve">
+    <value>Running…</value>
+  </data>
+  <data name="MessageText.ExitCode" xml:space="preserve">
+    <value>Exit code {0}</value>
+  </data>
+  <data name="MessageText.Heading" xml:space="preserve">
+    <value>Heading {0}</value>
+  </data>
+  <data name="MessageText.Quote" xml:space="preserve">
+    <value>Quote</value>
+  </data>
+  <data name="MessageText.Code" xml:space="preserve">
+    <value>{0} code, {1} lines</value>
+  </data>
+  <data name="MessageText.Inline" xml:space="preserve">
+    <value>Inline code</value>
+  </data>
+  <data name="MessageText.Link" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="MessageText.File" xml:space="preserve">
+    <value>File or folder</value>
+  </data>
+  <data name="MessageText.Checked" xml:space="preserve">
+    <value>Checked</value>
+  </data>
+  <data name="MessageText.Unchecked" xml:space="preserve">
+    <value>Unchecked</value>
+  </data>
+  <data name="MessageText.List" xml:space="preserve">
+    <value>List</value>
+  </data>
+  <data name="MessageText.Item" xml:space="preserve">
+    <value>List item</value>
+  </data>
+  <data name="MessageText.Table" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="MessageText.Separator" xml:space="preserve">
+    <value>Separator</value>
+  </data>
+  <data name="MessageText.Command" xml:space="preserve">
+    <value>Command</value>
+  </data>
+  <data name="MessageText.Paragraph" xml:space="preserve">
+    <value>Paragraph</value>
+  </data>
+  <data name="MessageSearchForm.InMessage" xml:space="preserve">
+    <value>Find</value>
+  </data>
+  <data name="MessageSearchForm.InMessageTip" xml:space="preserve">
+    <value>Enter finds the next match. Shift+Enter finds the previous match.</value>
+  </data>
+  <data name="MessageText.NotFound" xml:space="preserve">
+    <value>No matches in this message.</value>
+  </data>
+  <data name="MessageText.Found" xml:space="preserve">
+    <value>Line {0}, {1}</value>
+  </data>
+  <data name="MessageText.FoundWrapped" xml:space="preserve">
+    <value>Wrapped around. Line {0}, {1}</value>
+  </data>
+  <data name="MessageText.Hint" xml:space="preserve">
+    <value>H headings   Q quotes   K links   F files   C code   J commands   Ctrl+F find   F1 help</value>
+  </data>
+  <data name="MessageText.First" xml:space="preserve">
+    <value>No previous matching element.</value>
+  </data>
+  <data name="MessageText.Last" xml:space="preserve">
+    <value>No next matching element.</value>
+  </data>
+  <data name="MessageText.HelpTitle" xml:space="preserve">
+    <value>Single-key navigation help</value>
+  </data>
+  <data name="MessageText.Shortcuts" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="MessageText.Help" xml:space="preserve">
+    <value>In the message, press a key to move forward. Add Shift to go back.&#xD;&#xA;H  Heading&#xD;&#xA;1 to 6  Heading at that level, using the main keyboard&#xD;&#xA;P  Paragraph&#xD;&#xA;Q  Quote&#xD;&#xA;K  Link&#xD;&#xA;F  File or folder&#xD;&#xA;G  Image&#xD;&#xA;C  Code block&#xD;&#xA;J  Command&#xD;&#xA;T  Table&#xD;&#xA;L  List&#xD;&#xA;I  List item&#xD;&#xA;X  Task&#xD;&#xA;S  Separator&#xD;&#xA;Comma  Leave the current list, quote, table or code block&#xD;&#xA;Shift+comma  Return to the start of the block&#xD;&#xA;Enter  Open a link, locate a file, copy a block or review a command&#xD;&#xA;Ctrl+C  Copy selected text, or the current code or image if nothing is selected&#xD;&#xA;Ctrl+F  Find. Enter finds the next match, Shift+Enter the previous.&#xD;&#xA;Ctrl+G  Find next&#xD;&#xA;Ctrl+Shift+G  Find previous&#xD;&#xA;Apps or Shift+F10  Open the actions menu&#xD;&#xA;F1  Open this help&#xD;&#xA;Esc  Close the current window</value>
+  </data>
+  <data name="MessageText.MissingFile" xml:space="preserve">
+    <value>Cannot locate this file or folder on the current target.</value>
+  </data>
+  <data name="MessageText.Copied" xml:space="preserve">
+    <value>Copied.</value>
+  </data>
+  <data name="MessageText.Reveal" xml:space="preserve">
+    <value>Show in folder</value>
+  </data>
+  <data name="MessageText.CopyPath" xml:space="preserve">
+    <value>Copy path</value>
+  </data>
+  <data name="MessageText.CopyQuote" xml:space="preserve">
+    <value>Copy quote</value>
+  </data>
+  <data name="MessageText.Preview" xml:space="preserve">
+    <value>Review command…</value>
+  </data>
+  <data name="MessageText.CopyElement" xml:space="preserve">
+    <value>Copy element text</value>
+  </data>
+  <data name="MessageText.CopySource" xml:space="preserve">
+    <value>Copy original message</value>
+  </data>
+  <data name="MessageText.RevealSelected" xml:space="preserve">
+    <value>Show selected path in folder</value>
+  </data>
+  <data name="MessageText.ReviewSelected" xml:space="preserve">
+    <value>Review selection as a command…</value>
+  </data>
+  <data name="MessageText.CopyImage" xml:space="preserve">
+    <value>&amp;Copy image</value>
+  </data>
+  <data name="MessageText.ImageLink" xml:space="preserve">
+    <value>Copy image &amp;address</value>
+  </data>
+  <data name="MessageText.OpenImage" xml:space="preserve">
+    <value>&amp;Open image</value>
+  </data>
+  <data name="MessageText.LoadingImage" xml:space="preserve">
+    <value>Loading image…</value>
+  </data>
+  <data name="MessageText.ImageCopied" xml:space="preserve">
+    <value>Image copied.</value>
+  </data>
+  <data name="MessageText.ImageFailed" xml:space="preserve">
+    <value>Could not copy this image. Check that it is accessible, in a supported format and within the size limit.</value>
   </data>
 </root>

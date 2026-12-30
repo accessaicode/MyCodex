@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Windows.Forms;
 using MyCodex.Application.Interfaces;
-using MyCodex.Shared.Constants;
+using MyCodex.Domain.Entities;
 using MyCodex.WinForms.Controls;
 using MyCodex.WinForms.Localization;
 
@@ -64,41 +64,21 @@ namespace MyCodex.WinForms.Forms
 
         private void OpenCurrentChatMessageViewer()
         {
-            var item = GetPrimaryChatHistoryItem();
-            if (item == null)
-            {
-                return;
-            }
-
-            OpenMainChatMessageDetail(item);
+            OpenMainChatMessageDetail(GetPrimaryChatHistoryItem());
         }
 
         private void OpenMainChatMessageDetail(ChatHistoryItem item)
         {
-            try
-            {
-                OpenChatMessageDetail(item);
-            }
-            catch (Exception ex)
-            {
-                StructuredMessageViewerForm.MessageViewerDiagnostics.LogException("Creating message viewer failed.", ex);
-                MessageBox.Show(
-                    this,
-                    UiLocalization.Text("MainForm.ScreenReader.Message.ViewerInitFailed", "Message viewer initialization failed."),
-                    Text,
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-            }
+            ShowMessageDetail(this, item, _currentSession, _currentWorkspace);
         }
 
-        private void OpenChatMessageDetail(ChatHistoryItem item)
+        private void ShowMessageDetail(IWin32Window owner, ChatHistoryItem item, ChatSession session,
+            WorkspaceInfo workspace, AppServerFileWindowRuntimeScope scope = null)
         {
-            ChatMessageViewerLauncher.Show(this, item, GetConfiguredMessageDetailPreviewMode(), SetStatus);
-        }
-
-        private string GetConfiguredMessageDetailPreviewMode()
-        {
-            return MessageDetailPreviewMode.Normalize(_appConfigSnapshot == null ? null : _appConfigSnapshot.MessageDetailPreviewMode);
+            ChatMessageViewerLauncher.Show(owner, item, _appConfigSnapshot?.MessageDetailPreviewMode, SetStatus,
+                () => new MessageViewerContext(_appServerClient, _screenReaderService as IConfigurableScreenReaderService,
+                    workspace, scope ?? BuildCurrentAppServerFileWindowRuntimeScope(), BuildCurrentAppServerFileWindowRuntimeScope,
+                    () => GetEffectiveApprovalMode(session), GetCurrentRuntimeDisplayName(), _appConfigSnapshot?.WindowsShellPreference));
         }
 
         private void ToggleAutomaticChatReading()

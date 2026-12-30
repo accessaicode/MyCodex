@@ -8,35 +8,28 @@ namespace MyCodex.WinForms.Forms
 {
     internal static class ChatMessageViewerLauncher
     {
-        public static void Show(
-            IWin32Window owner,
-            ChatHistoryItem item,
-            string previewMode,
-            Action<string> setStatus)
+        public static void Show(IWin32Window owner, ChatHistoryItem item, string previewMode,
+            Action<string> setStatus, Func<MessageViewerContext> createContext)
         {
-            if (item == null)
+            if (item == null) return;
+            try
             {
-                return;
-            }
+                if (MessageDetailPreviewMode.Normalize(previewMode) != MessageDetailPreviewMode.Text)
+                {
+                    if (TryShowWebViewer(owner, item)) return;
+                    setStatus?.Invoke(UiLocalization.Text("MainForm.ScreenReader.Message.WebViewFallback", "Web message viewer is unavailable. Opened the text viewer instead."));
+                }
 
-            var normalizedMode = MessageDetailPreviewMode.Normalize(previewMode);
-            if (string.Equals(normalizedMode, MessageDetailPreviewMode.Text, StringComparison.OrdinalIgnoreCase))
+                using (var viewer = new StructuredMessageViewerForm(item, createContext()))
+                    viewer.ShowDialog(owner);
+            }
+            catch (Exception ex)
             {
-                ShowTextViewer(owner, item);
-                return;
+                StructuredMessageViewerForm.MessageViewerDiagnostics.LogException("Creating message viewer failed.", ex);
+                MessageBox.Show(owner,
+                    UiLocalization.Text("MainForm.ScreenReader.Message.ViewerInitFailed", "Message viewer initialization failed."),
+                    (owner as Form)?.Text ?? AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-
-            if (TryShowWebViewer(owner, item))
-            {
-                return;
-            }
-
-            if (setStatus != null)
-            {
-                setStatus(UiLocalization.Text("MainForm.ScreenReader.Message.WebViewFallback", "Web message viewer is unavailable. Opened the text viewer instead."));
-            }
-
-            ShowTextViewer(owner, item);
         }
 
         private static bool TryShowWebViewer(IWin32Window owner, ChatHistoryItem item)
@@ -50,14 +43,6 @@ namespace MyCodex.WinForms.Forms
             {
                 viewer.ShowDialog(owner);
                 return !viewer.InitializationFailed;
-            }
-        }
-
-        private static void ShowTextViewer(IWin32Window owner, ChatHistoryItem item)
-        {
-            using (var viewer = new StructuredMessageViewerForm(item))
-            {
-                viewer.ShowDialog(owner);
             }
         }
     }
