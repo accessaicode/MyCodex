@@ -1,5 +1,3 @@
-using System;
-using System.Reflection;
 using MyCodex.WinForms.Forms;
 using NUnit.Framework;
 
@@ -25,11 +23,11 @@ namespace MyCodex.Application.Tests
             Assert.That(html, Does.Contain("</div>"));
             Assert.That(html, Does.Not.Contain("<main"));
             Assert.That(html, Does.Not.Contain("</main>"));
-            Assert.That(html, Does.Contain("<h1>Heading &lt;script&gt;alert(1)&lt;/script&gt;</h1>"));
+            Assert.That(html, Does.Contain("<h1 id=\"md-heading-scriptalert1script\">Heading &lt;script&gt;alert(1)&lt;/script&gt;</h1>"));
             Assert.That(html, Does.Contain("<ul>"));
             Assert.That(html, Does.Contain("<li>First item</li>"));
             Assert.That(html, Does.Contain("<a href=\"https://example.com/docs\">Project</a>"));
-            Assert.That(html, Does.Contain("<button type=\"button\" class=\"copy-code-button\" data-code=\"if (a &lt; b) return;\">"));
+            Assert.That(html, Does.Contain("<button type=\"button\" class=\"copy-code-button\" data-code=\"if (a &lt; b) return;\" aria-label=\""));
             Assert.That(html, Does.Contain("</button>"));
             Assert.That(html, Does.Not.Contain("Copy code</button>"));
             Assert.That(html, Does.Not.Contain("复制代码</button>"));
@@ -109,9 +107,9 @@ namespace MyCodex.Application.Tests
                 "2) Second\r\n\r\n" +
                 "---\r\n");
 
-            Assert.That(html, Does.Contain("<h1>Top Title</h1>"));
-            Assert.That(html, Does.Contain("<h2>Section Title</h2>"));
-            Assert.That(html, Does.Contain("<h2>中文标题</h2>"));
+            Assert.That(html, Does.Contain("<h1 id=\"md-top-title\">Top Title</h1>"));
+            Assert.That(html, Does.Contain("<h2 id=\"md-section-title\">Section Title</h2>"));
+            Assert.That(html, Does.Contain("<h2 id=\"md-中文标题\">中文标题</h2>"));
             Assert.That(html, Does.Contain("<ol>"));
             Assert.That(html, Does.Contain("<li>First</li>"));
             Assert.That(html, Does.Contain("<li>Second</li>"));
@@ -140,21 +138,86 @@ namespace MyCodex.Application.Tests
             Assert.That(RenderDocument("text"), Does.Not.Contain(nonce.Groups["nonce"].Value), "Each document needs its own nonce.");
         }
 
+        [Test]
+        public void CompactHeadingsRespectQuotesListsAndDifferentFenceLengths()
+        {
+            var html = RenderDocument("> ###引用标题\n\n- ##列表标题\n\n````sh\n```\n#KeepThis\n````\n\n##结尾\n\n    #KeepIndented\n\n#42");
+            Assert.That(html, Does.Contain("<blockquote>\n<h3 id=\"md-引用标题\">引用标题</h3>"));
+            Assert.That(html, Does.Contain("<li><h2 id=\"md-列表标题\">列表标题</h2>"));
+            Assert.That(html, Does.Contain("```<br>#KeepThis</code>"));
+            Assert.That(html, Does.Contain("<h2 id=\"md-结尾\">结尾</h2>"));
+            Assert.That(html, Does.Contain(">#KeepIndented</code>"));
+            Assert.That(html, Does.Contain("<p>#42</p>"));
+        }
+
+        [Test]
+        [SetUICulture("zh-CN")]
+        public void TasksImagesAndCodeButtonsHaveSeparateReadableNames()
+        {
+            var html = RenderDocument("- [x] **检查** `a` &amp; b\n  - [ ] 子项\n\n" +
+                "![正面](./a.jpg) ![](./b.png) ![](./c.png \"侧面\")\n\n" +
+                "~~~cs\none\n~~~\n\n~~~sh\ntwo\n~~~");
+            Assert.That(html, Does.Contain("aria-label=\"检查 a &amp; b\" disabled=\"disabled\" type=\"checkbox\" checked=\"checked\""));
+            Assert.That(html, Does.Contain("aria-label=\"子项\" disabled=\"disabled\" type=\"checkbox\" />"));
+            Assert.That(html, Does.Contain("alt=\"正面\"").And.Contain("alt=\"图片 2\"").And.Contain("alt=\"侧面\""));
+            Assert.That(html, Does.Contain("aria-label=\"复制第 1 段代码 (cs)\"").And.Contain("aria-label=\"复制第 2 段代码 (sh)\""));
+        }
+
+        [Test]
+        [SetUICulture("en-US")]
+        public void HeadingAnchorsAndFootnotesStayInsideTheDocument()
+        {
+            var html = MessageMarkdownHtmlRenderer.RenderDocument(
+                "[标题](#content) 注释[^a]\n\n# Content\n\n# Content\n\n词条\n: 定义\n\n[^a]: 脚注内容。", out var files);
+            Assert.That(html, Does.Contain("href=\"#md-content\"").And.Contain("id=\"md-content\"").And.Contain("id=\"md-content-1\""));
+            Assert.That(html, Does.Contain("href=\"#fn:1\" aria-label=\"Footnote 1\"").And.Contain("id=\"fn:1\""));
+            Assert.That(html, Does.Contain("href=\"#fnref:1\" aria-label=\"Return to reference 1\"").And.Contain("id=\"fnref:1\""));
+            Assert.That(files, Is.Empty);
+        }
+
+        [Test]
+        public void FileTargetsAreBoundToTheirOwnLinksAndNeverNestedOrParsedInBlocks()
+        {
+            const string apk = "file:///E:/talkback/build/outputs/apk/phone/debug/talkback-phone-debug.apk";
+            var html = MessageMarkdownHtmlRenderer.RenderDocument(
+                apk + "。 E:\\work\\readme.md:2  /home/user/a.txt，\n\n<file:///E:/a%20b.txt>\n\n" +
+                "[**说明**](./readme.md#L2) `src/a.cs:3` [`src/main.cs`](https://example.org) " +
+                "![图](./a.jpg)\n\n~~~text\n" + apk + "\n~~~", out var files);
+            Assert.That(files, Is.EqualTo(new[] { apk, @"E:\work\readme.md:2", "/home/user/a.txt",
+                "file:///E:/a%20b.txt", "./readme.md#L2", "src/a.cs:3" }));
+            Assert.That(html, Does.Contain("data-file=\"0\">" + apk + "</a>。"));
+            Assert.That(html, Does.Contain("data-file=\"4\"><strong>说明</strong></a>"));
+            Assert.That(html, Does.Contain("data-file=\"5\"><code>src/a.cs:3</code></a>"));
+            Assert.That(html, Does.Contain("<a href=\"https://example.org\"><code>src/main.cs</code></a>"));
+            Assert.That(html, Does.Contain(">" + apk + "</code></pre>"));
+        }
+
+        [Test]
+        public void ChinesePunctuationSeparatesLinksFromSurroundingText()
+        {
+            var html = MessageMarkdownHtmlRenderer.RenderDocument(
+                "例如file:///E:/output/test__name__.apk，都能找到。官网：https://example.org/help，参见文档。", out var files);
+            Assert.That(files, Is.EqualTo(new[] { "file:///E:/output/test__name__.apk" }));
+            Assert.That(html, Does.Contain("例如<a href=").And.Contain("test__name__.apk</a>，都能找到。"));
+            Assert.That(html, Does.Contain("官网：<a href=\"https://example.org/help\">https://example.org/help</a>，参见文档。"));
+        }
+
+        [Test]
+        public void OnlySupportedTargetsBecomeLinksAndCommandsRemainCode()
+        {
+            var html = MessageMarkdownHtmlRenderer.RenderDocument(
+                "[脚本](javascript:alert(1)) <javascript:alert(2)> [网络](file://host/share/a.txt) " +
+                "[共享](//host/share) `/help` `git status` [](https://example.org) ~~删~~ ==标记==", out var files);
+            Assert.That(files, Is.Empty);
+            Assert.That(html, Does.Not.Contain("href=\"javascript:").And.Not.Contain("href=\"file://host"));
+            Assert.That(html, Does.Contain("脚本").And.Contain("<code>/help</code>").And.Contain("<code>git status</code>"));
+            Assert.That(html, Does.Contain("<a href=\"https://example.org\">https://example.org</a>"));
+            Assert.That(html, Does.Contain("<del>删</del>").And.Contain("<mark>标记</mark>"));
+        }
+
         private static string RenderDocument(string markdown)
         {
-            var assembly = typeof(MyCodex.WinForms.Forms.StructuredMessageViewerForm).Assembly;
-            var type = assembly.GetType("MyCodex.WinForms.Forms.MessageMarkdownHtmlRenderer", false);
-            Assert.That(type, Is.Not.Null, "MessageMarkdownHtmlRenderer should exist.");
-
-            var method = type.GetMethod(
-                "RenderDocument",
-                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
-                null,
-                new[] { typeof(string) },
-                null);
-            Assert.That(method, Is.Not.Null, "RenderDocument should exist.");
-
-            return (string)method.Invoke(null, new object[] { markdown });
+            return MessageMarkdownHtmlRenderer.RenderDocument(markdown, out _);
         }
     }
 }

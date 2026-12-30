@@ -14,13 +14,14 @@ namespace MyCodex.WinForms.Forms
             if (item == null) return;
             try
             {
+                var context = createContext();
                 if (MessageDetailPreviewMode.Normalize(previewMode) != MessageDetailPreviewMode.Text)
                 {
-                    if (TryShowWebViewer(owner, item)) return;
+                    if (TryShowWebViewer(owner, item, context)) return;
                     setStatus?.Invoke(UiLocalization.Text("MainForm.ScreenReader.Message.WebViewFallback", "Web message viewer is unavailable. Opened the text viewer instead."));
                 }
 
-                using (var viewer = new StructuredMessageViewerForm(item, createContext()))
+                using (var viewer = new StructuredMessageViewerForm(item, context))
                     viewer.ShowDialog(owner);
             }
             catch (Exception ex)
@@ -32,14 +33,14 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
-        private static bool TryShowWebViewer(IWin32Window owner, ChatHistoryItem item)
+        private static bool TryShowWebViewer(IWin32Window owner, ChatHistoryItem item, MessageViewerContext context)
         {
             if (!WebMessageViewerForm.IsWebView2RuntimeAvailable())
             {
                 return false;
             }
 
-            using (var viewer = new WebMessageViewerForm(item))
+            using (var viewer = new WebMessageViewerForm(item, context))
             {
                 viewer.ShowDialog(owner);
                 return !viewer.InitializationFailed;

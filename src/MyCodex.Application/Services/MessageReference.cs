@@ -1,11 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace MyCodex.Application.Services
 {
     public static class MessageReference
     {
+        private static readonly Regex Paths = new Regex(
+            @"(?:(?<![a-z0-9_:/\\])file:///|(?<![\w:/\\])(?:[a-z]:[\\/]|\.{1,2}[\\/]|/(?!/)))[^\s<>""'“”‘’，。；！？、（）]+",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex Suffix = new Regex(@"(?:#L\d+(?:C\d+)?(?:-L?\d+)?|:\d+(?::\d+)?|\(\d+,\d+\))$", RegexOptions.IgnoreCase);
         private static readonly Regex Drive = new Regex(@"^[A-Za-z]:[\\/]");
         private static readonly Regex Command = new Regex(
@@ -39,6 +44,17 @@ namespace MyCodex.Application.Services
             }
         }
 
+        public static IEnumerable<(int Start, string Path)> FindPaths(string value)
+        {
+            foreach (Match match in Paths.Matches(value))
+            {
+                string path = match.Value.TrimEnd('.', ',', ';', ':', '!', '?', ']', '}');
+                if (path.EndsWith(")", StringComparison.Ordinal) && path.Count(c => c == ')') > path.Count(c => c == '('))
+                    path = path.Substring(0, path.Length - 1);
+                yield return (match.Index, path);
+            }
+        }
+
         public static bool IsFile(string value, bool link = false)
         {
             if (string.IsNullOrWhiteSpace(value) || value.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0) return false;
@@ -50,15 +66,22 @@ namespace MyCodex.Application.Services
                 || link && value.IndexOf(':') < 0 && !value.StartsWith("#", StringComparison.Ordinal);
         }
 
+        public static Uri ParseLocalFileUri(string value)
+        {
+            if (string.IsNullOrEmpty(value) || !value.StartsWith("file:///", StringComparison.OrdinalIgnoreCase) ||
+                !Uri.TryCreate(value, UriKind.Absolute, out var uri) || !uri.IsFile || uri.IsUnc ||
+                uri.Host.Length != 0 || uri.Query.Length != 0) return null;
+            return uri;
+        }
+
         public static string Resolve(string value, string workspace, bool unix)
         {
             if (!IsFile(value, true)) return null;
             string path = Suffix.Replace(value.Trim(), "");
             if (path.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
             {
-                if (!path.StartsWith("file:///", StringComparison.OrdinalIgnoreCase) ||
-                    !Uri.TryCreate(path, UriKind.Absolute, out var uri) || !uri.IsFile || uri.IsUnc ||
-                    !string.IsNullOrEmpty(uri.Host) || !string.IsNullOrEmpty(uri.Query)) return null;
+                var uri = ParseLocalFileUri(path);
+                if (uri == null) return null;
                 path = uri.LocalPath;
                 if (unix && Regex.IsMatch(path, @"^/[a-zA-Z]:/")) return null;
             }

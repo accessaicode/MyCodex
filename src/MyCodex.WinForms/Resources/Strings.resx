@@ -11016,6 +11016,8 @@ Describe what should be checked before considering work complete.</value>
   <data name="WebMessageViewerForm.Title.Content" xml:space="preserve"><value>Message Content</value></data>
   <data name="WebMessageViewerForm.Title.SenderContent" xml:space="preserve"><value>{0} Message Content</value></data>
   <data name="WebMessageViewerForm.Button.CopyCode" xml:space="preserve"><value>Copy</value></data>
+  <data name="WebMessageViewerForm.Footnote" xml:space="preserve"><value>Footnote {0}</value></data>
+  <data name="WebMessageViewerForm.FootnoteBack" xml:space="preserve"><value>Return to reference {0}</value></data>
   <data name="MainForm.ScreenReader.Message.WebViewFallback" xml:space="preserve"><value>Web message viewer is unavailable. Opened the text viewer instead.</value></data>
   <data name="Common.Value.NotFound" xml:space="preserve"><value>Not found</value></data>
   <data name="Common.Value.Configured" xml:space="preserve"><value>Configured</value></data>

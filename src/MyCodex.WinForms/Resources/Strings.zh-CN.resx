@@ -10983,6 +10983,8 @@ MyCodex 桌面客户端。</value>
   <data name="WebMessageViewerForm.Title.Content" xml:space="preserve"><value>消息内容</value></data>
   <data name="WebMessageViewerForm.Title.SenderContent" xml:space="preserve"><value>{0} 消息内容</value></data>
   <data name="WebMessageViewerForm.Button.CopyCode" xml:space="preserve"><value>复制</value></data>
+  <data name="WebMessageViewerForm.Footnote" xml:space="preserve"><value>脚注 {0}</value></data>
+  <data name="WebMessageViewerForm.FootnoteBack" xml:space="preserve"><value>返回正文引用处 {0}</value></data>
   <data name="MainForm.ScreenReader.Message.WebViewFallback" xml:space="preserve"><value>网页消息查看器不可用，已改用文本查看器。</value></data>
   <data name="Common.Value.NotFound" xml:space="preserve"><value>未找到</value></data>
   <data name="Common.Value.Configured" xml:space="preserve"><value>已配置</value></data>

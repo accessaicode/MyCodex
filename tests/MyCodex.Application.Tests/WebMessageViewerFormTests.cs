@@ -1,7 +1,6 @@
-using System;
-using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
+using MyCodex.Application.Tests.TestSupport;
 using MyCodex.WinForms.Controls;
 using MyCodex.WinForms.Forms;
 using NUnit.Framework;
@@ -17,49 +16,47 @@ namespace MyCodex.Application.Tests
         {
             using (var form = new WebMessageViewerForm(new ChatHistoryItem { MarkdownText = "# Title" }))
             {
-                var webView = GetWebView(form);
+                var webView = FormTestDriver.Field<Control>(form, "_webView");
 
                 Assert.That(webView.TabStop, Is.False);
             }
         }
 
         [Test]
-        public void ShouldCloseForAcceleratorKey_ReturnsTrueOnlyForEscapeKeyDown()
+        public void Escape_AfterLoadLetsWebViewDismissItsContextMenuFirst()
         {
-            Assert.That(ShouldCloseForAcceleratorKey(Keys.Escape, true), Is.True);
-            Assert.That(ShouldCloseForAcceleratorKey(Keys.Escape, false), Is.False);
-            Assert.That(ShouldCloseForAcceleratorKey(Keys.Enter, true), Is.False);
+            using (var form = new WebMessageViewerForm(new ChatHistoryItem()))
+            {
+                FormTestDriver.SetField(form, "_documentLoaded", true);
+                var webView = FormTestDriver.Field<Control>(form, "_webView");
+                var escape = new KeyEventArgs(Keys.Escape);
+
+                FormTestDriver.Invoke(webView, "OnKeyDown", escape);
+
+                Assert.That(escape.Handled, Is.False);
+                Assert.That(FormTestDriver.ProcessCmdKey(form, Keys.Escape), Is.False);
+                Assert.That(form.IsDisposed, Is.False);
+            }
+        }
+
+        [Test]
+        public void Escape_BeforeLoadStillClosesViewer()
+        {
+            using (var form = new WebMessageViewerForm(new ChatHistoryItem()))
+            {
+                Assert.That(FormTestDriver.ProcessCmdKey(form, Keys.Escape), Is.True);
+                Assert.That(form.IsDisposed, Is.True);
+            }
         }
 
         [Test]
         public void BuildInitialContentFocusScript_ResetsDocumentPositionBeforeFocusingContent()
         {
-            var script = BuildInitialContentFocusScript();
+            var script = FormTestDriver.InvokeStatic<string>(typeof(WebMessageViewerForm), "BuildInitialContentFocusScript");
 
             Assert.That(script, Does.Contain("window.scrollTo(0,0);"));
             Assert.That(script, Does.Contain("selection.removeAllRanges();"));
             Assert.That(script, Does.Contain("content.focus"));
-        }
-
-        private static Control GetWebView(WebMessageViewerForm form)
-        {
-            var field = typeof(WebMessageViewerForm).GetField("_webView", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.That(field, Is.Not.Null, "_webView should exist.");
-            return (Control)field.GetValue(form);
-        }
-
-        private static bool ShouldCloseForAcceleratorKey(Keys key, bool isKeyDown)
-        {
-            var method = typeof(WebMessageViewerForm).GetMethod("ShouldCloseForAcceleratorKey", BindingFlags.Static | BindingFlags.NonPublic);
-            Assert.That(method, Is.Not.Null, "ShouldCloseForAcceleratorKey should exist.");
-            return (bool)method.Invoke(null, new object[] { (int)key, isKeyDown });
-        }
-
-        private static string BuildInitialContentFocusScript()
-        {
-            var method = typeof(WebMessageViewerForm).GetMethod("BuildInitialContentFocusScript", BindingFlags.Static | BindingFlags.NonPublic);
-            Assert.That(method, Is.Not.Null, "BuildInitialContentFocusScript should exist.");
-            return (string)method.Invoke(null, Array.Empty<object>());
         }
     }
 }

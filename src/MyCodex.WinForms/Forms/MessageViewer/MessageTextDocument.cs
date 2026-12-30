@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 using Markdig;
 using Markdig.Extensions.Tables;
 using Markdig.Extensions.TaskLists;
@@ -21,9 +20,6 @@ namespace MyCodex.WinForms.Forms
         private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
             .DisableHtml().UsePipeTables().UseGridTables().UseAutoLinks().UseTaskLists().UseEmphasisExtras().Build();
 
-        private static readonly Regex Paths = new Regex(
-            @"(?<![\w:/\\])(?:file:///|[a-z]:[\\/]|\.{1,2}[\\/]|/(?!/))[^\s<>""'“”‘’，。；！？、（）]+",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private readonly StringBuilder _text = new StringBuilder();
         private readonly StringBuilder _plain = new StringBuilder();
         private readonly bool _commands;
@@ -272,14 +268,11 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
             int offset = 0;
-            foreach (Match match in Paths.Matches(value))
+            foreach (var (start, path) in MessageReference.FindPaths(value))
             {
-                Append(value.Substring(offset, match.Index - offset));
-                string path = match.Value.TrimEnd('.', ',', ';', ':', '!', '?', ']', '}');
-                if (path.EndsWith(")", StringComparison.Ordinal) && path.Count(c => c == ')') > path.Count(c => c == '('))
-                    path = path.Substring(0, path.Length - 1);
+                Append(value.Substring(offset, start - offset));
                 Mark(Kind.File, () => Append(path)).IsLink = path.StartsWith("file:", StringComparison.OrdinalIgnoreCase);
-                offset = match.Index + path.Length;
+                offset = start + path.Length;
             }
             Append(value.Substring(offset));
         }
