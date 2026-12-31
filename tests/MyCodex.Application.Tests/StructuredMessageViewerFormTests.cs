@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Remoting.Messaging;
 using System.Runtime.Remoting.Proxies;
@@ -31,6 +32,7 @@ namespace MyCodex.Application.Tests
                 var box = form.Controls.OfType<RichTextBox>().Single();
                 Assert.That(form.HandleBodyKey(Keys.H), Is.True);
                 Assert.That(box.SelectionStart, Is.Zero);
+                Assert.That(form.HandleBodyKey(Keys.Enter), Is.False);
                 form.HandleBodyKey(Keys.H);
                 Assert.That(box.SelectionStart, Is.EqualTo(box.Text.LastIndexOf("same", System.StringComparison.Ordinal)));
                 form.HandleBodyKey(Keys.Shift | Keys.H);
@@ -270,6 +272,58 @@ namespace MyCodex.Application.Tests
             return initial;
         }
 
+        [TestCase(CodexRuntimeSources.Bundled, "cmd.exe", null)]
+        [TestCase(CodexRuntimeSources.Bundled, "pwsh.exe", "echo first\r\necho second")]
+        [TestCase(CodexRuntimeSources.Wsl, "/bin/sh", "echo first\necho second")]
+        [TestCase(CodexRuntimeSources.RemoteMacSsh, "zsh", "echo first\necho second")]
+        [TestCase(CodexRuntimeSources.RemoteUnixSsh, "zsh", "echo first\necho second")]
+        public void MultiLinePreviewDoesNotRunOnlyPartOfTheCommand(string source, string shell, string expected)
+        {
+            var fake = new CommandClient();
+            var scope = new AppServerFileWindowRuntimeScope { RuntimeSource = source };
+            var workspace = new WorkspaceInfo { RootPath = source == CodexRuntimeSources.Bundled ? @"D:\repo" : "/repo" };
+            var config = new AppConfigSnapshot();
+            if (shell == "pwsh.exe") config.WindowsShellPreference = WindowsShellPreferences.PowerShell7;
+            var context = new MessageViewerContext((IAppServerClient)fake.GetTransparentProxy(), null, workspace,
+                scope, () => scope, () => ApprovalMode.ReadOnly, "target", () => config);
+            using (var dialog = new MessageCommandForm(context, "echo first\r\necho second"))
+            {
+                dialog.Show();
+                var output = FormTestDriver.Field<TextBox>(dialog, "_output");
+                var run = FormTestDriver.Field<Button>(dialog, "_run");
+                string details = output.Text;
+                run.PerformClick();
+                Assert.That(fake.Count, Is.EqualTo(expected == null ? 0 : 1));
+                Assert.That(details, Does.Contain(shell));
+                if (expected != null) Assert.That(fake.Args[0], Is.EqualTo(expected));
+                else
+                {
+                    Assert.That(output.Text, Does.Contain("cmd.exe").And.Not.EqualTo(details));
+                    FormTestDriver.Field<TextBox>(dialog, "_preview").Text = "echo first\r\n";
+                    run.PerformClick();
+                    Assert.That(fake.Args[0], Is.EqualTo("echo first"));
+                }
+                dialog.Close();
+            }
+        }
+
+        [Test]
+        public void CompleteSelectedPathWithSpacesCanBeLocated()
+        {
+            var scope = new AppServerFileWindowRuntimeScope { RuntimeSource = CodexRuntimeSources.Bundled };
+            var context = new MessageViewerContext(null, null, new WorkspaceInfo { RootPath = @"D:\repo" },
+                scope, () => scope, () => ApprovalMode.ReadOnly, "target", null);
+            using (var form = new StructuredMessageViewerForm(new ChatHistoryItem { MarkdownText = "docs/my file.md" }, context))
+            {
+                var box = form.Controls.OfType<RichTextBox>().Single();
+                box.SelectAll();
+                var menu = FormTestDriver.Field<ContextMenu>(form, "_menu");
+                Assert.That(VisibleItems(menu), Does.Contain(menu.MenuItems[1]));
+                box.Select(0, 4);
+                Assert.That(VisibleItems(menu), Does.Not.Contain(menu.MenuItems[1]));
+            }
+        }
+
         [TestCase(CodexRuntimeSources.Bundled, @"E:\work", @"E:\work\docs\a.txt")]
         [TestCase(CodexRuntimeSources.Wsl, @"D:\work", @"D:\work\docs\a.txt")]
         [TestCase(CodexRuntimeSources.Wsl, "/home/project", "/home/project/docs/a.txt")]
@@ -281,8 +335,13 @@ namespace MyCodex.Application.Tests
             var scope = new AppServerFileWindowRuntimeScope { RuntimeSource = source, RuntimeProfileId = "target", RemoteProfileId = "host" };
             var workspace = new WorkspaceInfo { RootPath = directory };
             var approval = ApprovalMode.ReadOnly;
+            var config = new AppConfigSnapshot { WindowsShellPreference = WindowsShellPreferences.PowerShell7 };
+            config.WslAppServer.ShellCommand = "/bin/bash";
+            config.RemoteMacSsh.ShellCommand = "/usr/bin/fish";
             var context = new MessageViewerContext((IAppServerClient)fake.GetTransparentProxy(), null, workspace,
-                scope, () => scope, () => approval, "target", WindowsShellPreferences.PowerShell7);
+                scope, () => scope, () => approval, "target", () => config);
+            Assert.That(context.Shell, Is.EqualTo(source == CodexRuntimeSources.Bundled ? "pwsh.exe" :
+                source == CodexRuntimeSources.Wsl ? "/bin/bash" : "/usr/bin/fish"));
             Assert.That(context.Resolve("docs/a.txt"), Is.EqualTo(path));
             using (var dialog = new MessageCommandForm(context, "original"))
             {
@@ -311,12 +370,46 @@ namespace MyCodex.Application.Tests
                 run.PerformClick();
                 Assert.That(fake.Count, Is.EqualTo(1));
                 approval = ApprovalMode.ReadOnly;
+                var saved = config;
+                config = new AppConfigSnapshot();
+                Assert.That(context.CanRun, Is.False);
+                config = saved;
                 workspace.RootPath += "2";
                 Assert.That(context.CanRun, Is.False);
                 workspace.RootPath = directory;
                 scope = null;
                 Assert.That(context.CanRun, Is.False);
                 dialog.Close();
+            }
+        }
+
+        [TestCase(CodexRuntimeSources.Wsl)]
+        [TestCase(CodexRuntimeSources.RemoteUnixSsh)]
+        public async Task LocatingAFileFromAMessageAnnouncesTheFocusedColumn(string source)
+        {
+            var scope = new AppServerFileWindowRuntimeScope { RuntimeSource = source };
+            string announcement = null;
+            var context = new MessageViewerContext((IAppServerClient)new CommandClient().GetTransparentProxy(), null,
+                new WorkspaceInfo { RootPath = "/repo" }, scope, () => scope, () => ApprovalMode.ReadOnly,
+                "target", null, text => announcement = text);
+            using (var owner = new Form())
+            {
+                var handle = owner.Handle;
+                owner.BeginInvoke(new System.Action(() =>
+                {
+                    var browser = System.Windows.Forms.Application.OpenForms.OfType<AppServerFileBrowserForm>().Single();
+                    browser.BeginInvoke(new System.Action(() =>
+                    {
+                        try
+                        {
+                            var list = FormTestDriver.Field<ListView>(browser, "_itemListView");
+                            FormTestDriver.Invoke(browser, "ItemListView_KeyDown", list, new KeyEventArgs(Keys.Right));
+                        }
+                        finally { browser.Close(); }
+                    }));
+                }));
+                Assert.That(await context.LocateAsync(owner, "build"), Is.True);
+                Assert.That(announcement, Is.Not.Null.And.Not.Empty);
             }
         }
 
@@ -329,6 +422,16 @@ namespace MyCodex.Application.Tests
             public override IMessage Invoke(IMessage message)
             {
                 var call = (IMethodCallMessage)message;
+                if (call.MethodName == "get_ProtocolCapabilities")
+                    return new ReturnMessage(new AppServerProtocolCapabilities(), null, 0, call.LogicalCallContext, call);
+                if (call.MethodName == "GetMetadataAsync")
+                    return new ReturnMessage(Task.FromResult(new AppServerFileSystemMetadata { IsFile = true }),
+                        null, 0, call.LogicalCallContext, call);
+                if (call.MethodName == "ReadDirectoryAsync")
+                    return new ReturnMessage(Task.FromResult(new List<AppServerFileSystemEntry>
+                    {
+                        new AppServerFileSystemEntry { FileName = "build", IsFile = true }
+                    }), null, 0, call.LogicalCallContext, call);
                 if (call.MethodName != "ExecuteCommandAsync")
                     return new ReturnMessage(new System.NotSupportedException(call.MethodName), call);
                 Count++;

@@ -10,6 +10,18 @@ namespace MyCodex.Application.Tests
     public sealed class MessageTextDocumentTests
     {
         [Test]
+        public void ChinesePunctuationAndSplitFileNamesKeepTheirFullTargetsAndVisibleText()
+        {
+            const string url = "https://example.org/docs";
+            const string path = "file:///E:/output/test__name__.apk";
+            const string source = "官网：" + url + "，查看说明。\n下载：" + path;
+            var doc = new MessageTextDocument(source, true);
+            Assert.That(doc.Elements.Where(e => e.Kind == Kind.Link).Select(e => e.Value), Is.EqualTo(new[] { url }));
+            Assert.That(doc.Elements.Single(e => e.Kind == Kind.File).Value, Is.EqualTo(path));
+            Assert.That(doc.Text, Is.EqualTo(source));
+        }
+
+        [Test]
         public void QuoteCopiesContentWithoutViewerLabelsAndKeepsNestedActions()
         {
             var doc = new MessageTextDocument("> **Hello** [world](https://example.org)\r\n> next\r\n>\r\n> > nested", true);

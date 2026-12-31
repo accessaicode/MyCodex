@@ -8,7 +8,6 @@ using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
 using MyCodex.Infrastructure;
 using MyCodex.Shared.Constants;
-using MyCodex.WinForms.Localization;
 
 namespace MyCodex.WinForms.Forms
 {
@@ -17,6 +16,7 @@ namespace MyCodex.WinForms.Forms
         private readonly AppServerFileWindowRuntimeScope _scope;
         private readonly Func<bool> _current;
         private readonly IAppServerClient _client;
+        private readonly Action<string> _announce;
         internal IConfigurableScreenReaderService Speech { get; }
         internal IAppServerCommandClient Commands => _client;
         internal string Directory { get; }
@@ -27,29 +27,37 @@ namespace MyCodex.WinForms.Forms
 
         internal MessageViewerContext(IAppServerClient client, IConfigurableScreenReaderService speech, WorkspaceInfo workspace,
             AppServerFileWindowRuntimeScope scope, Func<AppServerFileWindowRuntimeScope> currentScope,
-            Func<ApprovalMode> approval, string target, string windowsShell)
+            Func<ApprovalMode> approval, string target, Func<AppConfigSnapshot> config, Action<string> announce = null)
         {
             _client = client;
+            _announce = announce;
             Speech = speech;
             Directory = workspace?.RootPath;
             Target = target;
             _scope = scope;
             Approval = approval();
+            Shell = GetShell(config?.Invoke());
             _current = () => AppServerFileWindowManager.RuntimeScopesMatch(scope, currentScope()) &&
-                string.Equals(Directory, workspace?.RootPath, StringComparison.Ordinal) && Approval == approval();
-            windowsShell = WindowsShellPreferences.Normalize(windowsShell);
-            Shell = IsUnix ? UiLocalization.Text("MessageText.UnixShell", "Target shell") :
-                windowsShell == WindowsShellPreferences.PowerShell7 ? "pwsh.exe" :
-                windowsShell == WindowsShellPreferences.WindowsPowerShell ? "powershell.exe" : "cmd.exe";
+                string.Equals(Directory, workspace?.RootPath, StringComparison.Ordinal) && Approval == approval() &&
+                string.Equals(Shell, GetShell(config?.Invoke()), StringComparison.Ordinal);
         }
 
-        private bool IsUnix => string.Equals(_scope.RuntimeSource, CodexRuntimeSources.Wsl, StringComparison.OrdinalIgnoreCase) ||
+        private string GetShell(AppConfigSnapshot config)
+        {
+            if (IsWsl) return config?.WslAppServer.ShellCommand ?? WslAppServerConfigSnapshot.DefaultShellCommand;
+            if (IsUnix) return config?.GetSelectedRemoteUnixSshConfig()?.ShellCommand ?? RemoteMacSshConfigSnapshot.DefaultShellCommand;
+            return config?.WindowsShellPreference == WindowsShellPreferences.PowerShell7 ? "pwsh.exe" :
+                config?.WindowsShellPreference == WindowsShellPreferences.WindowsPowerShell ? "powershell.exe" : "cmd.exe";
+        }
+
+        private bool IsWsl => string.Equals(_scope.RuntimeSource, CodexRuntimeSources.Wsl, StringComparison.OrdinalIgnoreCase);
+        internal bool IsUnix => IsWsl ||
             CodexRuntimeSources.IsRemoteUnixSsh(_scope.RuntimeSource);
 
         internal string Resolve(string value)
         {
             string path = MessageReference.Resolve(value, Directory, IsUnix);
-            if (path == null && string.Equals(_scope.RuntimeSource, CodexRuntimeSources.Wsl, StringComparison.OrdinalIgnoreCase))
+            if (path == null && IsWsl)
                 path = MessageReference.Resolve(value, Directory, false);
             return path;
         }
@@ -78,12 +86,11 @@ namespace MyCodex.WinForms.Forms
 
             int split = path.LastIndexOf('/');
             var directory = metadata.IsDirectory ? path : split == 0 ? "/" : path.Substring(0, split);
-            using (var browser = new AppServerFileBrowserForm(_client, directory, null, null))
+            using (var browser = new AppServerFileBrowserForm(_client, directory, null, _announce))
             {
                 if (!metadata.IsDirectory) browser.InitialChildName = path.Substring(split + 1);
-                browser.ShowDialog(owner);
+                return browser.ShowDialog(owner) != DialogResult.Abort;
             }
-            return true;
         }
     }
 }

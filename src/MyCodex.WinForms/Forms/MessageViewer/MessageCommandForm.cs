@@ -81,6 +81,19 @@ namespace MyCodex.WinForms.Forms
                 _output.Focus();
                 return;
             }
+            if (_context.IsUnix)
+                command = command.Replace("\r\n", "\n").Replace('\r', '\n');
+            else if (_context.Shell == "cmd.exe")
+            {
+                // cmd /c can report success after running only the first line.
+                command = command.TrimEnd('\r', '\n');
+                if (command.IndexOfAny(new[] { '\r', '\n' }) >= 0)
+                {
+                    _output.Text = UiLocalization.Text("MessageText.CmdSingleLine", "cmd.exe can run only one line here. Review and run one line at a time.");
+                    _output.Focus();
+                    return;
+                }
+            }
             _process = Guid.NewGuid().ToString("N");
             _preview.ReadOnly = true;
             _run.Enabled = false;

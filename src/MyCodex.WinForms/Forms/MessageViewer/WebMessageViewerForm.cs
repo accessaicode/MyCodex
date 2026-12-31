@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.Threading.Tasks;
@@ -123,7 +124,7 @@ namespace MyCodex.WinForms.Forms
             catch (Exception ex)
             {
                 InitializationFailed = true;
-                StructuredMessageViewerForm.MessageViewerDiagnostics.LogException("Initializing WebView2 message viewer failed.", ex);
+                Trace.TraceError("Initializing WebView2 message viewer failed ({0}).", ex.GetType().Name);
                 Close();
             }
         }
@@ -169,7 +170,7 @@ namespace MyCodex.WinForms.Forms
             }
             catch (Exception ex)
             {
-                StructuredMessageViewerForm.MessageViewerDiagnostics.LogException("Focusing WebView2 message content failed.", ex);
+                Trace.TraceWarning("Focusing WebView2 message content failed ({0}).", ex.GetType().Name);
             }
         }
 
@@ -206,7 +207,7 @@ namespace MyCodex.WinForms.Forms
             }
             catch (Exception ex)
             {
-                StructuredMessageViewerForm.MessageViewerDiagnostics.LogException("Handling WebView2 message viewer command failed.", ex);
+                Trace.TraceError("Handling WebView2 message viewer command failed ({0}).", ex.GetType().Name);
             }
         }
 

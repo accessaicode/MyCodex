@@ -14467,8 +14467,8 @@ MyCodex 桌面客户端。</value>
   <data name="MessageText.Unavailable" xml:space="preserve">
     <value>朗读不可用</value>
   </data>
-  <data name="MessageText.UnixShell" xml:space="preserve">
-    <value>目标环境的 Shell</value>
+  <data name="MessageText.CmdSingleLine" xml:space="preserve">
+    <value>此处使用 cmd.exe 时每次只能运行一行。请逐行核对并运行。</value>
   </data>
   <data name="MessageText.CommandTitle" xml:space="preserve">
     <value>检查消息中的命令</value>

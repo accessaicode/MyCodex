@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Windows.Forms;
 using MyCodex.Shared.Constants;
 using MyCodex.WinForms.Controls;
@@ -26,7 +27,7 @@ namespace MyCodex.WinForms.Forms
             }
             catch (Exception ex)
             {
-                StructuredMessageViewerForm.MessageViewerDiagnostics.LogException("Creating message viewer failed.", ex);
+                Trace.TraceError("Creating message viewer failed ({0}).", ex.GetType().Name);
                 MessageBox.Show(owner,
                     UiLocalization.Text("MainForm.ScreenReader.Message.ViewerInitFailed", "Message viewer initialization failed."),
                     (owner as Form)?.Text ?? AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);

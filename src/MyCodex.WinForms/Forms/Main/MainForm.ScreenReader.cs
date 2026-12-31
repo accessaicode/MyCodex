@@ -62,10 +62,7 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
-        private void OpenCurrentChatMessageViewer()
-        {
-            OpenMainChatMessageDetail(GetPrimaryChatHistoryItem());
-        }
+        private void OpenCurrentChatMessageViewer() => OpenMainChatMessageDetail(GetPrimaryChatHistoryItem());
 
         private void OpenMainChatMessageDetail(ChatHistoryItem item)
         {
@@ -78,7 +75,8 @@ namespace MyCodex.WinForms.Forms
             ChatMessageViewerLauncher.Show(owner, item, _appConfigSnapshot?.MessageDetailPreviewMode, SetStatus,
                 () => new MessageViewerContext(_appServerClient, _screenReaderService as IConfigurableScreenReaderService,
                     workspace, scope ?? BuildCurrentAppServerFileWindowRuntimeScope(), BuildCurrentAppServerFileWindowRuntimeScope,
-                    () => GetEffectiveApprovalMode(session), GetCurrentRuntimeDisplayName(), _appConfigSnapshot?.WindowsShellPreference));
+                    () => GetEffectiveApprovalMode(session), GetCurrentRuntimeDisplayName(),
+                    () => _appConfigSnapshot, text => SpeakAuxiliaryTextWithScreenReader(text)));
         }
 
         private void ToggleAutomaticChatReading()

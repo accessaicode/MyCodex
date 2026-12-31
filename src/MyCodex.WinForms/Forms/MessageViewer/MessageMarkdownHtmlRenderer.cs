@@ -9,10 +9,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Markdig;
 using Markdig.Extensions.AutoIdentifiers;
-using Markdig.Extensions.AutoLinks;
 using Markdig.Extensions.TaskLists;
-using Markdig.Helpers;
-using Markdig.Parsers;
 using Markdig.Renderers;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
@@ -25,8 +22,8 @@ namespace MyCodex.WinForms.Forms
 {
     internal static class MessageMarkdownHtmlRenderer
     {
-        private static readonly MarkdownPipeline MarkdownPipeline = CreatePipeline();
-        private static readonly char[] LinkEnd = "，。；！？、）】》”’".ToCharArray();
+        private static readonly MarkdownPipeline MarkdownPipeline = MessageMarkdown.CreateBuilder()
+            .UseFootnotes().UseAutoIdentifiers(AutoIdentifierOptions.GitHub).UseSoftlineBreakAsHardlineBreak().Build();
 
         private static readonly Regex RenderedCodeBlockRegex = new Regex(
             @"<pre><code(?<attributes>[^>]*)>(?<code>[\s\S]*?)</code></pre>",
@@ -73,47 +70,13 @@ namespace MyCodex.WinForms.Forms
             return builder.ToString();
         }
 
-        private static MarkdownPipeline CreatePipeline()
-        {
-            var builder = new MarkdownPipelineBuilder();
-            builder.BlockParsers.Replace<HeadingBlockParser>(new CompactHeadingParser());
-            var links = new AutoLinkOptions();
-            links.ValidPreviousCharacters += "：，。；！？、（【《“‘";
-            return builder.DisableHtml()
-                .UsePipeTables().UseGridTables().UseAutoLinks(links).UseTaskLists()
-                .UseCjkFriendlyEmphasis().UseEmphasisExtras().UseFootnotes()
-                .UseAutoIdentifiers(AutoIdentifierOptions.GitHub)
-                .UseSoftlineBreakAsHardlineBreak().Build();
-        }
-
-        // Let Markdig handle fences, indentation and nested containers before accepting "##标题".
-        private sealed class CompactHeadingParser : HeadingBlockParser
-        {
-            public override BlockState TryOpen(BlockProcessor processor)
-            {
-                int level = 1;
-                while (level <= 6 && processor.Line.PeekChar(level) == '#') level++;
-                char first = processor.Line.PeekChar(level);
-                if (processor.IsCodeIndent || level > 6 || !(char.IsLetter(first) || first > 127 || first == '(' || first == '['))
-                    return base.TryOpen(processor);
-
-                processor.NewBlocks.Push(new HeadingBlock(this)
-                {
-                    Column = processor.Column, Level = level, HeaderChar = '#',
-                    Span = new SourceSpan(processor.Start, processor.Line.End)
-                });
-                for (int i = 0; i < level; i++) processor.NextChar();
-                return BlockState.Break;
-            }
-        }
-
         private static string RenderBody(string markdown, List<string> files)
         {
             if (string.IsNullOrWhiteSpace(markdown))
                 return "<p>" + HtmlEncode(UiLocalization.Text("StructuredMessageViewerForm.Text.NoDisplayContent",
                     "No displayable content in the current message.")) + "</p>" + Environment.NewLine;
 
-            var document = Markdown.Parse(Normalize(markdown), MarkdownPipeline);
+            var document = MessageMarkdown.Parse(Normalize(markdown), MarkdownPipeline);
             // Keep heading IDs distinct from the viewer's focus target and generated footnotes.
             foreach (var heading in document.Descendants<HeadingBlock>())
                 heading.GetAttributes().Id = "md-" + heading.GetAttributes().Id;
@@ -182,17 +145,6 @@ namespace MyCodex.WinForms.Forms
         private static void PrepareLink(LinkInline link, List<string> files)
         {
             var url = link.Url ?? string.Empty;
-            if (link.IsAutoLink && link.FirstChild is LiteralInline label)
-            {
-                var text = label.Content.ToString();
-                int end = text.IndexOfAny(LinkEnd);
-                if (end > 0 && url.EndsWith(text.Substring(end), StringComparison.Ordinal))
-                {
-                    link.InsertAfter(new LiteralInline(text.Substring(end)));
-                    label.Content = new StringSlice(text.Substring(0, end));
-                    link.Url = url = url.Substring(0, url.Length - text.Length + end);
-                }
-            }
             if (url.StartsWith("#", StringComparison.Ordinal))
                 link.Url = "#md-" + url.Substring(1);
             else if (IsFileLink(url, true))
@@ -210,17 +162,6 @@ namespace MyCodex.WinForms.Forms
 
         private static void LinkPaths(LiteralInline literal, List<string> files)
         {
-            // Unmatched emphasis delimiters can split a filename containing underscores.
-            if (literal.NextSibling is LiteralInline)
-            {
-                var merged = new StringBuilder(literal.Content.ToString());
-                while (literal.NextSibling is LiteralInline next)
-                {
-                    merged.Append(next.Content.ToString());
-                    next.Remove();
-                }
-                literal.Content = new StringSlice(merged.ToString());
-            }
             string text = literal.Content.ToString();
             int offset = 0;
             foreach (var (start, path) in MessageReference.FindPaths(text))

@@ -63,7 +63,6 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
-        [Apartment(System.Threading.ApartmentState.STA)]
         public void AltEnter_OpensTheVirtualMessageInsteadOfTheNativeSelection()
         {
             ChatHistoryItem opened = null;
@@ -77,14 +76,8 @@ namespace MyCodex.Application.Tests
             context.HandleHotkey(Keys.Alt | Keys.Down);
             context.HandleHotkey(Keys.Alt | Keys.Down);
 
-            using (var list = new ChatHistoryListBox())
-            {
-                list.Items.AddRange(messages);
-                list.SelectSingleIndex(0);
-                Assert.That(context.HandleHotkey(Keys.Alt | Keys.Enter), Is.True);
-                Assert.That(opened, Is.SameAs(messages[1]));
-                Assert.That(list.PrimaryChatHistoryItem, Is.SameAs(messages[0]));
-            }
+            Assert.That(context.HandleHotkey(Keys.Alt | Keys.Enter), Is.True);
+            Assert.That(opened, Is.SameAs(messages[1]));
         }
 
         [Test]

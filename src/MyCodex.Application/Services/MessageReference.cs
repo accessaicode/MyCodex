@@ -66,6 +66,11 @@ namespace MyCodex.Application.Services
                 || link && value.IndexOf(':') < 0 && !value.StartsWith("#", StringComparison.Ordinal);
         }
 
+        public static bool IsSelectedPath(string value)
+        {
+            return IsFile(value, true) && Regex.IsMatch(value, @"[\\/]|\.\w+$");
+        }
+
         public static Uri ParseLocalFileUri(string value)
         {
             if (string.IsNullOrEmpty(value) || !value.StartsWith("file:///", StringComparison.OrdinalIgnoreCase) ||

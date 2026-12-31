@@ -8,6 +8,7 @@ using MyCodex.Application.DTOs;
 using MyCodex.Application.Tests.TestSupport;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
+using MyCodex.Shared.Constants;
 using MyCodex.WinForms.Controls;
 using MyCodex.WinForms.Forms;
 using NUnit.Framework;
@@ -16,6 +17,38 @@ namespace MyCodex.Application.Tests
 {
     public sealed partial class MainFormTargetIntegrationTests
     {
+        [TestCase(false, "selected message")]
+        [TestCase(true, "last message")]
+        public void EnterAndAltEnterOpenTheSelectedAndManuallyReadMessages(bool manual, string expected)
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                var config = fixture.Config.Load();
+                config.MessageDetailPreviewMode = MessageDetailPreviewMode.Text;
+                FormTestDriver.SetField(form, "_appConfigSnapshot", config);
+                var history = FormTestDriver.Field<ChatHistoryListBox>(form, "_chatHistoryListBox");
+                history.Items.Add(ChatHistoryItemFactory.Create("User", "selected message"));
+                history.Items.Add(ChatHistoryItemFactory.Create("User", "last message"));
+                history.SelectSingleIndex(0);
+                Assert.That(FormTestDriver.Invoke<bool>(form, "HandleScreenReaderHotkey", Keys.Alt | Keys.End), Is.True);
+
+                string shown = null;
+                form.BeginInvoke(new Action(() =>
+                {
+                    var viewer = System.Windows.Forms.Application.OpenForms.OfType<StructuredMessageViewerForm>().Single();
+                    shown = viewer.Controls.OfType<RichTextBox>().Single().Text;
+                    viewer.Close();
+                }));
+                if (manual)
+                    FormTestDriver.Invoke(form, "HandleScreenReaderHotkey", Keys.Alt | Keys.Enter);
+                else
+                    FormTestDriver.Invoke(form, "ChatHistoryListBox_KeyDown", history, new KeyEventArgs(Keys.Enter));
+                Assert.That(shown, Is.EqualTo(expected));
+                Assert.That(history.PrimaryChatHistoryItem, Is.SameAs(history.Items[0]));
+            }
+        }
+
         [TestCase("loading")]
         [TestCase("loaded")]
         [TestCase("cached")]

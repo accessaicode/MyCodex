@@ -17,8 +17,7 @@ namespace MyCodex.WinForms.Forms
     // Offsets belong to the rendered LF text. Markdown source offsets don't survive prefixes or links.
     internal sealed class MessageTextDocument
     {
-        private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
-            .DisableHtml().UsePipeTables().UseGridTables().UseAutoLinks().UseTaskLists().UseEmphasisExtras().Build();
+        private static readonly MarkdownPipeline Pipeline = MessageMarkdown.CreateBuilder().Build();
 
         private readonly StringBuilder _text = new StringBuilder();
         private readonly StringBuilder _plain = new StringBuilder();
@@ -40,7 +39,7 @@ namespace MyCodex.WinForms.Forms
             if (string.IsNullOrWhiteSpace(Source))
                 Append(UiLocalization.Text("StructuredMessageViewerForm.Text.NoDisplayContent", "No displayable content in the current message."));
             else
-                Children(Markdown.Parse(Source.Replace('\0', '\uFFFD'), Pipeline));
+                Children(MessageMarkdown.Parse(Source.Replace('\0', '\uFFFD'), Pipeline));
             Text = _text.ToString().TrimEnd('\n');
             Elements.RemoveAll(e => e.End <= e.Start || e.Start >= Text.Length);
         }

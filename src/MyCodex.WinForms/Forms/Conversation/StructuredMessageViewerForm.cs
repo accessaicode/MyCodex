@@ -1,10 +1,7 @@
 using System;
 using System.Drawing;
-using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using MyCodex.Application.Services;
@@ -178,7 +175,11 @@ namespace MyCodex.WinForms.Forms
                 case Keys.F1:
                     using (var help = new MessageNavigationHelpForm()) help.ShowDialog(this);
                     return true;
-                case Keys.Enter: ActivateElement(AtCaret()); return true;
+                case Keys.Enter:
+                    var action = AtCaret();
+                    if (!IsAction(action)) return false;
+                    ActivateElement(action);
+                    return true;
             }
             var code = keyData & Keys.KeyCode;
             if (code != Keys.Oemcomma && (code < Keys.A || code > Keys.Z) && (code < Keys.D1 || code > Keys.D6)) return false;
@@ -307,7 +308,7 @@ namespace MyCodex.WinForms.Forms
                         dialog.ShowDialog(this);
                     return;
                 default:
-                    if (IsAction(element) || element == _current) Copy(element.Value);
+                    if (IsAction(element)) Copy(element.Value);
                     return;
             }
         }
@@ -358,7 +359,7 @@ namespace MyCodex.WinForms.Forms
                 element = hasSelection ? null : AtCaret();
                 path = selected.Trim().Trim('"', '\'');
                 selection.Visible = hasSelection;
-                revealSelection.Visible = hasSelection && MessageReference.IsFile(path) && _context?.Resolve(path) != null;
+                revealSelection.Visible = hasSelection && MessageReference.IsSelectedPath(path) && _context?.Resolve(path) != null;
                 reviewSelection.Visible = hasSelection && _conversation && _context?.CanRun == true && MessageReference.CanReviewCommand(selected);
                 copyCode.Visible = IsCode(element);
                 command = element?.Kind == Kind.Command ? element : !IsCode(element) ? null :
@@ -402,55 +403,6 @@ namespace MyCodex.WinForms.Forms
                 finally
                 {
                     if (ReferenceEquals(request, _imageRequest)) _imageRequest = null;
-                }
-            }
-        }
-
-        internal static class MessageViewerDiagnostics
-        {
-            private static readonly object SyncRoot = new object();
-            private static readonly string LogFilePath = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "MyCodex",
-                "viewer-diagnostics.log");
-
-            public static void LogException(string message, Exception ex)
-            {
-                var builder = new StringBuilder();
-                builder.AppendLine(message ?? string.Empty);
-                if (ex != null)
-                {
-                    builder.AppendLine(ex.ToString());
-                }
-
-                WriteEntry("ERROR", builder.ToString().TrimEnd());
-            }
-
-            private static void WriteEntry(string level, string message)
-            {
-                try
-                {
-                    var directory = Path.GetDirectoryName(LogFilePath);
-                    if (!string.IsNullOrWhiteSpace(directory))
-                    {
-                        Directory.CreateDirectory(directory);
-                    }
-
-                    var entry = string.Format(
-                        CultureInfo.InvariantCulture,
-                        "[{0:yyyy-MM-dd HH:mm:ss.fff}] [{1}] {2}{3}",
-                        DateTime.Now,
-                        level ?? "INFO",
-                        message ?? string.Empty,
-                        Environment.NewLine);
-
-                    lock (SyncRoot)
-                    {
-                        File.AppendAllText(LogFilePath, entry, Encoding.UTF8);
-                    }
-                }
-                catch
-                {
                 }
             }
         }

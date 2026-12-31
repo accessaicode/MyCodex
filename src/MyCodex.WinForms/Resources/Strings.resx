@@ -14500,8 +14500,8 @@ A small background process will start when you sign in to Windows. The computer 
   <data name="MessageText.Unavailable" xml:space="preserve">
     <value>Speech unavailable</value>
   </data>
-  <data name="MessageText.UnixShell" xml:space="preserve">
-    <value>Target shell</value>
+  <data name="MessageText.CmdSingleLine" xml:space="preserve">
+    <value>cmd.exe can run only one line here. Review and run one line at a time.</value>
   </data>
   <data name="MessageText.CommandTitle" xml:space="preserve">
     <value>Review a command from the message</value>

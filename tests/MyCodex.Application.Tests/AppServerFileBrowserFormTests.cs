@@ -56,6 +56,25 @@ namespace MyCodex.Application.Tests
             }
         }
 
+        [TestCase("/repo", "build", "build")]
+        [TestCase("/repo", "missing", null)]
+        [TestCase(@"E:\repo", "BUILD", "Build")]
+        public void MessageFileLocationRespectsHostCaseAndNeverSelectsAnUnrelatedEntry(string path, string requested, string expected)
+        {
+            var client = new FakeAppServerFilesClient();
+            client.Directories[path] = new List<AppServerFileSystemEntry>
+            {
+                new AppServerFileSystemEntry { FileName = "Build", IsDirectory = true },
+                new AppServerFileSystemEntry { FileName = "build", IsFile = true }
+            };
+            using (var form = new AppServerFileBrowserForm(client, path, null, null) { InitialChildName = requested })
+            {
+                FormTestDriver.Invoke(form, "OnShown", EventArgs.Empty);
+                Assert.That(form.FocusedItemTextForTests, Is.EqualTo(expected));
+                if (expected == null) Assert.That(GetItemListView(form).SelectedItems.Count, Is.Zero);
+            }
+        }
+
         [Test]
         public async Task LoadInitialPathAsync_BindsDirectoryEntriesAndFocusesFirstItem()
         {
