@@ -521,6 +521,8 @@ namespace MyCodex.Application.Tests
             using (var fixture = new CloudFixture())
             {
                 var accountA = fixture.SignIn();
+                var signedOut = false;
+                fixture.Client.AccountChanging += () => signedOut = true;
                 var sent = new TaskCompletionSource<string>();
                 var response = new TaskCompletionSource<HttpResponseMessage>();
                 fixture.Send = async request =>
@@ -536,6 +538,7 @@ namespace MyCodex.Application.Tests
                 response.SetResult(new HttpResponseMessage(HttpStatusCode.NoContent));
                 await operation;
                 Assert.That(fixture.Client.ReadSession().AccountId, Is.EqualTo(accountB.AccountId));
+                Assert.That(signedOut, Is.False);
             }
         }
 

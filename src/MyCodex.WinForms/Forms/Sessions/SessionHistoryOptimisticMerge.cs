@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using MyCodex.Application.DTOs;
 using MyCodex.WinForms.Controls;
 
 namespace MyCodex.WinForms.Forms
@@ -113,16 +115,24 @@ namespace MyCodex.WinForms.Forms
             return counts;
         }
 
-        private static bool IsUserConversationItem(ChatHistoryItem item)
+        internal static bool IsUserConversationItem(ChatHistoryItem item)
         {
             return item != null &&
                    item.Category == ChatHistoryCategory.Conversation &&
                    ChatHistoryItemFactory.IsUserSender(item.Sender);
         }
 
+        // File markers stay in the composer preview, but thread/read joins the submitted text segments.
+        internal static void RememberSentText(ChatHistoryItem preview, IReadOnlyList<AppServerUserInputItem> inputs)
+        {
+            if (preview == null || inputs.Count == 0 || inputs.Any(input => input.Type != "text")) return;
+            var text = string.Join(Environment.NewLine, inputs.Select(input => input.Text));
+            preview.SentFullText = ChatHistoryItemFactory.Create(preview.Sender, text).FullText;
+        }
+
         private static string BuildSignature(ChatHistoryItem item)
         {
-            return (item.FullText ?? item.DisplayText ?? item.MarkdownText ?? string.Empty).Trim();
+            return (item.SentFullText ?? item.FullText ?? item.DisplayText ?? item.MarkdownText ?? string.Empty).Trim();
         }
     }
 }

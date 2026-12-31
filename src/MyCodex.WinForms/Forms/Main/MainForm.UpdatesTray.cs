@@ -41,6 +41,7 @@ namespace MyCodex.WinForms.Forms
             _trayIcon.Icon = Icon ?? SystemIcons.Application;
             _trayIcon.ContextMenu = _trayContextMenu;
             _trayIcon.Visible = true;
+            Disposed += (s, e) => { if (_trayIcon.Visible) DisposeTrayIconOnExit(); };
             _trayIcon.MouseClick += TrayIcon_MouseClick;
             _trayIcon.DoubleClick += TrayIcon_DoubleClick;
         }

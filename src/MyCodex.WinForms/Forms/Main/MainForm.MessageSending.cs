@@ -194,7 +194,8 @@ namespace MyCodex.WinForms.Forms
                 SetSessionPlanMode(targetSession, true, true);
             }
 
-            AddSendTargetHistoryItem(targetSession, ChatHistoryItemFactory.GetUserSenderText(), previewText);
+            var preview = AddSendTargetHistoryItem(targetSession, ChatHistoryItemFactory.GetUserSenderText(), previewText);
+            if (attachmentsSnapshot.Length > 0) SessionHistoryOptimisticMerge.RememberSentText(preview, inputItems);
             if (!hasOverrideText)
             {
                 TraceSendDiagnostic("Dispatch", "clearing input before preparing remote thread; thread=" + FormatDiagnosticValue(targetSession.ThreadId));
@@ -386,13 +387,8 @@ namespace MyCodex.WinForms.Forms
                 _currentSession != null ? _currentSession.Id : null);
         }
 
-        private void AddSendTargetHistoryItem(ChatSession targetSession, string sender, string message)
-        {
-            if (ShouldApplySendTargetUi(targetSession))
-            {
-                AddChatHistoryItem(sender, message);
-            }
-        }
+        private ChatHistoryItem AddSendTargetHistoryItem(ChatSession targetSession, string sender, string message) =>
+            ShouldApplySendTargetUi(targetSession) ? AddChatHistoryItem(sender, message) : null;
 
         private void ClearSendTargetInputBeforeDispatch(
             ChatSession targetSession,

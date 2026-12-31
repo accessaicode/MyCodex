@@ -1202,6 +1202,12 @@ This file is empty.</value>
   <data name="GitHubCli.Error.RemoteInteractiveLoginUnsupported" xml:space="preserve">
     <value>Interactive GitHub login is not supported in the remote runtime.</value>
   </data>
+  <data name="RuntimeConfig.Wsl.DistributionNotFound" xml:space="preserve">
+    <value>The selected WSL distribution was not found. Check its name in Target Manager.</value>
+  </data>
+  <data name="RuntimeConfig.Wsl.Unavailable" xml:space="preserve">
+    <value>The WSL command failed. Check that WSL is installed and the selected distribution and shell can start.</value>
+  </data>
   <data name="WslFileSystemBridge.Error.CommandFailed" xml:space="preserve">
     <value>WSL file system command failed.</value>
   </data>
@@ -1868,5 +1874,35 @@ This file is empty.</value>
   </data>
   <data name="WorkspaceService.Error.InvalidScan" xml:space="preserve">
     <value>The remote workspace scan was incomplete or invalid.</value>
+  </data>
+  <data name="Remote.Turn.quota" xml:space="preserve">
+    <value>The model usage limit was reached. Wait for it to reset or switch accounts.</value>
+  </data>
+  <data name="Remote.Turn.rate_limit" xml:space="preserve">
+    <value>Too many requests. Try again later.</value>
+  </data>
+  <data name="Remote.Turn.context" xml:space="preserve">
+    <value>The context limit was reached. Compact the conversation or start a new one.</value>
+  </data>
+  <data name="Remote.Turn.auth" xml:space="preserve">
+    <value>Model authentication failed. Check your sign-in or API key.</value>
+  </data>
+  <data name="Remote.Turn.model" xml:space="preserve">
+    <value>This model is unavailable. Check its name or switch models.</value>
+  </data>
+  <data name="Remote.Turn.network" xml:space="preserve">
+    <value>Could not reach the model service. Check the connection and retry.</value>
+  </data>
+  <data name="Remote.Turn.busy" xml:space="preserve">
+    <value>The model service is busy. Try again later.</value>
+  </data>
+  <data name="Remote.Turn.permission" xml:space="preserve">
+    <value>Access to this model was denied. Check your account permissions.</value>
+  </data>
+  <data name="Remote.Turn.retrying" xml:space="preserve">
+    <value>The request is being retried automatically.</value>
+  </data>
+  <data name="Remote.Turn.failed" xml:space="preserve">
+    <value>The request failed. Check the computer for details.</value>
   </data>
 </root>

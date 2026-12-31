@@ -18,6 +18,9 @@ namespace MyCodex.Application.Tests.TestSupport
         private const BindingFlags InstanceMembers = BindingFlags.Instance | BindingFlags.NonPublic;
         private const BindingFlags StaticMembers = BindingFlags.Static | BindingFlags.NonPublic;
 
+        public static T Create<T>(params object[] args) =>
+            (T)Activator.CreateInstance(typeof(T), InstanceMembers, null, args, null);
+
         public static void DetachShown(Form form, string handler)
         {
             form.Shown -= (EventHandler)Delegate.CreateDelegate(typeof(EventHandler), form, handler);
@@ -29,6 +32,13 @@ namespace MyCodex.Application.Tests.TestSupport
             form.Activated -= (EventHandler)Delegate.CreateDelegate(typeof(EventHandler), form, "OnModelConfigurationActivated");
             form.TopLevel = false;
             parent.Controls.Add(form);
+        }
+
+        public static T StaticField<T>(Type type, string name)
+        {
+            var field = type.GetField(name, StaticMembers);
+            Assert.That(field, Is.Not.Null, "Non-public static field not found: " + type.Name + "." + name);
+            return (T)field.GetValue(null);
         }
 
         public static T Field<T>(object instance, string name)

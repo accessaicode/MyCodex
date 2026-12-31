@@ -479,8 +479,10 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        [Test]
-        public void Load_RuntimeCommandFailureReportsReadFailureAndPreventsOverwrite()
+        [TestCase(CodexRuntimeSources.Wsl)]
+        [TestCase(CodexRuntimeSources.RemoteUnixSsh)]
+        [TestCase(CodexRuntimeSources.RemoteMacSsh)]
+        public void Load_RuntimeCommandFailureReportsReadFailureAndPreventsOverwrite(string source)
         {
             var root = CreateTempDirectory();
             try
@@ -491,10 +493,17 @@ namespace MyCodex.Application.Tests
                     UseRuntimeEndpoint = true,
                     ReadError = readError
                 };
-                var config = new AppConfigSnapshot { CodexRuntimeSource = CodexRuntimeSources.RemoteUnixSsh };
-                var store = new JsonAppStateStore(new AppConfigService(root), null, runtimeStore);
+                var config = new AppConfigSnapshot { CodexRuntimeSource = source };
+                var paths = new AppConfigService(root);
+                paths.EnsureConfigDirectory();
+                var local = paths.GetAppStateFilePath();
+                const string legacy = "{\"Sessions\":[{\"Id\":\"retained\",\"RuntimeProfileId\":\"wsl|ubuntu\"}]}";
+                File.WriteAllText(local, legacy);
+                var store = new JsonAppStateStore(paths, null, runtimeStore);
 
                 var error = Assert.Throws<RuntimeStateReadException>(() => store.Load(config));
+                Assert.That(File.ReadAllText(local), Is.EqualTo(legacy));
+                Assert.That(File.Exists(local + ".bak"), Is.False);
                 Assert.That(error.StatePath, Is.EqualTo("runtime-app-state.json"));
                 Assert.That(error.FailureReason, Is.EqualTo(readError.Message));
                 Assert.That(error.InnerException, Is.SameAs(readError));

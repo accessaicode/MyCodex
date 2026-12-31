@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using MyCodex.Application.Tests.TestSupport;
 using MyCodex.Domain.Entities;
 using MyCodex.Infrastructure.AppServer;
 using MyCodex.Infrastructure.Persistence;
@@ -191,6 +192,28 @@ namespace MyCodex.Application.Tests
             Assert.That(
                 () => store.ReadTextFile(config, AppStatePath, out _),
                 Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("unsafe runtime path"));
+        }
+
+        [TestCase("Wsl/Service/WSL_E_DISTRO_NOT_FOUND", "", "发行版")]
+        [TestCase("", "未安装适用于 Linux 的 Windows 子系统。", "WSL")]
+        [TestCase("", null, "WSL")]
+        [SetUICulture("zh-CN")]
+        public void WslStartupFailureReportsReadableCauseWithoutEchoingState(string stdout, string stderr, string expected)
+        {
+            var commands = new CapturingCommandExecutors
+            {
+                WslResult = new WslCommandExecutionResult
+                {
+                    ExitCode = -1,
+                    StandardOutput = stdout + "\nprivate-state-content",
+                    StandardError = stderr ?? Encoding.UTF8.GetString(Encoding.Unicode.GetBytes("未安装。 WSL"))
+                }
+            };
+            var config = new AppConfigSnapshot { CodexRuntimeSource = CodexRuntimeSources.Wsl };
+            var store = FormTestDriver.Create<RuntimeScopedConfigFileStore>(commands, commands);
+            var error = Assert.Throws<InvalidOperationException>(() => store.ReadTextFile(config, AppStatePath, out _));
+            Assert.That(error.Message, Does.Contain(expected).And.Not.Contain("private"));
+            Assert.That(error.Message.IndexOfAny(new[] { '\0', '\uFFFD' }), Is.EqualTo(-1));
         }
 
         [Test]

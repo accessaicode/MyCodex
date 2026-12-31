@@ -102,16 +102,16 @@ namespace MyCodex.WinForms.Forms
                 if (!(result.Kind == SessionHistoryLoadResultKind.LoadingRemoteHistory &&
                       preserveLocalConversationItems))
                 {
-                    var historyItems = result.Kind == SessionHistoryLoadResultKind.LoadedRemoteHistory &&
-                        preserveLocalConversationItems
-                        ? SessionHistoryOptimisticMerge.PreserveLocalConversationItems(
-                            _allChatHistoryItems.ToArray(),
-                            result.HistoryItems)
+                    var loaded = result.Kind == SessionHistoryLoadResultKind.LoadedRemoteHistory;
+                    var completed = loaded || result.Kind == SessionHistoryLoadResultKind.CachedHistory;
+                    var historyItems = loaded && preserveLocalConversationItems
+                        ? SessionHistoryOptimisticMerge.PreserveLocalConversationItems(_allChatHistoryItems, result.HistoryItems)
                         : result.HistoryItems;
+                    if (completed)
+                        historyItems = _sessionHistoryDisplayBuilder.PreserveNotices(_currentSession, historyItems, _allChatHistoryItems);
                     var watch = System.Diagnostics.Stopwatch.StartNew();
                     ReplaceChatHistoryItems(historyItems);
-                    if (result.Kind == SessionHistoryLoadResultKind.LoadedRemoteHistory ||
-                        result.Kind == SessionHistoryLoadResultKind.CachedHistory)
+                    if (completed)
                     {
                         SessionHistoryLoadWorkflow.TraceLoad("display", _currentSession != null ? _currentSession.ThreadId : null,
                             "Kind={0}; Items={1}; VisibleItems={2}; ElapsedMs={3}",
@@ -387,10 +387,9 @@ namespace MyCodex.WinForms.Forms
             }
 
             var mergedHistoryItems = SessionHistoryOptimisticMerge.PreserveLocalConversationItems(
-                _allChatHistoryItems.ToArray(),
-                result.HistoryItems);
+                _allChatHistoryItems, result.HistoryItems);
             ReplaceChatHistoryItems(
-                mergedHistoryItems,
+                _sessionHistoryDisplayBuilder.PreserveNotices(session, mergedHistoryItems, _allChatHistoryItems),
                 ShouldPreserveChatHistorySelectionForSilentReload());
         }
 

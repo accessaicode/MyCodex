@@ -82,7 +82,8 @@ namespace MyCodex.WinForms.Forms
                     context.CollaborationMode,
                     context.DispatchText,
                     context.PreviewText,
-                    new PendingAttachmentItem[0]);
+                    new PendingAttachmentItem[0],
+                    context.OperationId);
                 var completionPlan = SessionSendCompletionPlanner.Build(
                     new SessionSendResult(),
                     session,

@@ -22,6 +22,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
         private readonly CodexSessionFileThreadDetailsReader _sessionFileReader;
         private readonly AppInteractionMode _interactionMode;
         private readonly RemoteConversationSnapshotCache _snapshotCache;
+        private readonly Func<ChatSession, IEnumerable<(string Key, string Text, int AfterUsers)>> _sessionHeader;
 
         public AppServerCodingRemoteThreadMessageReader(IAppStateStore appStateStore, IAppServerThreadClient threadClient)
             : this(appStateStore, threadClient, new CodexSessionFileThreadDetailsReader(), AppInteractionMode.Coding, null)
@@ -36,9 +37,11 @@ namespace MyCodex.Infrastructure.RemoteRelay
         {
         }
 
-        public AppServerCodingRemoteThreadMessageReader(IAppStateStore appStateStore, IAppServerThreadClient threadClient, AppInteractionMode interactionMode, RemoteConversationSnapshotCache snapshotCache)
+        public AppServerCodingRemoteThreadMessageReader(IAppStateStore appStateStore, IAppServerThreadClient threadClient, AppInteractionMode interactionMode, RemoteConversationSnapshotCache snapshotCache,
+            Func<ChatSession, IEnumerable<(string Key, string Text, int AfterUsers)>> sessionHeader = null)
             : this(appStateStore, threadClient, new CodexSessionFileThreadDetailsReader(), interactionMode, snapshotCache)
         {
+            _sessionHeader = sessionHeader;
         }
 
         internal AppServerCodingRemoteThreadMessageReader(
@@ -73,8 +76,10 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 SessionId = request.SessionId
             };
 
-            if (session == null || string.IsNullOrWhiteSpace(session.ThreadId))
+            if (session == null) return page;
+            if (string.IsNullOrWhiteSpace(session.ThreadId))
             {
+                AddMessages(page, session, null, request, false);
                 return page;
             }
 
@@ -82,22 +87,18 @@ namespace MyCodex.Infrastructure.RemoteRelay
 
             // A phone can miss every event while disconnected. Only backwards paging can reuse a snapshot.
             var details = await ReadDetailsAsync(session, cancellationToken, !string.IsNullOrEmpty(request.BeforeCursor)).ConfigureAwait(false);
-            if (details != null && details.Messages.Count > 0)
-            {
-                AddMessages(page, session.Id, details, request, ShouldExposeTurnActions());
-                return page;
-            }
-
-            AppServerThreadDetails fileDetails;
-            if (session.IsImported && _sessionFileReader.TryRead(session, out fileDetails))
-            {
-                AddMessages(page, session.Id, fileDetails, request, false);
-                return page;
-            }
-
-            AddMessages(page, session.Id, details, request, ShouldExposeTurnActions());
+            var fromFile = TryUseImportedHistory(session, ref details);
+            AddMessages(page, session, details, request, !fromFile && ShouldExposeTurnActions());
 
             return page;
+        }
+
+        private bool TryUseImportedHistory(ChatSession session, ref AppServerThreadDetails details)
+        {
+            if (!session.IsImported || RemoteTurnNotice.HasHistory(details) ||
+                !_sessionFileReader.TryRead(session, out var fallback)) return false;
+            details = fallback;
+            return true;
         }
 
         private async Task<AppServerThreadDetails> TryReadAppServerDetailsAsync(string threadId, CancellationToken cancellationToken)
@@ -116,18 +117,13 @@ namespace MyCodex.Infrastructure.RemoteRelay
         {
             request = request ?? new CodingRemoteMessageContentRequest();
             var session = FindCodingSession(request.SessionId);
-            if (session == null || string.IsNullOrWhiteSpace(session.ThreadId))
-            {
+            if (session == null)
                 throw new CodingRemoteOperationException("message_not_found", "The message is not available.");
-            }
 
-            var details = await ReadDetailsAsync(session, cancellationToken).ConfigureAwait(false);
-            if (details == null && session.IsImported)
-            {
-                _sessionFileReader.TryRead(session, out details);
-            }
-
-            var message = MapMessages(details, 0, ShouldExposeTurnActions()).FirstOrDefault(candidate =>
+            var details = string.IsNullOrWhiteSpace(session.ThreadId) ? null
+                : await ReadDetailsAsync(session, cancellationToken).ConfigureAwait(false);
+            var fromFile = TryUseImportedHistory(session, ref details);
+            var message = MapMessages(session, details, !fromFile && ShouldExposeTurnActions()).FirstOrDefault(candidate =>
                 string.Equals(candidate.MessageId, request.MessageId, StringComparison.Ordinal));
             if (message == null)
             {
@@ -163,9 +159,10 @@ namespace MyCodex.Infrastructure.RemoteRelay
             };
         }
 
-        private static void AddMessages(CodingRemoteMessagePage page, string sessionId, AppServerThreadDetails details, CodingRemoteMessagesListRequest request, bool allowTurnActions)
+        private void AddMessages(CodingRemoteMessagePage page, ChatSession session, AppServerThreadDetails details, CodingRemoteMessagesListRequest request, bool allowTurnActions)
         {
-            var messages = MapMessages(details, 0, allowTurnActions).ToList();
+            var sessionId = session.Id;
+            var messages = MapMessages(session, details, allowTurnActions);
             var revision = RemoteConversationStableIdentity.CreateHistoryRevision(messages);
             var anchor = ResolveAnchor(messages, request == null ? null : request.AnchorMessageId);
             var cursor = ResolveCursor(request, sessionId, revision);
@@ -250,17 +247,12 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 SessionForkService.SupportsForkFromTurn(_threadClient);
         }
 
-        private static IReadOnlyList<CodingRemoteMessageItem> MapMessages(AppServerThreadDetails details, int limit, bool allowTurnActions)
+        private List<CodingRemoteMessageItem> MapMessages(ChatSession session, AppServerThreadDetails details, bool allowTurnActions)
         {
             var source = details != null && details.Messages != null
                 ? details.Messages.Where(message => message != null && !string.IsNullOrWhiteSpace(message.Content)).ToList()
                 : new List<AppServerThreadMessage>();
             var turnCount = details == null ? 0 : details.TurnCount;
-            var effectiveLimit = limit <= 0 ? source.Count : Math.Min(limit, 200);
-            if (effectiveLimit >= 0 && source.Count > effectiveLimit)
-            {
-                source = source.Skip(source.Count - effectiveLimit).ToList();
-            }
 
             var result = new List<CodingRemoteMessageItem>();
             for (var index = 0; index < source.Count; index++)
@@ -293,7 +285,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 });
             }
 
-            return result;
+            return RemoteTurnNotice.IncludeNotices(result, details, session.Id, _sessionHeader?.Invoke(session));
         }
 
         private static bool IsForkableTurn(AppServerThreadDetails details, AppServerThreadMessage message, int turnCount)

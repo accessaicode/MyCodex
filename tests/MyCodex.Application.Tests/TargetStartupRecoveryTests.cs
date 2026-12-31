@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.Serialization.Json;
 using System.Xml;
+using MyCodex.Application.Tests.TestSupport;
 using MyCodex.Domain.Entities;
 using MyCodex.Infrastructure.Persistence;
 using MyCodex.WinForms;
@@ -112,6 +113,28 @@ namespace MyCodex.Application.Tests
             Assert.That(File.ReadAllBytes(path), Is.EqualTo(saved));
             Assert.That(File.ReadAllBytes(_original.GetConfigFilePath()), Is.EqualTo(new byte[28]));
             Assert.That(_catalog.Load().LastOpenedTargetId, Is.EqualTo(target.Id));
+        }
+
+        [TestCase("app-state.json")]
+        [TestCase("catalog.json")]
+        [NonParallelizable]
+        [Apartment(System.Threading.ApartmentState.STA)]
+        public void PhoneWakeRejectsDamagedDataBeforeOpeningAWindow(string fileName)
+        {
+            var path = ResolvePath(fileName);
+            var damaged = new byte[28];
+            File.WriteAllBytes(path, damaged);
+            var channel = FormTestDriver.Create<Program.AppChannel>("Wake-" + Guid.NewGuid().ToString("N"), "Test", "MyCodex");
+            var previous = Environment.ExitCode;
+            try
+            {
+                Environment.ExitCode = 0;
+                FormTestDriver.InvokeStatic<object>(typeof(Program), "StartTarget",
+                    new[] { "--target", "windows", "--in-tray" }, _root, _legacy, _catalog, channel);
+                Assert.That(Environment.ExitCode, Is.EqualTo(1));
+                Assert.That(File.ReadAllBytes(path), Is.EqualTo(damaged));
+            }
+            finally { Environment.ExitCode = previous; }
         }
 
         [Test]

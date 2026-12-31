@@ -23,7 +23,7 @@ namespace MyCodex.WinForms.Forms
         private readonly Func<OfficialCloudClient.Grant, DialogResult> _confirm;
         private readonly Func<bool> _acceptWake;
         private readonly Action _paired;
-        private readonly Action _signedOut;
+        private readonly Action<string> _accountChanged;
         private readonly Dictionary<string, (DialogResult Answer, string Revocation)> _decisions =
             new Dictionary<string, (DialogResult, string)>();
         private FileStream _directoryLock;
@@ -32,11 +32,13 @@ namespace MyCodex.WinForms.Forms
         private string _decisionSessionToken;
         private string _published;
         private string _accountId;
+        private const int InitialSessionRetries = 12;
+        private int _initialSessionMisses;
         private bool _deciding;
 
         public ComputerDirectoryCoordinator(OfficialCloudClient cloud, TargetCatalogStore catalog, TargetWindowLauncher launcher,
             Form owner, Action<string> report, Func<OfficialCloudClient.Grant, DialogResult> confirm = null,
-            Func<bool> acceptWake = null, Action paired = null, Action signedOut = null)
+            Func<bool> acceptWake = null, Action paired = null, Action<string> accountChanged = null)
         {
             _cloud = cloud;
             _catalog = catalog;
@@ -46,7 +48,7 @@ namespace MyCodex.WinForms.Forms
             _confirm = confirm ?? Confirm;
             _acceptWake = acceptWake;
             _paired = paired;
-            _signedOut = signedOut;
+            _accountChanged = accountChanged;
         }
 
         // Presence and target wakes must keep running while the desktop cannot dispatch window messages.
@@ -69,8 +71,11 @@ namespace MyCodex.WinForms.Forms
             try
             {
                 var session = _cloud.ReadSession();
+                // At Windows sign-in the helper can run before the profile is ready. Never delay a known sign-out.
+                if (_owner == null && _accountId == null && session == null && ++_initialSessionMisses <= InitialSessionRetries) return;
                 // Someone can sign in to another account between two rounds.
-                if (_accountId != null && _accountId != session?.AccountId || session == null) _signedOut?.Invoke();
+                if (_accountChanged != null && (session == null || _accountId != session.AccountId) &&
+                    !_cloud.TryForCurrentAccount(session?.AccountId, () => _accountChanged(session?.AccountId))) return;
                 _accountId = session?.AccountId;
                 if (session == null)
                 {

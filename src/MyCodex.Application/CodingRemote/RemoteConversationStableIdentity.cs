@@ -20,6 +20,11 @@ namespace MyCodex.Application.CodingRemote
             return "m1." + Base64UrlHash(identity);
         }
 
+        public static string CreateNoticeId(string scope, string id, string slot)
+        {
+            return "n1." + Base64UrlHash((scope ?? string.Empty) + "\n" + id + "\n" + slot);
+        }
+
         public static string CreateContentVersion(string text)
         {
             return "c1." + Base64UrlHash(text ?? string.Empty);

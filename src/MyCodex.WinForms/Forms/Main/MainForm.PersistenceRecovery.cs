@@ -19,22 +19,21 @@ namespace MyCodex.WinForms.Forms
         private string _persistenceRecoveryDirectory;
         private RuntimeStateReadException _runtimeStateReadFailure;
 
+        internal bool CanStartInTray => !_isPersistenceRecoveryPending;
+
         private void MarkPersistenceRecoveryPending(Exception exception)
         {
             _isPersistenceRecoveryPending = true;
             ResetDefaultTargetAfterPersistenceFailure();
             _runtimeStateReadFailure = exception as RuntimeStateReadException;
-            var recoveryException = exception as PersistenceRecoveryRequiredException;
-            var affectedPath = _runtimeStateReadFailure?.StatePath ?? recoveryException?.PrimaryPath;
+            var affectedPath = _runtimeStateReadFailure?.StatePath ?? (exception as PersistenceRecoveryRequiredException)?.PrimaryPath;
             _persistenceRecoveryDirectory = _appConfigService.GetConfigDirectory();
             _persistenceRecoveryAffectedPath = string.IsNullOrWhiteSpace(affectedPath)
                 ? _persistenceRecoveryDirectory
                 : affectedPath;
             if (!string.IsNullOrWhiteSpace(affectedPath) && Path.IsPathRooted(affectedPath))
             {
-                var affectedDirectory = Directory.Exists(affectedPath)
-                    ? affectedPath
-                    : Path.GetDirectoryName(affectedPath);
+                var affectedDirectory = Directory.Exists(affectedPath) ? affectedPath : Path.GetDirectoryName(affectedPath);
                 if (!string.IsNullOrWhiteSpace(affectedDirectory))
                 {
                     _persistenceRecoveryDirectory = affectedDirectory;
@@ -42,10 +41,10 @@ namespace MyCodex.WinForms.Forms
             }
 
             if (_runtimeStateReadFailure != null)
-            {
                 Trace.TraceError("Runtime state read failed. Path={0}; Reason={1}",
                     _runtimeStateReadFailure.StatePath, _runtimeStateReadFailure.FailureReason);
-            }
+            else
+                Trace.TraceError("Persistence recovery required. Failure={0}", exception.GetType().Name);
 
             SetHighPriorityStatus(_runtimeStateReadFailure != null
                 ? UiLocalization.Text("MainForm.Status.RuntimeStateReadFailed",
@@ -165,7 +164,7 @@ namespace MyCodex.WinForms.Forms
                     UiLocalization.Text(
                         "MainForm.Message.RuntimeStateReadFailed.Template",
                         "MyCodex could not read saved state from the execution target. Automatic saves are disabled to protect existing data. The application will open the local configuration directory and exit. Check the connection and Shell setting, then restart MyCodex.\n\nTarget data: {0}\n\nReason: {1}\n\nLocal configuration directory: {2}"),
-                    _persistenceRecoveryAffectedPath,
+                    _fixedTarget == null ? _persistenceRecoveryAffectedPath : _fixedTarget.Name + " (" + _persistenceRecoveryAffectedPath + ")",
                     _runtimeStateReadFailure.FailureReason,
                     directory)
                 : string.Format(

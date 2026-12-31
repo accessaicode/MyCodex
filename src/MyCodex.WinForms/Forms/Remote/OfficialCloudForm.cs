@@ -70,7 +70,6 @@ namespace MyCodex.WinForms.Forms
             _password.UseSystemPasswordChar = true;
             _code = UiControlFactory.CreateFillTextBox(_codeLabel.Text,2);
             _code.MaxLength = 6;
-            _code.UseSystemPasswordChar = true;
             _summaryLabel = UiControlFactory.CreateFillAutoSizeLabel(UiLocalization.Text("Cloud.AccountInfo"));
             _summary = new TextBox
             {

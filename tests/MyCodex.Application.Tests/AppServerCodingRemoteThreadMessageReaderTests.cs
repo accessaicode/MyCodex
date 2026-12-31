@@ -1,5 +1,11 @@
+using System;
 using System.Collections.Generic;
+using MyCodex.Application.Tests.TestSupport;
+using MyCodex.WinForms.Controls;
+using MyCodex.WinForms.Forms;
 using System.IO;
+using System.Linq;
+using MyCodex.Infrastructure.AppServer;
 using System.Threading;
 using System.Threading.Tasks;
 using MyCodex.Application.CodingRemote;
@@ -29,6 +35,119 @@ namespace MyCodex.Application.Tests
             cache.MarkTailChanged("Coding", "session");
             cache.Put("Coding", "session", details, latest);
             Assert.That(cache.TryGet("Coding", "session", out result), Is.False);
+        }
+
+        [TestCase(AppInteractionMode.Coding)]
+        [TestCase(AppInteractionMode.Office)]
+        [SetUICulture("zh-CN")]
+        public async Task FailedTurnKeepsSafeReasonInEventAndHistory(AppInteractionMode mode)
+        {
+            var session = new ChatSession { Id = "s", Mode = mode, ThreadId = "t" };
+            var store = new FakeAppStateStore { Snapshot = new AppStateSnapshot { Sessions = { session } } };
+            var details = FormTestDriver.InvokeStatic<AppServerThreadDetails>(typeof(AppServerThreadMapper), "BuildThreadDetails", new Dictionary<string, object>
+            {
+                ["id"] = "t",
+                ["turns"] = new object[]
+                {
+                    new Dictionary<string, object>
+                    {
+                        ["id"] = "turn-1", ["status"] = "failed",
+                        ["items"] = new object[] { new Dictionary<string, object>
+                        {
+                            ["type"] = "userMessage", ["id"] = "u1",
+                            ["content"] = new object[] { new Dictionary<string, object> { ["type"] = "text", ["text"] = "你好" } }
+                        } },
+                        ["error"] = new Dictionary<string, object>
+                        {
+                            ["codexErrorInfo"] = "usageLimitExceeded",
+                            ["message"] = "limit at https://example.invalid?key=private"
+                        }
+                    },
+                    new Dictionary<string, object> { ["id"] = "turn-2", ["status"] = "interrupted" }
+                }
+            }, (Func<string, string>)(path => path));
+            var reader = new AppServerCodingRemoteThreadMessageReader(store, new FakeThreadClient { Details = details }, mode);
+            var request = new CodingRemoteMessagesListRequest { SessionId = "s", PagingVersion = 1, Limit = 2 };
+            var page = await reader.ListMessagesAsync(request, CancellationToken.None);
+            Assert.That(page.Messages.Select(m => m.Role), Is.EqualTo(new[] { "system", "system" }));
+            var failed = page.Messages[0];
+            Assert.That(failed.Text, Does.Contain("额度").And.Not.Contain("private"));
+            Assert.That(page.Messages[1].Text, Does.Contain("中断"));
+            Assert.That(failed.NoticeKind, Is.EqualTo("quota"));
+            Assert.That(page.Messages[1].NoticeKind, Is.EqualTo("interrupted"));
+            Assert.That(failed.Actions.ForkFromTurn, Is.False);
+            Assert.That(page.LatestAssistantMessageId, Is.Null);
+            var failure = details.ActivityEvents.Single(e => e.EventType == "turn_failed");
+            Assert.That(CodingRemoteEventMapper.TryMap(failure, session, out var live), Is.True);
+            Assert.That(live.Payload["noticeText"], Is.EqualTo(failed.Text));
+            Assert.That(live.Payload["noticeId"], Is.EqualTo(failed.MessageId));
+            request.BeforeCursor = page.OlderCursor;
+            var older = await reader.ListMessagesAsync(request, CancellationToken.None);
+            Assert.That(older.Messages.Single().Text, Is.EqualTo("你好"));
+            request.BeforeCursor = null;
+            var again = await reader.ListMessagesAsync(request, CancellationToken.None);
+            Assert.That(again.HistoryRevision, Is.EqualTo(page.HistoryRevision));
+            Assert.That(details.Messages.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        [SetUICulture("zh-CN")]
+        public async Task PhoneHeadersDoNotDependOnThreadAndKeepTheDraftTailAcrossFirstSend()
+        {
+            var session = new ChatSession { Id = "s", Title = "测试发送" };
+            var store = new FakeAppStateStore { Snapshot = new AppStateSnapshot { Sessions = { session } } };
+            var client = new FakeThreadClient();
+            var builder = FormTestDriver.Create<SessionHistoryDisplayBuilder>("系统", "错误",
+                (Func<ChatSession, string>)(_ => "model-a"),
+                (Func<string, string, ChatHistoryCategory, ChatHistoryItem>)((_, _, _) => throw new Exception()),
+                (Func<string, ChatHistoryCategory>)(_ => throw new Exception()));
+            var reader = new AppServerCodingRemoteThreadMessageReader(store, client, AppInteractionMode.Coding, null,
+                s => FormTestDriver.Invoke<IEnumerable<(string, string, int)>>(builder, "BuildRemoteHeader", s));
+            var request = new CodingRemoteMessagesListRequest { SessionId = "s", PagingVersion = 1 };
+            var draft = await reader.ListMessagesAsync(request, CancellationToken.None);
+
+            Assert.That(draft.Messages[0].Text, Does.Contain("已创建新会话").And.Contain("测试发送"));
+            Assert.That(draft.Messages[1].Text, Is.EqualTo("当前分支：主线"));
+            Assert.That(draft.Messages.Last().Text, Does.Contain("model-a"));
+            Assert.That(draft.Messages.All(m => m.Role == "system" && !m.Actions.ForkFromTurn), Is.True);
+            Assert.That(client.LastThreadId, Is.Null);
+            session.ThreadId = "thread-a";
+            client.Details.Messages.Add(new AppServerThreadMessage { Sender = "User", Content = "hello", TurnId = "turn-1" });
+            var page = await reader.ListMessagesAsync(request, CancellationToken.None);
+            Assert.That(page.Messages[0].Text, Is.EqualTo("已切换到会话：主线：测试发送"));
+            Assert.That(page.Messages.Take(draft.Messages.Count).Select(m => m.MessageId), Is.EqualTo(draft.Messages.Select(m => m.MessageId)));
+            Assert.That(page.Messages.Last().Text, Is.EqualTo("hello"));
+            session.IsPlanModeEnabled = true;
+            session.ThreadGoalObjective = "校对";
+            session.IsFork = true;
+            session.ForkSourceTitle = "原会话";
+            var fork = await reader.ListMessagesAsync(request, CancellationToken.None);
+            var text = string.Join("|", fork.Messages.Select(m => m.Text));
+            Assert.That(text, Does.Contain("计划").And.Contain("校对").And.Contain("原会话").And.Not.Contain("thread-a"));
+            Assert.That(fork.Messages.Select(m => m.MessageId), Is.Unique);
+
+            var local = new List<ChatHistoryItem> { new ChatHistoryItem { Category = ChatHistoryCategory.Conversation, Sender = "User" } };
+            foreach (var line in new[] { "已关闭计划模式", "已创建分支" })
+            {
+                var item = new ChatHistoryItem { Category = ChatHistoryCategory.System, MarkdownText = line };
+                local.Add(item);
+                FormTestDriver.Invoke(builder, "RememberNotice", session, local, item);
+            }
+            client.Details.Messages.Add(new AppServerThreadMessage { Sender = "User", Content = "phone", TurnId = "turn-2" });
+            var next = await reader.ListMessagesAsync(request, CancellationToken.None);
+            Assert.That(next.Messages.Skip(fork.Messages.Count).Select(m => m.Text),
+                Is.EqualTo(new[] { "已关闭计划模式", "已创建分支", "phone" }));
+            Assert.That(next.Messages.Select(m => m.MessageId), Is.Unique);
+            var again = await reader.ListMessagesAsync(request, CancellationToken.None);
+            Assert.That(again.HistoryRevision, Is.EqualTo(next.HistoryRevision));
+            session.Id = request.SessionId = "other";
+            var other = await reader.ListMessagesAsync(request, CancellationToken.None);
+            Assert.That(other.Messages.Select(m => m.Text), Does.Not.Contain("已创建分支"));
+            var another = new ChatHistoryItem { Category = ChatHistoryCategory.System, MarkdownText = "另一个会话的提示" };
+            FormTestDriver.Invoke(builder, "RememberNotice", session, new List<ChatHistoryItem> { another }, another);
+            session.Id = request.SessionId = "s";
+            var original = await reader.ListMessagesAsync(request, CancellationToken.None);
+            Assert.That(original.HistoryRevision, Is.EqualTo(next.HistoryRevision));
         }
 
         [Test]
@@ -412,6 +531,46 @@ namespace MyCodex.Application.Tests
             Assert.That(page.Messages, Has.Count.EqualTo(1));
             Assert.That(page.Messages[0].Text, Is.EqualTo("from app server"));
             Assert.That(page.Messages[0].TurnId, Is.EqualTo("turn-appserver-1"));
+        }
+
+        [Test]
+        public async Task ImportedSessionRetainsOnlyRecordedSystemMessagesEvenWithoutReplies()
+        {
+            var directory = Directory.CreateDirectory(Path.Combine(TestContext.CurrentContext.WorkDirectory, Guid.NewGuid().ToString("N")));
+            var path = Path.Combine(directory.FullName, "remote-session-notices.jsonl");
+            File.WriteAllLines(path, new[]
+            {
+                "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\",\"turn_id\":\"first\"}}",
+                "{\"type\":\"event_msg\",\"payload\":{\"type\":\"error\",\"will_retry\":true,\"message\":\"retrying\"}}",
+                "{\"type\":\"event_msg\",\"payload\":{\"type\":\"context_compacted\"}}",
+                "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_complete\"}}",
+                "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\",\"turn_id\":\"removed\"}}",
+                "{\"type\":\"event_msg\",\"payload\":{\"type\":\"turn_aborted\"}}",
+                "{\"type\":\"event_msg\",\"payload\":{\"type\":\"thread_rolled_back\",\"num_turns\":1}}",
+                "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\",\"turn_id\":\"second\"}}",
+                "{\"type\":\"event_msg\",\"payload\":{\"type\":\"error\",\"message\":\"quota exceeded https://example.invalid?token=private\"}}",
+                "{\"type\":\"event_msg\",\"payload\":{\"type\":\"turn_aborted\"}}",
+                "{\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\",\"turn_id\":\"third\"}}",
+                "{\"type\":\"event_msg\",\"payload\":{\"type\":\"turn_aborted\"}}"
+            });
+            var session = new ChatSession { Id = "s", ThreadId = "thread", IsImported = true, SessionPath = path };
+            var store = new FakeAppStateStore { Snapshot = new AppStateSnapshot { Sessions = { session } } };
+            var client = new FakeThreadClient();
+            var reader = new AppServerCodingRemoteThreadMessageReader(store, client);
+            var page = await reader.ListMessagesAsync(new CodingRemoteMessagesListRequest { SessionId = "s" }, CancellationToken.None);
+            Assert.That(page.Messages.Select(m => m.NoticeKind), Is.EqualTo(new[] { "compacted", "quota", "interrupted" }));
+            Assert.That(page.Messages.Select(m => m.TurnIndex), Is.EqualTo(new[] { 1, 2, 3 }));
+            Assert.That(page.Messages.All(m => m.Role == "system" && !m.Actions.ForkFromTurn), Is.True);
+            var content = await reader.ReadMessageContentAsync(new CodingRemoteMessageContentRequest
+            {
+                SessionId = "s", MessageId = page.Messages[1].MessageId, ContentVersion = page.Messages[1].ContentVersion
+            }, CancellationToken.None);
+            Assert.That(content.Text, Is.EqualTo(page.Messages[1].Text).And.Not.Contain("private"));
+
+            client.Details.ActivityEvents.Add(new AppServerEventArgs("turn_started", "", "thread", "live"));
+            client.Details.ActivityEvents.Add(new AppServerEventArgs("turn_failed", "rate limit", "thread", "live"));
+            var recent = await reader.ListMessagesAsync(new CodingRemoteMessagesListRequest { SessionId = "s" }, CancellationToken.None);
+            Assert.That(recent.Messages.Single().NoticeKind, Is.EqualTo("rate_limit"));
         }
 
         [Test]

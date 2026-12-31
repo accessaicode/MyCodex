@@ -11,6 +11,9 @@ namespace MyCodex.WinForms.Controls
 {
     public class ChatHistoryItem
     {
+        internal bool IsLoadingHistory { get; set; }
+        internal string SentFullText { get; set; }
+
         public string ThreadId { get; set; }
 
         public string TurnId { get; set; }

@@ -364,7 +364,7 @@ namespace MyCodex.WinForms.Forms
 
         private async Task RunStartupModeOnboardingIfNeeded()
         {
-            if (!await WaitForTargetExitDecisionAsync()) return;
+            if (!await WaitForTargetExitDecisionAsync() || !Visible) return;
             if (_isPersistenceRecoveryPending)
             {
                 return;
@@ -440,7 +440,7 @@ namespace MyCodex.WinForms.Forms
 
         private async Task PromptForOfficeCliIntegrationIfNeededAsync()
         {
-            if (!await WaitForTargetExitDecisionAsync()) return;
+            if (!await WaitForTargetExitDecisionAsync() || !Visible) return;
             if (_currentInteractionMode != AppInteractionMode.Office ||
                 !IsWindowsOfficeCliIntegrationRelevant() ||
                 _isOfficeCliOnboardingPromptActive)

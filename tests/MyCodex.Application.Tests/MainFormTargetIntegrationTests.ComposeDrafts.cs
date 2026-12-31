@@ -13,6 +13,131 @@ namespace MyCodex.Application.Tests
 {
     public sealed partial class MainFormTargetIntegrationTests
     {
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SendingAndRefreshingPreservesPlanChangesInTheMessageList(bool cached)
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                ImportDraftTestThread(fixture, "plan-notices");
+                var session = FormTestDriver.Field<List<ChatSession>>(form, "_sessions").Single();
+                FormTestDriver.SetField(form, "_currentSession", session);
+                var items = FormTestDriver.Field<List<ChatHistoryItem>>(form, "_allChatHistoryItems");
+                var display = FormTestDriver.Field<SessionHistoryDisplayBuilder>(form, "_sessionHistoryDisplayBuilder");
+                var sender = FormTestDriver.InvokeStatic<string>(typeof(ChatHistoryItemFactory), "GetUserSenderText");
+                FormTestDriver.Invoke(form, "SetSessionPlanMode", session, true, true);
+                var enabled = items.Last();
+                FormTestDriver.Invoke(form, "AddSendTargetHistoryItem", session, sender, "first");
+                var first = items.Last();
+                FormTestDriver.Invoke(form, "SetSessionPlanMode", session, false, true);
+                var disabled = items.Last();
+                var phone = new ChatHistoryItem { Sender = sender, MarkdownText = "mobile", Category = ChatHistoryCategory.Conversation };
+                var fromPhone = display.PreserveNotices(session, new[] { first, phone }, items);
+                Assert.That(fromPhone, Is.EqualTo(new[] { enabled, first, disabled, phone }));
+                FormTestDriver.Invoke(form, "AddSendTargetHistoryItem", session, sender, "first");
+                var next = items.Last();
+                var stale = new[] { first };
+                ChatHistoryItem[] Preserve(string id, ChatHistoryItem[] refreshed) =>
+                    display.PreserveNotices(new ChatSession { Id = id }, refreshed, items);
+                Assert.That(Preserve("different-session", stale), Is.SameAs(stale));
+                Assert.That(Preserve(session.Id, stale),
+                    Is.EqualTo(new[] { enabled, first, disabled }));
+                var history = FormTestDriver.Invoke<ChatHistoryItem[]>(display, "BuildDisplayChatHistoryItems",
+                    session, true, new[] { first, next });
+                var result = new SessionHistoryLoadResult(cached ? SessionHistoryLoadResultKind.CachedHistory :
+                    SessionHistoryLoadResultKind.LoadedRemoteHistory, history, null, SessionHistoryLoadStatusPriority.None);
+                for (var i = 0; i < 2; i++) FormTestDriver.Invoke(form, "ApplySessionHistoryLoadResult", result);
+                var list = FormTestDriver.Field<ChatHistoryListBox>(form, "_chatHistoryListBox");
+                Assert.That(list.Items.Cast<ChatHistoryItem>().Skip(history.Length - 2),
+                    Is.EqualTo(new[] { enabled, first, disabled, next }));
+            }
+        }
+
+        [Test]
+        public void NoticesStayAfterEarlierPromptsWhenHistoryIsLoadingOrTemporarilyShort()
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                ImportDraftTestThread(fixture, "plan-loading");
+                var session = FormTestDriver.Field<List<ChatSession>>(form, "_sessions").Single();
+                FormTestDriver.SetField(form, "_currentSession", session);
+                var display = FormTestDriver.Field<SessionHistoryDisplayBuilder>(form, "_sessionHistoryDisplayBuilder");
+                var items = FormTestDriver.Field<List<ChatHistoryItem>>(form, "_allChatHistoryItems");
+                items.Clear();
+                items.AddRange(FormTestDriver.Invoke<ChatHistoryItem[]>(display, "BuildLoadingChatHistoryItems", session, true));
+                FormTestDriver.Invoke(form, "SetSessionPlanMode", session, true, true);
+                var notice = items.Last();
+                var earlier = new ChatHistoryItem { Sender = "User", Category = ChatHistoryCategory.Conversation };
+                var later = new ChatHistoryItem { Sender = "User", Category = ChatHistoryCategory.Conversation };
+                var newest = new ChatHistoryItem { Sender = "User", Category = ChatHistoryCategory.Conversation };
+                void Show(params ChatHistoryItem[] rows) => FormTestDriver.Invoke(form, "ApplySessionHistoryLoadResult",
+                    new SessionHistoryLoadResult(SessionHistoryLoadResultKind.CachedHistory, rows, null, SessionHistoryLoadStatusPriority.None));
+                Show(earlier, later);
+                Assert.That(items, Is.EqualTo(new[] { earlier, later, notice }));
+                Show(earlier);
+                Show(earlier, later, newest);
+                Assert.That(items, Is.EqualTo(new[] { earlier, later, notice, newest }));
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PlanNoticePrecedesItsPromptWhenHistoryFinishesLoading(bool confirmed)
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                ImportDraftTestThread(fixture, "plan-send-loading");
+                var session = FormTestDriver.Field<List<ChatSession>>(form, "_sessions").Single();
+                FormTestDriver.SetField(form, "_currentSession", session);
+                var display = FormTestDriver.Field<SessionHistoryDisplayBuilder>(form, "_sessionHistoryDisplayBuilder");
+                var items = FormTestDriver.Field<List<ChatHistoryItem>>(form, "_allChatHistoryItems");
+                items.Clear();
+                items.AddRange(FormTestDriver.Invoke<ChatHistoryItem[]>(display, "BuildLoadingChatHistoryItems", session, true));
+                var sender = FormTestDriver.InvokeStatic<string>(typeof(ChatHistoryItemFactory), "GetUserSenderText");
+                FormTestDriver.Invoke(form, "SetSessionPlanMode", session, true, true);
+                var notice = items.Last();
+                FormTestDriver.Invoke(form, "AddSendTargetHistoryItem", session, sender, "new");
+                var prompt = items.Last();
+                var old = new ChatHistoryItem { Sender = sender, FullText = "old", Category = ChatHistoryCategory.Conversation };
+                var history = confirmed ? new[] { old, prompt } : new[] { old };
+                FormTestDriver.Invoke(form, "ApplySessionHistoryLoadResult", new SessionHistoryLoadResult(
+                    SessionHistoryLoadResultKind.LoadedRemoteHistory, history, null, SessionHistoryLoadStatusPriority.None));
+                Assert.That(items, Is.EqualTo(new[] { old, notice, prompt }));
+                Assert.That(display.BuildRemoteHeader(session).Last().AfterUsers, Is.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public void FilePreviewIsReplacedByTheConfirmedMessageAfterPlanModeChanges()
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                ImportDraftTestThread(fixture, "plan-file");
+                var session = FormTestDriver.Field<List<ChatSession>>(form, "_sessions").Single();
+                FormTestDriver.SetField(form, "_currentSession", session);
+                var items = FormTestDriver.Field<List<ChatHistoryItem>>(form, "_allChatHistoryItems");
+                var sender = FormTestDriver.InvokeStatic<string>(typeof(ChatHistoryItemFactory), "GetUserSenderText");
+                FormTestDriver.Invoke(form, "SetSessionPlanMode", session, true, true);
+                var enabled = items.Last();
+                FormTestDriver.Invoke(form, "AddSendTargetHistoryItem", session, sender, "read [file]");
+                var inputs = new[] { new AppServerUserInputItem { Type = "text", Text = "read " },
+                    new AppServerUserInputItem { Type = "text", Text = @"C:\docs\example.txt" } };
+                FormTestDriver.InvokeStatic<object>(typeof(SessionHistoryOptimisticMerge), "RememberSentText", items.Last(), inputs);
+                var display = FormTestDriver.Field<SessionHistoryDisplayBuilder>(form, "_sessionHistoryDisplayBuilder");
+                var details = new AppServerThreadDetails();
+                details.Messages.Add(new AppServerThreadMessage { Sender = "User", Content = "read " + System.Environment.NewLine + inputs[1].Text });
+                var history = FormTestDriver.Invoke<ChatHistoryItem[]>(display, "BuildHistoryChatItems", details);
+                var result = new SessionHistoryLoadResult(SessionHistoryLoadResultKind.LoadedRemoteHistory,
+                    history, null, SessionHistoryLoadStatusPriority.None);
+                FormTestDriver.Invoke(form, "ApplySessionHistoryLoadResult", result);
+                Assert.That(items, Is.EqualTo(new[] { enabled, history.Single() }));
+            }
+        }
+
         [Test]
         public void WorkspaceReturnRestoresUnboundInputBeforeConsideringAnImportedSession()
         {

@@ -330,8 +330,8 @@ namespace MyCodex.WinForms.Forms
         private OfficialRelayHost CreateRemoteHostRealtimeClient()
         {
             var snapshotCache = new RemoteConversationSnapshotCache();
-            var messageReader = new AppServerCodingRemoteThreadMessageReader(_appStateStore, _appServerClient, AppInteractionMode.Coding, snapshotCache);
-            var officeMessageReader = new AppServerCodingRemoteThreadMessageReader(_appStateStore, _appServerClient, AppInteractionMode.Office, snapshotCache);
+            var messageReader = new AppServerCodingRemoteThreadMessageReader(_appStateStore, _appServerClient, AppInteractionMode.Coding, snapshotCache, _sessionHistoryDisplayBuilder.BuildRemoteHeader);
+            var officeMessageReader = new AppServerCodingRemoteThreadMessageReader(_appStateStore, _appServerClient, AppInteractionMode.Office, snapshotCache, _sessionHistoryDisplayBuilder.BuildRemoteHeader);
             var mutationSink = new WinFormsRemoteHostMutationSink(this, HandleRemoteHostMutation);
             var messageSender = new AppServerCodingRemoteMessageSender(
                 _appStateStore,

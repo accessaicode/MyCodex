@@ -5,6 +5,9 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Web.Script.Serialization;
+using MyCodex.Application.Tests.TestSupport;
+using MyCodex.Domain.Enums;
+using MyCodex.Infrastructure.AppServer;
 using MyCodex.Infrastructure.BrowserUse;
 using NUnit.Framework;
 
@@ -52,6 +55,34 @@ namespace MyCodex.Application.Tests
         public void TearDown()
         {
             if (Directory.Exists(installation)) Directory.Delete(installation, true);
+        }
+
+        [TestCase(AppServerHostPlatform.Windows, "missing")]
+        [TestCase(AppServerHostPlatform.Windows, "installed")]
+        [TestCase(AppServerHostPlatform.Windows, "damaged")]
+        [TestCase(AppServerHostPlatform.Wsl, "missing")]
+        [TestCase(AppServerHostPlatform.RemoteMac, "missing")]
+        public void WindowsHookNodeFallbackUsesOnlyTheVerifiedBundleWhenNeeded(AppServerHostPlatform platform, string scenario)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo { UseShellExecute = false };
+            var inherited = Environment.GetEnvironmentVariable("PATH");
+            var search = Path.Combine(installation, "tools");
+            Directory.CreateDirectory(search);
+            start.EnvironmentVariables["PATH"] = search;
+            if (scenario == "installed") File.WriteAllText(Path.Combine(search, "node.exe"), "user version");
+            if (scenario == "damaged") File.AppendAllText(Path.Combine(root, "bin", "node.exe"), "changed");
+
+            var checkedBundle = false;
+            FormTestDriver.InvokeStatic<object>(typeof(AppServerRuntimeStartupCoordinator), "ApplyHookNodeFallback",
+                start, platform, (Func<BrowserUseComponents>)(() =>
+                {
+                    checkedBundle = true;
+                    return Load();
+                }));
+            Assert.That(checkedBundle, Is.EqualTo(platform == AppServerHostPlatform.Windows && scenario != "installed"));
+            Assert.That(start.EnvironmentVariables["PATH"], Is.EqualTo(checkedBundle && scenario == "missing"
+                ? search + Path.PathSeparator + Path.Combine(root, "bin") : search));
+            Assert.That(Environment.GetEnvironmentVariable("PATH"), Is.EqualTo(inherited));
         }
 
         [Test]

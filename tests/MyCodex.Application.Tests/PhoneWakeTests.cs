@@ -27,6 +27,7 @@ namespace MyCodex.Application.Tests
     public sealed class PhoneWakeTests
     {
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        private const string TestAccount = "wake-test";
         private string _registryPath;
         private RegistryKey _registry;
         private string _installation;
@@ -48,8 +49,9 @@ namespace MyCodex.Application.Tests
             Registry.CurrentUser.DeleteSubKeyTree(_registryPath, false);
         }
 
-        private PhoneWakeStartup Startup(string channel = "Stable", string installation = null) => new PhoneWakeStartup(_registry,
-            Path.Combine(installation ?? _installation, "MyCodex.exe"), channel, _started.Add);
+        private PhoneWakeStartup Startup(string channel = "Stable", string installation = null, Action<string> start = null) =>
+            FormTestDriver.Create<PhoneWakeStartup>(_registry, Path.Combine(installation ?? _installation, "MyCodex.exe"),
+                channel, start ?? _started.Add);
 
         private string[] RunCommands()
         {
@@ -65,21 +67,209 @@ namespace MyCodex.Application.Tests
             startup.EnsureStarted();
             Assert.That(_started, Is.Empty);
 
-            startup.SetEnabled(true);
+            startup.SetEnabled(true, TestAccount);
             Assert.That(startup.Enabled, Is.True);
             Assert.That(RunCommands(), Is.EqualTo(new[] { "\"" + Path.Combine(_installation, "MyCodex.exe") + "\" --phone-wake-helper --channel Stable" }));
             Assert.That(_started, Is.EqualTo(new[] { "--phone-wake-helper --channel Stable" }));
             Assert.That(Startup("Dev").Enabled, Is.Null, "Another channel decides for itself.");
 
-            startup.SetEnabled(false);
+            startup.SetEnabled(false, TestAccount);
             Assert.That(startup.Enabled, Is.False, "A refusal must be remembered so that the question is not repeated.");
             Assert.That(RunCommands(), Is.Empty);
             Assert.That(_started, Has.Count.EqualTo(1));
 
-            startup.SetEnabled(true);
+            startup.SetEnabled(true, TestAccount);
             startup.Forget();
             Assert.That(startup.Enabled, Is.Null, "After signing out, the next pairing asks again.");
             Assert.That(RunCommands(), Is.Empty);
+        }
+
+        [Test]
+        public void AnExistingInstallationBindsItsChoiceToTheFirstRestoredAccount()
+        {
+            var startup = Startup();
+            startup.SetEnabled(true, TestAccount);
+            using (var settings = _registry.OpenSubKey(@"Software\MyCodex\PhoneWake", true))
+                settings.DeleteValue(settings.GetValueNames().Single(name => name.EndsWith(".Account", StringComparison.Ordinal)));
+            startup.ReconcileAccount(TestAccount);
+            Assert.That(startup.Enabled, Is.True);
+            startup.ReconcileAccount("other");
+            Assert.That(startup.Enabled, Is.Null);
+            Assert.That(RunCommands(), Is.Empty);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void OpeningMyCodexChecksTheSignInCommandEvenWhenTheHelperAlreadyRuns(bool missing)
+        {
+            var startup = Startup();
+            startup.SetEnabled(true, TestAccount);
+            var command = RunCommands().Single();
+            using (var run = _registry.OpenSubKey(RunKey, true))
+            {
+                var name = run.GetValueNames().Single();
+                if (missing) run.DeleteValue(name);
+                else run.SetValue(name, "obsolete");
+            }
+            _started.Clear();
+            using (var helper = startup.TryBecomeHelper(TimeSpan.Zero))
+            {
+                Assert.That(helper, Is.Not.Null);
+                Startup().EnsureStarted();
+                Assert.That(_started, Is.Empty);
+                Assert.That(RunCommands(), Is.EqualTo(new[] { command }), "Next sign-in needs the same helper command.");
+            }
+            startup.SetEnabled(false, TestAccount);
+            Startup().EnsureStarted();
+            Assert.That(RunCommands(), Is.Empty);
+        }
+
+        [Test]
+        public void FailedLaunchStillRepairsTheSignInCommand()
+        {
+            Startup().SetEnabled(true, TestAccount);
+            var command = RunCommands().Single();
+            using (var run = _registry.OpenSubKey(RunKey, true))
+                run.DeleteValue(run.GetValueNames().Single());
+            var startup = Startup(start: _ => throw new InvalidOperationException("Launch failed"));
+            Assert.Throws<InvalidOperationException>(startup.EnsureStarted);
+            Assert.That(RunCommands(), Is.EqualTo(new[] { command }));
+        }
+
+        [TestCase(HttpStatusCode.NoContent)]
+        [TestCase(HttpStatusCode.Unauthorized)]
+        public async Task SigningOutBeforeTheFirstPollCannotPassWakePermissionToTheNextAccount(HttpStatusCode status)
+        {
+            using (var fixture = new OfficialCloudFormKeyboardTests.CloudFixture())
+            {
+                var startup = Startup();
+                var session = fixture.SignIn();
+                startup.SetEnabled(true, session.AccountId);
+                fixture.Client.AccountChanging += startup.Forget;
+                fixture.Send = _ => Task.FromResult(new HttpResponseMessage(status));
+                using (var directory = new ComputerDirectoryCoordinator(fixture.Client, null, null, null, null, accountChanged: startup.ReconcileAccount))
+                {
+                    await fixture.Client.SignOutAsync(session, CancellationToken.None);
+                    await PollAsync(directory);
+                    fixture.SignIn();
+                    Assert.That(startup.Enabled, Is.Null, "A known sign-out must skip the Windows sign-in grace period.");
+                    Assert.That(RunCommands(), Is.Empty);
+                }
+            }
+        }
+
+        [TestCase(true, false)]
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        public async Task LoginKeepsWakePermissionOnlyForTheSameAccount(bool missingSession, bool sameAccount)
+        {
+            using (var fixture = new OfficialCloudFormKeyboardTests.CloudFixture())
+            {
+                var startup = Startup();
+                var original = fixture.SignIn();
+                startup.SetEnabled(true, original.AccountId);
+                if (missingSession) File.Delete(Path.Combine(fixture.Root, "cloud-v2", "development", "session.dpapi"));
+                fixture.Client.AccountChanging += startup.Forget;
+                var accountId = sameAccount ? original.AccountId : Guid.NewGuid().ToString("D");
+                fixture.Send = _ => JsonReply(new { accountId, deviceId = Guid.NewGuid(), accessToken = "fixture" });
+                await fixture.Client.LoginAsync("challenge", "123456", CancellationToken.None, email: "test@example.test");
+                Assert.That(startup.Enabled, Is.EqualTo(sameAccount ? (bool?)true : null));
+                Assert.That(RunCommands(), Has.Length.EqualTo(sameAccount ? 1 : 0));
+            }
+        }
+
+        private static TargetCatalogStore LocalCatalog(string root, out string localId)
+        {
+            var paths = new AppConfigService(Path.Combine(root, "catalog"));
+            new TargetDataMigration(paths).Run();
+            var catalog = new TargetCatalogStore(paths);
+            localId = new JsonRemoteServiceConfigStore(catalog.GetPaths("windows")).LoadTargetIdentity().HostId;
+            return catalog;
+        }
+
+        private static Task<HttpResponseMessage> DirectoryReply(string path, string localId)
+        {
+            if (path == "/v2/peers") return JsonReply(new { peers = new object[0] });
+            if (path == "/v2/computer/wakes") return JsonReply(new { localIds = new[] { localId } });
+            return JsonReply(new { });
+        }
+
+        private static TargetWindowLauncher WakeLauncher(TargetCatalogStore catalog, Action<string[]> start) =>
+            FormTestDriver.Create<TargetWindowLauncher>(catalog, "PhoneWake-" + Guid.NewGuid().ToString("N"), catalog.GetSharedRoot(), start, 1);
+
+        private static Task PollAsync(ComputerDirectoryCoordinator directory) =>
+            FormTestDriver.Invoke<Task>(directory, "PollDirectoryAsync", CancellationToken.None);
+
+        private static Task<HttpResponseMessage> JsonReply(object body) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(new JavaScriptSerializer().Serialize(body), Encoding.UTF8, "application/json")
+            });
+
+        [Test]
+        public async Task ColdStartWaitsForTheSavedSessionAndRecoversWhenTheNetworkComesBack()
+        {
+            using (var fixture = new OfficialCloudFormKeyboardTests.CloudFixture())
+            {
+                var catalog = LocalCatalog(fixture.Root, out var localId);
+                var startup = Startup();
+                startup.SetEnabled(true, fixture.SignIn().AccountId);
+                var sessionPath = Path.Combine(fixture.Root, "cloud-v2", "development", "session.dpapi");
+                var savedSession = File.ReadAllBytes(sessionPath);
+                File.Delete(sessionPath);
+                var online = false;
+                int heartbeats = 0, launches = 0;
+                fixture.Send = request =>
+                {
+                    if (!online) throw new HttpRequestException("offline");
+                    var path = request.RequestUri.AbsolutePath;
+                    if (path == "/v2/peers") heartbeats++;
+                    return DirectoryReply(path, localId);
+                };
+                var launcher = WakeLauncher(catalog, args => launches++);
+                try
+                {
+                    using (var directory = new ComputerDirectoryCoordinator(fixture.Client, catalog, launcher, null, null, accountChanged: startup.ReconcileAccount))
+                    {
+                        await PollAsync(directory);
+                        Assert.That(startup.Enabled, Is.True, "A first unavailable session must not unregister sign-in startup.");
+                        File.WriteAllBytes(sessionPath, savedSession);
+                        await PollAsync(directory);
+                        Assert.That(launches, Is.Zero);
+                        online = true;
+                        await PollAsync(directory);
+                        Assert.That(heartbeats, Is.EqualTo(1));
+                        Assert.That(launches, Is.EqualTo(1));
+                        File.Delete(sessionPath);
+                        await PollAsync(directory);
+                        Assert.That(startup.Enabled, Is.Null, "Signing out still revokes the choice.");
+                        Assert.That(RunCommands(), Is.Empty);
+                    }
+                }
+                finally { OfficialCloudFormKeyboardTests.CloudFixture.DeleteIdentity(localId); }
+            }
+        }
+
+        [Test]
+        public async Task MissingSessionAtSignInDoesNotLeaveAnUnpairedHelperRunning()
+        {
+            using (var fixture = new OfficialCloudFormKeyboardTests.CloudFixture())
+            {
+                var startup = Startup();
+                startup.SetEnabled(true, TestAccount);
+                using (var directory = new ComputerDirectoryCoordinator(fixture.Client, null, null, null, null, accountChanged: startup.ReconcileAccount))
+                {
+                    var interval = FormTestDriver.StaticField<TimeSpan>(typeof(PhoneWakeHelper), "PollInterval");
+                    for (var elapsed = TimeSpan.Zero; elapsed < TimeSpan.FromMinutes(1); elapsed += interval)
+                    {
+                        await PollAsync(directory);
+                        Assert.That(startup.Enabled, Is.True, "Still waiting at " + elapsed);
+                    }
+                    await PollAsync(directory);
+                    Assert.That(startup.Enabled, Is.Null);
+                    Assert.That(RunCommands(), Is.Empty);
+                }
+            }
         }
 
         [Test]
@@ -102,7 +292,7 @@ namespace MyCodex.Application.Tests
         public void OnlyOneHelperRunsAndAnOpeningWindowStartsAMissingOne()
         {
             var startup = Startup();
-            startup.SetEnabled(true);
+            startup.SetEnabled(true, TestAccount);
             _started.Clear();
             using (var helper = startup.TryBecomeHelper(TimeSpan.Zero))
             {
@@ -137,9 +327,9 @@ namespace MyCodex.Application.Tests
         public void UninstallRemovesOnlyItsOwnRegistrations()
         {
             var other = Startup(installation: _installation + " other");
-            Startup().SetEnabled(true);
-            Startup("Dev").SetEnabled(true);
-            other.SetEnabled(true);
+            Startup().SetEnabled(true, TestAccount);
+            Startup("Dev").SetEnabled(true, TestAccount);
+            other.SetEnabled(true, TestAccount);
             PhoneWakeStartup.ClearInstallation(_installation, _registry);
             Assert.That(Startup().Enabled, Is.Null);
             Assert.That(Startup("Dev").Enabled, Is.Null);
@@ -233,42 +423,37 @@ namespace MyCodex.Application.Tests
         {
             using (var fixture = new OfficialCloudFormKeyboardTests.CloudFixture())
             {
-                fixture.SignIn();
-                var paths = new AppConfigService(Path.Combine(fixture.Root, "catalog"));
-                new TargetDataMigration(paths).Run();
-                var catalog = new TargetCatalogStore(paths);
-                var localId = new JsonRemoteServiceConfigStore(catalog.GetPaths("windows")).LoadTargetIdentity().HostId;
-                int claims = 0, signedOut = 0;
+                var original = fixture.SignIn();
+                var catalog = LocalCatalog(fixture.Root, out var localId);
+                int claims = 0;
+                var startup = Startup();
+                startup.SetEnabled(true, original.AccountId);
                 fixture.Send = request =>
                 {
                     if (request.RequestUri.AbsolutePath == "/v2/computer/wakes") claims++;
-                    object body = request.RequestUri.AbsolutePath == "/v2/peers" ? new { peers = new object[0] }
-                        : request.RequestUri.AbsolutePath == "/v2/computer/wakes" ? (object)new { localIds = new[] { localId } } : new { };
-                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-                    {
-                        Content = new StringContent(new JavaScriptSerializer().Serialize(body), Encoding.UTF8, "application/json")
-                    });
+                    return DirectoryReply(request.RequestUri.AbsolutePath, localId);
                 };
                 var launches = 0;
-                var launcher = new TargetWindowLauncher(catalog, "PhoneWake-" + Guid.NewGuid().ToString("N"), catalog.GetSharedRoot(), args => launches++, 1);
+                var launcher = WakeLauncher(catalog, args => launches++);
                 try
                 {
-                    using (var directory = new ComputerDirectoryCoordinator(fixture.Client, catalog, launcher, null, null, acceptWake: () => accept, signedOut: () => signedOut++))
+                    using (var directory = new ComputerDirectoryCoordinator(fixture.Client, catalog, launcher, null, null, acceptWake: () => accept, accountChanged: startup.ReconcileAccount))
                     {
-                        await directory.PollDirectoryAsync(CancellationToken.None);
+                        await PollAsync(directory);
                         Assert.That(launches, Is.EqualTo(accept ? 1 : 0));
                         Assert.That(claims, Is.EqualTo(accept ? 1 : 0), "A request that may not be answered yet must stay available.");
                         directory.Dispose();
                         using (var lease = fixture.Client.TryCoordinate()) Assert.That(lease, Is.Not.Null, "An open window takes over.");
-                        await directory.PollDirectoryAsync(CancellationToken.None);
+                        await PollAsync(directory);
                         Assert.That(launches, Is.EqualTo(accept ? 2 : 0), "The helper resumes after stepping aside.");
-                        Assert.That(signedOut, Is.Zero);
-                        fixture.SignIn();
-                        await directory.PollDirectoryAsync(CancellationToken.None);
-                        Assert.That(signedOut, Is.EqualTo(1), "Another account signed in between two rounds.");
+                        Assert.That(startup.Enabled, Is.True);
+                        var next = fixture.SignIn();
+                        if (accept) startup.SetEnabled(true, next.AccountId);
+                        await PollAsync(directory);
+                        Assert.That(startup.Enabled, Is.EqualTo(accept ? (bool?)true : null), "Only the next account's own choice survives.");
                         File.Delete(Path.Combine(fixture.Root, "cloud-v2", "development", "session.dpapi"));
-                        await directory.PollDirectoryAsync(CancellationToken.None);
-                        Assert.That(signedOut, Is.EqualTo(2));
+                        await PollAsync(directory);
+                        Assert.That(startup.Enabled, Is.Null);
                     }
                 }
                 finally { OfficialCloudFormKeyboardTests.CloudFixture.DeleteIdentity(localId); }
@@ -283,10 +468,7 @@ namespace MyCodex.Application.Tests
             using (var owner = new Form())
             {
                 var session = fixture.SignIn();
-                var paths = new AppConfigService(Path.Combine(fixture.Root, "catalog"));
-                new TargetDataMigration(paths).Run();
-                var catalog = new TargetCatalogStore(paths);
-                var localId = new JsonRemoteServiceConfigStore(catalog.GetPaths("windows")).LoadTargetIdentity().HostId;
+                var catalog = LocalCatalog(fixture.Root, out var localId);
                 var phone = new OfficialCloudClient.Grant
                 {
                     Device = new OfficialCloudClient.Device { Id = Guid.NewGuid().ToString("D"), Name = "Phone", Platform = "android", Role = "controller", SigningKey = "sign", AgreementKey = "agree" },
@@ -296,10 +478,7 @@ namespace MyCodex.Application.Tests
                 {
                     object body = request.RequestUri.AbsolutePath == "/v2/peers" ? new { peers = new[] { phone } }
                         : request.RequestUri.AbsolutePath == "/v2/computer/wakes" ? (object)new { localIds = new string[0] } : new { };
-                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-                    {
-                        Content = new StringContent(new JavaScriptSerializer().Serialize(body), Encoding.UTF8, "application/json")
-                    });
+                    return JsonReply(body);
                 };
                 var paired = 0;
                 try
@@ -312,14 +491,14 @@ namespace MyCodex.Application.Tests
                         Assert.That(fixture.Client.TrustsPeer(session, phone), Is.True);
                         for (var i = 0; i < 2; i++)
                         {
-                            await directory.PollDirectoryAsync(CancellationToken.None);
+                            await PollAsync(directory);
                             await directory.CheckInvitationsAsync(CancellationToken.None);
                         }
                         Assert.That(paired, Is.Zero, "A phone paired before this version is not a new pairing.");
                         foreach (var state in new[] { "outgoing", "approved", "approved" })
                         {
                             phone.State = state;
-                            await directory.PollDirectoryAsync(CancellationToken.None);
+                            await PollAsync(directory);
                             await directory.CheckInvitationsAsync(CancellationToken.None);
                         }
                         Assert.That(paired, Is.EqualTo(1));
@@ -366,6 +545,7 @@ namespace MyCodex.Application.Tests
         {
             using (var fixture = new OfficialCloudFormKeyboardTests.CloudFixture())
             {
+                fixture.SignIn();
                 using (var plain = new ComputerPairingForm(fixture.Client))
                     Assert.That(FormTestDriver.Field<CheckBox>(plain, "_phoneWakeCheckBox").TabStop &&
                         FormTestDriver.Field<CheckBox>(plain, "_phoneWakeCheckBox").Enabled &&
@@ -385,6 +565,9 @@ namespace MyCodex.Application.Tests
                     box.Checked = false;
                     Assert.That(Startup().Enabled, Is.False);
                     Assert.That(status.Text, Is.EqualTo(before), "The check box itself shows the choice.");
+                    fixture.SignIn();
+                    box.Checked = true;
+                    Assert.That(Startup().Enabled, Is.False, "A stale window cannot opt in for a different account.");
                     reader.Check();
                 }
             }

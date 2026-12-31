@@ -196,6 +196,15 @@ namespace MyCodex.Application.CodingRemote
             {
                 throw;
             }
+            catch (Exception ex) when (command.CommandType == RemoteCommandTypes.CodingMessageSend ||
+                command.CommandType == RemoteCommandTypes.OfficeMessageSend)
+            {
+                var code = (ex as CodingRemoteOperationException)?.ErrorCode;
+                var kind = RemoteTurnNotice.FailureKind(code, ex.Message);
+                if (string.IsNullOrWhiteSpace(code) || code == RemoteErrorCodes.OperationFailed)
+                    code = kind == "failed" ? RemoteErrorCodes.OperationFailed : "turn_" + kind;
+                return CreateError(command.RequestId, command.OperationId, command.DeviceId, code, RemoteTurnNotice.Text(kind));
+            }
             catch (CodingRemoteOperationException ex)
             {
                 return CreateError(
@@ -1385,7 +1394,7 @@ namespace MyCodex.Application.CodingRemote
                     continue;
                 }
 
-                result.Add(new Dictionary<string, object>
+                var item = new Dictionary<string, object>
                 {
                     { "id", message.MessageId },
                     { "sessionId", message.SessionId },
@@ -1404,7 +1413,9 @@ namespace MyCodex.Application.CodingRemote
                     { "turnPreview", message.TurnPreview },
                     { "actions", MapMessageActions(message.Actions) },
                     { "operationPreview", MapMessageOperationPreview(message.OperationPreview) }
-                });
+                };
+                if (message.NoticeKind != null) item["noticeKind"] = message.NoticeKind;
+                result.Add(item);
             }
 
             return result;

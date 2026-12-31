@@ -22,6 +22,7 @@ namespace MyCodex.WinForms.Forms
         private readonly CancellationTokenSource _life = new CancellationTokenSource();
         private readonly System.Windows.Forms.Timer _timer = new System.Windows.Forms.Timer { Interval = 4000 };
         private readonly PhoneWakeStartup _phoneWake;
+        private readonly string _wakeAccountId;
         private readonly CheckBox _phoneWakeCheckBox;
         private bool _busy, _applying, _refreshFailed, _updatingPhoneWake;
         private int _revision;
@@ -30,6 +31,7 @@ namespace MyCodex.WinForms.Forms
         public ComputerPairingForm(OfficialCloudClient cloud, IScreenReaderService reader = null, PhoneWakeStartup phoneWake = null)
         {
             _phoneWake = phoneWake;
+            if (phoneWake != null) _wakeAccountId = cloud.ReadSession()?.AccountId;
             _dialog = new CloudFeedback(this, reader);
             _cloud = cloud;
             Text = UiLocalization.Text("Cloud.DeviceConnections", "Device Connections");
@@ -100,12 +102,16 @@ namespace MyCodex.WinForms.Forms
                 UiLocalization.Text("Cloud.DeviceConnections", "Device Connections"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
             // Another window may have settled it, or signed in to another account, meanwhile.
-            if (phoneWake.Enabled == null && account != null && account == cloud.ReadSession()?.AccountId) SavePhoneWake(owner, phoneWake, allow);
+            if (phoneWake.Enabled == null && account != null) SavePhoneWake(owner, cloud, phoneWake, allow, account);
         }
 
-        private static void SavePhoneWake(IWin32Window owner, PhoneWakeStartup phoneWake, bool enabled)
+        private static void SavePhoneWake(IWin32Window owner, OfficialCloudClient cloud, PhoneWakeStartup phoneWake, bool enabled, string accountId)
         {
-            try { phoneWake.SetEnabled(enabled); }
+            try
+            {
+                if (!cloud.TryForCurrentAccount(accountId, () => phoneWake.SetEnabled(enabled, accountId)) &&
+                    owner is ComputerPairingForm devices) devices.Close();
+            }
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.TraceWarning("Phone wake setting was not saved ({0}).", ex.GetType().Name);
@@ -117,8 +123,9 @@ namespace MyCodex.WinForms.Forms
         private void ApplyPhoneWake()
         {
             if (_updatingPhoneWake) return;
-            SavePhoneWake(this, _phoneWake, _phoneWakeCheckBox.Checked);
-            ShowPhoneWake();
+            if (_wakeAccountId == null) { Close(); return; }
+            SavePhoneWake(this, _cloud, _phoneWake, _phoneWakeCheckBox.Checked, _wakeAccountId);
+            if (!IsDisposed) ShowPhoneWake();
         }
 
         private void ShowPhoneWake()

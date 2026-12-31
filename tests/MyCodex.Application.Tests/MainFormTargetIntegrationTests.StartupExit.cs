@@ -18,6 +18,49 @@ namespace MyCodex.Application.Tests
 {
     public sealed partial class MainFormTargetIntegrationTests
     {
+        [TestCase(false)]
+        [TestCase(true)]
+        public void FirstRunQuestionsRequireAVisibleWindow(bool visible)
+        {
+            using (var fixture = new TargetFormFixture())
+            using (var responder = new System.Windows.Forms.Timer { Interval = 20 })
+            {
+                var form = fixture.Form;
+                FormTestDriver.DetachShown(form, "OnShown");
+                form.Activated -= (EventHandler)Delegate.CreateDelegate(typeof(EventHandler), form, "OnModelConfigurationActivated");
+                if (visible) form.Show();
+                FormTestDriver.SetField(form, "_connectionStatus", FormTestDriver.InvokeStatic<string>(typeof(MainForm), "GetConnectionStatusConnectedText"));
+                var modeShown = false;
+                var importShown = false;
+                responder.Tick += (sender, args) =>
+                {
+                    var mode = System.Windows.Forms.Application.OpenForms.OfType<StartupModeOnboardingForm>().FirstOrDefault();
+                    if (mode != null)
+                    {
+                        modeShown = true;
+                        mode.DialogResult = System.Windows.Forms.DialogResult.Cancel;
+                        return;
+                    }
+                    EnumerateExitThreadWindows(GetExitCurrentThreadId(), (window, state) =>
+                    {
+                        if (GetExitWindow(window, 4) != form.Handle || GetExitDialogItem(window, 7) == IntPtr.Zero) return true;
+                        importShown = true;
+                        PostExitWindowMessage(window, 0x0111, new IntPtr(7), IntPtr.Zero);
+                        return false;
+                    }, IntPtr.Zero);
+                };
+                responder.Start();
+                FormTestDriver.InvokeAndWait(form, "RunStartupModeOnboardingIfNeeded");
+                FormTestDriver.InvokeAndWait(form, "RunInitialThreadImportFlowAsync");
+                responder.Stop();
+                Assert.That(modeShown, Is.EqualTo(visible));
+                Assert.That(importShown, Is.EqualTo(visible));
+                Assert.That(fixture.State.Load().HasCompletedStartupModeOnboarding, Is.False);
+                Assert.That(fixture.State.Load().HasCompletedThreadImportPrompt, Is.EqualTo(visible));
+                if (!visible) Assert.That(FormTestDriver.Invoke<bool>(form, "ShouldBootstrapRuntimeEndpointHistorySync"), Is.False);
+            }
+        }
+
         [Test]
         public void TrayStartConnectsHiddenAndItsUpdatePromptCanCaptureTheTargetOnceOpened()
         {
@@ -127,7 +170,9 @@ namespace MyCodex.Application.Tests
                         new InvalidOperationException("ssh: connect to host 192.168.50.3 port 22: Connection refused"))
                     : new PersistenceRecoveryRequiredException("app-state.json", null,
                         new InvalidOperationException("Invalid saved data"), null);
+                Assert.That(FormTestDriver.Invoke<bool>(fixture.Form, "get_CanStartInTray"), Is.True);
                 FormTestDriver.Invoke(fixture.Form, "MarkPersistenceRecoveryPending", error);
+                Assert.That(FormTestDriver.Invoke<bool>(fixture.Form, "get_CanStartInTray"), Is.False);
                 FormTestDriver.Invoke(fixture.Form, "CompleteTargetStartup");
                 Assert.That(FormTestDriver.Field<System.Windows.Forms.Timer>(fixture.Form, "_targetStatusTimer").Enabled, Is.False);
                 var status = (TargetInstanceStatus)FormTestDriver.Invoke(fixture.Form, "BuildTargetStatus", TargetInstanceLifecycle.Running);

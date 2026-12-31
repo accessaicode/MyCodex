@@ -1202,6 +1202,12 @@
   <data name="GitHubCli.Error.RemoteInteractiveLoginUnsupported" xml:space="preserve">
     <value>远程运行时不支持交互式 GitHub 登录。</value>
   </data>
+  <data name="RuntimeConfig.Wsl.DistributionNotFound" xml:space="preserve">
+    <value>找不到所选的 WSL 发行版，请在“目标管理器”中检查发行版名称。</value>
+  </data>
+  <data name="RuntimeConfig.Wsl.Unavailable" xml:space="preserve">
+    <value>WSL 命令执行失败。请确认已安装 WSL，且所选发行版和 Shell 能正常启动。</value>
+  </data>
   <data name="WslFileSystemBridge.Error.CommandFailed" xml:space="preserve">
     <value>WSL 文件系统命令执行失败。</value>
   </data>
@@ -1868,5 +1874,35 @@
   </data>
   <data name="WorkspaceService.Error.InvalidScan" xml:space="preserve">
     <value>远程工作区检查结果不完整或无效。</value>
+  </data>
+  <data name="Remote.Turn.quota" xml:space="preserve">
+    <value>模型额度已用完，请等待额度恢复或切换账号。</value>
+  </data>
+  <data name="Remote.Turn.rate_limit" xml:space="preserve">
+    <value>请求过于频繁，请稍后重试。</value>
+  </data>
+  <data name="Remote.Turn.context" xml:space="preserve">
+    <value>会话上下文已达上限，请压缩上下文或新建会话。</value>
+  </data>
+  <data name="Remote.Turn.auth" xml:space="preserve">
+    <value>模型服务认证失败，请检查登录状态或 API Key。</value>
+  </data>
+  <data name="Remote.Turn.model" xml:space="preserve">
+    <value>当前模型不可用，请检查模型名称或切换模型。</value>
+  </data>
+  <data name="Remote.Turn.network" xml:space="preserve">
+    <value>无法连接模型服务，请检查网络后重试。</value>
+  </data>
+  <data name="Remote.Turn.busy" xml:space="preserve">
+    <value>模型服务暂时繁忙，请稍后重试。</value>
+  </data>
+  <data name="Remote.Turn.permission" xml:space="preserve">
+    <value>没有使用该模型的权限，请检查账号权限。</value>
+  </data>
+  <data name="Remote.Turn.retrying" xml:space="preserve">
+    <value>请求暂未成功，正在自动重试。</value>
+  </data>
+  <data name="Remote.Turn.failed" xml:space="preserve">
+    <value>本轮请求失败，请在电脑端查看详情。</value>
   </data>
 </root>

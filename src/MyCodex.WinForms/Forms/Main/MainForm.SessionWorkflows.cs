@@ -370,7 +370,8 @@ namespace MyCodex.WinForms.Forms
                         SessionDisplayFormatter.BuildDisplayTitle(forkSession),
                         trimTurnsAfterAnchor)
                     : string.Format(UiLocalization.Text("MainForm.Status.ForkCreated.Template", "Fork created: {0}"), SessionDisplayFormatter.BuildDisplayTitle(forkSession));
-                AddChatHistoryItem(ChatHistoryItemFactory.GetSystemSenderText(), createdText);
+                _sessionHistoryDisplayBuilder.RememberNotice(sourceSession, _allChatHistoryItems,
+                    AddChatHistoryItem(ChatHistoryItemFactory.GetSystemSenderText(), createdText));
             }
 
             SetLowPriorityStatus(trimTurnsAfterAnchor > 0

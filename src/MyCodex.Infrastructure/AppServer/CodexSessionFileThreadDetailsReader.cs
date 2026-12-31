@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Web.Script.Serialization;
+using MyCodex.Application.CodingRemote;
 using MyCodex.Application.DTOs;
 using MyCodex.Domain.Entities;
 
@@ -31,7 +32,7 @@ namespace MyCodex.Infrastructure.AppServer
             try
             {
                 details = Read(session);
-                return details.Messages.Count > 0;
+                return RemoteTurnNotice.HasHistory(details);
             }
             catch (IOException)
             {
@@ -68,6 +69,7 @@ namespace MyCodex.Infrastructure.AppServer
             };
 
             var turnIndex = 0;
+            var events = new List<(int Turn, AppServerEventArgs Event)>();
             string activeTurnId = null;
             var explicitTurn = false;
             foreach (var line in File.ReadLines(session.SessionPath, Encoding.UTF8))
@@ -88,12 +90,27 @@ namespace MyCodex.Infrastructure.AppServer
                         if (!explicitTurn || !string.Equals(activeTurnId, turnId, StringComparison.Ordinal))
                         {
                             turnIndex++;
+                            events.Add((turnIndex, AppServerNotificationFactory.CreateTurnStarted(session.ThreadId, turnId)));
                         }
                         activeTurnId = turnId;
                         explicitTurn = true;
                     }
+                    else if (explicitTurn && eventType == "error" &&
+                        AppServerJsonValueReader.GetNullableBool(payload, "will_retry") != true &&
+                        AppServerJsonValueReader.GetNullableBool(payload, "willRetry") != true)
+                    {
+                        events.Add((turnIndex, AppServerNotificationFactory.CreateTurnFailed(session.ThreadId, activeTurnId,
+                            AppServerJsonValueReader.GetString(payload, "message"),
+                            AppServerJsonValueReader.GetFirstNonEmptyString(payload, "codex_error_info", "codexErrorInfo"))));
+                    }
+                    else if (explicitTurn && eventType == "context_compacted")
+                    {
+                        events.Add((turnIndex, AppServerNotificationFactory.CreateThreadCompacted(session.ThreadId, activeTurnId)));
+                    }
                     else if (eventType == "task_complete" || eventType == "turn_complete" || eventType == "turn_aborted")
                     {
+                        if (explicitTurn && eventType == "turn_aborted")
+                            events.Add((turnIndex, AppServerNotificationFactory.CreateTurnInterrupted(session.ThreadId, activeTurnId)));
                         explicitTurn = false;
                     }
                     else if (eventType == "thread_rolled_back")
@@ -107,6 +124,7 @@ namespace MyCodex.Infrastructure.AppServer
                         {
                             var retainedTurns = (int)Math.Max(0L, (long)turnIndex - count);
                             details.Messages.RemoveAll(messageItem => messageItem.TurnIndex > retainedTurns);
+                            events.RemoveAll(item => item.Turn > retainedTurns);
                             turnIndex = retainedTurns;
                             activeTurnId = null;
                             explicitTurn = false;
@@ -123,6 +141,7 @@ namespace MyCodex.Infrastructure.AppServer
                 if (!explicitTurn && (turnIndex == 0 || message.Sender == "User"))
                 {
                     turnIndex++;
+                    events.Add((turnIndex, AppServerNotificationFactory.CreateTurnStarted(session.ThreadId, null)));
                     activeTurnId = null;
                 }
                 details.Messages.Add(new AppServerThreadMessage
@@ -135,6 +154,7 @@ namespace MyCodex.Infrastructure.AppServer
                 });
             }
 
+            foreach (var item in events) details.ActivityEvents.Add(item.Event);
             details.TurnCount = turnIndex;
             return details;
         }

@@ -64,9 +64,7 @@ namespace MyCodex.Application.CodingRemote
                 if (goalEvent != null) await _sink.PublishAsync(goalEvent, cancellationToken).ConfigureAwait(false);
                 return;
             }
-            AddNoticeText(appEvent, session, remoteEvent);
-
-            if (session != null && remoteEvent?.Payload != null) remoteEvent.Payload["mode"] = session.Mode == MyCodex.Domain.Enums.AppInteractionMode.Office ? "office" : "coding";
+            AddSessionDetails(appEvent, session, remoteEvent);
             _pendingInteractions?.Observe(appEvent, remoteEvent);
             if (_goalEvents.IsManagedTurn(session)) remoteEvent.Payload["goalManaged"] = true;
 
@@ -84,6 +82,31 @@ namespace MyCodex.Application.CodingRemote
 
             if (goalEvent != null) await _sink.PublishAsync(goalEvent, cancellationToken).ConfigureAwait(false);
             await _sink.PublishAsync(remoteEvent, cancellationToken).ConfigureAwait(false);
+        }
+
+        public async Task ForwardQueuedSendFailureAsync(string sessionId, string threadId, string operationId, Exception failure)
+        {
+            if (string.IsNullOrWhiteSpace(operationId) || string.IsNullOrWhiteSpace(threadId)) return;
+            try
+            {
+                var session = _sessionResolver(threadId);
+                if (session == null || !string.Equals(session.Id, sessionId, StringComparison.Ordinal)) return;
+
+                // No server turn exists. Give this operation its own terminal identity without
+                // advancing a goal, consuming a reply or resolving another turn's pending requests.
+                var id = RemoteConversationStableIdentity.CreateNoticeId("queued", sessionId, operationId);
+                var failed = new AppServerEventArgs("turn_failed", failure.Message, threadId, id,
+                    reason: (failure as CodingRemoteOperationException)?.ErrorCode);
+                if (!CodingRemoteEventMapper.TryMap(failed, session, out var remoteEvent)) return;
+                AddSessionDetails(failed, session, remoteEvent);
+                using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
+                    await _sink.PublishAsync(remoteEvent, timeout.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                // A phone delivery failure must not block the next queued message.
+                System.Diagnostics.Trace.TraceWarning("Queued send failure notification failed ({0}).", ex.GetType().Name);
+            }
         }
 
         private void TrackReply(AppServerEventArgs appEvent)
@@ -107,13 +130,15 @@ namespace MyCodex.Application.CodingRemote
             }
         }
 
-        private void AddNoticeText(AppServerEventArgs appEvent, ChatSession session, RemoteRelayEvent remoteEvent)
+        private void AddSessionDetails(AppServerEventArgs appEvent, ChatSession session, RemoteRelayEvent remoteEvent)
         {
             if (remoteEvent == null)
             {
                 return;
             }
             remoteEvent.NoticeTitle = session?.Title;
+            if (session != null && remoteEvent.Payload != null)
+                remoteEvent.Payload["mode"] = session.Mode == MyCodex.Domain.Enums.AppInteractionMode.Office ? "office" : "coding";
             if (remoteEvent.EventType != RemoteEventTypes.CodingMessageCompleted &&
                 remoteEvent.EventType != RemoteEventTypes.OfficeMessageCompleted)
             {

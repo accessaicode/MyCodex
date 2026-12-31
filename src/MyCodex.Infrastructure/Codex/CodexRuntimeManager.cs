@@ -847,11 +847,11 @@ namespace MyCodex.Infrastructure.Codex
                    string.Equals(extension, ".bat", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static string FindExecutablePath(string commandName)
+        internal static string FindExecutablePath(string commandName, string searchPath = null)
         {
             // Search Unicode paths directly; where.exe writes paths using the Windows code page.
             // PATH only: a codex.cmd planted in the launch directory must not win over the installed runtime.
-            var searchPath = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+            searchPath = searchPath ?? Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
             foreach (var entry in searchPath.Split(Path.PathSeparator))
             {
                 var directory = entry.Trim().Trim('"');
@@ -914,7 +914,7 @@ namespace MyCodex.Infrastructure.Codex
             return null;
         }
 
-        private static string ExtractExecutablePath(AppServerLaunchInfo launchInfo)
+        internal static string ExtractExecutablePath(AppServerLaunchInfo launchInfo)
         {
             if (launchInfo == null)
             {

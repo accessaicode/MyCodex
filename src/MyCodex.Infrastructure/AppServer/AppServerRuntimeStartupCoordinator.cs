@@ -13,6 +13,7 @@ using MyCodex.Application.Interfaces;
 using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
+using MyCodex.Infrastructure.BrowserUse;
 using MyCodex.Infrastructure.Codex;
 using MyCodex.Infrastructure.Markets;
 using MyCodex.Infrastructure.Persistence;
@@ -95,6 +96,24 @@ namespace MyCodex.Infrastructure.AppServer
             }
         }
 
+        // Local plugin hooks can call node even when browser control is off.
+        internal static void ApplyHookNodeFallback(ProcessStartInfo start, AppServerHostPlatform platform, Func<BrowserUseComponents> load)
+        {
+            if (platform != AppServerHostPlatform.Windows) return;
+            try
+            {
+                var path = start.EnvironmentVariables["PATH"] ?? string.Empty;
+                if (CodexRuntimeManager.FindExecutablePath("node.exe", path) != null) return;
+                var directory = Path.GetDirectoryName(load().NodePath);
+                if (string.IsNullOrEmpty(directory) || directory.IndexOf(Path.PathSeparator) >= 0) return;
+                start.EnvironmentVariables["PATH"] = path.Length == 0 ? directory : path + Path.PathSeparator + directory;
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning("Bundled Node unavailable for local hooks ({0}).", ex.GetType().Name);
+            }
+        }
+
         public void InvalidateWslNetworkReadiness()
         {
             _lastWslNetworkReadyAtUtc = DateTime.MinValue;
@@ -146,6 +165,8 @@ namespace MyCodex.Infrastructure.AppServer
 
                 var environmentVariableNames = new List<string>();
                 var startInfo = buildStartInfo(launchInfo, environmentVariableNames);
+                ApplyHookNodeFallback(startInfo, launchInfo.HostPlatform,
+                    () => BrowserUseRuntimeBundle.Load(CodexRuntimeManager.ExtractExecutablePath(launchInfo)));
                 if (launchInfo.HostPlatform == AppServerHostPlatform.Wsl)
                 {
                     var existingWslEnv = startInfo.EnvironmentVariables["WSLENV"];

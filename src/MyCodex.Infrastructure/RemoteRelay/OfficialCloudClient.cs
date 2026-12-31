@@ -118,6 +118,8 @@ namespace MyCodex.Infrastructure.RemoteRelay
             public string RelayUrl { get; set; }
         }
 
+        public event Action AccountChanging;
+
         public Session ReadSession()
         {
             if (!File.Exists(_sessionPath)) return null;
@@ -256,7 +258,12 @@ namespace MyCodex.Infrastructure.RemoteRelay
             try
             {
                 var blob = ProtectedData.Protect(clear, Encoding.UTF8.GetBytes(_environment), DataProtectionScope.CurrentUser);
-                WithInstallationLock(() => { AtomicFileWriter.Write(_sessionPath, s => s.Write(blob, 0, blob.Length)); return true; });
+                WithInstallationLock(() =>
+                {
+                    if (ReadSession()?.AccountId != session.AccountId) AccountChanging?.Invoke();
+                    AtomicFileWriter.Write(_sessionPath, s => s.Write(blob, 0, blob.Length));
+                    return true;
+                });
             }
             finally { Array.Clear(clear, 0, clear.Length); }
         }
@@ -294,6 +301,16 @@ namespace MyCodex.Infrastructure.RemoteRelay
             return session;
         }
 
+        public bool TryForCurrentAccount(string accountId, Action action)
+        {
+            return WithInstallationLock(() =>
+            {
+                if (ReadSession()?.AccountId != accountId) return false;
+                action();
+                return true;
+            });
+        }
+
         public void RequireCurrentSession(Session session)
         {
             if (!IsCurrentSession(session)) throw new CloudRequestException(409, "session_changed");
@@ -326,7 +343,12 @@ namespace MyCodex.Infrastructure.RemoteRelay
             WithInstallationLock(() =>
             {
                 if (IsCurrentSession(session))
+                {
                     File.Delete(_sessionPath);
+                    // A window can close before the next poll, or a different account can sign in.
+                    try { AccountChanging?.Invoke(); }
+                    catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Session cleanup failed ({0}).", ex.GetType().Name); }
+                }
                 return true;
             });
         }

@@ -262,7 +262,9 @@ namespace MyCodex.Application.Tests
                         var label = FormTestDriver.Field<Label>(form, "_passwordLabel");
                         var password = FormTestDriver.Field<TextBox>(form, "_password");
                         var code = FormTestDriver.Field<TextBox>(form, "_code");
-                        Assert.That(code.UseSystemPasswordChar && password.UseSystemPasswordChar, Is.True);
+                        Assert.That(code.UseSystemPasswordChar, Is.False, "Screen readers must be able to review the verification code.");
+                        Assert.That(code.PasswordChar, Is.EqualTo('\0'));
+                        Assert.That(password.UseSystemPasswordChar, Is.True);
                         Assert.That(label.Right, Is.LessThanOrEqualTo(password.Left));
                         Assert.That(label.Text, Is.EqualTo(password.AccessibleName));
                         var status = FormTestDriver.Field<Label>(form, "_status");

@@ -13,9 +13,25 @@ namespace MyCodex.Application.Tests
     [TestFixture]
     public sealed class CodingRemoteEventMapperTests
     {
+        [TestCase("turn_retrying", "retrying", RemoteEventTypes.OfficeSessionUpdated)]
+        [TestCase("context_compaction_completed", "compacted", RemoteEventTypes.OfficeSessionUpdated)]
+        [TestCase("turn_interrupted", "interrupted", RemoteEventTypes.OfficeMessageFailed)]
+        [TestCase("error", "quota", RemoteEventTypes.OfficeMessageFailed)]
+        public void OfficeTurnNoticesUseSafeDescriptions(string type, string kind, string expectedType)
+        {
+            var session = new ChatSession { Id = "s", ThreadId = "thread", Mode = AppInteractionMode.Office };
+            var notice = new AppServerEventArgs(type, "usage limit: private", threadId: "thread", turnId: "turn");
+            Assert.That(WinFormsCodingRemoteEventMapper.TryMap(notice, session, out var mapped), Is.True);
+            Assert.That(mapped.EventType, Is.EqualTo(expectedType));
+            Assert.That(mapped.Payload["noticeKind"], Is.EqualTo(kind));
+            Assert.That(mapped.Payload["noticeId"], Is.Not.Null);
+            Assert.That(mapped.Payload["noticeText"], Is.Not.Empty.And.Not.Contain("private"));
+        }
+
         [TestCase("turn_started", RemoteEventTypes.CodingSessionUpdated, "running")]
         [TestCase("turn_retrying", RemoteEventTypes.CodingSessionUpdated, "running")]
         [TestCase("assistant", RemoteEventTypes.CodingSessionUpdated, "running")]
+        [TestCase("thread_name_updated", RemoteEventTypes.CodingSessionUpdated, "updated")]
         [TestCase("turn_completed", RemoteEventTypes.CodingMessageCompleted, "completed")]
         [TestCase("turn_failed", RemoteEventTypes.CodingMessageFailed, "failed")]
         [TestCase("error", RemoteEventTypes.CodingMessageFailed, "failed")]

@@ -133,6 +133,8 @@ namespace MyCodex.Infrastructure.AppServer
                 StandardErrorEncoding = Encoding.UTF8
             };
 
+            // wsl.exe writes its own diagnostics as UTF-16 by default, even when the Linux command uses UTF-8.
+            startInfo.EnvironmentVariables["WSL_UTF8"] = "1";
             var result = MyCodex.Infrastructure.Processes.ProcessExecutionRunner.Run(new MyCodex.Infrastructure.Processes.ProcessExecutionRequest
             {
                 StartInfo = startInfo,

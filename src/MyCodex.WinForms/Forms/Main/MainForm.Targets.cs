@@ -47,8 +47,9 @@ namespace MyCodex.WinForms.Forms
             ApplyTargetMenuText();
             _targetsMenuItem.MenuItems.Add(_appServerRuntimeSettingsMenuItem);
             RefreshTargetsMenu();
+            _remoteHostServiceController.Cloud.AccountChanging += () => PhoneWake?.Forget();
             _computerDirectory = new ComputerDirectoryCoordinator(_remoteHostServiceController.Cloud, catalog, _targetLauncher,
-                this, SetHighPriorityStatus, paired: () => ComputerPairingForm.AskPhoneWakeOnce(this, _remoteHostServiceController.Cloud, PhoneWake), signedOut: () => PhoneWake?.Forget());
+                this, SetHighPriorityStatus, paired: () => ComputerPairingForm.AskPhoneWakeOnce(this, _remoteHostServiceController.Cloud, PhoneWake), accountChanged: id => PhoneWake?.ReconcileAccount(id));
             _targetStatusTimer = new Timer { Interval = 1000 };
             _targetStatusTimer.Tick += async (s, e) =>
             {

@@ -8,6 +8,7 @@ using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
 using MyCodex.Infrastructure.AppServer;
 using MyCodex.Shared.Constants;
+using MyCodex.Shared.Localization;
 
 namespace MyCodex.Infrastructure.Persistence
 {
@@ -238,7 +239,7 @@ namespace MyCodex.Infrastructure.Persistence
                         operationName, timeoutMilliseconds, arguments).ConfigureAwait(false)
                     : await _wslExecutor.ExecuteWithInputAsync(config.WslAppServer, ScriptPrelude + script,
                         operationName, timeoutMilliseconds, CancellationToken.None, standardInput, arguments).ConfigureAwait(false);
-                return new RuntimeCommandResult(result.ExitCode, result.StandardOutput, result.StandardError);
+                return new RuntimeCommandResult(result.ExitCode, result.StandardOutput, WslError(result));
             }
 
             if (IsRemoteUnix(config))
@@ -260,6 +261,19 @@ namespace MyCodex.Infrastructure.Persistence
             }
 
             throw new InvalidOperationException("Current runtime does not use runtime endpoint storage.");
+        }
+
+        private static string WslError(WslCommandExecutionResult result)
+        {
+            var error = result.StandardError;
+            if (result.ExitCode == 0 || result.ExitCode == 66) return error;
+            // WSL startup errors can arrive on stdout. Never copy it into a diagnostic: it may contain saved state.
+            if (result.StandardOutput?.Contains("WSL_E_DISTRO_NOT_FOUND") == true || error?.Contains("WSL_E_DISTRO_NOT_FOUND") == true)
+                return SharedLocalization.Text("RuntimeConfig.Wsl.DistributionNotFound");
+            if (string.IsNullOrWhiteSpace(error) || error.Contains("\0") || error.Contains("\uFFFD") ||
+                (error.Contains("未安装") && error.Contains("Windows 子系统")))
+                return SharedLocalization.Text("RuntimeConfig.Wsl.Unavailable");
+            return error;
         }
 
         private static bool ShouldRetryRemoteRead(string operationName, RemoteSshCommandExecutionResult result)

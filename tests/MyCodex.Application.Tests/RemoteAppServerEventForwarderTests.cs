@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -64,6 +65,55 @@ namespace MyCodex.Application.Tests
             Assert.That(sink.Events, Is.Empty);
         }
 
+        [TestCase(AppInteractionMode.Coding, RemoteEventTypes.CodingMessageFailed, "coding")]
+        [TestCase(AppInteractionMode.Office, RemoteEventTypes.OfficeMessageFailed, "office")]
+        public async Task QueuedFailures_UseSafeReasonsAndDistinctStableIdentities(
+            AppInteractionMode mode, string eventType, string expectedMode)
+        {
+            var sink = new RecordingRemoteRealtimeEventSink();
+            var session = new ChatSession { Id = "session", ThreadId = "thread", Mode = mode };
+            var forwarder = new RemoteAppServerEventForwarder(thread => session, sink);
+            var failure = new InvalidOperationException("HTTP 429 https://private.example/key?token=secret");
+            await forwarder.ForwardQueuedSendFailureAsync(session.Id, session.ThreadId, "sensitive-op-A", failure);
+            await forwarder.ForwardQueuedSendFailureAsync(session.Id, session.ThreadId, "sensitive-op-A", failure);
+            await forwarder.ForwardQueuedSendFailureAsync(session.Id, session.ThreadId, "sensitive-op-B", failure);
+
+            Assert.That(sink.Events, Has.Count.EqualTo(3));
+            var first = sink.Events[0];
+            Assert.That(first.EventType, Is.EqualTo(eventType));
+            Assert.That(first.Payload["mode"], Is.EqualTo(expectedMode));
+            Assert.That(first.Payload["noticeKind"], Is.EqualTo("rate_limit"));
+            Assert.That(first.Payload["noticeText"], Is.Not.Null.And.Not.Empty);
+            Assert.That(first.Payload["turnId"], Is.EqualTo(first.OperationId));
+            Assert.That(first.Payload["turnId"], Is.Not.EqualTo(sink.Events[2].Payload["turnId"]));
+            Assert.That(first.Payload["noticeId"], Is.EqualTo(sink.Events[1].Payload["noticeId"]));
+            Assert.That(first.Payload["noticeId"], Is.Not.EqualTo(sink.Events[2].Payload["noticeId"]));
+            Assert.That(RemoteRelayPayloadJsonSerializer.SerializeEvent(first),
+                Does.Not.Contain("secret").And.Not.Contain("private.example").And.Not.Contain("sensitive-op"));
+        }
+
+        [Test]
+        public async Task QueuedFailure_DoesNotFailAnExistingGoalOrConsumeAnotherTurnsReply()
+        {
+            var sink = new RecordingRemoteRealtimeEventSink();
+            var session = new ChatSession { Id = "session", ThreadId = "thread", ThreadGoalObjective = "goal", ThreadGoalStatus = "active" };
+            var forwarder = new RemoteAppServerEventForwarder(thread => session, sink);
+            await forwarder.ForwardAsync(new AppServerEventArgs("turn_started", "", "thread", "real"), CancellationToken.None);
+            await forwarder.ForwardAsync(new AppServerEventArgs("assistant", "answer", "thread", "real"), CancellationToken.None);
+            sink.Events.Clear();
+            var failure = new InvalidOperationException("private");
+            await forwarder.ForwardQueuedSendFailureAsync("another-session", "thread", "op", failure);
+            await forwarder.ForwardQueuedSendFailureAsync("session", "another-thread", "op", failure);
+            await forwarder.ForwardQueuedSendFailureAsync("session", "thread", "op", failure);
+            await forwarder.ForwardAsync(new AppServerEventArgs("turn_completed", "", "thread", "real"), CancellationToken.None);
+
+            Assert.That(sink.Events, Has.Count.EqualTo(2));
+            Assert.That(sink.Events[0].Payload["noticeKind"], Is.EqualTo("failed"));
+            Assert.That(sink.Events[0].Payload.ContainsKey("goalManaged"), Is.False);
+            Assert.That(sink.Events[1].NoticeText, Is.EqualTo("answer"));
+            Assert.That(sink.Events[1].Payload["goalManaged"], Is.True);
+        }
+
         [Test]
         public async Task CompletedTurn_CarriesTitleAndFinalReplyForTheTaskReminder()
         {
@@ -104,7 +154,7 @@ namespace MyCodex.Application.Tests
             Assert.That(completed[1].NoticeText, Is.Null, "A failed turn's partial reply is dropped");
         }
 
-        private sealed class RecordingRemoteRealtimeEventSink : IRemoteRealtimeEventSink
+        internal sealed class RecordingRemoteRealtimeEventSink : IRemoteRealtimeEventSink
         {
             public RecordingRemoteRealtimeEventSink()
             {
@@ -113,9 +163,14 @@ namespace MyCodex.Application.Tests
 
             public List<RemoteRelayEvent> Events { get; }
 
+            public bool CancelFirst { get; set; }
+            public bool Cancellable { get; private set; }
+
             public Task PublishAsync(RemoteRelayEvent remoteEvent, CancellationToken cancellationToken)
             {
+                Cancellable = cancellationToken.CanBeCanceled;
                 Events.Add(remoteEvent);
+                if (CancelFirst && Events.Count == 1) throw new OperationCanceledException();
                 return Task.CompletedTask;
             }
         }

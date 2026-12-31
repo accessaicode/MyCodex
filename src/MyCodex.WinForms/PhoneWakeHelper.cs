@@ -66,10 +66,12 @@ namespace MyCodex.WinForms
                     var guard = new RemoteWakeGuard();
                     if (args.Contains(PhoneWakeStartup.AfterInstallationArgument, StringComparer.OrdinalIgnoreCase)) guard.TargetsExited();
                     var root = catalog.GetSharedRoot();
+                    var cloud = OfficialCloudOrigin.CreateClient(sharedPaths);
+                    cloud.AccountChanging += startup.Forget;
                     using (var directory = new ComputerDirectoryCoordinator(
-                        OfficialCloudOrigin.CreateClient(sharedPaths), catalog, new TargetWindowLauncher(catalog, channelId, root),
+                        cloud, catalog, new TargetWindowLauncher(catalog, channelId, root),
                         null, null, acceptWake: () => startup.Enabled == true && guard.Accept(),
-                        signedOut: startup.Forget))
+                        accountChanged: startup.ReconcileAccount))
                     {
                         new PhoneWakeHelper(() => startup.Enabled == true, () => TargetInstanceCoordinator.HasRegisteredTargets(root),
                             () => TargetInstanceCoordinator.Discover(channelId, root).Any(ServesPhones),

@@ -21,6 +21,7 @@ namespace MyCodex.Infrastructure.Instances
         private const string SettingsKey = @"Software\MyCodex\PhoneWake";
         private const string RunPrefix = "MyCodex.PhoneWake.";
         private const string ProcessSuffix = ".Process";
+        private const string AccountSuffix = ".Account";
 
         private readonly RegistryKey _root;
         private readonly string _applicationPath;
@@ -57,31 +58,82 @@ namespace MyCodex.Infrastructure.Instances
         public bool MayRun => !TargetInstanceSecurity.IsElevated &&
             !Updates.InstallationPayload.NeedsRecovery(Path.GetDirectoryName(_applicationPath));
 
-        public void SetEnabled(bool enabled)
+        public void SetEnabled(bool enabled, string accountId)
         {
-            using (var settings = _root.CreateSubKey(SettingsKey))
-            using (var run = _root.CreateSubKey(RunKey))
+            var accountKey = AccountKey(accountId);
+            UpdateSettings(() =>
             {
-                // Setup finds the helper of its own installation by the quoted path.
-                if (enabled) run.SetValue(RunPrefix + _name, WindowsCommandLineArgumentEscaper.Quote(_applicationPath, true) + " " + Arguments);
-                else run.DeleteValue(RunPrefix + _name, false);
-                settings.SetValue(_name, enabled ? 1 : 0, RegistryValueKind.DWord);
-            }
+                using (var settings = _root.CreateSubKey(SettingsKey))
+                using (var run = _root.CreateSubKey(RunKey))
+                {
+                    // Setup finds the helper of its own installation by the quoted path.
+                    if (enabled) run.SetValue(RunPrefix + _name, SignInCommand);
+                    settings.SetValue(_name + AccountSuffix, accountKey);
+                    settings.SetValue(_name, enabled ? 1 : 0, RegistryValueKind.DWord);
+                    if (!enabled) run.DeleteValue(RunPrefix + _name, false);
+                }
+            });
             // A running helper reads the choice itself and leaves.
             if (enabled) _start(Arguments);
         }
 
         /// <summary>Back to undecided once the account is gone, however that happened. The switch cannot be reached without one.</summary>
-        public void Forget()
+        public void Forget() => ReconcileAccount(null);
+
+        public void ReconcileAccount(string accountId)
         {
-            using (var settings = _root.OpenSubKey(SettingsKey, true)) settings?.DeleteValue(_name, false);
-            using (var run = _root.OpenSubKey(RunKey, true)) run?.DeleteValue(RunPrefix + _name, false);
+            UpdateSettings(() =>
+            {
+                using (var settings = _root.OpenSubKey(SettingsKey, true))
+                {
+                    if (accountId != null)
+                    {
+                        if (settings?.GetValue(_name) == null) return;
+                        var owner = settings.GetValue(_name + AccountSuffix) as string;
+                        // Keep existing installations opted in, and preserve a new choice made before a slow poll.
+                        var current = AccountKey(accountId);
+                        if (owner == null) settings.SetValue(_name + AccountSuffix, current);
+                        if (owner == null || owner == current) return;
+                    }
+                    settings?.DeleteValue(_name, false);
+                    settings?.DeleteValue(_name + AccountSuffix, false);
+                }
+                using (var run = _root.OpenSubKey(RunKey, true)) run?.DeleteValue(RunPrefix + _name, false);
+            });
         }
+
+        private static string AccountKey(string id) => TargetInstanceSecurity.Route("PhoneWake.Account", id);
 
         /// <summary>Starts the helper again after an update, or when it was closed.</summary>
         public void EnsureStarted()
         {
-            if (Enabled == true && !IsRunning) _start(Arguments);
+            if (Enabled != true) return;
+            try
+            {
+                UpdateSettings(() =>
+                {
+                    if (Enabled != true) return;
+                    using (var run = _root.CreateSubKey(RunKey))
+                        if (!string.Equals(run.GetValue(RunPrefix + _name) as string, SignInCommand, StringComparison.OrdinalIgnoreCase))
+                            run.SetValue(RunPrefix + _name, SignInCommand);
+                });
+            }
+            finally
+            {
+                if (Enabled == true && !IsRunning) _start(Arguments);
+            }
+        }
+
+        // Other target processes can disable phone wake while this one repairs the sign-in command.
+        private void UpdateSettings(Action update)
+        {
+            using (var gate = new Mutex(false, @"Global\" + HelperRoute + ".Settings", out _, TargetInstanceSecurity.MutexSecurity()))
+            {
+                try { if (!gate.WaitOne(TimeSpan.FromSeconds(3))) throw new IOException("Phone wake settings are busy."); }
+                catch (AbandonedMutexException) { }
+                try { update(); }
+                finally { gate.ReleaseMutex(); }
+            }
         }
 
         /// <summary>Held by the helper for its whole life. Waits for a helper that is just leaving; null if one stays.</summary>
@@ -152,6 +204,7 @@ namespace MyCodex.Infrastructure.Instances
         }
 
         private string Arguments => Argument + " --channel " + _channelId;
+        private string SignInCommand => WindowsCommandLineArgumentEscaper.Quote(_applicationPath, true) + " " + Arguments;
 
         private string HelperRoute => Route(_channelId, Path.GetDirectoryName(_applicationPath));
 

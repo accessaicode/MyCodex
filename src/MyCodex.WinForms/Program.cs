@@ -64,12 +64,24 @@ namespace MyCodex.WinForms
             var legacyPaths = new AppConfigService(appDirectoryName: appChannel.AppDataDirectoryName);
             ConfigureDiagnostics(legacyPaths);
             var catalog = new TargetCatalogStore(legacyPaths, appChannel.AppDataDirectoryName);
-            var options = StartupCommandLineOptions.Empty;
             if (PhoneWakeHelper.IsRequested(args))
             {
                 // No window and no dialogs: nobody asked for anything at the computer.
                 try { Environment.ExitCode = PhoneWakeHelper.Run(args, appChannel.Id, legacyPaths, catalog); }
                 catch (Exception exception) { LogStartupFailure(exception); Environment.ExitCode = 1; }
+                return;
+            }
+            StartTarget(args, launchDirectory, legacyPaths, catalog, appChannel);
+        }
+
+        private static void StartTarget(string[] args, string launchDirectory, AppConfigService legacyPaths,
+            TargetCatalogStore catalog, AppChannel appChannel)
+        {
+            StartupCommandLineOptions options;
+            try { options = StartupCommandLineOptions.Parse(args); }
+            catch (ArgumentException exception)
+            {
+                TargetManagerForm.ShowStartup(catalog, appChannel.Id, appChannel.DisplayName, exception.Message);
                 return;
             }
             try
@@ -78,21 +90,23 @@ namespace MyCodex.WinForms
                 {
                     if (legacyLease == null)
                     {
+                        if (options.StartInTray) { Environment.ExitCode = 1; return; }
                         MessageBox.Show(UiLocalization.Text("Program.Migration.OtherInstance", "Another instance is using the legacy layout or performing an upgrade. Exit it normally before upgrading; running tasks will not be stopped."),
                             AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
                         return;
                     }
-                    if (!TargetMigrationStartup.EnsureCatalog(legacyPaths)) return;
+                    // A phone can only request an existing target. Migration needs a person at the computer.
+                    if (!options.StartInTray && !TargetMigrationStartup.EnsureCatalog(legacyPaths)) return;
                 }
 
                 var snapshot = catalog.Load();
                 TargetStartupSelection selection;
                 try
                 {
-                    options = StartupCommandLineOptions.Parse(args);
                     selection = TargetStartupPlanner.Resolve(snapshot, options.TargetId, options.WorkspacePath, launchDirectory);
                 }
-                catch (Exception exception) when (exception is ArgumentException || exception is InvalidOperationException || exception is NotSupportedException)
+                catch (Exception exception) when (!options.StartInTray &&
+                    (exception is ArgumentException || exception is InvalidOperationException || exception is NotSupportedException))
                 {
                     // Planner errors contain only fixed validation reasons, never parsed config contents.
                     TargetManagerForm.ShowStartup(catalog, appChannel.Id, appChannel.DisplayName, exception.Message);
@@ -130,6 +144,7 @@ namespace MyCodex.WinForms
             catch (Exception exception)
             {
                 LogStartupFailure(exception);
+                if (options.StartInTray) { Environment.ExitCode = 1; return; }
                 var message = BuildStartupFailureMessage(exception);
                 if (exception is PersistenceRecoveryRequiredException)
                     MessageBox.Show(message, AppConstants.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -203,6 +218,12 @@ namespace MyCodex.WinForms
 
             using (mainForm)
             {
+                // A phone cannot dismiss a recovery dialog. The failure is logged and a manual start will explain it.
+                if (startInTray && !mainForm.CanStartInTray)
+                {
+                    Environment.ExitCode = 1;
+                    return;
+                }
                 mainForm.ConfigureTargetContext(catalog, instance, appChannel.Id);
                 mainForm.ApplyStartupArguments(args);
                 _ = new MinimizedActivationRestorer(mainForm);
@@ -387,7 +408,7 @@ namespace MyCodex.WinForms
             }
         }
 
-        private sealed class AppChannel
+        internal sealed class AppChannel
         {
             private const string StableChannelId = "Stable";
             private const string DevChannelId = "Dev";

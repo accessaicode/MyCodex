@@ -225,7 +225,7 @@ namespace MyCodex.WinForms.Forms
 
         private async Task RunInitialThreadImportFlowAsync()
         {
-            if (_hasCompletedThreadImportPrompt)
+            if (!Visible || _hasCompletedThreadImportPrompt)
             {
                 return;
             }
@@ -512,7 +512,7 @@ namespace MyCodex.WinForms.Forms
 
         private bool ShouldBootstrapRuntimeEndpointHistorySync()
         {
-            return IsConnectedStatus() &&
+            return _hasCompletedThreadImportPrompt && IsConnectedStatus() &&
                 !HasImportedSessions();
         }
 

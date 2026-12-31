@@ -73,8 +73,8 @@ namespace MyCodex.Infrastructure.Persistence
             string runtimeAppStatePath;
             if (_runtimeScopedConfigFileStore.TryGetRuntimeAppStateFilePathForAsyncAccess(appConfig, out runtimeAppStatePath))
             {
-                PruneLocalEndpointStateFile();
                 snapshot = LoadRuntimeEndpointState(appConfig, runtimeAppStatePath);
+                PruneLocalEndpointStateFile();
             }
             else
             {

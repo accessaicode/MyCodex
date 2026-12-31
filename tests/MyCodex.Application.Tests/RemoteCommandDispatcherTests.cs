@@ -1850,6 +1850,34 @@ namespace MyCodex.Application.Tests
             Assert.That(result.Payload["code"], Is.EqualTo(RemoteErrorCodes.UnsupportedCommand));
         }
 
+        [TestCase("insufficient_quota", "turn_quota")]
+        [TestCase("额度用完", "turn_quota")]
+        [TestCase("usage_limit_exceeded", "turn_quota")]
+        [TestCase("quota exceeded", "turn_quota")]
+        [TestCase("HTTP 429", "turn_rate_limit")]
+        [TestCase("status 401", "turn_auth")]
+        [TestCase("HTTP 403", "turn_permission")]
+        [TestCase("unexpected status 503", "turn_busy")]
+        [TestCase("request 140132429", "operation_failed")]
+        [TestCase("context_length_exceeded", "turn_context")]
+        [TestCase("invalid_api_key", "turn_auth")]
+        [TestCase("model_not_found", "turn_model")]
+        [TestCase("network error", "turn_network")]
+        [TestCase("opaque provider failure", "operation_failed")]
+        public async Task SendFailureReturnsOnlyPublicReason(string reason, string code)
+        {
+            var service = new FakeCodingRemoteService
+            {
+                SendMessageHandler = _ => throw new System.InvalidOperationException(reason + " https://example.invalid?api_key=private")
+            };
+            var dispatcher = new RemoteCommandDispatcher(service, new RemoteWriteCoordinator());
+            var result = await dispatcher.DispatchAsync(CreateMessageSend("phone", "session", "send"), CancellationToken.None);
+
+            Assert.That(result.EventType, Is.EqualTo(RemoteEventTypes.RemoteError));
+            Assert.That(result.Payload["code"], Is.EqualTo(code));
+            Assert.That(result.Payload["message"], Does.Not.Contain("private"));
+        }
+
         private static RemoteRelayCommand CreateMessageSend(string deviceId, string sessionId, string operationId)
         {
             return new RemoteRelayCommand

@@ -501,11 +501,12 @@ namespace MyCodex.WinForms.Forms
 
             if (changed && addHistoryItem && IsCurrentSession(session))
             {
-                AddChatHistoryItem(
+                var notice = AddChatHistoryItem(
                     ChatHistoryItemFactory.GetSystemSenderText(),
                     enabled
                         ? UiLocalization.Text("MainForm.Message.PlanModeEnabled", "Plan mode is enabled for this session. Send messages normally, or use /plan followed by a prompt.")
                         : UiLocalization.Text("MainForm.Message.PlanModeDisabled", "Plan mode is disabled for this session."));
+                _sessionHistoryDisplayBuilder.RememberNotice(session, _allChatHistoryItems, notice);
             }
 
             SetStatus(enabled

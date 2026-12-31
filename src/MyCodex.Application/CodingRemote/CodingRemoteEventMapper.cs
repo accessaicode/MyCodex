@@ -43,6 +43,8 @@ namespace MyCodex.Application.CodingRemote
             {
                 case "turn_started":
                 case "turn_retrying":
+                case "context_compaction_completed":
+                case "thread_name_updated":
                 case "user_message_changed":
                 case "assistant":
                     return mode == AppInteractionMode.Office
@@ -80,9 +82,19 @@ namespace MyCodex.Application.CodingRemote
                 { "sessionId", session.Id },
                 { "threadId", appEvent.ThreadId },
                 { "turnId", appEvent.TurnId },
-                { "status", MapStatus(remoteEventType) },
+                { "status", appEvent.EventType == "thread_name_updated" ? "updated" : MapStatus(remoteEventType) },
                 { "isSubAgent", session.IsSubAgent }
             };
+
+            if (appEvent.EventType == "turn_started") payload["turnStarted"] = true;
+            var kind = RemoteTurnNotice.Kind(appEvent);
+            if (kind != null)
+            {
+                payload["noticeKind"] = kind;
+                payload["noticeText"] = RemoteTurnNotice.Text(kind);
+                if (!string.IsNullOrWhiteSpace(appEvent.TurnId))
+                    payload["noticeId"] = RemoteTurnNotice.Id(appEvent.ThreadId, appEvent.TurnId, kind);
+            }
 
             if (!string.IsNullOrWhiteSpace(appEvent.RequestId))
             {

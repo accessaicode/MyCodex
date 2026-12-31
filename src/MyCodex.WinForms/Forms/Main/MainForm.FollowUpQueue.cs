@@ -30,7 +30,8 @@ namespace MyCodex.WinForms.Forms
             AppServerCollaborationMode collaborationMode,
             string dispatchText,
             string previewText,
-            IReadOnlyList<PendingAttachmentItem> attachments)
+            IReadOnlyList<PendingAttachmentItem> attachments,
+            string remoteOperationId = null)
         {
             var queuedMessage = new QueuedFollowUpMessage(
                 session,
@@ -40,9 +41,8 @@ namespace MyCodex.WinForms.Forms
                 modelId,
                 reasoningEffort,
                 collaborationMode,
-                dispatchText,
-                previewText,
-                attachments);
+                dispatchText, previewText, attachments,
+                remoteOperationId);
             _followUpMessageQueue.Enqueue(session.ThreadId, queuedMessage);
         }
 
@@ -122,14 +122,25 @@ namespace MyCodex.WinForms.Forms
             }
             catch (Exception ex)
             {
-                HandleQueuedFollowUpSendFailure(queuedMessage, currentThreadId, ex);
+                // A turn can start and even finish before the turn/start response arrives.
+                TraceSendDiagnosticError("QueuedSendFailed", ex);
+                if (!turnStarted && !IsThreadCurrentlyRunning(currentThreadId) && !EnsureThreadTurnSummaryState(currentThreadId).IsFinalized)
+                {
+                    HandleQueuedFollowUpSendFailure(queuedMessage, currentThreadId, ex);
+                    if (queuedMessage.RemoteOperationId != null && _remoteAppServerEventForwarder != null)
+                        await _remoteAppServerEventForwarder.ForwardQueuedSendFailureAsync(
+                            queuedMessage.Session.Id, currentThreadId, queuedMessage.RemoteOperationId, ex);
+                }
             }
             finally
             {
                 _followUpMessageQueue.CompleteDispatch(threadId);
             }
 
-            ScheduleNextQueuedFollowUpIfReady(threadId, currentThreadId, turnStarted);
+            if (_followUpMessageQueue.HasPending(currentThreadId) && !IsThreadCurrentlyRunning(currentThreadId))
+            {
+                ScheduleQueuedFollowUpDispatch(currentThreadId);
+            }
         }
 
         private void HandleQueuedFollowUpSendFailure(
@@ -139,7 +150,6 @@ namespace MyCodex.WinForms.Forms
         {
             ClearPendingInvalidEncryptedContentRetry(threadId);
             ClearLocalDesktopRealtimeTurn(threadId);
-            TraceSendDiagnosticError("QueuedSendFailed", exception);
             UpdateTurnProgressSummaryState(new AppServerEventArgs(
                 "turn_failed",
                 exception.Message,
@@ -148,23 +158,6 @@ namespace MyCodex.WinForms.Forms
             if (ShouldApplySendTargetUi(queuedMessage.Session))
             {
                 SetHighPriorityStatus(UiLocalization.Text("MainForm.Status.SendFailed", "Send failed"));
-            }
-        }
-
-        private void ScheduleNextQueuedFollowUpIfReady(
-            string originalThreadId,
-            string currentThreadId,
-            bool turnStarted)
-        {
-            if (!turnStarted)
-            {
-                ScheduleQueuedFollowUpDispatch(originalThreadId);
-                return;
-            }
-
-            if (_followUpMessageQueue.HasPending(currentThreadId) && !IsThreadCurrentlyRunning(currentThreadId))
-            {
-                ScheduleQueuedFollowUpDispatch(currentThreadId);
             }
         }
 
@@ -180,7 +173,8 @@ namespace MyCodex.WinForms.Forms
                 AppServerCollaborationMode collaborationMode,
                 string dispatchText,
                 string previewText,
-                IReadOnlyList<PendingAttachmentItem> attachments)
+                IReadOnlyList<PendingAttachmentItem> attachments,
+                string remoteOperationId)
             {
                 Session = session;
                 Workspace = workspace;
@@ -192,6 +186,7 @@ namespace MyCodex.WinForms.Forms
                 DispatchText = dispatchText ?? string.Empty;
                 PreviewText = previewText ?? string.Empty;
                 Attachments = attachments ?? new PendingAttachmentItem[0];
+                RemoteOperationId = remoteOperationId;
             }
 
             internal ChatSession Session { get; }
@@ -213,6 +208,8 @@ namespace MyCodex.WinForms.Forms
             internal string PreviewText { get; }
 
             internal IReadOnlyList<PendingAttachmentItem> Attachments { get; }
+
+            internal string RemoteOperationId { get; }
         }
     }
 }

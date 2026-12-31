@@ -22,6 +22,8 @@ namespace MyCodex.Application.CodingRemote
 
         public string Status { get; set; }
 
+        public string NoticeKind { get; set; }
+
         public string ThreadId { get; set; }
 
         public string TurnId { get; set; }
