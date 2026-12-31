@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using MyCodex.WinForms.Localization;
@@ -11,7 +12,17 @@ namespace MyCodex.WinForms.Controls
 
         internal static bool Copy(IWin32Window owner, string text)
         {
-            return Copy(() => Clipboard.SetText(text, TextDataFormat.UnicodeText),
+            return Copy(owner, () => Clipboard.SetText(text, TextDataFormat.UnicodeText));
+        }
+
+        internal static bool CopyImage(IWin32Window owner, Image image)
+        {
+            return Copy(owner, () => Clipboard.SetImage(image));
+        }
+
+        private static bool Copy(IWin32Window owner, Action write)
+        {
+            return Copy(write,
                 () => MessageBox.Show(owner,
                     UiLocalization.Text("MessageClipboard.Busy", "The clipboard is in use. Retry copying?"),
                     "MyCodex", MessageBoxButtons.RetryCancel, MessageBoxIcon.Information) == DialogResult.Retry);

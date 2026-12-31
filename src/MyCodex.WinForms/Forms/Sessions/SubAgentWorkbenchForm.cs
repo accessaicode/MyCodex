@@ -122,7 +122,7 @@ namespace MyCodex.WinForms.Forms
                 PasteAttachmentsAsync = callbacks.PasteAttachmentsAsync,
                 ValidateAttachmentsAsync = callbacks.ValidateAttachmentsAsync,
                 ReadImageBytes = callbacks.ReadImageBytes,
-                OpenMessageDetail = callbacks.OpenMessageDetail,
+                OpenMessageDetail = item => _operations.OpenMessageDetail?.Invoke(this, ActiveSession, item),
                 AnnounceStatus = callbacks.AnnounceStatus,
                 DeleteTemporaryAttachment = callbacks.DeleteTemporaryAttachment,
                 GetSendMessageShortcutMode = callbacks.GetSendMessageShortcutMode,

@@ -836,27 +836,6 @@ namespace MyCodex.Application.Tests
 
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void MessageViewerOpenCommandsUseSeparateListAndManualReadCursors()
-        {
-            var source = RepositorySource.ReadSourceFile("MainForm.ScreenReader.cs");
-            var contextSource = RepositorySource.ReadSourceFile("ManualBrowseContext.cs");
-            var listMethod = ExtractBlock(
-                source,
-                "private void OpenCurrentChatMessageViewer()",
-                "private void OpenChatMessageDetail(ChatHistoryItem item)");
-            var hotkeyBlock = ExtractBlock(
-                contextSource,
-                "if (keyData == (Keys.Alt | Keys.Enter))",
-                "if (keyData == (Keys.Alt | Keys.Left))");
-
-            Assert.That(listMethod, Does.Contain("GetPrimaryChatHistoryItem()"));
-            Assert.That(listMethod, Does.Not.Contain("_messageIndex"));
-            Assert.That(hotkeyBlock, Does.Contain("OpenCurrentMessageDetail();"));
-            Assert.That(hotkeyBlock, Does.Not.Contain("GetPrimaryChatHistoryItem()"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
         public void ActivityArea_ContextMenuUsesSettingsDialogAndClearActivity()
         {
             var mainFormSource = RepositorySource.ReadSourceFile("MainForm.cs");

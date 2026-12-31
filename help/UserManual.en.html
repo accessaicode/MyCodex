@@ -438,8 +438,22 @@
       <li><code>F3</code>: find next match.</li>
       <li><code>Shift+F3</code>: find previous match.</li>
     </ul>
-    <p>Press <code>Enter</code> on the message list to open the current message in the structured viewer. The viewer avoids automatic line wrapping where possible, making it friendlier for screen-reader line navigation, code-copying, and link opening.</p>
-    <p>In the viewer, press <code>Enter</code> on a link to open it in the default browser, or on a code block or its copy line to copy the code. The <code>Apps</code> key opens the context menu for link and code actions; <code>Esc</code> closes the viewer. Message search stays within the current message list and does not reorder it.</p>
+    <p>Press <code>Enter</code> in the message list to read the full message. Choose <strong>Text</strong> for message detail preview in Options to use the keys below. In Web view, use your screen reader's own commands to move between headings, quotes, lists, tables, links and images.</p>
+    <p>In Web view, read-only checkboxes expose task names and completion states. Each Copy button identifies its code block by number and language when available. Press Enter on a heading link or footnote link to jump within the message. Press Enter on a file link, including a <code>file:///</code> address, to select the file in its folder without launching it.</p>
+    <h3>Single-key navigation in Text view</h3>
+    <p>Press a letter to move to the next element, or add <code>Shift</code> to go back. The caret moves to the start of the element. Use the arrow keys to read, Shift to select, and <code>Ctrl+C</code> to copy.</p>
+    <ul>
+      <li>Use <code>H</code> for headings, <code>1</code> through <code>6</code> on the main keyboard for a heading level, <code>P</code> for paragraphs and <code>S</code> for separators.</li>
+      <li>Use <code>Q</code> for quotes, <code>C</code> for code blocks and <code>T</code> for tables. Press Enter to copy the block. Quotes omit viewer labels and table columns are tab-separated.</li>
+      <li>Use <code>L</code> for lists, <code>I</code> for items and <code>X</code> for tasks and their completion state. Comma leaves a list, quote, table or code block. Shift+comma returns to its start.</li>
+      <li>Use <code>K</code> for links and <code>F</code> for files and folders. Enter opens a web link or shows a file in its folder. Relative paths use the message's workspace. For paths with spaces, select the whole path and open the context menu.</li>
+      <li>Go to an image with <code>G</code> or a code block with <code>C</code>. Press <code>Ctrl+C</code> or choose Copy image or Copy code in the context menu to copy the actual image or the entire block. If you select text, <code>Ctrl+C</code> copies only that selection. Web images are downloaded when you choose to copy them. Common bitmap formats up to 16 MiB and 24 million pixels are supported.</li>
+      <li>Use <code>J</code> for command examples in conversations. Press Enter to review and edit the command. You can also review selected text from the menu. Check the command, target, shell, working directory and permissions before choosing Run command. Only run commands you understand and trust. With <code>cmd.exe</code>, run one line at a time. You can stop the command. It accepts no interactive input and times out after 120 seconds.</li>
+      <li>Press <code>F1</code> to open keyboard help. Focus starts on the first line of the read-only text. Use Up and Down to read line by line, Tab to move between the text and Close, and Esc to return to your place in the message.</li>
+      <li>Press <code>Ctrl+F</code> to find text. Enter a keyword and press Enter for the next match or <code>Shift+Enter</code> for the previous one. Press <code>Esc</code> to cancel. Focus returns to the message with the match selected. Use <code>Ctrl+G</code> or <code>Ctrl+Shift+G</code> to repeat the search forward or backward. Search ignores case and wraps at either end.</li>
+      <li>Use <code>Apps</code> or <code>Shift+F10</code> to open the actions menu for the current content or copy the original message. Press <code>Esc</code> to close the current window.</li>
+      <li>Automatic feedback prefers the last working interface, then tries BaoYi, ZDSR and NVDA. If all fail, MyCodex sends a Windows accessibility notification. Whether it is read aloud depends on your screen reader settings.</li>
+    </ul>
 
     <h2>6. Settings, Options, and Extensions</h2>
     <p>Common entries under <code>Settings</code> include:</p>

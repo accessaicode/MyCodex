@@ -499,11 +499,16 @@ namespace MyCodex.WinForms.Forms
             return DeleteSelectedAsync();
         }
 
+        internal string InitialChildName { get; set; }
+
         protected override async void OnShown(EventArgs e)
         {
             base.OnShown(e);
             ActiveControl = _itemListView;
-            await LoadEntriesAsync(_currentPath);
+            await LoadEntriesAsync(_currentPath, InitialChildName);
+            if (InitialChildName != null && !IsDisposed && _lastFocusedEntry == null)
+                DialogResult = DialogResult.Abort;
+            InitialChildName = null;
         }
 
         protected override void Dispose(bool disposing)
@@ -690,16 +695,17 @@ namespace MyCodex.WinForms.Forms
 
         private void FocusInitialItem(string childToFocus, int? fallbackFocusIndex, int? columnToFocus)
         {
+            var comparison = LooksLikeWindowsBrowserPath(_currentPath) ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             var itemToFocus = !string.IsNullOrWhiteSpace(childToFocus)
                 ? _itemListView.Items.Cast<ListViewItem>().FirstOrDefault(item =>
-                    string.Equals((item.Tag as BrowserEntry)?.Name, childToFocus, StringComparison.OrdinalIgnoreCase))
+                    string.Equals((item.Tag as BrowserEntry)?.Name, childToFocus, comparison))
                 : null;
             if (itemToFocus == null && fallbackFocusIndex.HasValue && _itemListView.Items.Count > 0)
             {
                 var index = Math.Min(fallbackFocusIndex.Value, _itemListView.Items.Count - 1);
                 itemToFocus = _itemListView.Items[Math.Max(0, index)];
             }
-            if (itemToFocus == null && _itemListView.Items.Count > 0)
+            if (itemToFocus == null && InitialChildName == null && _itemListView.Items.Count > 0)
             {
                 itemToFocus = _itemListView.Items[0];
             }

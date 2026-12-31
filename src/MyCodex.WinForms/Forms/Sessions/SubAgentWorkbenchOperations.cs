@@ -10,6 +10,8 @@ namespace MyCodex.WinForms.Forms
 {
     internal sealed class SubAgentWorkbenchOperations
     {
+        public Action<Form, ChatSession, ChatHistoryItem> OpenMessageDetail { get; set; }
+
         public WorkspaceInfo Workspace { get; set; }
 
         public SessionHistoryLoadWorkflow HistoryLoadWorkflow { get; set; }

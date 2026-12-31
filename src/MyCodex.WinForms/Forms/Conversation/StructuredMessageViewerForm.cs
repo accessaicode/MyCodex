@@ -1,110 +1,131 @@
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
-using System.Globalization;
-using System.IO;
-using System.Text;
-using System.Text.RegularExpressions;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
+using MyCodex.Application.Services;
 using MyCodex.WinForms.Controls;
 using MyCodex.WinForms.Localization;
 using MyCodex.WinForms.Theming;
+using Kind = MyCodex.Application.Services.MessageElementKind;
 
 namespace MyCodex.WinForms.Forms
 {
-    public class StructuredMessageViewerForm : Form
+    public sealed class StructuredMessageViewerForm : Form
     {
-        private static readonly Regex MarkdownLinkRegex = new Regex(@"\[(?<text>[^\]\r\n]+)\]\((?<url>(?:https?://|mailto:)[^)]+)\)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex RawUrlRegex = new Regex(@"(?<url>(?:https?://|mailto:)[^\s<>()]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private static readonly Regex FencedCodeBlockRegex = new Regex(@"```(?<language>[^\r\n`]*)\r?\n(?<code>[\s\S]*?)(?:\r?\n)?```", RegexOptions.Compiled);
-        private static readonly Regex InlineCodeRegex = new Regex(@"`(?<code>[^`\r\n]+)`", RegexOptions.Compiled);
-        private static readonly Regex HeadingRegex = new Regex(@"^\s{0,3}#{1,6}\s+(?<text>\S.*)$", RegexOptions.Compiled);
-        private static readonly Regex UnorderedListRegex = new Regex(@"^(?<indent>\s*)[-*+]\s+(?<text>.+)$", RegexOptions.Compiled);
-        private static readonly Regex QuoteRegex = new Regex(@"^\s{0,3}>\s?(?<text>.*)$", RegexOptions.Compiled);
-        private static readonly Regex TableSeparatorRegex = new Regex(@"^\s*\|?[\s:\-]+(?:\|[\s:\-]+)+\|?\s*$", RegexOptions.Compiled);
+        private readonly RichTextBox _contentBox = new RichTextBox();
+        private readonly ContextMenu _menu = new ContextMenu();
+        private readonly MessageTextPresentation _presentation = new MessageTextPresentation();
+        private readonly MessageViewerContext _context;
+        private readonly MessageTextDocument _document;
+        private readonly MessageElementNavigator _navigator;
+        private readonly MessageNavigationFeedback _feedback;
+        private MessageElement _current;
+        private bool _moving;
+        private bool _locating;
+        private CancellationTokenSource _imageRequest;
+        private string _searchText;
+        private readonly bool _conversation;
 
-        private readonly ChatHistoryItem _item;
-        private readonly RichTextBox _contentBox;
-        private readonly ContextMenu _contextMenu;
-        private readonly MenuItem _openLinkMenuItem;
-        private readonly MenuItem _copyLinkMenuItem;
-        private readonly MenuItem _copyCodeMenuItem;
-        private readonly MenuItem _copySelectionMenuItem;
-        private readonly MenuItem _closeMenuItem;
-        private readonly Font _bodyFont;
-        private readonly Font _headingFont;
-        private readonly Font _linkFont;
-        private readonly Font _codeFont;
-        private readonly Font _interactiveCodeFont;
-        private readonly List<InteractiveSpan> _interactiveSpans;
-        private readonly List<CodeBlockSpan> _codeBlockSpans;
+        public StructuredMessageViewerForm(ChatHistoryItem item) : this(item, null) { }
 
-        private InteractiveSpan _currentInteractiveSpan;
-        private CodeBlockSpan _currentCodeBlockSpan;
-
-        public StructuredMessageViewerForm(ChatHistoryItem item)
+        internal StructuredMessageViewerForm(ChatHistoryItem item, MessageViewerContext context)
         {
-            _item = item ?? new ChatHistoryItem();
-            _interactiveSpans = new List<InteractiveSpan>();
-            _codeBlockSpans = new List<CodeBlockSpan>();
-            _bodyFont = UiTheme.CreateUiFont(UiTheme.ReadingFontSize, FontStyle.Regular);
-            _headingFont = UiTheme.CreateUiFont(UiTheme.SubtitleFontSize, FontStyle.Bold);
-            _linkFont = UiTheme.CreateUiFont(UiTheme.ReadingFontSize, FontStyle.Underline);
-            _codeFont = UiTheme.CreateCodeFont(UiTheme.ReadingFontSize, FontStyle.Regular);
-            _interactiveCodeFont = UiTheme.CreateCodeFont(UiTheme.ReadingFontSize, FontStyle.Underline);
-            _contextMenu = new ContextMenu();
-            _openLinkMenuItem = new MenuItem(UiLocalization.Text("StructuredMessageViewerForm.Menu.OpenLink", "Open Link(&O)"), OpenLinkMenuItem_Click);
-            _copyLinkMenuItem = new MenuItem(UiLocalization.Text("StructuredMessageViewerForm.Menu.CopyLink", "Copy Link(&L)"), CopyLinkMenuItem_Click);
-            _copyCodeMenuItem = new MenuItem(UiLocalization.Text("StructuredMessageViewerForm.Menu.CopyCode", "Copy Code(&C)"), CopyCodeMenuItem_Click);
-            _copySelectionMenuItem = new MenuItem(UiLocalization.Text("StructuredMessageViewerForm.Menu.CopySelection", "Copy Selected Text(&Y)"), CopySelectionMenuItem_Click);
-            _closeMenuItem = new MenuItem(UiLocalization.Text("StructuredMessageViewerForm.Menu.Close", "Close(&X)"), CloseMenuItem_Click);
-            _contentBox = new RichTextBox();
+            _context = context;
+            item = item ?? new ChatHistoryItem();
+            string source = !string.IsNullOrWhiteSpace(item.MarkdownText) ? item.MarkdownText :
+                !string.IsNullOrWhiteSpace(item.FullText) ? item.FullText : item.DisplayText;
+            _conversation = item.Category == ChatHistoryCategory.Conversation;
+            _document = new MessageTextDocument(source, _conversation);
+            _navigator = new MessageElementNavigator(_document.Elements);
 
             SuspendLayout();
             UiTheme.ApplyForm(this);
-
-            _contentBox.AccessibleName = UiLocalization.Text("StructuredMessageViewerForm.Accessible.Content", "Message Content");
-            _contentBox.BackColor = UiTheme.CardBackColor;
-            _contentBox.BorderStyle = BorderStyle.None;
-            _contentBox.ContextMenu = _contextMenu;
-            _contentBox.DetectUrls = false;
-            _contentBox.Dock = DockStyle.Fill;
-            _contentBox.Font = _bodyFont;
-            _contentBox.ForeColor = UiTheme.TextColor;
-            _contentBox.HideSelection = false;
-            _contentBox.ReadOnly = true;
-            _contentBox.ScrollBars = RichTextBoxScrollBars.Both;
-            _contentBox.ShortcutsEnabled = true;
-            _contentBox.TabIndex = 0;
-            _contentBox.WordWrap = false;
-            _contentBox.KeyDown += ContentBox_KeyDown;
-            _contentBox.MouseDown += ContentBox_MouseDown;
-            _contentBox.MouseDoubleClick += ContentBox_MouseDoubleClick;
-            _contentBox.MouseMove += ContentBox_MouseMove;
-            _contextMenu.Popup += ContextMenu_Popup;
-
-            ClientSize = new Size(760, 560);
-            Controls.Add(_contentBox);
-            KeyPreview = true;
+            Name = "StructuredMessageViewerForm";
+            StartPosition = FormStartPosition.CenterParent;
             MinimizeBox = false;
             MinimumSize = new Size(480, 320);
-            Name = "StructuredMessageViewerForm";
+            ClientSize = new Size(840, 590);
             Padding = new Padding(12);
-            StartPosition = FormStartPosition.CenterParent;
-            Text = string.IsNullOrWhiteSpace(_item.Sender)
+            Text = string.IsNullOrWhiteSpace(item.Sender)
                 ? UiLocalization.Text("StructuredMessageViewerForm.Title.Content", "Message Content")
-                : string.Format(
-                    CultureInfo.InvariantCulture,
-                    UiLocalization.Text("StructuredMessageViewerForm.Title.SenderContent", "{0} Message Content"),
-                    _item.Sender);
-
-            RenderDocument();
-            Shown += StructuredMessageViewerForm_Shown;
-
-            ResumeLayout(false);
-            PerformLayout();
+                : string.Format(UiLocalization.Text("StructuredMessageViewerForm.Title.SenderContent", "{0} Message Content"), item.Sender);
+            var status = new MessageNavigationStatus
+            {
+                Dock = DockStyle.Bottom, Height = Font.Height * 3, AutoEllipsis = true, UseMnemonic = false,
+                TabStop = false, AccessibleRole = AccessibleRole.StaticText, TextAlign = ContentAlignment.MiddleLeft,
+                Text = UiLocalization.Text("MessageText.Hint", "H headings   Q quotes   K links   F files   C code   J commands   Ctrl+F find   F1 help")
+            };
+            UiTheme.ApplyLabel(status, true);
+            _contentBox.AccessibleName = UiLocalization.Text("StructuredMessageViewerForm.Accessible.Content", "Message Content");
+            _contentBox.ReadOnly = true;
+            _contentBox.WordWrap = false;
+            _contentBox.DetectUrls = false;
+            _contentBox.ScrollBars = RichTextBoxScrollBars.Both;
+            _contentBox.HideSelection = false;
+            _contentBox.BorderStyle = BorderStyle.None;
+            _contentBox.TabIndex = 0;
+            _contentBox.Dock = DockStyle.Fill;
+            // RichEdit requests an OLE menu twice for Apps. Show one WinForms menu for both input paths.
+            _contentBox.MouseUp += (s, e) =>
+            {
+                if (e.Button == MouseButtons.Right) _menu.Show(_contentBox, e.Location);
+            };
+            Controls.AddRange(new Control[] { _contentBox, status });
+            _presentation.Apply(_contentBox, _document);
+            _feedback = new MessageNavigationFeedback(_contentBox, status, context?.Speech);
+            ConfigureMenu();
+            _contentBox.SelectionChanged += (s, e) =>
+            {
+                if (_moving) return;
+                _current = null;
+                _feedback.Cancel();
+            };
+            _contentBox.LostFocus += (s, e) => _feedback.Cancel();
+            Deactivate += (s, e) =>
+            {
+                _imageRequest?.Cancel();
+                _feedback.Cancel();
+            };
+            _contentBox.MouseDown += MouseDownInText;
+            _contentBox.MouseDoubleClick += (s, e) =>
+            {
+                var element = AtCaret();
+                if (e.Button == MouseButtons.Left && IsAction(element)) ActivateElement(element);
+            };
+            _contentBox.MouseMove += (s, e) => _contentBox.Cursor =
+                IsAction(_navigator.At(_contentBox.GetCharIndexFromPosition(e.Location), null)) ? Cursors.Hand : Cursors.IBeam;
+            Shown += (s, e) =>
+            {
+                _contentBox.Focus();
+                _contentBox.Select(0, 0);
+                _contentBox.ScrollToCaret();
+                BeginInvoke((Action)(() => MessageNavigationStatus.AnnounceReady(this)));
+            };
+            ResumeLayout(true);
         }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _imageRequest?.Cancel();
+                _feedback?.Dispose();
+                _menu.Dispose();
+                _presentation.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        private void MouseDownInText(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Right && _contentBox.SelectionLength == 0)
+                _contentBox.Select(_contentBox.GetCharIndexFromPosition(e.Location), 0);
+        }
+
+        [DllImport("user32.dll")]
+        private static extern short GetKeyState(int virtualKey);
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
@@ -113,751 +134,275 @@ namespace MyCodex.WinForms.Forms
                 Close();
                 return true;
             }
-
+            // Handle navigation before TranslateMessage can generate a character echoed by a reader.
+            const int keyDown = 0x100, systemKeyDown = 0x104;
+            if (_contentBox.Focused && msg.HWnd == _contentBox.Handle &&
+                (msg.Msg == keyDown || (msg.Msg == systemKeyDown && keyData == (Keys.Shift | Keys.F10))) &&
+                GetKeyState((int)Keys.LWin) >= 0 && GetKeyState((int)Keys.RWin) >= 0 &&
+                HandleBodyKey(keyData))
+                return true;
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
-        protected override void Dispose(bool disposing)
+        internal bool HandleBodyKey(Keys keyData)
         {
-            if (disposing)
+            if (keyData == (Keys.Control | Keys.F) || keyData == (Keys.Control | Keys.G) ||
+                keyData == (Keys.Control | Keys.Shift | Keys.G))
             {
-                _bodyFont.Dispose();
-                _headingFont.Dispose();
-                _linkFont.Dispose();
-                _codeFont.Dispose();
-                _interactiveCodeFont.Dispose();
-            }
-
-            base.Dispose(disposing);
-        }
-
-        private void StructuredMessageViewerForm_Shown(object sender, EventArgs e)
-        {
-            _contentBox.Focus();
-            _contentBox.SelectionStart = 0;
-            _contentBox.SelectionLength = 0;
-        }
-
-        private void RenderDocument()
-        {
-            _interactiveSpans.Clear();
-            _codeBlockSpans.Clear();
-            _contentBox.Clear();
-            RenderStructuredText(NormalizeForViewer(GetViewerText(_item)));
-            _contentBox.SelectionStart = 0;
-            _contentBox.SelectionLength = 0;
-        }
-
-        private void RenderStructuredText(string content)
-        {
-            if (string.IsNullOrWhiteSpace(content))
-            {
-                AppendText(
-                    UiLocalization.Text("StructuredMessageViewerForm.Text.NoDisplayContent", "No displayable content in the current message."),
-                    _bodyFont,
-                    UiTheme.MutedTextColor,
-                    null);
-                return;
-            }
-
-            var lastIndex = 0;
-            var codeBlockIndex = 0;
-            foreach (Match match in FencedCodeBlockRegex.Matches(content))
-            {
-                if (match.Index > lastIndex)
-                {
-                    RenderTextBlock(content.Substring(lastIndex, match.Index - lastIndex));
-                }
-
-                codeBlockIndex++;
-                RenderCodeBlock(
-                    codeBlockIndex,
-                    (match.Groups["language"].Value ?? string.Empty).Trim(),
-                    NormalizeForViewer(match.Groups["code"].Value).Replace("\n", Environment.NewLine));
-                lastIndex = match.Index + match.Length;
-            }
-
-            if (lastIndex < content.Length)
-            {
-                RenderTextBlock(content.Substring(lastIndex));
-            }
-        }
-
-        private void RenderTextBlock(string text)
-        {
-            var lines = NormalizeForViewer(text).Replace("\n", Environment.NewLine)
-                .Split(new[] { Environment.NewLine }, StringSplitOptions.None);
-            for (var i = 0; i < lines.Length; i++)
-            {
-                RenderLine(lines[i] ?? string.Empty);
-                if (i < lines.Length - 1)
-                {
-                    AppendLineBreak();
-                }
-            }
-        }
-
-        private void RenderLine(string line)
-        {
-            if (string.IsNullOrEmpty(line))
-            {
-                return;
-            }
-
-            var rendered = line;
-            var font = _bodyFont;
-            var color = UiTheme.TextColor;
-            Match match;
-
-            if ((match = HeadingRegex.Match(line)).Success)
-            {
-                rendered = match.Groups["text"].Value;
-                font = _headingFont;
-            }
-            else if ((match = QuoteRegex.Match(line)).Success)
-            {
-                rendered = UiLocalization.Text("StructuredMessageViewerForm.Text.QuotePrefix", "Quote: ") + match.Groups["text"].Value;
-                color = UiTheme.MutedTextColor;
-            }
-            else if ((match = UnorderedListRegex.Match(line)).Success)
-            {
-                rendered = (match.Groups["indent"].Value ?? string.Empty) + "• " + match.Groups["text"].Value;
-            }
-            else if (TableSeparatorRegex.IsMatch(line))
-            {
-                return;
-            }
-
-            RenderInlineContent(rendered, font, color);
-        }
-
-        private void RenderInlineContent(string text, Font font, Color color)
-        {
-            if (string.IsNullOrEmpty(text))
-            {
-                return;
-            }
-
-            var index = 0;
-            while (index < text.Length)
-            {
-                var token = FindNextInlineToken(text, index);
-                if (token == null)
-                {
-                    AppendText(text.Substring(index), font, color, null);
-                    break;
-                }
-
-                if (token.Index > index)
-                {
-                    AppendText(text.Substring(index, token.Index - index), font, color, null);
-                }
-
-                if (token.Kind == InlineTokenKind.InlineCode)
-                {
-                    AppendInteractiveText(
-                        token.DisplayText,
-                        InteractiveKind.CopyCode,
-                        token.Value,
-                        _interactiveCodeFont,
-                        GetLinkColor(),
-                        GetCodeBlockBackColor());
-                }
-                else
-                {
-                    var linkText = token.Kind == InlineTokenKind.MarkdownLink
-                        ? string.Format(
-                            CultureInfo.InvariantCulture,
-                            UiLocalization.Text("StructuredMessageViewerForm.Text.LinkSuffixTemplate", "{0} (Link)"),
-                            token.DisplayText)
-                        : token.DisplayText;
-                    AppendInteractiveText(
-                        linkText,
-                        InteractiveKind.Link,
-                        token.Value,
-                        _linkFont,
-                        GetLinkColor(),
-                        null);
-                }
-
-                index = token.Index + token.Length;
-            }
-        }
-
-        private void RenderCodeBlock(int index, string language, string codeText)
-        {
-            EnsureSeparatedFromPreviousContent();
-            AppendInteractiveText(
-                string.Format(
-                    CultureInfo.InvariantCulture,
-                    UiLocalization.Text("StructuredMessageViewerForm.Text.CopyCodeBlockTemplate", "Copy Code Block {0}"),
-                    index),
-                InteractiveKind.CopyCode,
-                codeText,
-                _linkFont,
-                GetLinkColor(),
-                null);
-            AppendLineBreak();
-            AppendText(
-                string.IsNullOrWhiteSpace(language)
-                    ? string.Format(
-                        CultureInfo.InvariantCulture,
-                        UiLocalization.Text("StructuredMessageViewerForm.Text.CodeBlockTemplate", "Code Block {0}"),
-                        index)
-                    : string.Format(
-                        CultureInfo.InvariantCulture,
-                        UiLocalization.Text("StructuredMessageViewerForm.Text.CodeBlockLanguageTemplate", "Code Block {0} ({1})"),
-                        index,
-                        language),
-                _headingFont,
-                UiTheme.MutedTextColor,
-                null);
-            AppendLineBreak();
-
-            var start = _contentBox.TextLength;
-            AppendCodeTextLines(codeText, _codeFont, UiTheme.TextColor, GetCodeBlockBackColor());
-            var length = _contentBox.TextLength - start;
-            if (length > 0)
-            {
-                _codeBlockSpans.Add(new CodeBlockSpan { Start = start, Length = length, CodeText = codeText });
-            }
-
-            AppendLineBreak();
-            AppendLineBreak();
-        }
-
-        private void AppendCodeTextLines(string codeText, Font font, Color color, Color? backColor)
-        {
-            var lines = NormalizeForViewer(codeText).Split('\n');
-            for (var i = 0; i < lines.Length; i++)
-            {
-                if (i > 0)
-                {
-                    AppendLineBreak();
-                }
-
-                AppendText(lines[i] ?? string.Empty, font, color, backColor);
-            }
-        }
-
-        private void AppendText(string text, Font font, Color color, Color? backColor)
-        {
-            if (string.IsNullOrEmpty(text))
-            {
-                return;
-            }
-
-            _contentBox.SelectionStart = _contentBox.TextLength;
-            _contentBox.SelectionLength = 0;
-            _contentBox.SelectionFont = font ?? _bodyFont;
-            _contentBox.SelectionColor = color;
-            _contentBox.SelectionBackColor = backColor ?? _contentBox.BackColor;
-            _contentBox.SelectedText = text;
-        }
-
-        private void AppendInteractiveText(string text, InteractiveKind kind, string payload, Font font, Color color, Color? backColor)
-        {
-            var start = _contentBox.TextLength;
-            AppendText(text, font, color, backColor);
-            var length = _contentBox.TextLength - start;
-            if (length > 0)
-            {
-                _interactiveSpans.Add(new InteractiveSpan { Start = start, Length = length, Kind = kind, Payload = payload ?? string.Empty });
-            }
-        }
-
-        private void AppendLineBreak()
-        {
-            AppendText(Environment.NewLine, _bodyFont, UiTheme.TextColor, null);
-        }
-
-        private static Color GetLinkColor()
-        {
-            return UiTheme.CurrentMode == UiThemeMode.Dark
-                ? Color.FromArgb(147, 197, 253)
-                : Color.FromArgb(11, 99, 206);
-        }
-
-        private static Color GetCodeBlockBackColor()
-        {
-            return UiTheme.CurrentMode == UiThemeMode.Dark
-                ? UiTheme.SubtleBackColor
-                : Color.FromArgb(243, 245, 248);
-        }
-
-        private void EnsureSeparatedFromPreviousContent()
-        {
-            if (_contentBox.TextLength == 0)
-            {
-                return;
-            }
-
-            if (_contentBox.Text.EndsWith(Environment.NewLine + Environment.NewLine, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            if (_contentBox.Text.EndsWith(Environment.NewLine, StringComparison.Ordinal))
-            {
-                AppendLineBreak();
-                return;
-            }
-
-            AppendLineBreak();
-            AppendLineBreak();
-        }
-
-        private void ContentBox_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (e.KeyCode == Keys.Escape)
-            {
-                e.Handled = true;
-                e.SuppressKeyPress = true;
-                Close();
-                return;
-            }
-
-            if (e.KeyCode == Keys.Enter && e.Modifiers == Keys.None && TryExecuteActionAtCaret())
-            {
-                e.Handled = true;
-                e.SuppressKeyPress = true;
-            }
-        }
-
-        private void ContentBox_MouseDown(object sender, MouseEventArgs e)
-        {
-            if (e.Button != MouseButtons.Left && e.Button != MouseButtons.Right)
-            {
-                return;
-            }
-
-            var index = _contentBox.GetCharIndexFromPosition(e.Location);
-            _contentBox.SelectionStart = index;
-            _contentBox.SelectionLength = 0;
-        }
-
-        private void ContentBox_MouseDoubleClick(object sender, MouseEventArgs e)
-        {
-            if (e.Button == MouseButtons.Left)
-            {
-                TryExecuteActionAtCaret();
-            }
-        }
-
-        private void ContentBox_MouseMove(object sender, MouseEventArgs e)
-        {
-            _contentBox.Cursor = FindInteractiveSpan(_contentBox.GetCharIndexFromPosition(e.Location)) != null
-                ? Cursors.Hand
-                : Cursors.IBeam;
-        }
-
-        private void ContextMenu_Popup(object sender, EventArgs e)
-        {
-            _currentInteractiveSpan = FindCurrentInteractiveSpan() ?? FindSingleInteractiveSpanInCurrentLine();
-            _currentCodeBlockSpan = FindCurrentCodeBlockSpan();
-            _contextMenu.MenuItems.Clear();
-
-            if (_currentInteractiveSpan != null)
-            {
-                if (_currentInteractiveSpan.Kind == InteractiveKind.Link)
-                {
-                    _contextMenu.MenuItems.Add(_openLinkMenuItem);
-                    _contextMenu.MenuItems.Add(_copyLinkMenuItem);
-                }
-                else
-                {
-                    _contextMenu.MenuItems.Add(_copyCodeMenuItem);
-                }
-            }
-            else if (_currentCodeBlockSpan != null)
-            {
-                _contextMenu.MenuItems.Add(_copyCodeMenuItem);
-            }
-
-            if (_contentBox.SelectionLength > 0)
-            {
-                if (_contextMenu.MenuItems.Count > 0)
-                {
-                    _contextMenu.MenuItems.Add("-");
-                }
-
-                _contextMenu.MenuItems.Add(_copySelectionMenuItem);
-            }
-
-            if (_contextMenu.MenuItems.Count > 0)
-            {
-                _contextMenu.MenuItems.Add("-");
-            }
-
-            _contextMenu.MenuItems.Add(_closeMenuItem);
-        }
-
-        private void OpenLinkMenuItem_Click(object sender, EventArgs e)
-        {
-            var span = _currentInteractiveSpan ?? FindCurrentInteractiveSpan();
-            if (span != null && span.Kind == InteractiveKind.Link)
-            {
-                ExternalUrlLauncher.OpenMessageLink(this, span.Payload);
-            }
-        }
-
-        private void CopyLinkMenuItem_Click(object sender, EventArgs e)
-        {
-            var span = _currentInteractiveSpan ?? FindCurrentInteractiveSpan();
-            if (span != null && span.Kind == InteractiveKind.Link)
-            {
-                CopyTextToClipboard(span.Payload);
-            }
-        }
-
-        private void CopyCodeMenuItem_Click(object sender, EventArgs e)
-        {
-            var span = _currentInteractiveSpan ?? FindCurrentInteractiveSpan() ?? FindSingleInteractiveSpanInCurrentLine();
-            if (span != null && span.Kind == InteractiveKind.CopyCode)
-            {
-                CopyTextToClipboard(span.Payload);
-                return;
-            }
-
-            var codeBlock = _currentCodeBlockSpan ?? FindCurrentCodeBlockSpan();
-            if (codeBlock != null)
-            {
-                CopyTextToClipboard(codeBlock.CodeText);
-            }
-        }
-
-        private void CopySelectionMenuItem_Click(object sender, EventArgs e)
-        {
-            if (_contentBox.SelectionLength > 0)
-            {
-                CopyTextToClipboard(_contentBox.SelectedText);
-            }
-        }
-
-        private void CloseMenuItem_Click(object sender, EventArgs e)
-        {
-            Close();
-        }
-
-        private bool TryExecuteActionAtCaret()
-        {
-            var span = FindCurrentInteractiveSpan() ?? FindSingleInteractiveSpanInCurrentLine();
-            if (span != null)
-            {
-                if (span.Kind == InteractiveKind.Link)
-                {
-                    ExternalUrlLauncher.OpenMessageLink(this, span.Payload);
-                }
-                else
-                {
-                    CopyTextToClipboard(span.Payload);
-                }
-
+                if (keyData == (Keys.Control | Keys.F) || _searchText == null) ShowFindDialog();
+                else FindText((keyData & Keys.Shift) == 0);
                 return true;
             }
-
-            var codeBlock = FindCurrentCodeBlockSpan();
-            if (codeBlock == null)
+            if (keyData == (Keys.Control | Keys.C))
             {
-                return false;
+                _imageRequest?.Cancel();
+                if (_contentBox.SelectionLength != 0) return false;
+                var element = AtCaret();
+                if (IsCode(element)) Copy(element.Value);
+                else if (element?.Kind == Kind.Image) CopyImage(element.Value);
+                else return false;
+                return true;
             }
-
-            CopyTextToClipboard(codeBlock.CodeText);
+            if ((keyData & (Keys.Control | Keys.Alt)) != 0) return false;
+            switch (keyData)
+            {
+                case Keys.Apps:
+                case Keys.Shift | Keys.F10:
+                    var point = _contentBox.GetPositionFromCharIndex(_contentBox.SelectionStart);
+                    point.Y += _contentBox.Font.Height;
+                    _menu.Show(_contentBox, point);
+                    return true;
+                case Keys.F1:
+                    using (var help = new MessageNavigationHelpForm()) help.ShowDialog(this);
+                    return true;
+                case Keys.Enter:
+                    var action = AtCaret();
+                    if (!IsAction(action)) return false;
+                    ActivateElement(action);
+                    return true;
+            }
+            var code = keyData & Keys.KeyCode;
+            if (code != Keys.Oemcomma && (code < Keys.A || code > Keys.Z) && (code < Keys.D1 || code > Keys.D6)) return false;
+            char key = code == Keys.Oemcomma ? ',' : (char)code;
+            if (MessageElementNavigator.Keys.IndexOf(key) < 0) return code >= Keys.A && code <= Keys.Z;
+            bool previous = (keyData & Keys.Shift) != 0;
+            var target = _navigator.Find(key, previous, _contentBox.SelectionStart, _contentBox.SelectionLength, _current);
+            if (target != null) Jump(target);
+            else _feedback.Report(previous ? UiLocalization.Text("MessageText.First", "No previous matching element.") : UiLocalization.Text("MessageText.Last", "No next matching element."));
             return true;
         }
 
-        private InteractiveSpan FindCurrentInteractiveSpan()
+        private void Jump(MessageElement element)
         {
-            var index = _contentBox.SelectionStart;
-            return FindInteractiveSpan(index) ?? FindInteractiveSpan(Math.Max(0, index - 1));
+            _moving = true;
+            try
+            {
+                _contentBox.Focus();
+                _contentBox.Select(element.Start, 0);
+                _contentBox.ScrollToCaret();
+                _current = element;
+            }
+            finally { _moving = false; }
+            _feedback.Report(MessageTextPresentation.Describe(element));
         }
 
-        private CodeBlockSpan FindCurrentCodeBlockSpan()
+        private void ShowFindDialog()
         {
-            var index = _contentBox.SelectionStart;
-            return FindCodeBlockSpan(index) ?? FindCodeBlockSpan(Math.Max(0, index - 1));
+            var selected = _contentBox.SelectedText;
+            var initial = string.IsNullOrWhiteSpace(selected) || selected.Contains("\n") ? _searchText : selected;
+            using (var dialog = new MessageSearchForm(initial, inMessage: true))
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                _searchText = dialog.SearchText;
+                FindText(dialog.SearchForward);
+            }
         }
 
-        private InteractiveSpan FindSingleInteractiveSpanInCurrentLine()
+        private void FindText(bool forward)
         {
-            var lineIndex = _contentBox.GetLineFromCharIndex(_contentBox.SelectionStart);
-            if (lineIndex < 0)
+            string text = _document.Text;
+            int start = _contentBox.SelectionStart;
+            const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+            int index = forward
+                ? text.IndexOf(_searchText, start + _contentBox.SelectionLength, comparison)
+                : start == 0 ? -1 : text.LastIndexOf(_searchText, start - 1, comparison);
+            bool wrapped = index < 0;
+            if (wrapped)
+                index = forward ? text.IndexOf(_searchText, comparison) : text.LastIndexOf(_searchText, comparison);
+            _contentBox.Focus();
+            if (index < 0)
             {
-                return null;
+                _feedback.Report(UiLocalization.Text("MessageText.NotFound", "No matches in this message."));
+                return;
             }
-
-            var lineStart = _contentBox.GetFirstCharIndexFromLine(lineIndex);
-            if (lineStart < 0)
-            {
-                return null;
-            }
-
-            var lines = _contentBox.Lines;
-            if (lineIndex >= lines.Length)
-            {
-                return null;
-            }
-
-            var lineLength = (lines[lineIndex] ?? string.Empty).Length;
-            var lineEnd = lineStart + lineLength;
-            InteractiveSpan onlySpan = null;
-            for (var i = 0; i < _interactiveSpans.Count; i++)
-            {
-                var span = _interactiveSpans[i];
-                if (span.Start >= lineEnd || span.Start + span.Length <= lineStart)
-                {
-                    continue;
-                }
-
-                if (onlySpan != null)
-                {
-                    return null;
-                }
-
-                onlySpan = span;
-            }
-
-            return onlySpan;
+            _contentBox.Select(index, _searchText.Length);
+            _contentBox.ScrollToCaret();
+            int line = _contentBox.GetLineFromCharIndex(index);
+            int from = Math.Max(_contentBox.GetFirstCharIndexFromLine(line), index - 40);
+            int to = Math.Min(text.Length, index + 80);
+            if (char.IsLowSurrogate(text[from]) && from > 0) from--;
+            if (to < text.Length && char.IsLowSurrogate(text[to])) to++;
+            string excerpt = text.Substring(from, to - from).Split('\n')[0].Trim();
+            _feedback.Report(string.Format(wrapped
+                ? UiLocalization.Text("MessageText.FoundWrapped", "Wrapped around. Line {0}, {1}")
+                : UiLocalization.Text("MessageText.Found", "Line {0}, {1}"), line + 1, excerpt));
         }
 
-        private InteractiveSpan FindInteractiveSpan(int index)
+        private static bool IsAction(MessageElement element)
         {
-            for (var i = 0; i < _interactiveSpans.Count; i++)
-            {
-                if (_interactiveSpans[i].Contains(index))
-                {
-                    return _interactiveSpans[i];
-                }
-            }
-
-            return null;
+            return element != null && (element.Kind == Kind.Link || element.Kind == Kind.File ||
+                element.Kind == Kind.Image || element.Kind == Kind.Code || element.Kind == Kind.InlineCode ||
+                element.Kind == Kind.Command || element.Kind == Kind.Quote || element.Kind == Kind.Table);
         }
 
-        private CodeBlockSpan FindCodeBlockSpan(int index)
+        private MessageElement AtCaret()
         {
-            for (var i = 0; i < _codeBlockSpans.Count; i++)
-            {
-                if (_codeBlockSpans[i].Contains(index))
-                {
-                    return _codeBlockSpans[i];
-                }
-            }
+            int offset = _contentBox.SelectionStart;
+            var element = _navigator.At(offset, _current);
+            if (offset > 0 && (offset >= _document.Text.Length || _document.Text[offset] == '\n'))
+                element = _navigator.At(offset - 1, _current) ?? element;
+            if (_current != null || IsAction(element) || _contentBox.SelectionLength > 0) return element;
 
-            return null;
+            // Preserve Enter anywhere on a line with a single link.
+            int start = _contentBox.GetFirstCharIndexOfCurrentLine();
+            int end = _document.Text.IndexOf('\n', Math.Max(0, start));
+            var links = _document.Elements.Where(e => e.Start >= start && (end < 0 || e.Start < end) &&
+                (e.IsLink || e.Matches('F'))).Take(2).ToList();
+            return links.Count == 1 ? links[0] : element;
         }
 
-        private static InlineToken FindNextInlineToken(string text, int startIndex)
+        private async void ActivateElement(MessageElement element)
         {
-            Match bestMatch = null;
-            var bestKind = InlineTokenKind.MarkdownLink;
-
-            var match = MarkdownLinkRegex.Match(text, startIndex);
-            if (match.Success)
+            if (element == null) return;
+            switch (element.Kind)
             {
-                bestMatch = match;
+                case Kind.File:
+                case Kind.Image when MessageReference.IsFile(element.Value, true):
+                    if (_locating) return;
+                    _locating = true;
+                    try
+                    {
+                        if (_context != null && await _context.LocateAsync(this, element.Value)) return;
+                    }
+                    catch (Exception)
+                    {
+                        // A failed lookup must never launch the file as a URL.
+                    }
+                    finally { _locating = false; }
+                    if (!IsDisposed) _feedback.Report(UiLocalization.Text("MessageText.MissingFile", "Cannot locate this file or folder on the current target."));
+                    return;
+                case Kind.Image when element.Value.StartsWith("data:", StringComparison.OrdinalIgnoreCase):
+                    CopyImage(element.Value);
+                    return;
+                case Kind.Link:
+                case Kind.Image:
+                    ExternalUrlLauncher.OpenMessageLink(this, element.Value);
+                    return;
+                case Kind.Command:
+                    if (_context?.CanRun != true || !MessageReference.CanReviewCommand(element.Value))
+                    {
+                        _feedback.Report(UiLocalization.Text("MessageText.TargetChanged", "The command or target is no longer available."));
+                        return;
+                    }
+                    using (var dialog = new MessageCommandForm(_context, WindowsLines(element.Value)))
+                        dialog.ShowDialog(this);
+                    return;
+                default:
+                    if (IsAction(element)) Copy(element.Value);
+                    return;
             }
+        }
 
-            match = RawUrlRegex.Match(text, startIndex);
-            if (match.Success && (bestMatch == null || match.Index < bestMatch.Index))
-            {
-                bestMatch = match;
-                bestKind = InlineTokenKind.RawUrl;
-            }
+        private static string WindowsLines(string text) => text.Replace("\r\n", "\n").Replace("\n", "\r\n");
 
-            match = InlineCodeRegex.Match(text, startIndex);
-            if (match.Success && (bestMatch == null || match.Index < bestMatch.Index))
-            {
-                bestMatch = match;
-                bestKind = InlineTokenKind.InlineCode;
-            }
+        private void Copy(string text)
+        {
+            _imageRequest?.Cancel();
+            if (!string.IsNullOrEmpty(text) && MessageClipboard.Copy(this, WindowsLines(text)))
+                _feedback.Report(UiLocalization.Text("MessageText.Copied", "Copied."));
+        }
 
-            if (bestMatch == null)
-            {
-                return null;
-            }
+        private static bool IsCode(MessageElement element)
+        {
+            return element != null && (element.Kind == Kind.Code || element.Kind == Kind.InlineCode || element.Kind == Kind.Command);
+        }
 
-            if (bestKind == InlineTokenKind.MarkdownLink)
-            {
-                return new InlineToken
-                {
-                    Index = bestMatch.Index,
-                    Length = bestMatch.Length,
-                    Kind = bestKind,
-                    DisplayText = bestMatch.Groups["text"].Value,
-                    Value = bestMatch.Groups["url"].Value
-                };
-            }
+        private void ConfigureMenu()
+        {
+            var items = _menu.MenuItems;
+            MessageElement element = null, command = null;
+            string selected = null, path = null;
+            var selection = items.Add(UiLocalization.Text("StructuredMessageViewerForm.Menu.CopySelection", "Copy Selected Text(&Y)"), (s, e) => Copy(selected));
+            var revealSelection = items.Add(UiLocalization.Text("MessageText.RevealSelected", "Show selected path in folder"),
+                (s, e) => ActivateElement(new MessageElement { Kind = Kind.File, Value = path }));
+            var reviewSelection = items.Add(UiLocalization.Text("MessageText.ReviewSelected", "Review selection as a command…"),
+                (s, e) => ActivateElement(new MessageElement { Kind = Kind.Command, Value = selected }));
+            var copyCode = items.Add(UiLocalization.Text("StructuredMessageViewerForm.Menu.CopyCode", "Copy Code(&C)") + "\tCtrl+C",
+                (s, e) => Copy(element.Value));
+            var preview = items.Add(UiLocalization.Text("MessageText.Preview", "Review command…"), (s, e) => ActivateElement(command));
+            var copyImage = items.Add(UiLocalization.Text("MessageText.CopyImage", "&Copy image") + "\tCtrl+C", (s, e) => CopyImage(element.Value));
+            var openImage = items.Add(UiLocalization.Text("MessageText.OpenImage", "&Open image"), (s, e) => ActivateElement(element));
+            var imageAddress = items.Add(UiLocalization.Text("MessageText.ImageLink", "Copy image &address"), (s, e) => Copy(element.Value));
+            var reveal = items.Add(UiLocalization.Text("MessageText.Reveal", "Show in folder"), (s, e) => ActivateElement(element));
+            var copyPath = items.Add(UiLocalization.Text("MessageText.CopyPath", "Copy path"), (s, e) => Copy(_context?.Resolve(element.Value) ?? element.Value));
+            var openLink = items.Add(UiLocalization.Text("StructuredMessageViewerForm.Menu.OpenLink", "Open Link(&O)"), (s, e) => ActivateElement(element));
+            var copyLink = items.Add(UiLocalization.Text("StructuredMessageViewerForm.Menu.CopyLink", "Copy Link(&L)"), (s, e) => Copy(element.Value));
+            var quote = items.Add(UiLocalization.Text("MessageText.CopyQuote", "Copy quote"), (s, e) => Copy(element.Value));
+            var text = items.Add(UiLocalization.Text("MessageText.CopyElement", "Copy element text"), (s, e) => Copy(element.Value));
+            var separator = items.Add("-");
+            items.Add(UiLocalization.Text("MessageText.CopySource", "Copy original message"), (s, e) => Copy(_document.Source));
 
-            if (bestKind == InlineTokenKind.RawUrl)
+            _menu.Popup += (sender, args) =>
             {
-                var url = TrimTrailingUrlPunctuation(bestMatch.Groups["url"].Value);
-                return new InlineToken
-                {
-                    Index = bestMatch.Index,
-                    Length = url.Length,
-                    Kind = bestKind,
-                    DisplayText = url,
-                    Value = url
-                };
-            }
+                selected = _contentBox.SelectedText;
+                bool hasSelection = selected.Length > 0;
+                element = hasSelection ? null : AtCaret();
+                path = selected.Trim().Trim('"', '\'');
+                selection.Visible = hasSelection;
+                revealSelection.Visible = hasSelection && MessageReference.IsSelectedPath(path) && _context?.Resolve(path) != null;
+                reviewSelection.Visible = hasSelection && _conversation && _context?.CanRun == true && MessageReference.CanReviewCommand(selected);
+                copyCode.Visible = IsCode(element);
+                command = element?.Kind == Kind.Command ? element : !IsCode(element) ? null :
+                    _document.Elements.FirstOrDefault(e => e.Kind == Kind.Command && e.Start == element.Start);
+                preview.Visible = command != null && _context?.CanRun == true;
 
-            return new InlineToken
-            {
-                Index = bestMatch.Index,
-                Length = bestMatch.Length,
-                Kind = bestKind,
-                DisplayText = bestMatch.Groups["code"].Value,
-                Value = bestMatch.Groups["code"].Value
+                bool image = element?.Kind == Kind.Image;
+                bool file = element?.Matches('F') == true;
+                copyImage.Visible = image;
+                openImage.Visible = image && !file && !element.Value.StartsWith("data:", StringComparison.OrdinalIgnoreCase);
+                imageAddress.Visible = openImage.Visible;
+                reveal.Visible = copyPath.Visible = file;
+                openLink.Visible = element?.Kind == Kind.Link;
+                copyLink.Visible = openLink.Visible || (file && element.IsLink);
+                quote.Visible = element?.Kind == Kind.Quote;
+                text.Visible = element != null && (!IsAction(element) || element.Kind == Kind.Table);
+                separator.Visible = hasSelection || element != null;
             };
         }
 
-        private static string TrimTrailingUrlPunctuation(string url)
+        private async void CopyImage(string source)
         {
-            if (string.IsNullOrEmpty(url))
+            _imageRequest?.Cancel();
+            using (var request = new CancellationTokenSource())
             {
-                return string.Empty;
-            }
-
-            var end = url.Length;
-            while (end > 0)
-            {
-                var ch = url[end - 1];
-                if (ch != '.' && ch != ',' && ch != ';' && ch != ':' && ch != '!' && ch != '?')
-                {
-                    break;
-                }
-
-                end--;
-            }
-
-            return end == url.Length ? url : url.Substring(0, end);
-        }
-
-        private static string GetViewerText(ChatHistoryItem item)
-        {
-            if (item == null)
-            {
-                return string.Empty;
-            }
-
-            if (!string.IsNullOrWhiteSpace(item.MarkdownText))
-            {
-                return item.MarkdownText;
-            }
-
-            if (!string.IsNullOrWhiteSpace(item.FullText))
-            {
-                return item.FullText;
-            }
-
-            return item.DisplayText ?? string.Empty;
-        }
-
-        private static string NormalizeForViewer(string text)
-        {
-            return (text ?? string.Empty).Replace("\r\n", "\n").Replace("\r", "\n");
-        }
-
-        private void CopyTextToClipboard(string text)
-        {
-            if (!string.IsNullOrEmpty(text))
-            {
-                MessageClipboard.Copy(this, text);
-            }
-        }
-
-        private enum InteractiveKind
-        {
-            Link = 1,
-            CopyCode = 2
-        }
-
-        private enum InlineTokenKind
-        {
-            MarkdownLink = 1,
-            RawUrl = 2,
-            InlineCode = 3
-        }
-
-        private sealed class InteractiveSpan
-        {
-            public int Start;
-            public int Length;
-            public InteractiveKind Kind;
-            public string Payload;
-
-            public bool Contains(int index)
-            {
-                return index >= Start && index < Start + Length;
-            }
-        }
-
-        private sealed class CodeBlockSpan
-        {
-            public int Start;
-            public int Length;
-            public string CodeText;
-
-            public bool Contains(int index)
-            {
-                return index >= Start && index < Start + Length;
-            }
-        }
-
-        private sealed class InlineToken
-        {
-            public int Index;
-            public int Length;
-            public InlineTokenKind Kind;
-            public string DisplayText;
-            public string Value;
-        }
-
-        internal static class MessageViewerDiagnostics
-        {
-            private static readonly object SyncRoot = new object();
-            private static readonly string LogFilePath = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "MyCodex",
-                "viewer-diagnostics.log");
-
-            public static void LogException(string message, Exception ex)
-            {
-                var builder = new StringBuilder();
-                builder.AppendLine(message ?? string.Empty);
-                if (ex != null)
-                {
-                    builder.AppendLine(ex.ToString());
-                }
-
-                WriteEntry("ERROR", builder.ToString().TrimEnd());
-            }
-
-            private static void WriteEntry(string level, string message)
-            {
+                _imageRequest = request;
+                _feedback.Report(UiLocalization.Text("MessageText.LoadingImage", "Loading image…"));
                 try
                 {
-                    var directory = Path.GetDirectoryName(LogFilePath);
-                    if (!string.IsNullOrWhiteSpace(directory))
+                    using (var image = await MessageImageLoader.LoadAsync(source, _context, request.Token))
                     {
-                        Directory.CreateDirectory(directory);
-                    }
-
-                    var entry = string.Format(
-                        CultureInfo.InvariantCulture,
-                        "[{0:yyyy-MM-dd HH:mm:ss.fff}] [{1}] {2}{3}",
-                        DateTime.Now,
-                        level ?? "INFO",
-                        message ?? string.Empty,
-                        Environment.NewLine);
-
-                    lock (SyncRoot)
-                    {
-                        File.AppendAllText(LogFilePath, entry, Encoding.UTF8);
+                        if (IsDisposed || request.IsCancellationRequested) return;
+                        if (MessageClipboard.CopyImage(this, image))
+                            _feedback.Report(UiLocalization.Text("MessageText.ImageCopied", "Image copied."));
                     }
                 }
-                catch
+                catch (Exception)
                 {
+                    if (!IsDisposed && !request.IsCancellationRequested) _feedback.Report(UiLocalization.Text("MessageText.ImageFailed", "Could not copy this image. Check that it is accessible, in a supported format and within the size limit."));
+                }
+                finally
+                {
+                    if (ReferenceEquals(request, _imageRequest)) _imageRequest = null;
                 }
             }
         }

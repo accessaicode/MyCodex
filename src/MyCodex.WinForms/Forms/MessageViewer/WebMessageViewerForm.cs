@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
@@ -17,11 +18,17 @@ namespace MyCodex.WinForms.Forms
     {
         private readonly ChatHistoryItem _item;
         private readonly WebView2 _webView;
+        private readonly MessageViewerContext _context;
+        private IReadOnlyList<string> _files;
+        private bool _locating;
         private bool _documentLoaded;
         private bool _isLoadingLocalDocument;
 
-        public WebMessageViewerForm(ChatHistoryItem item)
+        public WebMessageViewerForm(ChatHistoryItem item) : this(item, null) { }
+
+        internal WebMessageViewerForm(ChatHistoryItem item, MessageViewerContext context)
         {
+            _context = context;
             _item = item ?? new ChatHistoryItem();
             _webView = new WebView2();
 
@@ -34,12 +41,10 @@ namespace MyCodex.WinForms.Forms
             _webView.TabIndex = 0;
             _webView.TabStop = false;
             _webView.Visible = false;
-            _webView.KeyDown += WebView_KeyDown;
             _webView.NavigationCompleted += WebView_NavigationCompleted;
 
             ClientSize = new Size(820, 600);
             Controls.Add(_webView);
-            KeyPreview = true;
             MinimizeBox = false;
             MinimumSize = new Size(480, 320);
             Name = "WebMessageViewerForm";
@@ -74,7 +79,8 @@ namespace MyCodex.WinForms.Forms
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData == Keys.Escape)
+            // After loading, let the page handle Escape so WebView2 menus get it first.
+            if (!_documentLoaded && keyData == Keys.Escape)
             {
                 Close();
                 return true;
@@ -87,7 +93,6 @@ namespace MyCodex.WinForms.Forms
         {
             if (disposing)
             {
-                _webView.KeyDown -= WebView_KeyDown;
                 _webView.NavigationCompleted -= WebView_NavigationCompleted;
                 if (_webView.CoreWebView2 != null)
                 {
@@ -114,12 +119,12 @@ namespace MyCodex.WinForms.Forms
                 await _webView.EnsureCoreWebView2Async(null).ConfigureAwait(true);
                 ConfigureWebView();
                 _isLoadingLocalDocument = true;
-                _webView.NavigateToString(MessageMarkdownHtmlRenderer.RenderDocument(GetViewerText(_item)));
+                _webView.NavigateToString(MessageMarkdownHtmlRenderer.RenderDocument(GetViewerText(_item), out _files));
             }
             catch (Exception ex)
             {
                 InitializationFailed = true;
-                StructuredMessageViewerForm.MessageViewerDiagnostics.LogException("Initializing WebView2 message viewer failed.", ex);
+                Trace.TraceError("Initializing WebView2 message viewer failed ({0}).", ex.GetType().Name);
                 Close();
             }
         }
@@ -138,23 +143,6 @@ namespace MyCodex.WinForms.Forms
             _webView.CoreWebView2.NavigationStarting += CoreWebView2_NavigationStarting;
             _webView.CoreWebView2.NewWindowRequested += CoreWebView2_NewWindowRequested;
             _webView.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
-        }
-
-        private void WebView_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (!ShouldCloseForAcceleratorKey((int)e.KeyCode, true))
-            {
-                return;
-            }
-
-            e.Handled = true;
-            e.SuppressKeyPress = true;
-            Close();
-        }
-
-        private static bool ShouldCloseForAcceleratorKey(int virtualKey, bool isKeyDown)
-        {
-            return isKeyDown && virtualKey == (int)Keys.Escape;
         }
 
         private async void WebView_NavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
@@ -182,7 +170,7 @@ namespace MyCodex.WinForms.Forms
             }
             catch (Exception ex)
             {
-                StructuredMessageViewerForm.MessageViewerDiagnostics.LogException("Focusing WebView2 message content failed.", ex);
+                Trace.TraceWarning("Focusing WebView2 message content failed ({0}).", ex.GetType().Name);
             }
         }
 
@@ -199,35 +187,54 @@ namespace MyCodex.WinForms.Forms
         {
             try
             {
-                var message = e.TryGetWebMessageAsString();
-                var copyMessage = new JavaScriptSerializer().Deserialize<CopyCodeWebMessage>(message);
-                if (copyMessage == null ||
-                    string.IsNullOrEmpty(copyMessage.Kind))
-                {
-                    return;
-                }
-
-                if (string.Equals(copyMessage.Kind, "close", StringComparison.Ordinal))
+                if (!_documentLoaded || IsDisposed || Disposing) return;
+                var message = new JavaScriptSerializer().Deserialize<ViewerMessage>(e.TryGetWebMessageAsString());
+                if (message == null) return;
+                if (message.Kind == "close")
                 {
                     Close();
                     return;
                 }
 
-                if (string.Equals(copyMessage.Kind, "copyCode", StringComparison.Ordinal) &&
-                    !string.IsNullOrEmpty(copyMessage.Text))
-                {
-                    // Leave the WebView2 callback before opening a modal retry dialog.
-                    await Task.Yield();
-                    if (!IsDisposed && !Disposing)
-                    {
-                        MessageClipboard.Copy(this, copyMessage.Text);
-                    }
-                }
+                // Leave the WebView2 callback before opening any modal dialog.
+                var source = e.Source;
+                await Task.Yield();
+                if (IsDisposed || Disposing) return;
+                if (message.Kind == "copyCode" && !string.IsNullOrEmpty(message.Text))
+                    MessageClipboard.Copy(this, message.Text);
+                else if (message.Kind == "reveal" && ResolveFileLink(source, message.Index, _files) is string path)
+                    await RevealFileAsync(path);
             }
             catch (Exception ex)
             {
-                StructuredMessageViewerForm.MessageViewerDiagnostics.LogException("Handling WebView2 message viewer command failed.", ex);
+                Trace.TraceError("Handling WebView2 message viewer command failed ({0}).", ex.GetType().Name);
             }
+        }
+
+        // The page can only select a file already parsed from this message.
+        internal static string ResolveFileLink(string source, int? index, IReadOnlyList<string> files)
+        {
+            if (source != "about:blank" && source?.StartsWith("about:blank#", StringComparison.Ordinal) != true)
+                return null;
+            return index.HasValue && index.Value >= 0 && index.Value < files.Count ? files[index.Value] : null;
+        }
+
+        private async Task RevealFileAsync(string path)
+        {
+            if (_locating) return;
+            _locating = true;
+            try
+            {
+                if (_context != null && await _context.LocateAsync(this, path)) return;
+            }
+            catch (Exception)
+            {
+                // Never fall back to opening the linked file.
+            }
+            finally { _locating = false; }
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, UiLocalization.Text("MessageText.MissingFile", "Cannot locate this file or folder on the current target."),
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         private void CoreWebView2_NavigationStarting(object sender, CoreWebView2NavigationStartingEventArgs e)
@@ -321,11 +328,13 @@ namespace MyCodex.WinForms.Forms
             BeginInvoke((Action)(() => ExternalUrlLauncher.OpenMessageLink(this, uri)));
         }
 
-        private sealed class CopyCodeWebMessage
+        private sealed class ViewerMessage
         {
             public string Kind { get; set; }
 
             public string Text { get; set; }
+
+            public int? Index { get; set; }
         }
     }
 }

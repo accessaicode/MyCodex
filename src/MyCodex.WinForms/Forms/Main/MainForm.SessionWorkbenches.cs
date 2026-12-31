@@ -152,7 +152,8 @@ namespace MyCodex.WinForms.Forms
                 ValidateAttachmentsAsync = ValidateSubAgentWorkbenchAttachmentsAsync,
                 ReadImageBytes = GetImageAttachmentBytes,
                 BeginSend = _backendUpdate.BeginSend,
-                OpenMessageDetail = item => OpenSessionWorkbenchMessageDetail(formProvider, item),
+                OpenMessageDetail = item => ShowMessageDetail(GetSessionWorkbenchOwner(formProvider), item,
+                    context.Session, context.Workspace, context.RuntimeScope),
                 GetSendMessageShortcutMode = GetConfiguredSendMessageShortcutMode,
                 DeleteTemporaryAttachment = DeleteTemporaryAttachmentFile
             };
@@ -458,15 +459,6 @@ namespace MyCodex.WinForms.Forms
             return context != null && context.Workspace != null && IsUnixRuntimePath(context.Workspace.RootPath)
                 ? context.Workspace.RootPath
                 : GetDefaultUnixWorkspacePath();
-        }
-
-        private void OpenSessionWorkbenchMessageDetail(Func<SessionWorkbenchForm> formProvider, ChatHistoryItem item)
-        {
-            ChatMessageViewerLauncher.Show(
-                GetSessionWorkbenchOwner(formProvider),
-                item,
-                GetConfiguredMessageDetailPreviewMode(),
-                text => { });
         }
 
         private async Task<ChatWorkbenchSendResult> SendSessionWorkbenchInputAsync(

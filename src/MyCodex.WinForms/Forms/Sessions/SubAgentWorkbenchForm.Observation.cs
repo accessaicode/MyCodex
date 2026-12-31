@@ -24,12 +24,12 @@ namespace MyCodex.WinForms.Forms
                 var session = GetSelectedListSession();
                 if (session == null) return;
                 var content = _operations.GetRecentWork?.Invoke(session.ThreadId) ?? session.Preview;
-                _operations.WorkbenchCallbacks?.OpenMessageDetail?.Invoke(CreateHistoryItem(
+                _operations.OpenMessageDetail?.Invoke(this, session, CreateHistoryItem(
                     session.SubAgentNickname ?? session.Title,
                     (session.ThreadId ?? string.Empty) + Environment.NewLine + (content ?? string.Empty),
                     MyCodex.WinForms.Controls.ChatHistoryCategory.Conversation));
             };
-            _subAgentContextMenu.Popup += (sender, args) => work.Enabled = GetSelectedListSession() != null && _operations.WorkbenchCallbacks?.OpenMessageDetail != null;
+            _subAgentContextMenu.Popup += (sender, args) => work.Enabled = GetSelectedListSession() != null && _operations.OpenMessageDetail != null;
             _subAgentContextMenu.MenuItems.Add(work);
             if (_operations.RefreshAsync == null) return;
             // The server pushes agent threads' events to this connection, so they drive updates; this read-only

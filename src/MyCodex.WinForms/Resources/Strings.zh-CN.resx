@@ -1515,9 +1515,6 @@
 <data name="StructuredMessageViewerForm.Menu.CopySelection" xml:space="preserve">
     <value>复制所选文本(&amp;Y)</value>
   </data>
-<data name="StructuredMessageViewerForm.Menu.Close" xml:space="preserve">
-    <value>关闭(&amp;X)</value>
-  </data>
 <data name="StructuredMessageViewerForm.Accessible.Content" xml:space="preserve">
     <value>消息内容</value>
   </data>
@@ -10986,6 +10983,8 @@ MyCodex 桌面客户端。</value>
   <data name="WebMessageViewerForm.Title.Content" xml:space="preserve"><value>消息内容</value></data>
   <data name="WebMessageViewerForm.Title.SenderContent" xml:space="preserve"><value>{0} 消息内容</value></data>
   <data name="WebMessageViewerForm.Button.CopyCode" xml:space="preserve"><value>复制</value></data>
+  <data name="WebMessageViewerForm.Footnote" xml:space="preserve"><value>脚注 {0}</value></data>
+  <data name="WebMessageViewerForm.FootnoteBack" xml:space="preserve"><value>返回正文引用处 {0}</value></data>
   <data name="MainForm.ScreenReader.Message.WebViewFallback" xml:space="preserve"><value>网页消息查看器不可用，已改用文本查看器。</value></data>
   <data name="Common.Value.NotFound" xml:space="preserve"><value>未找到</value></data>
   <data name="Common.Value.Configured" xml:space="preserve"><value>已配置</value></data>
@@ -14461,5 +14460,170 @@ MyCodex 桌面客户端。</value>
   </data>
   <data name="MainForm.Status.UnconfirmedSend" xml:space="preserve">
     <value>消息发送结果未确认，请先查看原会话再决定是否重发。</value>
+  </data>
+  <data name="MessageText.Image" xml:space="preserve">
+    <value>图片</value>
+  </data>
+  <data name="MessageText.Unavailable" xml:space="preserve">
+    <value>朗读不可用</value>
+  </data>
+  <data name="MessageText.CmdSingleLine" xml:space="preserve">
+    <value>此处使用 cmd.exe 时每次只能运行一行。请逐行核对并运行。</value>
+  </data>
+  <data name="MessageText.CommandTitle" xml:space="preserve">
+    <value>检查消息中的命令</value>
+  </data>
+  <data name="MessageText.CommandInfo" xml:space="preserve">
+    <value>目标 {0}   Shell {1}   权限 {2}</value>
+  </data>
+  <data name="MessageText.CommandText" xml:space="preserve">
+    <value>待确认命令</value>
+  </data>
+  <data name="MessageText.Output" xml:space="preserve">
+    <value>命令输出</value>
+  </data>
+  <data name="MessageText.Review" xml:space="preserve">
+    <value>请核对完整命令和运行目标。此处不能交互输入，超时为 120 秒。</value>
+  </data>
+  <data name="MessageText.Run" xml:space="preserve">
+    <value>运行命令(&amp;R)</value>
+  </data>
+  <data name="MessageText.Stop" xml:space="preserve">
+    <value>停止(&amp;S)</value>
+  </data>
+  <data name="MessageText.Close" xml:space="preserve">
+    <value>关闭(&amp;C)</value>
+  </data>
+  <data name="MessageText.TargetChanged" xml:space="preserve">
+    <value>命令或执行目标已不可用。</value>
+  </data>
+  <data name="MessageText.Running" xml:space="preserve">
+    <value>正在运行…</value>
+  </data>
+  <data name="MessageText.ExitCode" xml:space="preserve">
+    <value>退出码 {0}</value>
+  </data>
+  <data name="MessageText.Heading" xml:space="preserve">
+    <value>{0} 级标题</value>
+  </data>
+  <data name="MessageText.Quote" xml:space="preserve">
+    <value>引用</value>
+  </data>
+  <data name="MessageText.Code" xml:space="preserve">
+    <value>{0} 代码，共 {1} 行</value>
+  </data>
+  <data name="MessageText.Inline" xml:space="preserve">
+    <value>行内代码</value>
+  </data>
+  <data name="MessageText.Link" xml:space="preserve">
+    <value>链接</value>
+  </data>
+  <data name="MessageText.File" xml:space="preserve">
+    <value>文件或文件夹</value>
+  </data>
+  <data name="MessageText.Checked" xml:space="preserve">
+    <value>已完成</value>
+  </data>
+  <data name="MessageText.Unchecked" xml:space="preserve">
+    <value>未完成</value>
+  </data>
+  <data name="MessageText.List" xml:space="preserve">
+    <value>列表</value>
+  </data>
+  <data name="MessageText.Item" xml:space="preserve">
+    <value>列表项</value>
+  </data>
+  <data name="MessageText.Table" xml:space="preserve">
+    <value>表格</value>
+  </data>
+  <data name="MessageText.Separator" xml:space="preserve">
+    <value>分隔线</value>
+  </data>
+  <data name="MessageText.Command" xml:space="preserve">
+    <value>命令</value>
+  </data>
+  <data name="MessageText.Paragraph" xml:space="preserve">
+    <value>段落</value>
+  </data>
+  <data name="MessageSearchForm.InMessage" xml:space="preserve">
+    <value>查找</value>
+  </data>
+  <data name="MessageSearchForm.InMessageTip" xml:space="preserve">
+    <value>按回车查找下一处，按 Shift+回车查找上一处。</value>
+  </data>
+  <data name="MessageText.NotFound" xml:space="preserve">
+    <value>当前消息中未找到匹配内容。</value>
+  </data>
+  <data name="MessageText.Found" xml:space="preserve">
+    <value>第 {0} 行，{1}</value>
+  </data>
+  <data name="MessageText.FoundWrapped" xml:space="preserve">
+    <value>已循环查找。第 {0} 行，{1}</value>
+  </data>
+  <data name="MessageText.Hint" xml:space="preserve">
+    <value>H 标题   Q 引用   K 链接   F 文件   C 代码   J 命令   Ctrl+F 查找   F1 帮助</value>
+  </data>
+  <data name="MessageText.First" xml:space="preserve">
+    <value>没有上一个匹配元素。</value>
+  </data>
+  <data name="MessageText.Last" xml:space="preserve">
+    <value>没有下一个匹配元素。</value>
+  </data>
+  <data name="MessageText.HelpTitle" xml:space="preserve">
+    <value>单键导航帮助</value>
+  </data>
+  <data name="MessageText.Shortcuts" xml:space="preserve">
+    <value>快捷键</value>
+  </data>
+  <data name="MessageText.Help" xml:space="preserve">
+    <value>在消息正文中，单按导航键跳到下一个元素，加 Shift 跳到上一个。&#xD;&#xA;H  标题&#xD;&#xA;主键盘 1 到 6  对应级别的标题&#xD;&#xA;P  段落&#xD;&#xA;Q  引用&#xD;&#xA;K  链接&#xD;&#xA;F  文件或文件夹&#xD;&#xA;G  图片&#xD;&#xA;C  代码块&#xD;&#xA;J  命令&#xD;&#xA;T  表格&#xD;&#xA;L  列表&#xD;&#xA;I  列表项&#xD;&#xA;X  任务&#xD;&#xA;S  分隔线&#xD;&#xA;逗号  跳出当前列表、引用、表格或代码块&#xD;&#xA;Shift 加逗号  回到当前块开头&#xD;&#xA;回车  打开链接、定位文件、复制整块内容或预览命令&#xD;&#xA;Ctrl+C  复制选中文字，未选中时复制当前代码或图片&#xD;&#xA;Ctrl+F  查找，回车查找下一处，Shift+回车查找上一处&#xD;&#xA;Ctrl+G  查找下一处&#xD;&#xA;Ctrl+Shift+G  查找上一处&#xD;&#xA;Apps 或 Shift+F10  打开操作菜单&#xD;&#xA;F1  查看快捷键帮助&#xD;&#xA;Esc  关闭当前窗口</value>
+  </data>
+  <data name="MessageText.MissingFile" xml:space="preserve">
+    <value>无法在当前目标定位该文件或文件夹。</value>
+  </data>
+  <data name="MessageText.Copied" xml:space="preserve">
+    <value>已复制。</value>
+  </data>
+  <data name="MessageText.Reveal" xml:space="preserve">
+    <value>在文件夹中定位</value>
+  </data>
+  <data name="MessageText.CopyPath" xml:space="preserve">
+    <value>复制路径</value>
+  </data>
+  <data name="MessageText.CopyQuote" xml:space="preserve">
+    <value>复制引用</value>
+  </data>
+  <data name="MessageText.Preview" xml:space="preserve">
+    <value>预览命令…</value>
+  </data>
+  <data name="MessageText.CopyElement" xml:space="preserve">
+    <value>复制元素文本</value>
+  </data>
+  <data name="MessageText.CopySource" xml:space="preserve">
+    <value>复制消息原文</value>
+  </data>
+  <data name="MessageText.RevealSelected" xml:space="preserve">
+    <value>定位选中的路径</value>
+  </data>
+  <data name="MessageText.ReviewSelected" xml:space="preserve">
+    <value>将选中内容作为命令预览…</value>
+  </data>
+  <data name="MessageText.CopyImage" xml:space="preserve">
+    <value>复制图片(&amp;C)</value>
+  </data>
+  <data name="MessageText.ImageLink" xml:space="preserve">
+    <value>复制图片地址(&amp;A)</value>
+  </data>
+  <data name="MessageText.OpenImage" xml:space="preserve">
+    <value>打开图片(&amp;O)</value>
+  </data>
+  <data name="MessageText.LoadingImage" xml:space="preserve">
+    <value>正在读取图片…</value>
+  </data>
+  <data name="MessageText.ImageCopied" xml:space="preserve">
+    <value>图片已复制。</value>
+  </data>
+  <data name="MessageText.ImageFailed" xml:space="preserve">
+    <value>图片复制失败，请检查图片是否可访问、格式是否支持或文件是否过大。</value>
   </data>
 </root>

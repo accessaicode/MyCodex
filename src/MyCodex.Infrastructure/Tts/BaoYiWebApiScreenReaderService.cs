@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net.NetworkInformation;
 using System.Net.WebSockets;
 using System.Text;
 using System.Threading;
@@ -98,6 +99,18 @@ namespace MyCodex.Infrastructure.Tts
 
                 return false;
             }
+        }
+
+        // A refused WebSocket handshake can otherwise delay every jump when only another reader runs.
+        internal static bool HasLocalListener()
+        {
+            try
+            {
+                var port = new Uri(WebSocketUrl).Port;
+                return Array.Exists(IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners(), ep => ep.Port == port);
+            }
+            catch (NetworkInformationException) { return true; }
+            catch (System.Security.SecurityException) { return true; }
         }
 
         public bool IsReaderRunning()

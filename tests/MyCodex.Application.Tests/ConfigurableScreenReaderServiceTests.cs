@@ -393,6 +393,35 @@ namespace MyCodex.Application.Tests
             }
         }
 
+        [Test]
+        public async System.Threading.Tasks.Task NavigationWaitsForRealSpeechAndSwitchesOnlyOnFailure()
+        {
+            var baoYi = new RecordingScreenReaderService();
+            var zdsr = new RecordingScreenReaderService();
+            var nvda = new RecordingScreenReaderService();
+            using (var service = CreateService(zdsr, ScreenReaderProviderKind.Nvda, baoYi, nvda))
+            {
+                Assert.That(await service.SpeakNavigationAsync("1", default), Is.True);
+                Assert.That(baoYi.LastSpokenText, Is.EqualTo("1"));
+                baoYi.ThrowOnSpeak = true;
+                Assert.That(await service.SpeakNavigationAsync("2", default), Is.True);
+                Assert.That(zdsr.LastSpokenText, Is.EqualTo("2"));
+                baoYi.ThrowOnSpeak = false;
+                Assert.That(await service.SpeakNavigationAsync("3", default), Is.True);
+                Assert.That(zdsr.LastSpokenText, Is.EqualTo("3"));
+                Assert.That(nvda.SpeakCount, Is.Zero);
+                baoYi.Running = false;
+                zdsr.SpeakSucceeds = false;
+                Assert.That(await service.SpeakNavigationAsync("4", default), Is.True);
+                Assert.That(nvda.LastSpokenText, Is.EqualTo("4"));
+                nvda.Running = false;
+                Assert.That(await service.SpeakNavigationAsync("5", default), Is.False);
+                nvda.Running = true;
+                Assert.That(await service.SpeakNavigationAsync("stale", new CancellationToken(true)), Is.False);
+                Assert.That(nvda.SpeakCount, Is.EqualTo(1));
+            }
+        }
+
         private static void DrainOperations(ConfigurableScreenReaderService service)
         {
             var field = typeof(ConfigurableScreenReaderService).GetField("_operationQueueTail", BindingFlags.Instance | BindingFlags.NonPublic);
