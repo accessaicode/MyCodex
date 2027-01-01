@@ -171,7 +171,7 @@ namespace MyCodex.WinForms.Forms
                 return true;
             }
 
-            if (keyData == Keys.F5)
+            if (ShortcutRuntime.Matches("Refresh.AutomationsForm", keyData, Keys.F5))
             {
                 RefreshData(UiLocalization.Text("AutomationsForm.Status.Refreshed", "Automations refreshed."));
                 return true;

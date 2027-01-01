@@ -207,7 +207,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.F5)
+            if (ShortcutRuntime.IsRefresh("SkillsManagementForm", e))
             {
                 e.SuppressKeyPress = true;
                 await LoadSkillsAsync();

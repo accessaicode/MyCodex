@@ -81,7 +81,7 @@ namespace MyCodex.WinForms.Forms
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (_keywordTextBox.Focused && keyData == (Keys.Shift | Keys.Enter))
+            if (_keywordTextBox.Focused && ShortcutRuntime.Matches("Find.Backwards", keyData, Keys.Shift | Keys.Enter))
             {
                 Submit(false);
                 return true;

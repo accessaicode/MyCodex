@@ -16,6 +16,25 @@ namespace MyCodex.WinForms.Forms
         private void ApplyMainFormLocalizedText()
         {
             _statusLabel.Text = UiLocalization.Text("Status.Ready", "Ready");
+            _enableAutoReadMenuItem.Text = UiLocalization.Text("MainForm.Context.EnableAutoRead", "Enable Auto Read(&U)");
+            _copySelectedMenuItem.Text = UiLocalization.Text("MainForm.Context.CopySelectedMessage", "Copy Message(&C)");
+            _forkMenuItem.Text = UiLocalization.Text("MainForm.Context.Fork", "Fork(&F)");
+            _findChatMessageContextMenuItem.Text = UiLocalization.Text("MainForm.Context.FindCurrentMessage", "Find Current Message(&H)");
+            _compactChatHistoryMenuItem.Text = UiLocalization.Text("MainForm.Context.CompactContext", "Compact Context(&M)");
+            _reviewChatHistoryMenuItem.Text = UiLocalization.Text("MainForm.Context.ReviewUncommittedCode", "Review(&V)");
+            _workspaceRemoveMenuItem.Text = UiLocalization.Text("MainForm.Workspace.Delete", "Delete(&D)");
+            _workspaceArchiveMenuItem.Text = UiLocalization.Text("MainForm.Workspace.Archive", "Archive(&A)");
+            _workspaceRestoreArchivedMenuItem.Text = UiLocalization.Text("MainForm.Workspace.RestoreArchivedThreads", "Restore Archived Threads(&R)");
+            _workspaceShowUnavailableMenuItem.Text = UiLocalization.Text("MainForm.Workspace.ShowHistoricalRepo", "Show Historical Repositories(&H)");
+            _sessionRemoveMenuItem.Text = UiLocalization.Text("MainForm.Session.Delete", "Delete(&D)");
+            _sessionArchiveMenuItem.Text = UiLocalization.Text("MainForm.Session.Archive", "Archive(&A)");
+            _showMainWindowTrayMenuItem.Text = UiLocalization.Text("MainForm.Tray.ShowMainWindow", "Show Main Window(&S)");
+            _hideMainWindowTrayMenuItem.Text = UiLocalization.Text("MainForm.Tray.HideMainWindow", "Hide Main Window(&H)");
+            _workspaceNewMenuItem.Text = UiLocalization.Text("MainForm.Workspace.New", "New Workspace(&N)");
+            _workspaceOpenWslMenuItem.Text = UiLocalization.Text("MainForm.Workspace.OpenWsl", "Open WSL Workspace(&W)");
+            _sessionNewMenuItem.Text = UiLocalization.Text("MainForm.Session.New", "New Session(&N)");
+            _sessionRenameMenuItem.Text = UiLocalization.Text("MainForm.Session.Rename", "Rename Title(&E)");
+            _sessionStatisticsMenuItem.Text = UiLocalization.Text("MainForm.Session.Statistics", "Statistics(&S)");
             _fileMenuItem.Text = UiLocalization.Text("MainMenu.File", "&File");
             _gitMenuItem.Text = UiLocalization.Text("MainMenu.Git", "&Git");
             _accountMenuItem.Text = UiLocalization.Text("MainMenu.Account", "A&ccount");
@@ -147,11 +166,6 @@ namespace MyCodex.WinForms.Forms
             _commandMenuButton.TabIndex = 0;
             _diffWorkbenchButton.TabIndex = 1;
             _attachmentButton.TabIndex = 3;
-            _commandMenuButton.Text = UiLocalization.Text("MainForm.Button.Command", "Terminal(&K)");
-            _commandMenuButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.Command", "Terminal");
-            _diffWorkbenchButton.Text = UiLocalization.Text("MainForm.Button.DiffWorkbench", "Git Workbench(&B)");
-            _diffWorkbenchButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.DiffWorkbench", "Git Workbench");
-
             _attachmentButton.Width = 96;
             ApplyMainFormVisualStyle();
             ConfigureChatHistoryContextMenu();

@@ -8,6 +8,15 @@ namespace MyCodex.Application.Tests
     [TestFixture]
     public sealed class SendMessageShortcutPlannerTests
     {
+        [Test]
+        public void AltEnterNeverSendsDraftAfterReassigningReadingShortcut()
+        {
+            var args = new KeyEventArgs(Keys.Alt | Keys.Enter);
+            Assert.That(SendMessageShortcutPlanner.ResolveAction(SendMessageShortcutMode.CtrlEnterNewLineEnterSend, args),
+                Is.EqualTo(SendMessageShortcutAction.None));
+            Assert.That(args.SuppressKeyPress, Is.True);
+        }
+
         [TestCase(SendMessageShortcutMode.EnterNewLineCtrlEnterSend, Keys.Enter, false, SendMessageShortcutAction.NewLine)]
         [TestCase(SendMessageShortcutMode.EnterNewLineCtrlEnterSend, Keys.Enter, true, SendMessageShortcutAction.Send)]
         [TestCase(SendMessageShortcutMode.CtrlEnterNewLineEnterSend, Keys.Enter, false, SendMessageShortcutAction.Send)]

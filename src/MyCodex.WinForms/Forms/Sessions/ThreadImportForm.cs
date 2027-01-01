@@ -389,7 +389,7 @@ namespace MyCodex.WinForms.Forms
 
         private async void ThreadImportForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.F5)
+            if (ShortcutRuntime.IsRefresh("ThreadImportForm", e))
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;

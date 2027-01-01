@@ -183,7 +183,7 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_stashButton, UiGlyph.Download);
             UiTheme.ApplyButton(_diagnosticsButton, UiGlyph.Info);
 
-            _fileContextMenu = new ContextMenu();
+            _fileContextMenu = new ContextMenu { Name = "Menu.GitWorkbenchForm" };
             _stageMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.Stage", "Stage(&S)"));
             _stageAllMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.StageAll", "Stage All(&A)"));
             _unstageMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.Unstage", "Unstage(&U)"));
@@ -199,7 +199,7 @@ namespace MyCodex.WinForms.Forms
             _copyPathMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.CopyPath", "Copy Path(&Y)"));
             _copySummaryMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.CopySummary", "Copy Repository Summary(&R)"));
             _copyOperationLogMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.CopyOperationLog", "Copy Last Output(&L)"));
-            _worktreeContextMenu = new ContextMenu();
+            _worktreeContextMenu = new ContextMenu { Name = "Menu.Worktrees" };
             _switchWorktreeMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.SwitchWorktree", "Switch to Workspace(&S)"));
             _integrateWorktreeBranchMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.IntegrateWorktreeBranch", "Integrate Branch with Current...(&I)"));
             _createWorktreeMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.CreateWorktree", "Create(&C)"));
@@ -327,7 +327,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.F5)
+            if (ShortcutRuntime.IsRefresh("GitWorkbenchForm", e))
             {
                 e.SuppressKeyPress = true;
                 await LoadStatusAsync(false, true);
@@ -2719,7 +2719,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.Space)
+            if (ShortcutRuntime.Matches("Git.Stage", e.KeyData, Keys.Space))
             {
                 await ToggleSelectedStagingAsync().ConfigureAwait(true);
                 e.SuppressKeyPress = true;

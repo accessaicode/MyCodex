@@ -53,6 +53,11 @@ namespace MyCodex.WinForms.Forms
 
         internal bool HandleHotkey(Keys keyData)
         {
+            return HandleMappedKey(ShortcutRuntime.Map("Reading", keyData));
+        }
+
+        private bool HandleMappedKey(Keys keyData)
+        {
             if (keyData == (Keys.Alt | Keys.Delete))
             {
                 ToggleTarget();
@@ -72,6 +77,7 @@ namespace MyCodex.WinForms.Forms
 
         internal bool HandleTerminalHotkey(Keys keyData)
         {
+            keyData = ShortcutRuntime.Map("Reading", keyData);
             if (!IsTerminalBrowseHotkey(keyData))
             {
                 return false;
@@ -82,7 +88,7 @@ namespace MyCodex.WinForms.Forms
                 _target = ManualReadTarget.Terminal;
             }
 
-            return HandleHotkey(keyData);
+            return HandleMappedKey(keyData);
         }
 
         internal void ResetTerminalCursor()

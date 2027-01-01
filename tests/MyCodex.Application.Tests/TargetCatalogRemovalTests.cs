@@ -41,6 +41,45 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void RemovingTargetDropsOnlyItsShortcutOverridesAndRejectsStaleEdits()
+        {
+            var id = AddLinux().Id;
+            var profiles = new MyCodex.Application.Services.ShortcutProfiles(_catalog.LoadShortcuts());
+            var shared = profiles.Add("Test");
+            profiles.Select(id, shared.Id);
+            profiles.Select("windows", shared.Id);
+            profiles.Overrides(id)["MainMenu.Help"] = 0;
+            Assert.That(_catalog.TrySaveShortcuts(profiles.Settings), Is.True);
+            _catalog.RemoveLocalData(id);
+            var current = _catalog.LoadShortcuts();
+            Assert.That(current.Targets.ContainsKey(id), Is.False);
+            Assert.That(current.Targets["windows"].Profile, Is.EqualTo(shared.Id));
+            Assert.That(_catalog.TrySaveShortcuts(profiles.Settings), Is.False);
+            File.WriteAllText(_catalog.ShortcutFilePath, "damaged");
+            Assert.That(AddLinux().Id, Is.EqualTo(id));
+            Assert.That(_catalog.LoadShortcuts().Targets.ContainsKey(id), Is.False);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void FailedRemovalPreservesShortcutsOnRecovery(bool hasBackup)
+        {
+            var id = AddLinux().Id;
+            var profiles = new MyCodex.Application.Services.ShortcutProfiles(_catalog.LoadShortcuts());
+            profiles.Overrides(id)["MainMenu.Help"] = 0;
+            Assert.That(_catalog.TrySaveShortcuts(profiles.Settings), Is.True);
+            if (hasBackup) Assert.That(_catalog.TrySaveShortcuts(profiles.Settings), Is.True);
+            using (File.OpenRead(_catalog.ShortcutFilePath))
+            {
+                Assert.That(() => _catalog.RemoveLocalData(id),
+                    Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
+            }
+            Assert.That(_catalog.GetTarget(id).Id, Is.EqualTo(id));
+            File.WriteAllText(_catalog.ShortcutFilePath, "damaged");
+            Assert.That(_catalog.LoadShortcuts().Targets.ContainsKey(id), Is.True);
+        }
+
+        [Test]
         public void RemoveWindowsOrUnknownTarget_PreservesCatalogAndData()
         {
             var file = Path.Combine(_root, "targets", "catalog.json");

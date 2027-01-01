@@ -228,7 +228,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.F5)
+            if (ShortcutRuntime.IsRefresh("McpManagementForm", e))
             {
                 e.SuppressKeyPress = true;
                 await LoadServerStatusesAsync(true);

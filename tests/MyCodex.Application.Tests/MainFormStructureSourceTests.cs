@@ -805,15 +805,6 @@ namespace MyCodex.Application.Tests
 
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void ManualBrowse_ReservesAltEnterForTheVirtualCursor()
-        {
-            var source = RepositorySource.ReadSourceFile("MainForm.cs");
-
-            Assert.That(source, Does.Contain("_mainManualBrowseContext != null && keyData == (Keys.Alt | Keys.Enter)"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
         public void ActivityManualReadTarget_SupportsBoundaryAndPagingHotkeys()
         {
             var source = RepositorySource.ReadSourceFile("ManualBrowseContext.cs");

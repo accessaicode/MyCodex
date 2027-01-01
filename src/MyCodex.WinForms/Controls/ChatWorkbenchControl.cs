@@ -69,14 +69,15 @@ namespace MyCodex.WinForms.Controls
                 UiGlyph.Stop);
             _pendingAttachmentContextMenu = new ContextMenu();
             _attachmentMenu = new ContextMenu();
-            _selectImageAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.Image", "Image(&I)"));
-            _selectFileAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.File", "File(&F)"));
-            _selectFolderAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.Folder", "Folder(&D)"));
-            _selectSkillAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.Skill", "Skill(&K)"));
-            _selectPluginAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.Plugin", "Plugin(&P)"));
-            _removeSelectedAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.RemoveSelected", "Remove Selected(&R)"));
-            _clearAttachmentsMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.ClearItems", "Clear Items(&C)"));
+            _selectImageAttachmentMenuItem = new MenuItem();
+            _selectFileAttachmentMenuItem = new MenuItem();
+            _selectFolderAttachmentMenuItem = new MenuItem();
+            _selectSkillAttachmentMenuItem = new MenuItem();
+            _selectPluginAttachmentMenuItem = new MenuItem();
+            _removeSelectedAttachmentMenuItem = new MenuItem();
+            _clearAttachmentsMenuItem = new MenuItem();
 
+            RefreshAttachmentShortcuts();
             _insertButton.Click += async (sender, e) => await SelectAndAddAttachmentsAsync();
             _selectImageAttachmentMenuItem.Click += async (sender, e) => await SelectAndAddAttachmentsAsync(_callbacks.SelectImageAttachmentsAsync);
             _selectFileAttachmentMenuItem.Click += async (sender, e) => await SelectAndAddAttachmentsAsync(_callbacks.SelectFileAttachmentsAsync);
@@ -800,6 +801,18 @@ namespace MyCodex.WinForms.Controls
             };
         }
 
+        internal void RefreshAttachmentShortcuts()
+        {
+            _selectImageAttachmentMenuItem.Text = UiLocalization.Text("ChatWorkbenchControl.Attachment.Image", "Image(&I)");
+            _selectFileAttachmentMenuItem.Text = UiLocalization.Text("ChatWorkbenchControl.Attachment.File", "File(&F)");
+            _selectFolderAttachmentMenuItem.Text = UiLocalization.Text("ChatWorkbenchControl.Attachment.Folder", "Folder(&D)");
+            _selectSkillAttachmentMenuItem.Text = UiLocalization.Text("ChatWorkbenchControl.Attachment.Skill", "Skill(&K)");
+            _selectPluginAttachmentMenuItem.Text = UiLocalization.Text("MainForm.Attachment.Plugin", "Plugin(&P)");
+            _removeSelectedAttachmentMenuItem.Text = UiLocalization.Text("ChatWorkbenchControl.Attachment.RemoveSelected", "Remove Selected(&R)");
+            _clearAttachmentsMenuItem.Text = UiLocalization.Text("ChatWorkbenchControl.Attachment.ClearItems", "Clear Items(&C)");
+            ShortcutRuntime.RefreshMnemonics(_attachmentMenu, _pendingAttachmentContextMenu);
+        }
+
         private async void InputTextBox_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.Control && e.KeyCode == Keys.V && _callbacks.CanPasteAttachments != null && _callbacks.CanPasteAttachments())
@@ -810,7 +823,7 @@ namespace MyCodex.WinForms.Controls
                 return;
             }
 
-            var action = SendMessageShortcutPlanner.ResolveAction(GetSendMessageShortcutMode(), e.KeyCode, e.Control);
+            var action = SendMessageShortcutPlanner.ResolveAction(GetSendMessageShortcutMode(), e);
             if (action == SendMessageShortcutAction.None || action == SendMessageShortcutAction.NewLine && !e.Control)
             {
                 return;
@@ -852,7 +865,7 @@ namespace MyCodex.WinForms.Controls
 
         private void HistoryListBox_KeyDown(object sender, KeyEventArgs e)
         {
-            if ((e.KeyData != Keys.Enter && e.KeyData != (Keys.Alt | Keys.Enter)) ||
+            if ((e.KeyData != Keys.Enter && !ShortcutRuntime.Matches("Reading.Enter", e.KeyData, Keys.Alt | Keys.Enter)) ||
                 _callbacks.OpenMessageDetail == null)
             {
                 return;
@@ -898,7 +911,7 @@ namespace MyCodex.WinForms.Controls
 
         private void PendingAttachmentListBox_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.Delete)
+            if (ShortcutRuntime.Matches("Attachment.Remove", e.KeyData, Keys.Delete))
             {
                 RemoveSelectedPendingAttachment();
                 e.SuppressKeyPress = true;

@@ -13,6 +13,16 @@ namespace MyCodex.WinForms.Controls
 
     internal static class SendMessageShortcutPlanner
     {
+        internal static SendMessageShortcutAction ResolveAction(string mode, KeyEventArgs e)
+        {
+            if (e.Alt && e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                return SendMessageShortcutAction.None;
+            }
+            return ResolveAction(mode, e.KeyCode, e.Control);
+        }
+
         internal static SendMessageShortcutAction ResolveAction(string mode, Keys keyCode, bool control)
         {
             if (keyCode != Keys.Enter)

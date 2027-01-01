@@ -79,13 +79,13 @@ namespace MyCodex.WinForms.Forms
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData == Keys.F3)
+            if (ShortcutRuntime.Matches("Preview.Next", keyData, Keys.F3))
             {
                 _ownerForm.FindFromDialog(_findTextBox.Text, true);
                 return true;
             }
 
-            if (keyData == (Keys.Shift | Keys.F3))
+            if (ShortcutRuntime.Matches("Preview.Previous", keyData, Keys.Shift | Keys.F3))
             {
                 _ownerForm.FindFromDialog(_findTextBox.Text, false);
                 return true;

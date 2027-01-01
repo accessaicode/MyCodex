@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
+using MyCodex.Application.Services;
+using MyCodex.Application.Tests.TestSupport;
+using MyCodex.WinForms.Forms;
+using NUnit.Framework;
+
+namespace MyCodex.Application.Tests
+{
+    public sealed partial class MainFormTargetIntegrationTests
+    {
+        [Test]
+        public void ShortcutDefaultsAndListActionsAreAvailableWithoutAProfile()
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                void Check(string name, Shortcut expected)
+                {
+                    Assert.That(FormTestDriver.Field<MenuItem>(form, name).Shortcut, Is.EqualTo(expected), name);
+                }
+                Check("_openWorkspaceFileMenuItem", Shortcut.CtrlO);
+                Check("_newSessionFileMenuItem", Shortcut.CtrlN);
+                Check("_workspaceNewMenuItem", Shortcut.CtrlO);
+                Check("_workspaceAppServerFilesMenuItem", Shortcut.CtrlE);
+                Check("_workspaceRemoveMenuItem", Shortcut.Del);
+                Check("_sessionNewMenuItem", Shortcut.CtrlN);
+                Check("_sessionRenameMenuItem", Shortcut.F2);
+                Check("_sessionRemoveMenuItem", Shortcut.Del);
+                Check("_removeSelectedAttachmentMenuItem", Shortcut.Del);
+                void Press(string field, Keys key)
+                {
+                    var list = FormTestDriver.Field<ListView>(form, field);
+                    var args = new KeyEventArgs(key);
+                    FormTestDriver.Invoke(list, "OnKeyDown", args);
+                    Assert.That(args.SuppressKeyPress && args.Handled, Is.True, key.ToString());
+                }
+                Press("_workspaceList", Keys.Delete);
+                Press("_sessionList", Keys.Delete);
+                Press("_sessionList", Keys.F2);
+                Assert.That(FormTestDriver.Invoke<bool>(form, "ProcessCmdKey", new Message(), Keys.Alt | Keys.Enter), Is.True);
+            }
+        }
+
+        [Test]
+        public void ShortcutRebindingKeepsNativeCommands()
+        {
+            using (var fixture = new TargetFormFixture())
+            using (var menu = new ContextMenu())
+            {
+                int clicks = 0;
+                var item = menu.MenuItems.Add("Copy (&Y)", (sender, args) => clicks++);
+                void Click(char key)
+                {
+                    Assert.That(char.ToUpperInvariant(item.Mnemonic), Is.EqualTo(key));
+                    var id = GetMenuItemID(menu.Handle, item.Index);
+                    SendMessage(fixture.Form.Handle, 0x0111, new IntPtr(id), IntPtr.Zero);
+                }
+                Click('Y');
+                Assert.That(clicks, Is.EqualTo(1));
+                foreach (var key in "PZY")
+                {
+                    clicks = 0;
+                    item.Text = "Copy (&" + key + ")";
+                    ShortcutRuntime.RefreshMnemonics(menu);
+                    Click(key);
+                    Assert.That(clicks, Is.EqualTo(1), key.ToString());
+                }
+            }
+        }
+
+        [Test]
+        public void ShortcutEditorSavesToActiveTargetAndAppliesToRealMenus()
+        {
+            try
+            {
+                using (var fixture = new TargetFormFixture())
+                {
+                    var form = fixture.Form;
+                    var settings = FormTestDriver.Field<MenuItem>(form, "_settingsMenuItem");
+                    var command = settings.MenuItems.Cast<MenuItem>().Single(i => i.Name == "Shortcuts.Manager");
+                    Assert.That(char.ToUpperInvariant(settings.Mnemonic), Is.EqualTo('T'));
+                    Assert.That(char.ToUpperInvariant(command.Mnemonic), Is.EqualTo('K'));
+                    // WinForms caches the mnemonic once a menu was accessed.
+                    Assert.That(char.ToUpperInvariant(FormTestDriver.Field<MenuItem>(form, "_helpMenuItem").Mnemonic), Is.EqualTo('H'));
+                    Assert.That(char.ToUpperInvariant(FormTestDriver.Field<MenuItem>(form, "_sessionRenameMenuItem").Mnemonic), Is.EqualTo('E'));
+                    Exception error = null;
+                    form.BeginInvoke(new Action(() =>
+                    {
+                        var editor = System.Windows.Forms.Application.OpenForms.OfType<ShortcutManagerForm>().SingleOrDefault();
+                        try
+                        {
+                            Assert.That(editor, Is.Not.Null);
+                            var profiles = FormTestDriver.Field<ShortcutProfiles>(editor, "_profiles");
+                            var layer = profiles.Overrides("windows");
+                            layer["MainForm.Button.DiffWorkbench"] = (int)(Keys.Alt | Keys.H);
+                            layer["MainMenu.Help"] = (int)(Keys.Alt | Keys.B);
+                            layer["Session.Rename"] = (int)Keys.F7;
+                            layer["MainForm.Session.Rename"] = (int)Keys.Z;
+                            layer["Command.Open"] = 0;
+                            layer["MainForm.ExitAll.Menu"] = (int)Keys.Z;
+                            layer["Menu.Settings"] = (int)(Keys.Alt | Keys.Z);
+                            layer["Shortcuts.Manager"] = (int)Keys.Q;
+                            var save = editor.Controls.Find("Save", true).OfType<Button>().Single();
+                            save.PerformClick();
+                        }
+                        catch (Exception ex) { error = ex; editor?.Close(); }
+                    }));
+                    command.PerformClick();
+                    if (error != null) throw error;
+                    Assert.That(fixture.Catalog.LoadShortcuts().Targets["windows"].Overrides["Command.Open"], Is.Zero);
+                    Assert.That(char.ToUpperInvariant(settings.Mnemonic), Is.EqualTo('Z'));
+                    Assert.That(char.ToUpperInvariant(command.Mnemonic), Is.EqualTo('Q'));
+                    Assert.That(settings.MenuItems["Shortcuts.Manager"], Is.SameAs(command));
+                    var file = FormTestDriver.Field<MenuItem>(form, "_fileMenuItem");
+                    var tray = FormTestDriver.Field<ContextMenu>(form, "_trayContextMenu");
+                    Assert.That(char.ToUpperInvariant(file.MenuItems["MainForm.ExitAll.Menu"].Mnemonic), Is.EqualTo('Z'));
+                    Assert.That(char.ToUpperInvariant(tray.MenuItems["MainForm.ExitAll.Menu"].Mnemonic), Is.EqualTo('Z'));
+                    var git = FormTestDriver.Field<Button>(form, "_diffWorkbenchButton");
+                    Assert.That(git.AccessibilityObject.KeyboardShortcut, Is.EqualTo("Alt+H").IgnoreCase);
+                    var rename = FormTestDriver.Field<MenuItem>(form, "_sessionRenameMenuItem");
+                    Assert.That(rename.Shortcut, Is.EqualTo(Shortcut.F7));
+                    Assert.That(char.ToUpperInvariant(rename.Mnemonic), Is.EqualTo('Z'));
+                    Assert.That(FormTestDriver.Field<MenuItem>(form, "_openWorkspaceFileMenuItem").Shortcut, Is.EqualTo(Shortcut.None));
+                    Assert.That(char.ToUpperInvariant(FormTestDriver.Field<MenuItem>(form, "_helpMenuItem").Mnemonic), Is.EqualTo('B'));
+                }
+            }
+            finally { ShortcutRuntime.Apply(new Dictionary<string, int>()); }
+        }
+    }
+}

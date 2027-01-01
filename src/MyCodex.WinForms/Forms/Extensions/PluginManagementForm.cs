@@ -236,7 +236,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.F5)
+            if (ShortcutRuntime.IsRefresh("PluginManagementForm", e))
             {
                 e.SuppressKeyPress = true;
                 await LoadDataAsync();

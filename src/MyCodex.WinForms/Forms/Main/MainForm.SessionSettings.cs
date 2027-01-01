@@ -43,19 +43,19 @@ namespace MyCodex.WinForms.Forms
 
         private void ConfigureSessionSettingsUi()
         {
-            _settingsMenuItem = new MenuItem(UiLocalization.Text("Menu.Settings", "Se&ttings"));
+            _settingsMenuItem = new MenuItem();
             _defaultModelMenuItem = new MenuItem();
             _defaultPermissionMenuItem = new MenuItem();
-            _optionsMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.Options", "&Options..."));
-            _appServerRuntimeSettingsMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.AppServerRuntime", "App Server Runtime..."));
-            _extensionsMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.Extensions", "E&xtensions"));
-            _mcpManagementMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.McpManagement", "&MCP Management..."));
-            _skillsManagementMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.SkillsManagement", "S&kills Management..."));
-            _pluginManagementMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.PluginManagement", "&Plugin Management..."));
-            _hooksManagementMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.HooksManagement", "&Hooks Management..."));
-            _sessionModelMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.SessionModel", "&Model"));
-            _sessionPermissionMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.SessionPermission", "&Permission"));
-            _sessionResetSettingsMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.SessionReset", "&Reset to Defaults"));
+            _optionsMenuItem = new MenuItem();
+            _appServerRuntimeSettingsMenuItem = new MenuItem();
+            _extensionsMenuItem = new MenuItem();
+            _mcpManagementMenuItem = new MenuItem();
+            _skillsManagementMenuItem = new MenuItem();
+            _pluginManagementMenuItem = new MenuItem();
+            _hooksManagementMenuItem = new MenuItem();
+            _sessionModelMenuItem = new MenuItem();
+            _sessionPermissionMenuItem = new MenuItem();
+            _sessionResetSettingsMenuItem = new MenuItem();
 
             _defaultModelMenuItem.Click += DefaultModelMenuItem_Click;
             _defaultPermissionMenuItem.Click += DefaultPermissionMenuItem_Click;
@@ -113,62 +113,41 @@ namespace MyCodex.WinForms.Forms
             });
         }
 
+        private void ApplyShortcutSettings()
+        {
+            ApplyMainFormLocalizedText();
+            ApplySessionSettingsLocalizedText();
+            UpdateSessionSettingsMenuText();
+            RefreshHeader();
+            RefreshInputState();
+            RefreshTargetTrayMenuText();
+            _fileMenuItem.MenuItems["MainForm.ExitAll.Menu"].Text = _trayContextMenu.MenuItems["MainForm.ExitAll.Menu"].Text =
+                UiLocalization.Text("MainForm.ExitAll.Menu", "Exit all MyCodex targets(&Q)");
+            ShortcutRuntime.BindMenu("Command.Open", Shortcut.CtrlO, _openWorkspaceFileMenuItem, _workspaceNewMenuItem);
+            ShortcutRuntime.BindMenu("Command.New", Shortcut.CtrlN, _newSessionFileMenuItem, _sessionNewMenuItem);
+            ShortcutRuntime.BindMenu("Command.WorkspaceFiles", Shortcut.CtrlE, _workspaceAppServerFilesMenuItem);
+            ShortcutRuntime.BindMenu("Workspace.Delete", Shortcut.Del, _workspaceRemoveMenuItem);
+            ShortcutRuntime.BindMenu("Session.Delete", Shortcut.Del, _sessionRemoveMenuItem);
+            ShortcutRuntime.BindMenu("Session.Rename", Shortcut.F2, _sessionRenameMenuItem);
+            ShortcutRuntime.BindMenu("Attachment.Remove", Shortcut.Del, _removeSelectedAttachmentMenuItem);
+            ShortcutRuntime.RefreshMnemonics(_mainMenu, _trayContextMenu, _workspaceContextMenu, _sessionContextMenu,
+                _attachmentMenu, _pendingAttachmentContextMenu, _logContextMenu, _chatHistoryContextMenu);
+        }
+
         private void ApplySessionSettingsLocalizedText()
         {
-            if (_settingsMenuItem != null)
-            {
-                _settingsMenuItem.Text = UiLocalization.Text("Menu.Settings", "Se&ttings");
-            }
-
-            if (_extensionsMenuItem != null)
-            {
-                _extensionsMenuItem.Text = UiLocalization.Text("Settings.Menu.Extensions", "E&xtensions");
-            }
-
-            if (_optionsMenuItem != null)
-            {
-                _optionsMenuItem.Text = UiLocalization.Text("Settings.Menu.Options", "&Options...");
-            }
-
-            if (_appServerRuntimeSettingsMenuItem != null)
-            {
-                _appServerRuntimeSettingsMenuItem.Text = UiLocalization.Text("Settings.Menu.AppServerRuntime", "App Server Runtime...");
-            }
-
-            if (_mcpManagementMenuItem != null)
-            {
-                _mcpManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.McpManagement", "&MCP Management...");
-            }
-
-            if (_skillsManagementMenuItem != null)
-            {
-                _skillsManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.SkillsManagement", "S&kills Management...");
-            }
-
-            if (_pluginManagementMenuItem != null)
-            {
-                _pluginManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.PluginManagement", "&Plugin Management...");
-            }
-
-            if (_hooksManagementMenuItem != null)
-            {
-                _hooksManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.HooksManagement", "&Hooks Management...");
-            }
-
-            if (_sessionResetSettingsMenuItem != null)
-            {
-                _sessionResetSettingsMenuItem.Text = UiLocalization.Text("Settings.Menu.SessionReset", "&Reset to Defaults");
-            }
-
-            if (_sessionModelMenuItem != null)
-            {
-                _sessionModelMenuItem.Text = UiLocalization.Text("Settings.Menu.SessionModel", "&Model");
-            }
-
-            if (_sessionPermissionMenuItem != null)
-            {
-                _sessionPermissionMenuItem.Text = UiLocalization.Text("Settings.Menu.SessionPermission", "&Permission");
-            }
+            if (_settingsMenuItem == null) return;
+            _settingsMenuItem.Text = UiLocalization.Text("Menu.Settings", "Se&ttings");
+            _extensionsMenuItem.Text = UiLocalization.Text("Settings.Menu.Extensions", "E&xtensions");
+            _optionsMenuItem.Text = UiLocalization.Text("Settings.Menu.Options", "&Options...");
+            _appServerRuntimeSettingsMenuItem.Text = UiLocalization.Text("Settings.Menu.AppServerRuntime", "App Server Runtime...");
+            _mcpManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.McpManagement", "&MCP Management...");
+            _skillsManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.SkillsManagement", "S&kills Management...");
+            _pluginManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.PluginManagement", "&Plugin Management...");
+            _hooksManagementMenuItem.Text = UiLocalization.Text("Settings.Menu.HooksManagement", "&Hooks Management...");
+            _sessionResetSettingsMenuItem.Text = UiLocalization.Text("Settings.Menu.SessionReset", "&Reset to Defaults");
+            _sessionModelMenuItem.Text = UiLocalization.Text("Settings.Menu.SessionModel", "&Model");
+            _sessionPermissionMenuItem.Text = UiLocalization.Text("Settings.Menu.SessionPermission", "&Permission");
             ApplyTargetMenuText();
         }
 

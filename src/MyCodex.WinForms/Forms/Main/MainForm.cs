@@ -828,28 +828,24 @@ namespace MyCodex.WinForms.Forms
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (HandleScreenReaderHotkey(keyData))
-            {
+            if (HandleScreenReaderHotkey(keyData)) return true;
+            if (_mainManualBrowseContext != null && ShortcutRuntime.Matches("Reading.Enter", keyData, Keys.Alt | Keys.Enter))
                 return true;
-            }
-
-            if (_mainManualBrowseContext != null && keyData == (Keys.Alt | Keys.Enter))
-            {
-                return true;
-            }
 
             if (keyData == Keys.Escape)
             {
                 if (_appConfigSnapshot == null || _appConfigSnapshot.CloseSessionWorkbenchOnEscape)
-                {
                     HideMainWindowToTray();
-                }
 
                 return true;
             }
 
             switch (MainWindowShortcuts.Resolve(keyData, Enabled))
             {
+                case MainWindowCommand.Open when _openWorkspaceFileMenuItem.Enabled:
+                    return ShortcutRuntime.InvokeMenu(_openWorkspaceFileMenuItem);
+                case MainWindowCommand.New when _newSessionFileMenuItem.Enabled:
+                    return ShortcutRuntime.InvokeMenu(_newSessionFileMenuItem);
                 case MainWindowCommand.Coding:
                     SelectInteractionModeTab(AppInteractionMode.Coding);
                     return true;
@@ -884,7 +880,8 @@ namespace MyCodex.WinForms.Forms
                     OnUserCenterMenuItemClick(_userCenterMenuItem, EventArgs.Empty);
                     return true;
                 case MainWindowCommand.WorkspaceFiles:
-                    _ = OpenAppServerFilesForCurrentWorkspaceAsync();
+                    if (_workspaceList.Focused) _workspaceAppServerFilesMenuItem.PerformClick();
+                    else _ = OpenAppServerFilesForCurrentWorkspaceAsync();
                     return true;
                 case MainWindowCommand.Find:
                     ShowChatHistorySearchDialog();
@@ -1565,7 +1562,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            var action = SendMessageShortcutPlanner.ResolveAction(GetConfiguredSendMessageShortcutMode(), e.KeyCode, e.Control);
+            var action = SendMessageShortcutPlanner.ResolveAction(GetConfiguredSendMessageShortcutMode(), e);
             if (action == SendMessageShortcutAction.None || action == SendMessageShortcutAction.NewLine && !e.Control)
             {
                 return;
@@ -1720,6 +1717,7 @@ namespace MyCodex.WinForms.Forms
             _openWorkspaceFileMenuItem.Text = isOfficeMode
                 ? UiLocalization.Text("MainForm.File.OpenOfficeDirectory", "Open Office Directory(&O)")
                 : UiLocalization.Text("MainMenu.OpenWorkspace", "&Open Workspace...");
+            ShortcutRuntime.BindMenu("Command.Open", Shortcut.CtrlO, _openWorkspaceFileMenuItem);
             _openWorkspaceFileMenuItem.Enabled = !isOfficeMode ||
                 (!string.IsNullOrWhiteSpace(_resolvedOfficeRootPath) &&
                  string.IsNullOrWhiteSpace(_officeRuntimeRootError));

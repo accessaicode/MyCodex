@@ -114,7 +114,7 @@ namespace MyCodex.WinForms.Forms
 
         private async void GitHubDiscussionForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.F5 && _loadCancellation == null)
+            if (ShortcutRuntime.IsRefresh("GitHubDiscussionForm", e) && _loadCancellation == null)
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.Serialization.Json;
 using MyCodex.Domain.Entities;
 
 namespace MyCodex.Infrastructure.Persistence
@@ -27,6 +28,7 @@ namespace MyCodex.Infrastructure.Persistence
                 RejectReparsePath(archive);
                 var originalCatalog = File.ReadAllBytes(_catalogPath);
                 var catalogAttempted = false;
+                byte[] shortcutBackup = null;
                 Directory.Move(directory, archive);
                 try
                 {
@@ -36,6 +38,19 @@ namespace MyCodex.Infrastructure.Persistence
                     catalogAttempted = true;
                     WriteAtomic(_catalogPath, catalog);
                     _saveCheckpoint?.Invoke("removal-catalog");
+                    // Last fallible write before publication. A recreated WSL target may reuse the same ID.
+                    var shortcuts = ReadShortcuts();
+                    if (shortcuts.Targets.Remove(id))
+                    {
+                        shortcuts.Revision = checked(shortcuts.Revision + 1);
+                        // Recovery must not resurrect the removed target's assignments.
+                        var serializer = new DataContractJsonSerializer(typeof(ShortcutSettings));
+                        var backup = ShortcutFilePath + ".bak";
+                        var previous = File.ReadAllBytes(File.Exists(backup) ? backup : ShortcutFilePath);
+                        AtomicFileWriter.Write(backup, stream => serializer.WriteObject(stream, shortcuts));
+                        shortcutBackup = previous;
+                        AtomicFileWriter.Write(ShortcutFilePath, stream => serializer.WriteObject(stream, shortcuts));
+                    }
                 }
                 catch (Exception failure)
                 {
@@ -45,6 +60,11 @@ namespace MyCodex.Infrastructure.Persistence
                     if (catalogAttempted)
                     {
                         try { WriteAtomic(_catalogPath, stream => stream.Write(originalCatalog, 0, originalCatalog.Length)); }
+                        catch (Exception restoreFailure) { errors.Add(restoreFailure); }
+                    }
+                    if (shortcutBackup != null)
+                    {
+                        try { AtomicFileWriter.Write(ShortcutFilePath + ".bak", stream => stream.Write(shortcutBackup, 0, shortcutBackup.Length)); }
                         catch (Exception restoreFailure) { errors.Add(restoreFailure); }
                     }
                     if (errors.Count > 1)

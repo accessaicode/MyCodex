@@ -17,7 +17,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.Delete)
+            if (ShortcutRuntime.Matches("Workspace.Delete", e.KeyData, Keys.Delete))
             {
                 await DeleteSelectedWorkspaceAsync();
                 e.SuppressKeyPress = true;
@@ -55,7 +55,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.Delete)
+            if (ShortcutRuntime.Matches("Session.Delete", e.KeyData, Keys.Delete))
             {
                 await DeleteSelectedSessionAsync();
                 e.SuppressKeyPress = true;
@@ -63,7 +63,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.F2)
+            if (ShortcutRuntime.Matches("Session.Rename", e.KeyData, Keys.F2))
             {
                 await RenameSelectedSessionAsync();
                 e.SuppressKeyPress = true;
@@ -71,14 +71,12 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode != Keys.Enter)
-            {
-                return;
-            }
+            bool separate = ShortcutRuntime.Matches("Session.Open", e.KeyData, Keys.Control | Keys.Enter);
+            if (!separate && e.KeyData != Keys.Enter) return;
 
             e.SuppressKeyPress = true;
             e.Handled = true;
-            if (e.Control) OpenSelectedSessionWorkbench();
+            if (separate) OpenSelectedSessionWorkbench();
             else await OpenSelectedSessionFromListAsync();
         }
 

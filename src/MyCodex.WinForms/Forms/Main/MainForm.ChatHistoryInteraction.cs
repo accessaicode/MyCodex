@@ -151,7 +151,7 @@ namespace MyCodex.WinForms.Forms
 
         private void ChatHistoryListBox_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.Enter)
+            if (e.KeyData == Keys.Enter)
             {
                 if (HasPendingHistoryReload(_currentSession))
                 {

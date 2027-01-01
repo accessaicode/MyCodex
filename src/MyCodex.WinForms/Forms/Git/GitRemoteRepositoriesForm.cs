@@ -426,7 +426,7 @@ namespace MyCodex.WinForms.Forms
 
         private async void GitRemoteRepositoriesForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.F5 && _activeProviderState != null && _activeProviderState.RefreshCancellation == null)
+            if (ShortcutRuntime.IsRefresh("GitRemoteRepositoriesForm", e) && _activeProviderState != null && _activeProviderState.RefreshCancellation == null)
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;

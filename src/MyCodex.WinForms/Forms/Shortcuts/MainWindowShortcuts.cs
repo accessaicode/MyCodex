@@ -6,6 +6,8 @@ namespace MyCodex.WinForms.Forms
     internal enum MainWindowCommand
     {
         None,
+        Open,
+        New,
         Coding,
         Office,
         Stop,
@@ -50,7 +52,10 @@ namespace MyCodex.WinForms.Forms
             if (keys == (Keys.Alt | Keys.NumPad1)) keys = Keys.Alt | Keys.D1;
             if (keys == (Keys.Alt | Keys.NumPad2)) keys = Keys.Alt | Keys.D2;
 
-            if (!Defaults.TryGetValue(keys, out var command)) return MainWindowCommand.None;
+            var mapped = ShortcutRuntime.Map("Main", keys);
+            if (mapped == (Keys.Control | Keys.O) && keys != mapped) return MainWindowCommand.Open;
+            if (mapped == (Keys.Control | Keys.N) && keys != mapped) return MainWindowCommand.New;
+            if (!Defaults.TryGetValue(mapped, out var command)) return MainWindowCommand.None;
             if (!enabled && (command == MainWindowCommand.Coding || command == MainWindowCommand.Office))
                 return MainWindowCommand.None;
             return command;

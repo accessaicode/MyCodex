@@ -63,7 +63,7 @@ namespace MyCodex.WinForms.Forms
 
         private void PendingAttachmentListBox_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.Delete)
+            if (ShortcutRuntime.Matches("Attachment.Remove", e.KeyData, Keys.Delete))
             {
                 RemoveSelectedPendingAttachments();
                 e.SuppressKeyPress = true;

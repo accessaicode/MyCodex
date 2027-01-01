@@ -50,9 +50,9 @@ namespace MyCodex.Infrastructure.Persistence
             AtomicFileWriter.Write(filePath, stream => _serializer.WriteObject(stream, snapshot), filePath + ".bak");
         }
 
-        private AppConfigSnapshot LoadFile(string filePath)
+        internal AppConfigSnapshot LoadFile(string filePath)
         {
-            using (var stream = File.OpenRead(filePath))
+            using (var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
             {
                 return NormalizeSnapshot(_serializer.ReadObject(stream) as AppConfigSnapshot);
             }

@@ -11,6 +11,12 @@ namespace MyCodex.WinForms.Localization
             new ResourceManager("MyCodex.WinForms.Resources.Strings", typeof(UiLocalization).Assembly);
         private static readonly CultureInfo StartupSystemUICulture = CaptureStartupSystemUICulture();
 
+        internal static ResourceSet RawResources => ResourceManager.GetResourceSet(CultureInfo.CurrentUICulture, true, true);
+
+        internal static ResourceSet AlternateResources => ResourceManager.GetResourceSet(
+            CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh"
+                ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo("zh-CN"), true, true);
+
         public static string Text(string key, string fallback = null)
         {
             if (string.IsNullOrWhiteSpace(key))
@@ -23,7 +29,7 @@ namespace MyCodex.WinForms.Localization
                 var value = ResourceManager.GetString(key, CultureInfo.CurrentUICulture);
                 if (!string.IsNullOrWhiteSpace(value))
                 {
-                    return value;
+                    return Forms.ShortcutRuntime.Caption(key, value);
                 }
             }
             catch

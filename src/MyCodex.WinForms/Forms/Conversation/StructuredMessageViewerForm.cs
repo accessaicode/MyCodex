@@ -137,7 +137,7 @@ namespace MyCodex.WinForms.Forms
             // Handle navigation before TranslateMessage can generate a character echoed by a reader.
             const int keyDown = 0x100, systemKeyDown = 0x104;
             if (_contentBox.Focused && msg.HWnd == _contentBox.Handle &&
-                (msg.Msg == keyDown || (msg.Msg == systemKeyDown && keyData == (Keys.Shift | Keys.F10))) &&
+                (msg.Msg == keyDown || msg.Msg == systemKeyDown) &&
                 GetKeyState((int)Keys.LWin) >= 0 && GetKeyState((int)Keys.RWin) >= 0 &&
                 HandleBodyKey(keyData))
                 return true;
@@ -146,6 +146,7 @@ namespace MyCodex.WinForms.Forms
 
         internal bool HandleBodyKey(Keys keyData)
         {
+            keyData = ShortcutRuntime.Map("StructuredMessageViewerForm", keyData);
             if (keyData == (Keys.Control | Keys.F) || keyData == (Keys.Control | Keys.G) ||
                 keyData == (Keys.Control | Keys.Shift | Keys.G))
             {
@@ -337,10 +338,12 @@ namespace MyCodex.WinForms.Forms
                 (s, e) => ActivateElement(new MessageElement { Kind = Kind.File, Value = path }));
             var reviewSelection = items.Add(UiLocalization.Text("MessageText.ReviewSelected", "Review selection as a command…"),
                 (s, e) => ActivateElement(new MessageElement { Kind = Kind.Command, Value = selected }));
-            var copyCode = items.Add(UiLocalization.Text("StructuredMessageViewerForm.Menu.CopyCode", "Copy Code(&C)") + "\tCtrl+C",
+            var copyKey = ShortcutRuntime.Get("Viewer.Copy", Keys.Control | Keys.C);
+            string copyHint = copyKey == Keys.None ? "" : "\t" + ShortcutRuntime.Format(copyKey);
+            var copyCode = items.Add(UiLocalization.Text("StructuredMessageViewerForm.Menu.CopyCode", "Copy Code(&C)") + copyHint,
                 (s, e) => Copy(element.Value));
             var preview = items.Add(UiLocalization.Text("MessageText.Preview", "Review command…"), (s, e) => ActivateElement(command));
-            var copyImage = items.Add(UiLocalization.Text("MessageText.CopyImage", "&Copy image") + "\tCtrl+C", (s, e) => CopyImage(element.Value));
+            var copyImage = items.Add(UiLocalization.Text("MessageText.CopyImage", "&Copy image") + copyHint, (s, e) => CopyImage(element.Value));
             var openImage = items.Add(UiLocalization.Text("MessageText.OpenImage", "&Open image"), (s, e) => ActivateElement(element));
             var imageAddress = items.Add(UiLocalization.Text("MessageText.ImageLink", "Copy image &address"), (s, e) => Copy(element.Value));
             var reveal = items.Add(UiLocalization.Text("MessageText.Reveal", "Show in folder"), (s, e) => ActivateElement(element));

@@ -77,7 +77,7 @@ namespace MyCodex.WinForms.Theming
             }
 
             var font = SystemInformation.MenuFont;
-            var text = StripMnemonic(item.Text);
+            var text = StripMnemonic(MenuCaption(item));
             var textSize = TextRenderer.MeasureText(
                 text,
                 font,
@@ -178,7 +178,7 @@ namespace MyCodex.WinForms.Theming
                 e.Bounds.Height);
             TextRenderer.DrawText(
                 e.Graphics,
-                item.Text,
+                MenuCaption(item),
                 SystemInformation.MenuFont,
                 textBounds,
                 foreground,
@@ -227,8 +227,16 @@ namespace MyCodex.WinForms.Theming
             }
         }
 
+        private static string MenuCaption(MenuItem item)
+        {
+            int tab = item.Text.IndexOf('\t');
+            return tab < 0 ? item.Text : item.Text.Substring(0, tab);
+        }
+
         private static string GetMenuShortcutText(MenuItem item)
         {
+            int tab = item.Text.IndexOf('\t');
+            if (tab >= 0) return item.Text.Substring(tab + 1);
             return item.Shortcut == Shortcut.None
                 ? string.Empty
                 : TypeDescriptor.GetConverter(typeof(Keys)).ConvertToString((Keys)item.Shortcut);

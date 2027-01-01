@@ -1079,7 +1079,7 @@ namespace MyCodex.WinForms.Forms
 
         private async void SubAgentListView_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.KeyData == (Keys.Control | Keys.Delete))
+            if (ShortcutRuntime.Matches("Agents.All", e.KeyData, Keys.Control | Keys.Delete))
             {
                 e.SuppressKeyPress = true;
                 e.Handled = true;
@@ -1087,7 +1087,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.Delete)
+            if (ShortcutRuntime.Matches("Agents.Delete", e.KeyData, Keys.Delete))
             {
                 e.SuppressKeyPress = true;
                 e.Handled = true;
@@ -1133,7 +1133,7 @@ namespace MyCodex.WinForms.Forms
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData == Keys.F5)
+            if (ShortcutRuntime.Matches("Refresh.SubAgentWorkbenchForm", keyData, Keys.F5))
             {
                 _ = RefreshObservedSubAgentsAsync();
                 return true;

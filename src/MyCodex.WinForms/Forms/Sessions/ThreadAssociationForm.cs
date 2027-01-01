@@ -396,7 +396,7 @@ namespace MyCodex.WinForms.Forms
 
         private async void ThreadAssociationForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.F5)
+            if (ShortcutRuntime.IsRefresh("ThreadAssociationForm", e))
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;

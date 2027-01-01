@@ -129,7 +129,7 @@ namespace MyCodex.WinForms.Forms
             _deleteButton.Click += async (sender, e) => await RunAsync(DeleteSelectedAsync);
             KeyDown += async (sender, e) =>
             {
-                if (e.KeyCode == Keys.F5 && !_isBusy)
+                if (ShortcutRuntime.IsRefresh("HooksManagementForm", e) && !_isBusy)
                 {
                     e.SuppressKeyPress = true;
                     await RunAsync(LoadAsync);

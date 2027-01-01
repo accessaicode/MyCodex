@@ -272,7 +272,7 @@ namespace MyCodex.WinForms.Forms
 
         private bool TryForwardScreenReaderHotkey(Keys keyData)
         {
-            if (!IsScreenReaderHotkey(keyData))
+            if (!IsScreenReaderHotkey(ShortcutRuntime.Map("Reading", keyData)))
             {
                 return false;
             }

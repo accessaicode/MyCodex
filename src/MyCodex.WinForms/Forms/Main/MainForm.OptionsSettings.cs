@@ -230,14 +230,8 @@ namespace MyCodex.WinForms.Forms
                     MainWindowHotKeyConfig.NormalizeModifiers(_appConfigSnapshot.MainWindowHotKeyModifiers) != form.MainWindowHotKeyModifiers ||
                     MainWindowHotKeyConfig.NormalizeVirtualKey(_appConfigSnapshot.MainWindowHotKeyVirtualKey) != form.MainWindowHotKeyVirtualKey;
                 updated = ApplyOptionsFormLocalSettings(form) || hotKeyChanged;
-                Action persist = () =>
-                {
-                    if (!SaveAppConfig())
-                    {
-                        throw new InvalidOperationException(UiLocalization.Text(
-                            "MainForm.Status.SaveConfigFailedPrefix", "Save config failed: "));
-                    }
-                };
+                Action persist = () => ShortcutManagerMenu.SaveOptions(_targetCatalog, _fixedTarget?.Id, previous,
+                    _appConfigSnapshot, hotKeyChanged, SaveAppConfig);
                 if (hotKeyChanged)
                 {
                     if (!TryUpdateMainWindowHotKey(form.MainWindowHotKeyEnabled,

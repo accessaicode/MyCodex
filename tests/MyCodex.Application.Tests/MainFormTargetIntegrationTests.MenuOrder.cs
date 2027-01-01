@@ -43,7 +43,13 @@ namespace MyCodex.Application.Tests
                     FormTestDriver.Field<MenuItem>(form, "_gitMenuItem"), FormTestDriver.Field<MenuItem>(form, "_accountMenuItem"),
                     FormTestDriver.Field<MenuItem>(form, "_helpMenuItem")
                 }));
-                Assert.That(FormTestDriver.Field<MenuItem>(form, "_settingsMenuItem").MenuItems.Cast<MenuItem>(), Is.EqualTo(new[]
+                var settings = FormTestDriver.Field<MenuItem>(form, "_settingsMenuItem").MenuItems.Cast<MenuItem>().ToList();
+                if (withTargetContext)
+                {
+                    Assert.That(settings[3].Name, Is.EqualTo("Shortcuts.Manager"));
+                    settings.RemoveAt(3);
+                }
+                Assert.That(settings, Is.EqualTo(new[]
                 {
                     FormTestDriver.Field<MenuItem>(form, "_defaultModelMenuItem"), FormTestDriver.Field<MenuItem>(form, "_defaultPermissionMenuItem"),
                     FormTestDriver.Field<MenuItem>(form, "_optionsMenuItem"),

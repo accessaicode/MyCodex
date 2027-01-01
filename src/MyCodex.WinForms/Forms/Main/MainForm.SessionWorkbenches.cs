@@ -39,6 +39,7 @@ namespace MyCodex.WinForms.Forms
         {
             if (_sessionOpenInWindowMenuItem != null)
             {
+                _sessionOpenInWindowMenuItem.Text = UiLocalization.Text("MainForm.Session.OpenInWindow", "Open in New Window(&W)");
                 _sessionOpenInWindowMenuItem.Enabled = selectedItem != null &&
                     selectedItem.Session != null &&
                     IsWorkspaceAvailable(FindWorkspaceById(selectedItem.Session.WorkspaceId));

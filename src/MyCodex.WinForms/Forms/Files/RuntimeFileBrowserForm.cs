@@ -190,7 +190,7 @@ namespace MyCodex.WinForms.Forms
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData == (Keys.Alt | Keys.D))
+            if (ShortcutRuntime.Matches("RuntimeFileBrowserForm.Label.Address", keyData, Keys.Alt | Keys.D))
             {
                 _pathTextBox.Focus();
                 _pathTextBox.SelectAll();
@@ -460,7 +460,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.Back)
+            if (ShortcutRuntime.Matches("Runtime.Up", e.KeyData, Keys.Back))
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;
@@ -468,7 +468,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.F5)
+            if (ShortcutRuntime.IsRefresh("RuntimeFileBrowserForm", e))
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;

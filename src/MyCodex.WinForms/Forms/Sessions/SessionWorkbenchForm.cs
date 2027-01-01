@@ -273,28 +273,28 @@ namespace MyCodex.WinForms.Forms
                 return true;
             }
 
-            if (_operations.ManualBrowseContext != null && keyData == (Keys.Alt | Keys.Enter))
+            if (_operations.ManualBrowseContext != null && ShortcutRuntime.Matches("Reading.Enter", keyData, Keys.Alt | Keys.Enter))
             {
                 return true;
             }
 
-            if (keyData == (Keys.Control | Keys.W))
+            if (ShortcutRuntime.Matches("Session.Close", keyData, Keys.Control | Keys.W))
             {
                 Close();
                 return true;
             }
 
-            if (keyData == (Keys.Alt | Keys.M))
+            if (ShortcutRuntime.Matches("Command.Messages", keyData, Keys.Alt | Keys.M))
             {
                 return _chatWorkbench.FocusMessages() || base.ProcessCmdKey(ref msg, keyData);
             }
 
-            if (keyData == (Keys.Alt | Keys.I))
+            if (ShortcutRuntime.Matches("MainForm.Label.Input", keyData, Keys.Alt | Keys.I))
             {
                 return _chatWorkbench.FocusInput() || base.ProcessCmdKey(ref msg, keyData);
             }
 
-            if (keyData == (Keys.Alt | Keys.L))
+            if (ShortcutRuntime.Matches("Command.Activity", keyData, Keys.Alt | Keys.L))
             {
                 return FocusActivity() || base.ProcessCmdKey(ref msg, keyData);
             }

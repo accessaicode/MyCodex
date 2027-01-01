@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 using MyCodex.Application.Tests.SourceGuards;
 using NUnit.Framework;
 
@@ -34,49 +33,6 @@ namespace MyCodex.Application.Tests
             Assert.That(source, Does.Contain("_fileMenuItem.MenuItems.Add(_openGlobalFileBrowserMenuItem)"));
             Assert.That(source, Does.Contain("OpenAppServerFilesFromDefaultRootAsync();"));
             Assert.That(source, Does.Contain("Open Global File Browser(&E)"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void FileMenu_ExposesWorkspaceAndSessionShortcuts()
-        {
-            var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
-
-            Assert.That(source, Does.Contain("_openWorkspaceFileMenuItem = new MenuItem"));
-            Assert.That(source, Does.Contain("Shortcut = Shortcut.CtrlO"));
-            Assert.That(source, Does.Contain("_newSessionFileMenuItem = new MenuItem"));
-            Assert.That(source, Does.Contain("Shortcut = Shortcut.CtrlN"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void WorkspaceAndSessionLists_ExposePrimaryKeyboardActions()
-        {
-            var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
-            var workspaceKeyDown = RepositorySource.ExtractUntilNextPrivateMember(source, "private async void WorkspaceList_KeyDown");
-            var sessionKeyDown = RepositorySource.ExtractUntilNextPrivateMember(source, "private async void SessionList_KeyDown");
-
-            Assert.That(workspaceKeyDown, Does.Contain("e.KeyCode == Keys.Delete"));
-            Assert.That(workspaceKeyDown, Does.Contain("await DeleteSelectedWorkspaceAsync();"));
-            Assert.That(sessionKeyDown, Does.Contain("e.KeyCode == Keys.Delete"));
-            Assert.That(sessionKeyDown, Does.Contain("await DeleteSelectedSessionAsync();"));
-            Assert.That(sessionKeyDown, Does.Contain("e.KeyCode == Keys.F2"));
-            Assert.That(sessionKeyDown, Does.Contain("await RenameSelectedSessionAsync();"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void ContextMenus_ShowShortcutHintsForMirroredKeyboardActions()
-        {
-            var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
-
-            AssertMenuItemShortcut(source, "_workspaceNewMenuItem", "Shortcut.CtrlO");
-            AssertMenuItemShortcut(source, "_workspaceAppServerFilesMenuItem", "Shortcut.CtrlE");
-            AssertMenuItemShortcut(source, "_workspaceRemoveMenuItem", "Shortcut.Del");
-            AssertMenuItemShortcut(source, "_sessionNewMenuItem", "Shortcut.CtrlN");
-            AssertMenuItemShortcut(source, "_sessionRenameMenuItem", "Shortcut.F2");
-            AssertMenuItemShortcut(source, "_sessionRemoveMenuItem", "Shortcut.Del");
-            AssertMenuItemShortcut(source, "_removeSelectedAttachmentMenuItem", "Shortcut.Del");
         }
 
         [Category(SourceGuardCategory.Retired)]
@@ -395,20 +351,6 @@ namespace MyCodex.Application.Tests
             Assert.That(method, Does.Contain("TryMoveChatHistorySelectionByTurn(e.Direction)"));
             Assert.That(method, Does.Not.Contain("e.Control && e.KeyCode == Keys.Up"));
             Assert.That(method, Does.Not.Contain("e.Control && e.KeyCode == Keys.Down"));
-        }
-
-        private static void AssertMenuItemShortcut(string source, string fieldName, string shortcut)
-        {
-            var initializerPattern =
-                Regex.Escape(fieldName) +
-                @"\s*=\s*new\s+MenuItem\s*\([\s\S]*?\)\s*\{[\s\S]*?Shortcut\s*=\s*" +
-                Regex.Escape(shortcut) +
-                @"[\s\S]*?\};";
-            var assignment = fieldName + ".Shortcut = " + shortcut + ";";
-            var hasShortcut = Regex.IsMatch(source, initializerPattern) ||
-                source.Contains(assignment);
-
-            Assert.That(hasShortcut, Is.True, fieldName + " should show " + shortcut + " in its context menu.");
         }
     }
 }

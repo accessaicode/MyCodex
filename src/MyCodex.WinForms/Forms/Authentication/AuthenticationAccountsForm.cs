@@ -63,7 +63,7 @@ namespace MyCodex.WinForms.Forms
             {
                 _delete = delete;
                 _hint = UiLocalization.Text("AuthenticationSavedAccounts.Hint", "Deleting a provider keeps its saved account. Accounts can be removed here.");
-                _deleteButton = AuthenticationCenterUiText.Button(UiLocalization.Text("AuthenticationCenter.Button.Delete", "&Delete"), 0);
+                _deleteButton = AuthenticationCenterUiText.Button(UiLocalization.Text("Shortcuts.AccountDelete", "&Delete"), 0);
                 _deleteItem = new MenuItem(_deleteButton.Text);
                 _menu = new ContextMenu(new[] { _deleteItem });
                 _accounts.ContextMenu = _menu;
@@ -90,7 +90,7 @@ namespace MyCodex.WinForms.Forms
             KeyPreview = true;
             KeyDown += async (sender, args) =>
             {
-                if (args.KeyCode != Keys.F5) return;
+                if (!ShortcutRuntime.IsRefresh("AuthenticationAccountsForm", args)) return;
                 args.SuppressKeyPress = true;
                 await RefreshAsync();
             };

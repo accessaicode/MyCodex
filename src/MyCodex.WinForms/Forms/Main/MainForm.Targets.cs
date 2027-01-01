@@ -43,16 +43,20 @@ namespace MyCodex.WinForms.Forms
             _targetLauncher = new TargetWindowLauncher(catalog, channelId, catalog.GetSharedRoot());
             _targetsMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.Targets", "Targets(&T)"));
             AssembleSettingsAndMainMenu();
+            var shortcuts = new ShortcutManagerMenu(this, catalog, _fixedTarget, ApplyShortcutSettings);
+            _settingsMenuItem.MenuItems.Add(3, shortcuts);
             _targetsMenuItem.Popup += (s, e) => RefreshTargetsMenu();
             ApplyTargetMenuText();
             _targetsMenuItem.MenuItems.Add(_appServerRuntimeSettingsMenuItem);
             RefreshTargetsMenu();
+            shortcuts.Reload();
             _remoteHostServiceController.Cloud.AccountChanging += () => PhoneWake?.Forget();
             _computerDirectory = new ComputerDirectoryCoordinator(_remoteHostServiceController.Cloud, catalog, _targetLauncher,
                 this, SetHighPriorityStatus, paired: () => ComputerPairingForm.AskPhoneWakeOnce(this, _remoteHostServiceController.Cloud, PhoneWake), accountChanged: id => PhoneWake?.ReconcileAccount(id));
             _targetStatusTimer = new Timer { Interval = 1000 };
             _targetStatusTimer.Tick += async (s, e) =>
             {
+                shortcuts.Reload();
                 PublishTargetStatus(TargetInstanceLifecycle.Running);
                 await RefreshSharedRemoteServiceAsync();
                 if (!_isExitRequested) await _computerDirectory.CheckInvitationsAsync(_targetShutdownCancellation.Token);

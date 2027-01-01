@@ -247,37 +247,38 @@ namespace MyCodex.WinForms.Forms
                 return true;
             }
 
-            if (keyData == Keys.F3)
+            var command = ShortcutRuntime.Map("AppServerFilePreviewForm", keyData);
+            if (command == Keys.F3)
             {
                 FindFromShortcut(true);
                 return true;
             }
 
-            if (keyData == (Keys.Shift | Keys.F3))
+            if (command == (Keys.Shift | Keys.F3))
             {
                 FindFromShortcut(false);
                 return true;
             }
 
-            if (keyData == (Keys.Control | Keys.F))
+            if (command == (Keys.Control | Keys.F))
             {
                 OpenFindReplaceDialog(false);
                 return true;
             }
 
-            if (keyData == (Keys.Control | Keys.H))
+            if (command == (Keys.Control | Keys.H))
             {
                 OpenFindReplaceDialog(true);
                 return true;
             }
 
-            if (keyData == (Keys.Control | Keys.G))
+            if (command == (Keys.Control | Keys.G))
             {
                 OpenGoToLineDialog();
                 return true;
             }
 
-            if (keyData == (Keys.Control | Keys.S) && _saveButton.Enabled)
+            if (command == (Keys.Control | Keys.S) && _saveButton.Enabled)
             {
                 _ = SaveAsync();
                 return true;

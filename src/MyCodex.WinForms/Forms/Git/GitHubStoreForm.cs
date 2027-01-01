@@ -363,7 +363,7 @@ namespace MyCodex.WinForms.Forms
 
         private async void GitHubStoreForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode != Keys.F5 || _searchCancellation != null)
+            if (!ShortcutRuntime.IsRefresh("GitHubStoreForm", e) || _searchCancellation != null)
             {
                 return;
             }

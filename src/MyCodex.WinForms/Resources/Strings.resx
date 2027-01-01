@@ -2554,7 +2554,7 @@ Latest: {1}</value>
     <value>Filter MCP servers, refresh status, reload config, and manage one server at a time.</value>
   </data>
 <data name="McpManagementForm.Tip" xml:space="preserve">
-    <value>Use the filter to show all, enabled, or disabled servers. Press Enter on the list to open details, F5 to refresh status, or Ctrl+F5 to reload config.</value>
+    <value>Use the filter to show all, enabled, or disabled servers. Press Enter on the list to open details or F5 to refresh status.</value>
   </data>
 <data name="McpManagementForm.Label.Servers" xml:space="preserve">
     <value>Servers</value>
@@ -14666,4 +14666,619 @@ A small background process will start when you sign in to Windows. The computer 
   <data name="MessageText.ImageFailed" xml:space="preserve">
     <value>Could not copy this image. Check that it is accessible, in a supported format and within the size limit.</value>
   </data>
+<data name="Shortcuts.Main" xml:space="preserve">
+  <value>Main window</value>
+</data>
+<data name="Shortcuts.Reading" xml:space="preserve">
+  <value>Manual reading</value>
+</data>
+<data name="Shortcuts.SessionList" xml:space="preserve">
+  <value>Session list</value>
+</data>
+<data name="Shortcuts.WorkspaceList" xml:space="preserve">
+  <value>Workspace list</value>
+</data>
+<data name="Shortcuts.Attachment" xml:space="preserve">
+  <value>Attachments</value>
+</data>
+<data name="Shortcuts.SessionWindow" xml:space="preserve">
+  <value>Session window</value>
+</data>
+<data name="Shortcuts.Worktrees" xml:space="preserve">
+  <value>Git worktree menu</value>
+</data>
+<data name="Shortcuts.Branches" xml:space="preserve">
+  <value>Git branch menu</value>
+</data>
+<data name="Shortcuts.Settings" xml:space="preserve">
+  <value>Settings menu</value>
+</data>
+<data name="Shortcuts.Context" xml:space="preserve">
+  <value>Message menu</value>
+</data>
+<data name="Shortcuts.WorkspaceMenu" xml:space="preserve">
+  <value>Workspace menu</value>
+</data>
+<data name="Shortcuts.SessionMenu" xml:space="preserve">
+  <value>Session menu</value>
+</data>
+<data name="Shortcuts.MenuName" xml:space="preserve">
+  <value>{0} menu</value>
+</data>
+<data name="Shortcuts.Coding" xml:space="preserve">
+  <value>Coding mode</value>
+</data>
+<data name="Shortcuts.Office" xml:space="preserve">
+  <value>Office mode</value>
+</data>
+<data name="Shortcuts.Workspaces" xml:space="preserve">
+  <value>Focus workspaces</value>
+</data>
+<data name="Shortcuts.Sessions" xml:space="preserve">
+  <value>Focus sessions</value>
+</data>
+<data name="Shortcuts.Messages" xml:space="preserve">
+  <value>Focus messages</value>
+</data>
+<data name="Shortcuts.Insert" xml:space="preserve">
+  <value>Open attachment menu</value>
+</data>
+<data name="Shortcuts.Activity" xml:space="preserve">
+  <value>Focus activity</value>
+</data>
+<data name="Shortcuts.GlobalFiles" xml:space="preserve">
+  <value>Global file browser</value>
+</data>
+<data name="Shortcuts.Usage" xml:space="preserve">
+  <value>Quota and usage</value>
+</data>
+<data name="Shortcuts.WorkspaceFiles" xml:space="preserve">
+  <value>Workspace file browser</value>
+</data>
+<data name="Shortcuts.Find" xml:space="preserve">
+  <value>Find messages</value>
+</data>
+<data name="Shortcuts.Next" xml:space="preserve">
+  <value>Next match</value>
+</data>
+<data name="Shortcuts.Previous" xml:space="preserve">
+  <value>Previous match</value>
+</data>
+<data name="Shortcuts.Command.Open" xml:space="preserve">
+  <value>Open workspace</value>
+</data>
+<data name="Shortcuts.Command.New" xml:space="preserve">
+  <value>New session</value>
+</data>
+<data name="Shortcuts.Session.Close" xml:space="preserve">
+  <value>Close session window</value>
+</data>
+<data name="Shortcuts.Workspace.Delete" xml:space="preserve">
+  <value>Delete workspace</value>
+</data>
+<data name="Shortcuts.Session.Delete" xml:space="preserve">
+  <value>Delete session</value>
+</data>
+<data name="Shortcuts.Session.Rename" xml:space="preserve">
+  <value>Rename session</value>
+</data>
+<data name="Shortcuts.Session.Open" xml:space="preserve">
+  <value>Open session in separate window</value>
+</data>
+<data name="Shortcuts.Attachment.Remove" xml:space="preserve">
+  <value>Remove attachment</value>
+</data>
+<data name="Shortcuts.Reading.Delete" xml:space="preserve">
+  <value>Switch area</value>
+</data>
+<data name="Shortcuts.Reading.Enter" xml:space="preserve">
+  <value>View message</value>
+</data>
+<data name="Shortcuts.Reading.Left" xml:space="preserve">
+  <value>Previous line</value>
+</data>
+<data name="Shortcuts.Reading.Right" xml:space="preserve">
+  <value>Next line</value>
+</data>
+<data name="Shortcuts.Reading.Up" xml:space="preserve">
+  <value>Previous item</value>
+</data>
+<data name="Shortcuts.Reading.Down" xml:space="preserve">
+  <value>Next item</value>
+</data>
+<data name="Shortcuts.Reading.Home" xml:space="preserve">
+  <value>First item</value>
+</data>
+<data name="Shortcuts.Reading.End" xml:space="preserve">
+  <value>Last item</value>
+</data>
+<data name="Shortcuts.Reading.PageUp" xml:space="preserve">
+  <value>Page up</value>
+</data>
+<data name="Shortcuts.Reading.PageDown" xml:space="preserve">
+  <value>Page down</value>
+</data>
+<data name="Shortcuts.Files.Folder" xml:space="preserve">
+  <value>New folder</value>
+</data>
+<data name="Shortcuts.Files.New" xml:space="preserve">
+  <value>New file</value>
+</data>
+<data name="Shortcuts.Files.Delete" xml:space="preserve">
+  <value>Delete file</value>
+</data>
+<data name="Shortcuts.Files.Copy" xml:space="preserve">
+  <value>Copy file</value>
+</data>
+<data name="Shortcuts.Files.Paste" xml:space="preserve">
+  <value>Paste file</value>
+</data>
+<data name="Shortcuts.Files.Up" xml:space="preserve">
+  <value>Parent directory</value>
+</data>
+<data name="Shortcuts.Runtime.Up" xml:space="preserve">
+  <value>Parent directory</value>
+</data>
+<data name="Shortcuts.Agents.Delete" xml:space="preserve">
+  <value>Delete agent</value>
+</data>
+<data name="Shortcuts.Agents.All" xml:space="preserve">
+  <value>Delete all agents</value>
+</data>
+<data name="Shortcuts.Preview.Find" xml:space="preserve">
+  <value>Find</value>
+</data>
+<data name="Shortcuts.Preview.Replace" xml:space="preserve">
+  <value>Replace</value>
+</data>
+<data name="Shortcuts.Preview.Line" xml:space="preserve">
+  <value>Go to line</value>
+</data>
+<data name="Shortcuts.Preview.Save" xml:space="preserve">
+  <value>Save file</value>
+</data>
+<data name="Shortcuts.Preview.Next" xml:space="preserve">
+  <value>Find next</value>
+</data>
+<data name="Shortcuts.Preview.Previous" xml:space="preserve">
+  <value>Find previous</value>
+</data>
+<data name="Shortcuts.Viewer.Find" xml:space="preserve">
+  <value>Find text</value>
+</data>
+<data name="Shortcuts.Viewer.Next" xml:space="preserve">
+  <value>Find next</value>
+</data>
+<data name="Shortcuts.Viewer.Previous" xml:space="preserve">
+  <value>Find previous</value>
+</data>
+<data name="Shortcuts.Viewer.Copy" xml:space="preserve">
+  <value>Copy code or image</value>
+</data>
+<data name="Shortcuts.Viewer.Help" xml:space="preserve">
+  <value>Shortcut help</value>
+</data>
+<data name="Shortcuts.Refresh" xml:space="preserve">
+  <value>Refresh</value>
+</data>
+<data name="Shortcuts.Navigate.H" xml:space="preserve">
+  <value>Heading</value>
+</data>
+<data name="Shortcuts.Navigate.Q" xml:space="preserve">
+  <value>Quote</value>
+</data>
+<data name="Shortcuts.Navigate.K" xml:space="preserve">
+  <value>Link</value>
+</data>
+<data name="Shortcuts.Navigate.G" xml:space="preserve">
+  <value>Image</value>
+</data>
+<data name="Shortcuts.Navigate.F" xml:space="preserve">
+  <value>File</value>
+</data>
+<data name="Shortcuts.Navigate.P" xml:space="preserve">
+  <value>Paragraph</value>
+</data>
+<data name="Shortcuts.Navigate.C" xml:space="preserve">
+  <value>Code block</value>
+</data>
+<data name="Shortcuts.Navigate.J" xml:space="preserve">
+  <value>Command</value>
+</data>
+<data name="Shortcuts.Navigate.L" xml:space="preserve">
+  <value>List</value>
+</data>
+<data name="Shortcuts.Navigate.I" xml:space="preserve">
+  <value>List item</value>
+</data>
+<data name="Shortcuts.Navigate.X" xml:space="preserve">
+  <value>Task</value>
+</data>
+<data name="Shortcuts.Navigate.T" xml:space="preserve">
+  <value>Table</value>
+</data>
+<data name="Shortcuts.Navigate.S" xml:space="preserve">
+  <value>Separator</value>
+</data>
+<data name="Shortcuts.Navigate.1" xml:space="preserve">
+  <value>Heading 1</value>
+</data>
+<data name="Shortcuts.Navigate.2" xml:space="preserve">
+  <value>Heading 2</value>
+</data>
+<data name="Shortcuts.Navigate.3" xml:space="preserve">
+  <value>Heading 3</value>
+</data>
+<data name="Shortcuts.Navigate.4" xml:space="preserve">
+  <value>Heading 4</value>
+</data>
+<data name="Shortcuts.Navigate.5" xml:space="preserve">
+  <value>Heading 5</value>
+</data>
+<data name="Shortcuts.Navigate.6" xml:space="preserve">
+  <value>Heading 6</value>
+</data>
+<data name="Shortcuts.Navigate.Block" xml:space="preserve">
+  <value>Leave block</value>
+</data>
+<data name="Shortcuts.None" xml:space="preserve">
+  <value>Unassigned</value>
+</data>
+<data name="Shortcuts.MoveUp" xml:space="preserve">
+  <value>Move provider up</value>
+</data>
+<data name="Shortcuts.MoveDown" xml:space="preserve">
+  <value>Move provider down</value>
+</data>
+<data name="Shortcuts.Default" xml:space="preserve">
+  <value>Default profile</value>
+</data>
+<data name="Shortcuts.Title" xml:space="preserve">
+  <value>Keyboard shortcuts · {0}</value>
+</data>
+<data name="Shortcuts.Profile" xml:space="preserve">
+  <value>&amp;Profile</value>
+</data>
+<data name="Shortcuts.New" xml:space="preserve">
+  <value>&amp;New</value>
+</data>
+<data name="Shortcuts.Duplicate" xml:space="preserve">
+  <value>&amp;Duplicate</value>
+</data>
+<data name="Shortcuts.Rename" xml:space="preserve">
+  <value>Rena&amp;me</value>
+</data>
+<data name="Shortcuts.Import" xml:space="preserve">
+  <value>&amp;Import</value>
+</data>
+<data name="Shortcuts.Export" xml:space="preserve">
+  <value>E&amp;xport</value>
+</data>
+<data name="Shortcuts.Scope" xml:space="preserve">
+  <value>&amp;Apply to</value>
+</data>
+<data name="Shortcuts.TargetOnly" xml:space="preserve">
+  <value>This target only · {0}</value>
+</data>
+<data name="Shortcuts.AllUsers" xml:space="preserve">
+  <value>Shared profile · All targets using this profile</value>
+</data>
+<data name="Shortcuts.Search" xml:space="preserve">
+  <value>&amp;Find action, window or key</value>
+</data>
+<data name="Shortcuts.Modified" xml:space="preserve">
+  <value>Onl&amp;y changes in this scope</value>
+</data>
+<data name="Shortcuts.List" xml:space="preserve">
+  <value>Shortcut list</value>
+</data>
+<data name="Shortcuts.Action" xml:space="preserve">
+  <value>Action</value>
+</data>
+<data name="Shortcuts.Current" xml:space="preserve">
+  <value>Shortcut</value>
+</data>
+<data name="Shortcuts.Where" xml:space="preserve">
+  <value>Where</value>
+</data>
+<data name="Shortcuts.From" xml:space="preserve">
+  <value>Source</value>
+</data>
+<data name="Shortcuts.Standard" xml:space="preserve">
+  <value>Default</value>
+</data>
+<data name="Shortcuts.Record" xml:space="preserve">
+  <value>&amp;Edit</value>
+</data>
+<data name="Shortcuts.Clear" xml:space="preserve">
+  <value>C&amp;lear</value>
+</data>
+<data name="Shortcuts.Reset" xml:space="preserve">
+  <value>&amp;Reset</value>
+</data>
+<data name="Shortcuts.ResetAll" xml:space="preserve">
+  <value>Rese&amp;t all</value>
+</data>
+<data name="Shortcuts.OptionsHint" xml:space="preserve">
+  <value>Set the send mode, talk key and global show/hide shortcut in Settings &gt; Options.</value>
+</data>
+<data name="Shortcuts.Save" xml:space="preserve">
+  <value>&amp;Save</value>
+</data>
+<data name="Shortcuts.Cancel" xml:space="preserve">
+  <value>&amp;Cancel</value>
+</data>
+<data name="Shortcuts.Local" xml:space="preserve">
+  <value>Target</value>
+</data>
+<data name="Shortcuts.Shared" xml:space="preserve">
+  <value>Profile</value>
+</data>
+<data name="Shortcuts.BuiltIn" xml:space="preserve">
+  <value>Default</value>
+</data>
+<data name="Shortcuts.ResetDefault" xml:space="preserve">
+  <value>&amp;Reset to default</value>
+</data>
+<data name="Shortcuts.Inherit" xml:space="preserve">
+  <value>Inhe&amp;rit profile</value>
+</data>
+<data name="Shortcuts.OverrideConflict" xml:space="preserve">
+  <value>Target overrides conflict with this profile. Clear this target’s overrides and switch?</value>
+</data>
+<data name="Shortcuts.Name" xml:space="preserve">
+  <value>Profile name</value>
+</data>
+<data name="Shortcuts.InvalidName" xml:space="preserve">
+  <value>Enter a unique name up to 64 characters long.</value>
+</data>
+<data name="Shortcuts.Conflict" xml:space="preserve">
+  <value>{0} is assigned to “{1}”.</value>
+</data>
+<data name="Shortcuts.Swap" xml:space="preserve">
+  <value>Yes swaps the keys. No removes the previous binding. Cancel keeps both unchanged.</value>
+</data>
+<data name="Shortcuts.Replace" xml:space="preserve">
+  <value>Remove the previous binding and reassign this key?</value>
+</data>
+<data name="Shortcuts.ClearProfile" xml:space="preserve">
+  <value>Reset every shortcut for all targets using this profile?</value>
+</data>
+<data name="Shortcuts.ClearTarget" xml:space="preserve">
+  <value>Remove all local overrides for this target?</value>
+</data>
+<data name="Shortcuts.Filter" xml:space="preserve">
+  <value>Shortcut profile (*.json)|*.json</value>
+</data>
+<data name="Shortcuts.ImportFailed" xml:space="preserve">
+  <value>Cannot import. Check file access, format and shortcut conflicts.</value>
+</data>
+<data name="Shortcuts.ExportFailed" xml:space="preserve">
+  <value>Cannot export. Check the destination and write permissions.</value>
+</data>
+<data name="Shortcuts.OtherConflict" xml:space="preserve">
+  <value>This change conflicts with bindings in a target using this profile. Try a different key or edit just this target.</value>
+</data>
+<data name="Shortcuts.CaptureAccess" xml:space="preserve">
+  <value>Press Alt and a letter or number.</value>
+</data>
+<data name="Shortcuts.CaptureMenu" xml:space="preserve">
+  <value>Press a letter or number to use when the menu is open.</value>
+</data>
+<data name="Shortcuts.CaptureNavigation" xml:space="preserve">
+  <value>Press a letter, number or comma. Shift reverses navigation.</value>
+</data>
+<data name="Shortcuts.CaptureCommand" xml:space="preserve">
+  <value>Press a key combination or function key.</value>
+</data>
+<data name="Shortcuts.Capture" xml:space="preserve">
+  <value>Change shortcut · {0}</value>
+</data>
+<data name="Shortcuts.Escape" xml:space="preserve">
+  <value>Press Esc to cancel.</value>
+</data>
+<data name="Shortcuts.Manager" xml:space="preserve">
+  <value>&amp;Keyboard shortcuts...</value>
+</data>
+<data name="Shortcuts.ReadFailed" xml:space="preserve">
+  <value>Could not read the shortcut settings. The original file was preserved.</value>
+</data>
+<data name="Shortcuts.InvalidSettings" xml:space="preserve">
+  <value>Some shortcuts conflict or are invalid. Review them before saving.</value>
+</data>
+<data name="Shortcuts.Stale" xml:space="preserve">
+  <value>Another window changed these settings. Reopen the shortcut manager and try again.</value>
+</data>
+<data name="Shortcuts.SaveError" xml:space="preserve">
+  <value>Cannot save shortcuts. Check the configuration folder and target settings.</value>
+</data>
+<data name="Shortcuts.GlobalInUse" xml:space="preserve">
+  <value>{0} conflicts with the global show/hide shortcut and “{1}”. Choose another key or change the global shortcut in Settings &gt; Options.</value>
+</data>
+<data name="Shortcuts.TalkReserved" xml:space="preserve">
+  <value>“{0}” conflicts with the talk key {1}. Choose a different key.</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationUsage" xml:space="preserve">
+  <value>Usage settings</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationAdvanced" xml:space="preserve">
+  <value>Advanced provider settings</value>
+</data>
+<data name="Shortcuts.Location.Common" xml:space="preserve">
+  <value>Common dialogs</value>
+</data>
+<data name="Shortcuts.Location.GitConfigValueForm" xml:space="preserve">
+  <value>Git identity</value>
+</data>
+<data name="Shortcuts.Location.McpServerSettingsForm" xml:space="preserve">
+  <value>MCP server settings</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationContext" xml:space="preserve">
+  <value>Context settings</value>
+</data>
+<data name="Shortcuts.Location.GitRemoteEditForm" xml:space="preserve">
+  <value>Edit remote</value>
+</data>
+<data name="Shortcuts.Location.AutomationEditForm" xml:space="preserve">
+  <value>Edit automation</value>
+</data>
+<data name="Shortcuts.Location.AppServerFilePreviewForm" xml:space="preserve">
+  <value>File preview and editor</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationCenterForm" xml:space="preserve">
+  <value>Authentication Center</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationModels" xml:space="preserve">
+  <value>Model list</value>
+</data>
+<data name="Shortcuts.Location.GitSshKeyForm" xml:space="preserve">
+  <value>Git SSH key</value>
+</data>
+<data name="Shortcuts.Location.SkillEditForm" xml:space="preserve">
+  <value>Edit skill</value>
+</data>
+<data name="Shortcuts.Location.GitHubRepositoryDetailsForm" xml:space="preserve">
+  <value>GitHub repository details</value>
+</data>
+<data name="Shortcuts.Location.Automation" xml:space="preserve">
+  <value>Automation</value>
+</data>
+<data name="Shortcuts.Location.McpApplicationChoiceForm" xml:space="preserve">
+  <value>MCP clients</value>
+</data>
+<data name="Shortcuts.Location.GitHubReleaseDetailsForm" xml:space="preserve">
+  <value>GitHub releases</value>
+</data>
+<data name="Shortcuts.Location.Aggregation" xml:space="preserve">
+  <value>Aggregated provider</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationLogin" xml:space="preserve">
+  <value>Sign in</value>
+</data>
+<data name="Shortcuts.Location.SessionTitleForm" xml:space="preserve">
+  <value>Session title</value>
+</data>
+<data name="Shortcuts.Location.MessageText" xml:space="preserve">
+  <value>Message actions</value>
+</data>
+<data name="Shortcuts.Location.AppServerFileBrowserForm.NameDialog" xml:space="preserve">
+  <value>New file or folder</value>
+</data>
+<data name="Shortcuts.Location.VoiceSettings" xml:space="preserve">
+  <value>Voice settings</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationKeyValue" xml:space="preserve">
+  <value>Key and value</value>
+</data>
+<data name="Shortcuts.Location.PermissionSettingsForm" xml:space="preserve">
+  <value>Permission settings</value>
+</data>
+<data name="Shortcuts.Location.CommandDefinitionEditForm" xml:space="preserve">
+  <value>Edit command</value>
+</data>
+<data name="Shortcuts.Location.PluginSkillPreviewForm" xml:space="preserve">
+  <value>Plugin skill details</value>
+</data>
+<data name="Shortcuts.Location.GitRemoteAccountsForm" xml:space="preserve">
+  <value>Git remote accounts</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationAccountsForm" xml:space="preserve">
+  <value>Saved accounts</value>
+</data>
+<data name="Shortcuts.Location.GitHubDiscussionForm" xml:space="preserve">
+  <value>GitHub discussion</value>
+</data>
+<data name="Shortcuts.Location.ProviderUsageForm" xml:space="preserve">
+  <value>Provider usage</value>
+</data>
+<data name="Shortcuts.Location.GitHubRepositoryCreateForm" xml:space="preserve">
+  <value>Create GitHub repository</value>
+</data>
+<data name="Shortcuts.Location.SubAgentWorkbenchForm" xml:space="preserve">
+  <value>Subagents</value>
+</data>
+<data name="Shortcuts.Location.StructuredMessageViewerForm" xml:space="preserve">
+  <value>Message details</value>
+</data>
+<data name="Shortcuts.Location.GitRemoteRepositoriesForm.MetadataForm" xml:space="preserve">
+  <value>Repository description</value>
+</data>
+<data name="Shortcuts.Location.GitRemoteRepositoriesForm.VisibilityForm" xml:space="preserve">
+  <value>Repository visibility</value>
+</data>
+<data name="Shortcuts.Location.GitRemoteRepositoriesForm.DefaultBranchForm" xml:space="preserve">
+  <value>Default branch</value>
+</data>
+<data name="Shortcuts.Location.GitRemoteRepositoriesForm.RenameForm" xml:space="preserve">
+  <value>Rename repository</value>
+</data>
+<data name="Shortcuts.Location.Attachment" xml:space="preserve">
+  <value>Attachments</value>
+</data>
+<data name="Shortcuts.Location.Tray" xml:space="preserve">
+  <value>Tray</value>
+</data>
+<data name="Shortcuts.Location.Log" xml:space="preserve">
+  <value>Log</value>
+</data>
+<data name="Shortcuts.Location.Activity" xml:space="preserve">
+  <value>Activity</value>
+</data>
+<data name="Shortcuts.Location.Goal" xml:space="preserve">
+  <value>Session goal</value>
+</data>
+<data name="Shortcuts.Location.ImportSync" xml:space="preserve">
+  <value>Import and sync</value>
+</data>
+<data name="Shortcuts.Location.ChatHistoryListBox" xml:space="preserve">
+  <value>Messages</value>
+</data>
+<data name="Shortcuts.Location.ChatWorkbenchControl" xml:space="preserve">
+  <value>Session attachments</value>
+</data>
+<data name="Shortcuts.EditPrefix" xml:space="preserve">
+  <value>Edit custom command prefix</value>
+</data>
+<data name="Shortcuts.DeletePrefix" xml:space="preserve">
+  <value>Delete custom command prefix</value>
+</data>
+<data name="Shortcuts.DeleteModel" xml:space="preserve">
+  <value>Delete selected model</value>
+</data>
+<data name="Shortcuts.AddPair" xml:space="preserve">
+  <value>Add key and value</value>
+</data>
+<data name="Shortcuts.DeletePair" xml:space="preserve">
+  <value>Delete key and value</value>
+</data>
+<data name="Shortcuts.FindPrevious" xml:space="preserve">
+  <value>Find previous</value>
+</data>
+<data name="Shortcuts.AccountDelete" xml:space="preserve">
+  <value>&amp;Delete</value>
+</data>
+<data name="Shortcuts.Observe" xml:space="preserve">
+  <value>Updates as agents work. Press Enter for history.</value>
+</data>
+<data name="Shortcuts.RefreshFailed" xml:space="preserve">
+  <value>Refresh failed. Status may be outdated.</value>
+</data>
+<data name="Shortcuts.ThreadTip" xml:space="preserve">
+  <value>Browse with the arrows, select with Space and close with Esc. Only unimported conversations are shown.</value>
+</data>
+<data name="Shortcuts.McpTip" xml:space="preserve">
+  <value>Filter servers by status. Press Enter in the list for details.</value>
+</data>
+<data name="Shortcuts.AccountsTip" xml:space="preserve">
+  <value>Open Saved accounts in Authentication Center to manage accounts.</value>
+</data>
+<data name="Shortcuts.ManualHint" xml:space="preserve">
+  <value>Manual reading reads messages and terminal output line by line. See Keyboard shortcuts for your bindings.</value>
+</data>
+<data name="Shortcuts.ToggleStaging" xml:space="preserve">
+  <value>Toggle staging for selected files</value>
+</data>
+<data name="Shortcuts.DefaultTalkKey" xml:space="preserve">
+  <value>New targets use F8 to talk. Choose another key or edit just this target.</value>
+</data>
 </root>

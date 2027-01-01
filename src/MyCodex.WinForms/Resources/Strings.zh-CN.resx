@@ -2515,7 +2515,7 @@
     <value>筛选 MCP 服务、刷新状态、重载配置，并对单个服务执行管理操作。</value>
   </data>
 <data name="McpManagementForm.Tip" xml:space="preserve">
-    <value>可筛选全部、已启用或已禁用服务。在列表上按 Enter 打开详情，按 F5 刷新状态，按 Ctrl+F5 重载配置。</value>
+    <value>可筛选全部、已启用或已禁用服务。在列表上按 Enter 打开详情，按 F5 刷新状态。</value>
   </data>
 <data name="McpManagementForm.Label.Servers" xml:space="preserve">
     <value>服务</value>
@@ -14633,4 +14633,619 @@ MyCodex 桌面客户端。</value>
   <data name="MessageText.ImageFailed" xml:space="preserve">
     <value>图片复制失败，请检查图片是否可访问、格式是否支持或文件是否过大。</value>
   </data>
+<data name="Shortcuts.Main" xml:space="preserve">
+  <value>主窗口</value>
+</data>
+<data name="Shortcuts.Reading" xml:space="preserve">
+  <value>手动浏览</value>
+</data>
+<data name="Shortcuts.SessionList" xml:space="preserve">
+  <value>会话列表</value>
+</data>
+<data name="Shortcuts.WorkspaceList" xml:space="preserve">
+  <value>工作区列表</value>
+</data>
+<data name="Shortcuts.Attachment" xml:space="preserve">
+  <value>附件列表</value>
+</data>
+<data name="Shortcuts.SessionWindow" xml:space="preserve">
+  <value>独立会话窗口</value>
+</data>
+<data name="Shortcuts.Worktrees" xml:space="preserve">
+  <value>Git 工作树菜单</value>
+</data>
+<data name="Shortcuts.Branches" xml:space="preserve">
+  <value>Git 分支菜单</value>
+</data>
+<data name="Shortcuts.Settings" xml:space="preserve">
+  <value>设置菜单</value>
+</data>
+<data name="Shortcuts.Context" xml:space="preserve">
+  <value>消息菜单</value>
+</data>
+<data name="Shortcuts.WorkspaceMenu" xml:space="preserve">
+  <value>工作区菜单</value>
+</data>
+<data name="Shortcuts.SessionMenu" xml:space="preserve">
+  <value>会话菜单</value>
+</data>
+<data name="Shortcuts.MenuName" xml:space="preserve">
+  <value>{0}菜单</value>
+</data>
+<data name="Shortcuts.Coding" xml:space="preserve">
+  <value>切换到编程</value>
+</data>
+<data name="Shortcuts.Office" xml:space="preserve">
+  <value>切换到办公</value>
+</data>
+<data name="Shortcuts.Workspaces" xml:space="preserve">
+  <value>焦点移到工作区列表</value>
+</data>
+<data name="Shortcuts.Sessions" xml:space="preserve">
+  <value>焦点移到会话列表</value>
+</data>
+<data name="Shortcuts.Messages" xml:space="preserve">
+  <value>焦点移到消息列表</value>
+</data>
+<data name="Shortcuts.Insert" xml:space="preserve">
+  <value>打开附件菜单</value>
+</data>
+<data name="Shortcuts.Activity" xml:space="preserve">
+  <value>焦点移到活动区</value>
+</data>
+<data name="Shortcuts.GlobalFiles" xml:space="preserve">
+  <value>全局文件浏览器</value>
+</data>
+<data name="Shortcuts.Usage" xml:space="preserve">
+  <value>额度与用量</value>
+</data>
+<data name="Shortcuts.WorkspaceFiles" xml:space="preserve">
+  <value>工作区文件浏览器</value>
+</data>
+<data name="Shortcuts.Find" xml:space="preserve">
+  <value>查找会话消息</value>
+</data>
+<data name="Shortcuts.Next" xml:space="preserve">
+  <value>下一条匹配的消息</value>
+</data>
+<data name="Shortcuts.Previous" xml:space="preserve">
+  <value>上一条匹配的消息</value>
+</data>
+<data name="Shortcuts.Command.Open" xml:space="preserve">
+  <value>打开工作区</value>
+</data>
+<data name="Shortcuts.Command.New" xml:space="preserve">
+  <value>新建会话</value>
+</data>
+<data name="Shortcuts.Session.Close" xml:space="preserve">
+  <value>关闭独立会话窗口</value>
+</data>
+<data name="Shortcuts.Workspace.Delete" xml:space="preserve">
+  <value>删除工作区</value>
+</data>
+<data name="Shortcuts.Session.Delete" xml:space="preserve">
+  <value>删除会话</value>
+</data>
+<data name="Shortcuts.Session.Rename" xml:space="preserve">
+  <value>重命名会话</value>
+</data>
+<data name="Shortcuts.Session.Open" xml:space="preserve">
+  <value>在独立窗口中打开会话</value>
+</data>
+<data name="Shortcuts.Attachment.Remove" xml:space="preserve">
+  <value>移除附件</value>
+</data>
+<data name="Shortcuts.Reading.Delete" xml:space="preserve">
+  <value>切换浏览区域</value>
+</data>
+<data name="Shortcuts.Reading.Enter" xml:space="preserve">
+  <value>查看当前消息</value>
+</data>
+<data name="Shortcuts.Reading.Left" xml:space="preserve">
+  <value>上一行</value>
+</data>
+<data name="Shortcuts.Reading.Right" xml:space="preserve">
+  <value>下一行</value>
+</data>
+<data name="Shortcuts.Reading.Up" xml:space="preserve">
+  <value>上一条</value>
+</data>
+<data name="Shortcuts.Reading.Down" xml:space="preserve">
+  <value>下一条</value>
+</data>
+<data name="Shortcuts.Reading.Home" xml:space="preserve">
+  <value>第一条</value>
+</data>
+<data name="Shortcuts.Reading.End" xml:space="preserve">
+  <value>最后一条</value>
+</data>
+<data name="Shortcuts.Reading.PageUp" xml:space="preserve">
+  <value>上一页</value>
+</data>
+<data name="Shortcuts.Reading.PageDown" xml:space="preserve">
+  <value>下一页</value>
+</data>
+<data name="Shortcuts.Files.Folder" xml:space="preserve">
+  <value>新建文件夹</value>
+</data>
+<data name="Shortcuts.Files.New" xml:space="preserve">
+  <value>新建文件</value>
+</data>
+<data name="Shortcuts.Files.Delete" xml:space="preserve">
+  <value>删除文件</value>
+</data>
+<data name="Shortcuts.Files.Copy" xml:space="preserve">
+  <value>复制文件</value>
+</data>
+<data name="Shortcuts.Files.Paste" xml:space="preserve">
+  <value>粘贴文件</value>
+</data>
+<data name="Shortcuts.Files.Up" xml:space="preserve">
+  <value>上级目录</value>
+</data>
+<data name="Shortcuts.Runtime.Up" xml:space="preserve">
+  <value>上级目录</value>
+</data>
+<data name="Shortcuts.Agents.Delete" xml:space="preserve">
+  <value>删除子代理</value>
+</data>
+<data name="Shortcuts.Agents.All" xml:space="preserve">
+  <value>删除全部子代理</value>
+</data>
+<data name="Shortcuts.Preview.Find" xml:space="preserve">
+  <value>查找</value>
+</data>
+<data name="Shortcuts.Preview.Replace" xml:space="preserve">
+  <value>替换</value>
+</data>
+<data name="Shortcuts.Preview.Line" xml:space="preserve">
+  <value>转到行</value>
+</data>
+<data name="Shortcuts.Preview.Save" xml:space="preserve">
+  <value>保存文件</value>
+</data>
+<data name="Shortcuts.Preview.Next" xml:space="preserve">
+  <value>查找下一处</value>
+</data>
+<data name="Shortcuts.Preview.Previous" xml:space="preserve">
+  <value>查找上一处</value>
+</data>
+<data name="Shortcuts.Viewer.Find" xml:space="preserve">
+  <value>查找文本</value>
+</data>
+<data name="Shortcuts.Viewer.Next" xml:space="preserve">
+  <value>查找下一处</value>
+</data>
+<data name="Shortcuts.Viewer.Previous" xml:space="preserve">
+  <value>查找上一处</value>
+</data>
+<data name="Shortcuts.Viewer.Copy" xml:space="preserve">
+  <value>复制代码或图片</value>
+</data>
+<data name="Shortcuts.Viewer.Help" xml:space="preserve">
+  <value>按键帮助</value>
+</data>
+<data name="Shortcuts.Refresh" xml:space="preserve">
+  <value>刷新</value>
+</data>
+<data name="Shortcuts.Navigate.H" xml:space="preserve">
+  <value>标题</value>
+</data>
+<data name="Shortcuts.Navigate.Q" xml:space="preserve">
+  <value>引用</value>
+</data>
+<data name="Shortcuts.Navigate.K" xml:space="preserve">
+  <value>链接</value>
+</data>
+<data name="Shortcuts.Navigate.G" xml:space="preserve">
+  <value>图片</value>
+</data>
+<data name="Shortcuts.Navigate.F" xml:space="preserve">
+  <value>文件</value>
+</data>
+<data name="Shortcuts.Navigate.P" xml:space="preserve">
+  <value>段落</value>
+</data>
+<data name="Shortcuts.Navigate.C" xml:space="preserve">
+  <value>代码块</value>
+</data>
+<data name="Shortcuts.Navigate.J" xml:space="preserve">
+  <value>命令</value>
+</data>
+<data name="Shortcuts.Navigate.L" xml:space="preserve">
+  <value>列表</value>
+</data>
+<data name="Shortcuts.Navigate.I" xml:space="preserve">
+  <value>列表项</value>
+</data>
+<data name="Shortcuts.Navigate.X" xml:space="preserve">
+  <value>任务</value>
+</data>
+<data name="Shortcuts.Navigate.T" xml:space="preserve">
+  <value>表格</value>
+</data>
+<data name="Shortcuts.Navigate.S" xml:space="preserve">
+  <value>分隔线</value>
+</data>
+<data name="Shortcuts.Navigate.1" xml:space="preserve">
+  <value>一级标题</value>
+</data>
+<data name="Shortcuts.Navigate.2" xml:space="preserve">
+  <value>二级标题</value>
+</data>
+<data name="Shortcuts.Navigate.3" xml:space="preserve">
+  <value>三级标题</value>
+</data>
+<data name="Shortcuts.Navigate.4" xml:space="preserve">
+  <value>四级标题</value>
+</data>
+<data name="Shortcuts.Navigate.5" xml:space="preserve">
+  <value>五级标题</value>
+</data>
+<data name="Shortcuts.Navigate.6" xml:space="preserve">
+  <value>六级标题</value>
+</data>
+<data name="Shortcuts.Navigate.Block" xml:space="preserve">
+  <value>跳出当前块</value>
+</data>
+<data name="Shortcuts.None" xml:space="preserve">
+  <value>未设置</value>
+</data>
+<data name="Shortcuts.MoveUp" xml:space="preserve">
+  <value>上移提供商</value>
+</data>
+<data name="Shortcuts.MoveDown" xml:space="preserve">
+  <value>下移提供商</value>
+</data>
+<data name="Shortcuts.Default" xml:space="preserve">
+  <value>默认方案</value>
+</data>
+<data name="Shortcuts.Title" xml:space="preserve">
+  <value>快捷键管理 · {0}</value>
+</data>
+<data name="Shortcuts.Profile" xml:space="preserve">
+  <value>方案(&amp;P)</value>
+</data>
+<data name="Shortcuts.New" xml:space="preserve">
+  <value>新建(&amp;N)</value>
+</data>
+<data name="Shortcuts.Duplicate" xml:space="preserve">
+  <value>复制(&amp;D)</value>
+</data>
+<data name="Shortcuts.Rename" xml:space="preserve">
+  <value>重命名(&amp;M)</value>
+</data>
+<data name="Shortcuts.Import" xml:space="preserve">
+  <value>导入(&amp;I)</value>
+</data>
+<data name="Shortcuts.Export" xml:space="preserve">
+  <value>导出(&amp;X)</value>
+</data>
+<data name="Shortcuts.Scope" xml:space="preserve">
+  <value>修改范围(&amp;A)</value>
+</data>
+<data name="Shortcuts.TargetOnly" xml:space="preserve">
+  <value>仅当前目标 · {0}</value>
+</data>
+<data name="Shortcuts.AllUsers" xml:space="preserve">
+  <value>共享方案 · 使用此方案的所有目标</value>
+</data>
+<data name="Shortcuts.Search" xml:space="preserve">
+  <value>搜索操作、窗口或按键(&amp;F)</value>
+</data>
+<data name="Shortcuts.Modified" xml:space="preserve">
+  <value>只看当前范围的改动(&amp;Y)</value>
+</data>
+<data name="Shortcuts.List" xml:space="preserve">
+  <value>快捷键列表</value>
+</data>
+<data name="Shortcuts.Action" xml:space="preserve">
+  <value>操作</value>
+</data>
+<data name="Shortcuts.Current" xml:space="preserve">
+  <value>当前按键</value>
+</data>
+<data name="Shortcuts.Where" xml:space="preserve">
+  <value>使用位置</value>
+</data>
+<data name="Shortcuts.From" xml:space="preserve">
+  <value>来源</value>
+</data>
+<data name="Shortcuts.Standard" xml:space="preserve">
+  <value>默认按键</value>
+</data>
+<data name="Shortcuts.Record" xml:space="preserve">
+  <value>修改(&amp;E)</value>
+</data>
+<data name="Shortcuts.Clear" xml:space="preserve">
+  <value>清空(&amp;L)</value>
+</data>
+<data name="Shortcuts.Reset" xml:space="preserve">
+  <value>恢复(&amp;R)</value>
+</data>
+<data name="Shortcuts.ResetAll" xml:space="preserve">
+  <value>全部恢复(&amp;T)</value>
+</data>
+<data name="Shortcuts.OptionsHint" xml:space="preserve">
+  <value>发送方式、语音按键和全局显隐热键可在“设置 › 选项”中单独设置。</value>
+</data>
+<data name="Shortcuts.Save" xml:space="preserve">
+  <value>保存(&amp;S)</value>
+</data>
+<data name="Shortcuts.Cancel" xml:space="preserve">
+  <value>取消(&amp;C)</value>
+</data>
+<data name="Shortcuts.Local" xml:space="preserve">
+  <value>当前目标</value>
+</data>
+<data name="Shortcuts.Shared" xml:space="preserve">
+  <value>共享方案</value>
+</data>
+<data name="Shortcuts.BuiltIn" xml:space="preserve">
+  <value>默认</value>
+</data>
+<data name="Shortcuts.ResetDefault" xml:space="preserve">
+  <value>恢复默认(&amp;R)</value>
+</data>
+<data name="Shortcuts.Inherit" xml:space="preserve">
+  <value>跟随方案(&amp;R)</value>
+</data>
+<data name="Shortcuts.OverrideConflict" xml:space="preserve">
+  <value>当前目标的单独设置与新方案冲突。要清除当前目标的单独设置并切换方案吗？</value>
+</data>
+<data name="Shortcuts.Name" xml:space="preserve">
+  <value>方案名称</value>
+</data>
+<data name="Shortcuts.InvalidName" xml:space="preserve">
+  <value>请输入不重复的方案名称，最多 64 个字符。</value>
+</data>
+<data name="Shortcuts.Conflict" xml:space="preserve">
+  <value>{0} 已用于“{1}”。</value>
+</data>
+<data name="Shortcuts.Swap" xml:space="preserve">
+  <value>选“是”交换按键，选“否”清空原操作的按键并替换，选“取消”放弃修改。</value>
+</data>
+<data name="Shortcuts.Replace" xml:space="preserve">
+  <value>要清空原操作的按键并替换吗？</value>
+</data>
+<data name="Shortcuts.ClearProfile" xml:space="preserve">
+  <value>要将此共享方案中的所有快捷键恢复为默认值吗？使用此方案的所有目标都会受到影响。</value>
+</data>
+<data name="Shortcuts.ClearTarget" xml:space="preserve">
+  <value>要让当前目标的所有快捷键跟随所选方案吗？</value>
+</data>
+<data name="Shortcuts.Filter" xml:space="preserve">
+  <value>快捷键方案 (*.json)|*.json</value>
+</data>
+<data name="Shortcuts.ImportFailed" xml:space="preserve">
+  <value>无法导入。请检查文件是否可读、格式是否正确或按键是否冲突。</value>
+</data>
+<data name="Shortcuts.ExportFailed" xml:space="preserve">
+  <value>无法保存方案文件，请检查保存位置和写入权限。</value>
+</data>
+<data name="Shortcuts.OtherConflict" xml:space="preserve">
+  <value>改动会与使用该方案的目标中的按键冲突。请换一个按键，或只修改当前目标。</value>
+</data>
+<data name="Shortcuts.CaptureAccess" xml:space="preserve">
+  <value>请按 Alt 加字母或数字。</value>
+</data>
+<data name="Shortcuts.CaptureMenu" xml:space="preserve">
+  <value>请按菜单打开后要使用的字母或数字。</value>
+</data>
+<data name="Shortcuts.CaptureNavigation" xml:space="preserve">
+  <value>请按字母、数字或逗号。加 Shift 可反向导航。</value>
+</data>
+<data name="Shortcuts.CaptureCommand" xml:space="preserve">
+  <value>请按新的组合键或功能键。</value>
+</data>
+<data name="Shortcuts.Capture" xml:space="preserve">
+  <value>修改快捷键 · {0}</value>
+</data>
+<data name="Shortcuts.Escape" xml:space="preserve">
+  <value>按 Esc 取消。</value>
+</data>
+<data name="Shortcuts.Manager" xml:space="preserve">
+  <value>快捷键管理(&amp;K)</value>
+</data>
+<data name="Shortcuts.ReadFailed" xml:space="preserve">
+  <value>无法读取快捷键设置。原文件已保留。</value>
+</data>
+<data name="Shortcuts.InvalidSettings" xml:space="preserve">
+  <value>按键有冲突或不可用。请检查后再保存。</value>
+</data>
+<data name="Shortcuts.Stale" xml:space="preserve">
+  <value>其他窗口已修改快捷键。请重新打开快捷键管理后再试。</value>
+</data>
+<data name="Shortcuts.SaveError" xml:space="preserve">
+  <value>无法保存快捷键，请检查配置目录和目标设置。</value>
+</data>
+<data name="Shortcuts.GlobalInUse" xml:space="preserve">
+  <value>“{1}”与全局显隐热键都使用了 {0}。请在“设置 › 选项”中调整显隐热键，或更换此按键。</value>
+</data>
+<data name="Shortcuts.TalkReserved" xml:space="preserve">
+  <value>“{0}”与语音对话的说话键 {1} 冲突。请换一个按键。</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationUsage" xml:space="preserve">
+  <value>额度查询设置</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationAdvanced" xml:space="preserve">
+  <value>提供商高级设置</value>
+</data>
+<data name="Shortcuts.Location.Common" xml:space="preserve">
+  <value>通用对话框</value>
+</data>
+<data name="Shortcuts.Location.GitConfigValueForm" xml:space="preserve">
+  <value>Git 用户信息</value>
+</data>
+<data name="Shortcuts.Location.McpServerSettingsForm" xml:space="preserve">
+  <value>MCP 服务设置</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationContext" xml:space="preserve">
+  <value>上下文设置</value>
+</data>
+<data name="Shortcuts.Location.GitRemoteEditForm" xml:space="preserve">
+  <value>编辑远程仓库</value>
+</data>
+<data name="Shortcuts.Location.AutomationEditForm" xml:space="preserve">
+  <value>编辑自动化</value>
+</data>
+<data name="Shortcuts.Location.AppServerFilePreviewForm" xml:space="preserve">
+  <value>文件预览与编辑</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationCenterForm" xml:space="preserve">
+  <value>认证中心</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationModels" xml:space="preserve">
+  <value>模型列表</value>
+</data>
+<data name="Shortcuts.Location.GitSshKeyForm" xml:space="preserve">
+  <value>Git SSH 密钥</value>
+</data>
+<data name="Shortcuts.Location.SkillEditForm" xml:space="preserve">
+  <value>编辑技能</value>
+</data>
+<data name="Shortcuts.Location.GitHubRepositoryDetailsForm" xml:space="preserve">
+  <value>GitHub 仓库详情</value>
+</data>
+<data name="Shortcuts.Location.Automation" xml:space="preserve">
+  <value>自动化</value>
+</data>
+<data name="Shortcuts.Location.McpApplicationChoiceForm" xml:space="preserve">
+  <value>MCP 使用应用</value>
+</data>
+<data name="Shortcuts.Location.GitHubReleaseDetailsForm" xml:space="preserve">
+  <value>GitHub 发行版</value>
+</data>
+<data name="Shortcuts.Location.Aggregation" xml:space="preserve">
+  <value>聚合提供商</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationLogin" xml:space="preserve">
+  <value>登录</value>
+</data>
+<data name="Shortcuts.Location.SessionTitleForm" xml:space="preserve">
+  <value>会话标题</value>
+</data>
+<data name="Shortcuts.Location.MessageText" xml:space="preserve">
+  <value>消息操作</value>
+</data>
+<data name="Shortcuts.Location.AppServerFileBrowserForm.NameDialog" xml:space="preserve">
+  <value>创建文件或文件夹</value>
+</data>
+<data name="Shortcuts.Location.VoiceSettings" xml:space="preserve">
+  <value>语音设置</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationKeyValue" xml:space="preserve">
+  <value>名称与值</value>
+</data>
+<data name="Shortcuts.Location.PermissionSettingsForm" xml:space="preserve">
+  <value>权限设置</value>
+</data>
+<data name="Shortcuts.Location.CommandDefinitionEditForm" xml:space="preserve">
+  <value>编辑命令</value>
+</data>
+<data name="Shortcuts.Location.PluginSkillPreviewForm" xml:space="preserve">
+  <value>插件技能说明</value>
+</data>
+<data name="Shortcuts.Location.GitRemoteAccountsForm" xml:space="preserve">
+  <value>Git 远程账号</value>
+</data>
+<data name="Shortcuts.Location.AuthenticationAccountsForm" xml:space="preserve">
+  <value>已保存账号</value>
+</data>
+<data name="Shortcuts.Location.GitHubDiscussionForm" xml:space="preserve">
+  <value>GitHub 讨论</value>
+</data>
+<data name="Shortcuts.Location.ProviderUsageForm" xml:space="preserve">
+  <value>提供商额度</value>
+</data>
+<data name="Shortcuts.Location.GitHubRepositoryCreateForm" xml:space="preserve">
+  <value>创建 GitHub 仓库</value>
+</data>
+<data name="Shortcuts.Location.SubAgentWorkbenchForm" xml:space="preserve">
+  <value>子代理工作台</value>
+</data>
+<data name="Shortcuts.Location.StructuredMessageViewerForm" xml:space="preserve">
+  <value>消息详情</value>
+</data>
+<data name="Shortcuts.Location.GitRemoteRepositoriesForm.MetadataForm" xml:space="preserve">
+  <value>远程仓库描述</value>
+</data>
+<data name="Shortcuts.Location.GitRemoteRepositoriesForm.VisibilityForm" xml:space="preserve">
+  <value>远程仓库可见性</value>
+</data>
+<data name="Shortcuts.Location.GitRemoteRepositoriesForm.DefaultBranchForm" xml:space="preserve">
+  <value>远程仓库默认分支</value>
+</data>
+<data name="Shortcuts.Location.GitRemoteRepositoriesForm.RenameForm" xml:space="preserve">
+  <value>远程仓库重命名</value>
+</data>
+<data name="Shortcuts.Location.Attachment" xml:space="preserve">
+  <value>附件</value>
+</data>
+<data name="Shortcuts.Location.Tray" xml:space="preserve">
+  <value>托盘</value>
+</data>
+<data name="Shortcuts.Location.Log" xml:space="preserve">
+  <value>日志</value>
+</data>
+<data name="Shortcuts.Location.Activity" xml:space="preserve">
+  <value>活动</value>
+</data>
+<data name="Shortcuts.Location.Goal" xml:space="preserve">
+  <value>会话目标</value>
+</data>
+<data name="Shortcuts.Location.ImportSync" xml:space="preserve">
+  <value>导入与同步</value>
+</data>
+<data name="Shortcuts.Location.ChatHistoryListBox" xml:space="preserve">
+  <value>消息列表</value>
+</data>
+<data name="Shortcuts.Location.ChatWorkbenchControl" xml:space="preserve">
+  <value>独立会话附件</value>
+</data>
+<data name="Shortcuts.EditPrefix" xml:space="preserve">
+  <value>编辑自定义命令前缀</value>
+</data>
+<data name="Shortcuts.DeletePrefix" xml:space="preserve">
+  <value>删除自定义命令前缀</value>
+</data>
+<data name="Shortcuts.DeleteModel" xml:space="preserve">
+  <value>删除所选模型</value>
+</data>
+<data name="Shortcuts.AddPair" xml:space="preserve">
+  <value>添加键值对</value>
+</data>
+<data name="Shortcuts.DeletePair" xml:space="preserve">
+  <value>删除键值对</value>
+</data>
+<data name="Shortcuts.FindPrevious" xml:space="preserve">
+  <value>向上查找</value>
+</data>
+<data name="Shortcuts.AccountDelete" xml:space="preserve">
+  <value>删除(&amp;D)</value>
+</data>
+<data name="Shortcuts.Observe" xml:space="preserve">
+  <value>子代理工作时自动更新。按 Enter 打开历史。</value>
+</data>
+<data name="Shortcuts.RefreshFailed" xml:space="preserve">
+  <value>刷新失败，状态可能已过期。</value>
+</data>
+<data name="Shortcuts.ThreadTip" xml:space="preserve">
+  <value>方向键浏览，空格勾选，按 Esc 关闭。这里只显示尚未导入的会话。</value>
+</data>
+<data name="Shortcuts.McpTip" xml:space="preserve">
+  <value>可筛选全部、已启用或已禁用服务。在列表上按 Enter 打开详情。</value>
+</data>
+<data name="Shortcuts.AccountsTip" xml:space="preserve">
+  <value>如需管理账号，请在认证中心打开“已保存账号”。</value>
+</data>
+<data name="Shortcuts.ManualHint" xml:space="preserve">
+  <value>手动浏览可逐行朗读消息和终端输出。按键可在“快捷键管理”中查看。</value>
+</data>
+<data name="Shortcuts.ToggleStaging" xml:space="preserve">
+  <value>暂存或取消暂存所选文件</value>
+</data>
+<data name="Shortcuts.DefaultTalkKey" xml:space="preserve">
+  <value>新目标默认使用 F8 说话。请换一个按键，或只修改当前目标。</value>
+</data>
 </root>

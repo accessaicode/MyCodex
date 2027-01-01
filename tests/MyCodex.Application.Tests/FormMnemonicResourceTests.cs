@@ -15,6 +15,12 @@ namespace MyCodex.Application.Tests
         private static readonly Regex MnemonicPattern = new Regex(@"\(&(?<key>[A-Za-z0-9])\)", RegexOptions.Compiled);
 
         [Category(SourceGuardCategory.Assets)]
+        [TestCase("ShortcutManagerForm", new[]
+        {
+            "Shortcuts.Profile", "Shortcuts.New", "Shortcuts.Duplicate", "Shortcuts.Rename", "Shortcuts.Import",
+            "Shortcuts.Export", "Shortcuts.Scope", "Shortcuts.Search", "Shortcuts.Modified", "Shortcuts.Record",
+            "Shortcuts.Clear", "Shortcuts.ResetDefault", "Shortcuts.ResetAll", "Shortcuts.Save", "Shortcuts.Cancel"
+        })]
         [TestCase("WorkspaceContextMenu", new[]
         {
             "MainForm.Workspace.New", "MainForm.Workspace.OpenWsl", "MainForm.Workspace.AppServerFiles",
@@ -414,7 +420,7 @@ namespace MyCodex.Application.Tests
         {
             "MainForm.SessionSettings.Menu.DefaultModel.Template",
             "MainForm.SessionSettings.Menu.DefaultPermission.Template",
-            "Settings.Menu.Options",
+            "Settings.Menu.Options", "Shortcuts.Manager",
             "Settings.Menu.Targets",
             "Settings.Menu.Extensions"
         })]

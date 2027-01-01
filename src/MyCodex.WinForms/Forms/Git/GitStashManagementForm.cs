@@ -153,7 +153,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.F5)
+            if (ShortcutRuntime.IsRefresh("GitStashManagementForm", e))
             {
                 e.SuppressKeyPress = true;
                 await LoadStashesAsync();

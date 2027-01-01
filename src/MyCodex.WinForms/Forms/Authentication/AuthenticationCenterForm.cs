@@ -163,9 +163,9 @@ namespace MyCodex.WinForms.Forms
             _aggregationMemberMenuItem = new MenuItem(MemberButtonText(false)) { Visible = false };
             // Shortcuts work while the list has focus, because ListView forwards keys to its context menu.
             _moveUpMenuItem = new MenuItem(UiLocalization.Text("AuthenticationCenter.Button.MoveUp", "Move &up"),
-                async (sender, args) => await MoveSelectedAsync(-1), Shortcut.AltUpArrow) { Visible = false };
+                async (sender, args) => await MoveSelectedAsync(-1), ShortcutRuntime.MenuKey("Providers.Up", Shortcut.AltUpArrow)) { Visible = false };
             _moveDownMenuItem = new MenuItem(UiLocalization.Text("AuthenticationCenter.Button.MoveDown", "Move do&wn"),
-                async (sender, args) => await MoveSelectedAsync(1), Shortcut.AltDownArrow) { Visible = false };
+                async (sender, args) => await MoveSelectedAsync(1), ShortcutRuntime.MenuKey("Providers.Down", Shortcut.AltDownArrow)) { Visible = false };
             _usageMenuItem = new MenuItem(UiLocalization.Text("AuthenticationCenter.Button.Usage", "&Quota settings"),
                 async (sender, args) => await OpenUsageSettingsAsync()) { Visible = false };
             _providerContextMenu.MenuItems.Add(_enableMenuItem);
@@ -223,7 +223,7 @@ namespace MyCodex.WinForms.Forms
             KeyPreview = true;
             KeyDown += async (sender, args) =>
             {
-                if (args.KeyCode == Keys.F5)
+                if (ShortcutRuntime.IsRefresh("AuthenticationCenterForm", args))
                 {
                     args.SuppressKeyPress = true;
                     await RefreshAsync(queryUsage: true);

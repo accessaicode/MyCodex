@@ -538,7 +538,7 @@ namespace MyCodex.WinForms.Forms
                 return true;
             }
 
-            if (keyData == (Keys.Alt | Keys.D))
+            if (ShortcutRuntime.Matches("AppServerFileBrowserForm.Label.Address", keyData, Keys.Alt | Keys.D))
             {
                 _addressTextBox.Focus();
                 _addressTextBox.SelectAll();
@@ -885,7 +885,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.Back)
+            if (ShortcutRuntime.Matches("Files.Up", e.KeyData, Keys.Back))
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;
@@ -893,7 +893,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.F5)
+            if (ShortcutRuntime.IsRefresh("AppServerFileBrowserForm", e))
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;
@@ -901,7 +901,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.Control && e.Shift && e.KeyCode == Keys.N)
+            if (ShortcutRuntime.Matches("Files.Folder", e.KeyData, Keys.Control | Keys.Shift | Keys.N))
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;
@@ -909,7 +909,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.Control && e.KeyCode == Keys.N)
+            if (ShortcutRuntime.Matches("Files.New", e.KeyData, Keys.Control | Keys.N))
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;
@@ -917,7 +917,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.KeyCode == Keys.Delete)
+            if (ShortcutRuntime.Matches("Files.Delete", e.KeyData, Keys.Delete))
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;
@@ -925,7 +925,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.Control && e.KeyCode == Keys.C)
+            if (ShortcutRuntime.Matches("Files.Copy", e.KeyData, Keys.Control | Keys.C))
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;
@@ -933,7 +933,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (e.Modifiers == Keys.Control && e.KeyCode == Keys.V)
+            if (ShortcutRuntime.Matches("Files.Paste", e.KeyData, Keys.Control | Keys.V))
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;
