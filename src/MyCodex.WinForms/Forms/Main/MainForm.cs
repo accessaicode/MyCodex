@@ -833,80 +833,8 @@ namespace MyCodex.WinForms.Forms
                 return true;
             }
 
-            if (Enabled && keyData == (Keys.Control | Keys.D1))
-            {
-                SelectInteractionModeTab(AppInteractionMode.Coding);
-                return true;
-            }
-
-            if (Enabled && keyData == (Keys.Control | Keys.D2))
-            {
-                SelectInteractionModeTab(AppInteractionMode.Office);
-                return true;
-            }
-
             if (_mainManualBrowseContext != null && keyData == (Keys.Alt | Keys.Enter))
             {
-                return true;
-            }
-
-            if (keyData == (Keys.Alt | Keys.Q))
-            {
-                OnStopButtonClick(_stopButton, EventArgs.Empty);
-                return true;
-            }
-
-            if (keyData == (Keys.Alt | Keys.D1) || keyData == (Keys.Alt | Keys.NumPad1))
-            {
-                FocusWorkspaceList();
-                return true;
-            }
-
-            if (keyData == (Keys.Alt | Keys.D2) || keyData == (Keys.Alt | Keys.NumPad2))
-            {
-                FocusSessionList();
-                return true;
-            }
-
-            if (keyData == (Keys.Alt | Keys.M))
-            {
-                FocusChatHistoryList();
-                return true;
-            }
-
-            if (keyData == (Keys.Alt | Keys.I))
-            {
-                FocusInputBox();
-                return true;
-            }
-
-            if (keyData == (Keys.Control | Keys.Shift | Keys.A))
-            {
-                OpenAttachmentMenuFromKeyboard();
-                return true;
-            }
-
-            if (keyData == (Keys.Alt | Keys.L))
-            {
-                FocusLogTextBox();
-                return true;
-            }
-
-            if (keyData == (Keys.Alt | Keys.E))
-            {
-                _ = OpenAppServerFilesFromDefaultRootAsync();
-                return true;
-            }
-
-            if (keyData == (Keys.Alt | Keys.U) && _userCenterMenuItem.Enabled)
-            {
-                OnUserCenterMenuItemClick(_userCenterMenuItem, EventArgs.Empty);
-                return true;
-            }
-
-            if (keyData == (Keys.Control | Keys.E))
-            {
-                _ = OpenAppServerFilesForCurrentWorkspaceAsync();
                 return true;
             }
 
@@ -920,20 +848,51 @@ namespace MyCodex.WinForms.Forms
                 return true;
             }
 
-            if (keyData == (Keys.Control | Keys.F))
+            switch (MainWindowShortcuts.Resolve(keyData, Enabled))
             {
-                ShowChatHistorySearchDialog();
-                return true;
-            }
-
-            if (keyData == Keys.F3)
-            {
-                return TryContinueChatHistorySearch(true);
-            }
-
-            if (keyData == (Keys.Shift | Keys.F3))
-            {
-                return TryContinueChatHistorySearch(false);
+                case MainWindowCommand.Coding:
+                    SelectInteractionModeTab(AppInteractionMode.Coding);
+                    return true;
+                case MainWindowCommand.Office:
+                    SelectInteractionModeTab(AppInteractionMode.Office);
+                    return true;
+                case MainWindowCommand.Stop:
+                    OnStopButtonClick(_stopButton, EventArgs.Empty);
+                    return true;
+                case MainWindowCommand.Workspaces:
+                    FocusWorkspaceList();
+                    return true;
+                case MainWindowCommand.Sessions:
+                    FocusSessionList();
+                    return true;
+                case MainWindowCommand.Messages:
+                    FocusChatHistoryList();
+                    return true;
+                case MainWindowCommand.Input:
+                    FocusInputBox();
+                    return true;
+                case MainWindowCommand.Insert:
+                    OpenAttachmentMenuFromKeyboard();
+                    return true;
+                case MainWindowCommand.Activity:
+                    FocusLogTextBox();
+                    return true;
+                case MainWindowCommand.GlobalFiles:
+                    _ = OpenAppServerFilesFromDefaultRootAsync();
+                    return true;
+                case MainWindowCommand.Usage when _userCenterMenuItem.Enabled:
+                    OnUserCenterMenuItemClick(_userCenterMenuItem, EventArgs.Empty);
+                    return true;
+                case MainWindowCommand.WorkspaceFiles:
+                    _ = OpenAppServerFilesForCurrentWorkspaceAsync();
+                    return true;
+                case MainWindowCommand.Find:
+                    ShowChatHistorySearchDialog();
+                    return true;
+                case MainWindowCommand.Next:
+                    return TryContinueChatHistorySearch(true);
+                case MainWindowCommand.Previous:
+                    return TryContinueChatHistorySearch(false);
             }
 
             return base.ProcessCmdKey(ref msg, keyData);

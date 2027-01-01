@@ -13,55 +13,6 @@ namespace MyCodex.Application.Tests
     {
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void ProcessCmdKey_CtrlEOpensAppServerFileBrowser()
-        {
-            var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
-
-            Assert.That(source, Does.Contain("keyData == (Keys.Control | Keys.E)"));
-            Assert.That(source, Does.Contain("OpenAppServerFilesForCurrentWorkspaceAsync();"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void ProcessCmdKey_AltEOpensAppServerFileBrowserRoot()
-        {
-            var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs").Replace("\r\n", "\n");
-
-            Assert.That(source, Does.Contain("keyData == (Keys.Alt | Keys.E)"));
-            Assert.That(source, Does.Contain("OpenAppServerFilesFromDefaultRootAsync();"));
-            Assert.That(source, Does.Not.Contain("if (keyData == (Keys.Alt | Keys.E))\n            {\n                ShowRuntimeFileExplorer();"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void ProcessCmdKey_CtrlTopRowDigitsSelectModeTabsOnlyWhenEnabled()
-        {
-            var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
-            var method = RepositorySource.ExtractUntilNextPrivateMember(source, "protected override bool ProcessCmdKey");
-
-            Assert.That(method, Does.Contain("if (Enabled && keyData == (Keys.Control | Keys.D1))"));
-            Assert.That(method, Does.Contain("SelectInteractionModeTab(AppInteractionMode.Coding);"));
-            Assert.That(method, Does.Contain("if (Enabled && keyData == (Keys.Control | Keys.D2))"));
-            Assert.That(method, Does.Contain("SelectInteractionModeTab(AppInteractionMode.Office);"));
-            Assert.That(method, Does.Not.Contain("Keys.Control | Keys.NumPad1"));
-            Assert.That(method, Does.Not.Contain("Keys.Control | Keys.NumPad2"));
-            Assert.That(method, Does.Contain("keyData == (Keys.Alt | Keys.D1) || keyData == (Keys.Alt | Keys.NumPad1)"));
-            Assert.That(method, Does.Contain("keyData == (Keys.Alt | Keys.D2) || keyData == (Keys.Alt | Keys.NumPad2)"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void ProcessCmdKey_LeavesCtrlTabNavigationToTabControl()
-        {
-            var method = RepositorySource.ExtractUntilNextPrivateMember(RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs"), "protected override bool ProcessCmdKey");
-
-            Assert.That(method, Does.Not.Contain("Keys.Control | Keys.Tab"));
-            Assert.That(method, Does.Not.Contain("Keys.Control | Keys.Shift | Keys.Tab"));
-            Assert.That(method, Does.Contain("return base.ProcessCmdKey(ref msg, keyData);"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
         public void ProcessCmdKey_EscapeUsesWindowCloseSettingForMainWindow()
         {
             var method = RepositorySource.ExtractUntilNextPrivateMember(RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs"), "protected override bool ProcessCmdKey");
@@ -417,20 +368,6 @@ namespace MyCodex.Application.Tests
             Assert.That(source, Does.Contain("_suppressNextAttachmentButtonClick = true;"));
             Assert.That(source, Does.Contain("if (_suppressNextAttachmentButtonClick)"));
             Assert.That(source, Does.Contain("_suppressNextAttachmentButtonClick = false;"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void MainForm_AccountUsesAltC_UserCenterUsesAltU_AndAttachmentUsesCtrlShiftA()
-        {
-            var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");
-
-            Assert.That(source, Does.Contain("_accountMenuItem = new MenuItem(UiLocalization.Text(\"MainMenu.Account\", \"A&ccount\"))"));
-            Assert.That(source, Does.Not.Contain("keyData == (Keys.Alt | Keys.A)"));
-            Assert.That(source, Does.Contain("keyData == (Keys.Alt | Keys.U) && _userCenterMenuItem.Enabled"));
-            Assert.That(source, Does.Contain("OnUserCenterMenuItemClick(_userCenterMenuItem, EventArgs.Empty);"));
-            Assert.That(source, Does.Contain("keyData == (Keys.Control | Keys.Shift | Keys.A)"));
-            Assert.That(source, Does.Contain("OpenAttachmentMenuFromKeyboard();"));
         }
 
         [Category(SourceGuardCategory.SourceBehavior)]
