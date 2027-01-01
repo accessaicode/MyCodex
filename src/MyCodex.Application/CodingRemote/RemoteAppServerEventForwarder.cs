@@ -26,6 +26,7 @@ namespace MyCodex.Application.CodingRemote
         private readonly ConcurrentDictionary<string, KeyValuePair<string, string>> _replies =
             new ConcurrentDictionary<string, KeyValuePair<string, string>>(StringComparer.Ordinal);
         private readonly RemoteGoalEventState _goalEvents;
+        private readonly RemoteActivityFeed _activities;
 
         public RemoteAppServerEventForwarder(
             Func<string, ChatSession> sessionResolver,
@@ -33,7 +34,7 @@ namespace MyCodex.Application.CodingRemote
             TryMapRemoteAppServerEvent mapper = null,
             IRemoteConversationSnapshotInvalidator snapshotInvalidator = null,
             RemotePendingInteractionState pendingInteractions = null,
-            RemoteGoalEventState goalEvents = null)
+            RemoteGoalEventState goalEvents = null, RemoteActivityFeed activities = null)
         {
             _sessionResolver = sessionResolver ?? throw new ArgumentNullException(nameof(sessionResolver));
             _sink = sink ?? throw new ArgumentNullException(nameof(sink));
@@ -41,12 +42,14 @@ namespace MyCodex.Application.CodingRemote
             _snapshotInvalidator = snapshotInvalidator;
             _pendingInteractions = pendingInteractions;
             _goalEvents = goalEvents ?? new RemoteGoalEventState();
+            _activities = activities;
         }
 
         public async Task ForwardAsync(AppServerEventArgs appEvent, CancellationToken cancellationToken)
         {
             if (appEvent == null || string.IsNullOrWhiteSpace(appEvent.ThreadId))
             {
+                if (appEvent?.EventType == "app_server_disconnected") _activities?.Observe(appEvent, null);
                 _pendingInteractions?.Observe(appEvent, null);
                 return;
             }
@@ -54,6 +57,7 @@ namespace MyCodex.Application.CodingRemote
             var session = _sessionResolver(appEvent.ThreadId);
             if (session != null)
             {
+                _activities?.Observe(appEvent, session);
                 TrackReply(appEvent);
             }
             var goalEvent = _goalEvents.Observe(appEvent, session);

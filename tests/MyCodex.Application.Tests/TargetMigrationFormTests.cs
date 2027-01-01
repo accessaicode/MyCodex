@@ -46,6 +46,20 @@ namespace MyCodex.Application.Tests
 
         [Test]
         [SetUICulture("zh-CN")]
+        public void MigrationSharingViolationIdentifiesTheLockWithoutPrintingPrivatePaths()
+        {
+            using (var form = new TargetMigrationForm(() => throw new IOException("private path", unchecked((int)0x80070020))))
+            {
+                Run(form);
+                var status = form.Controls.OfType<ListBox>().Single();
+                Assert.That(status.SelectedItem.ToString(), Does.Contain("占用").And.Contain("0x80070020"));
+                Assert.That(string.Join(" ", status.Items.Cast<string>()), Does.Not.Contain("private path"));
+                Assert.That(form.Catalog, Is.Null);
+            }
+        }
+
+        [Test]
+        [SetUICulture("zh-CN")]
         public void MigrationControls_HaveNamesTabOrderAndResizableLayout()
         {
             using (var form = new TargetMigrationForm(() => new TargetCatalogSnapshot()))

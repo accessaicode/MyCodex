@@ -142,7 +142,7 @@ namespace MyCodex.Infrastructure.AppServer
                     RememberLoadedThreadId,
                     ForgetThreadState,
                     RememberActiveTurnId,
-                    ForgetActiveTurnId,
+                    TryForgetActiveTurnId,
                     MapServerPathToClient,
                     ClearResolvedInteractionRequest));
         }
@@ -634,7 +634,7 @@ namespace MyCodex.Infrastructure.AppServer
                     throw;
                 }
 
-                ForgetActiveTurnId(threadId);
+                if (!TryForgetActiveTurnId(threadId, turnId)) return;
                 OnEventReceived(new AppServerEventArgs(
                     "status",
                     SharedLocalization.Text("AppServerClient.Status.NoInterruptibleResponse", "There is no in-progress response to interrupt."),
@@ -1576,7 +1576,9 @@ namespace MyCodex.Infrastructure.AppServer
                 {
                     lock (_syncRoot)
                     {
-                        _activeTurnIds[threadId] = turnId;
+                        if (_activeTurnIds.TryGetValue(threadId, out var active) &&
+                            string.Equals(active, expectedTurnId, StringComparison.Ordinal))
+                            _activeTurnIds[threadId] = turnId;
                     }
                 }
 
@@ -1744,22 +1746,19 @@ namespace MyCodex.Infrastructure.AppServer
             }
         }
 
-        private void ForgetActiveTurnId(string threadId)
+        private bool TryForgetActiveTurnId(string threadId, string turnId)
         {
-            if (string.IsNullOrWhiteSpace(threadId))
-            {
-                return;
-            }
-
+            if (string.IsNullOrWhiteSpace(threadId)) return true;
             lock (_syncRoot)
             {
-                string endedTurnId;
-                if (_activeTurnIds.TryGetValue(threadId, out endedTurnId))
-                {
-                    _endedTurnIds[threadId] = endedTurnId;
-                }
+                if (!_activeTurnIds.TryGetValue(threadId, out var active)) return true;
+                // An interrupt reply or completion may arrive after a resend has started a new turn.
+                if (!string.IsNullOrWhiteSpace(turnId) && !string.Equals(active, turnId, StringComparison.Ordinal))
+                    return false;
 
+                _endedTurnIds[threadId] = active;
                 _activeTurnIds.Remove(threadId);
+                return true;
             }
         }
 

@@ -160,19 +160,54 @@ namespace MyCodex.Application.Tests
             });
             using (var form = new AuthenticationAccountsForm(client, (id, token) => { deletes++; return Task.FromResult(true); }))
             {
-                var handle = form.Handle;
-                form.RefreshAsync().GetAwaiter().GetResult();
                 var accounts = FormTestDriver.Field<ListView>(form, "_accounts");
+                var handle = accounts.Handle;
+                form.RefreshAsync().GetAwaiter().GetResult();
                 Assert.That(accounts.TabIndex, Is.Zero);
                 Assert.That(accounts.TabStop, Is.True);
                 Assert.That(accounts.AccessibleName, Is.Not.Empty);
                 Assert.That(accounts.ContextMenu, Is.TypeOf<ContextMenu>());
                 Assert.That(accounts.Items.Count, Is.EqualTo(1));
                 accounts.Items[0].Selected = true;
+                Assert.That(accounts.ContextMenu.MenuItems[0].Enabled, Is.True);
                 Assert.That(deletes, Is.Zero);
                 Assert.That(FormTestDriver.Field<Button>(form, "_deleteButton").AccessibleName, Is.Not.Empty);
                 Assert.That(FormTestDriver.Field<Button>(form, "_refresh").TabStop, Is.False);
                 Assert.That(form.MinimumSize.Width, Is.GreaterThan(0));
+            }
+        }
+
+        [Test, SetUICulture("zh-CN")]
+        [Apartment(ApartmentState.STA)]
+        public void SavedAccountPickerOnlyOffersSelectionAndPointsToAccountManagement()
+        {
+            var client = new AuthenticationCenterClient("Test", (method, parameters, token) =>
+                Task.FromResult<IDictionary<string, object>>(new Dictionary<string, object>
+                {
+                    { "accounts", new object[]
+                        {
+                            new Dictionary<string, object> { { "id", "expired" }, { "needsReauthentication", true } },
+                            new Dictionary<string, object> { { "id", "saved" } }
+                        }
+                    }
+                }));
+            using (var form = new AuthenticationAccountsForm(client, null, selectAccount: true))
+            {
+                var accounts = FormTestDriver.Field<ListView>(form, "_accounts");
+                var handle = accounts.Handle;
+                form.RefreshAsync().GetAwaiter().GetResult();
+                Assert.That(accounts.ContextMenu, Is.Null);
+                Assert.That(form.Text, Is.EqualTo("选择已保存账号"));
+                Assert.That(accounts.AccessibleName, Is.EqualTo(form.Text));
+                Assert.That(accounts.AccessibleDescription, Does.Contain("认证中心").And.Contain("Alt+T"));
+                Assert.That(FormTestDriver.Field<Label>(form, "_status").Text, Is.EqualTo(accounts.AccessibleDescription));
+                Assert.That(((Button)form.AcceptButton).Enabled, Is.False);
+                accounts.Items[0].Selected = false;
+                accounts.Items[1].Selected = true;
+                Assert.That(((Button)form.AcceptButton).Enabled, Is.True);
+                FormTestDriver.Invoke(form.AcceptButton, "OnClick", EventArgs.Empty);
+                Assert.That(form.DialogResult, Is.EqualTo(DialogResult.OK));
+                Assert.That(form.Selected.Id, Is.EqualTo("saved"));
             }
         }
 

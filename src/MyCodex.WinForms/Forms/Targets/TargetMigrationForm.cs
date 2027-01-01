@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using MyCodex.Domain.Entities;
@@ -73,8 +74,13 @@ namespace MyCodex.WinForms.Forms
             catch (Exception ex)
             {
                 _status.Items.Add(UiLocalization.Text("TargetMigrationForm.Status.Failed", "Upgrade failed. No partial target was opened. Close other instances, check the original files and migration-backup, then retry."));
-                // A parser exception can contain secret-bearing input. Show the error category only.
-                _status.Items.Add(string.Format(UiLocalization.Text("TargetMigrationForm.Status.ErrorCategory", "Error category: {0}"), ex.GetType().Name));
+                // The message may include credentials or private paths. Only expose a safe category and code.
+                var category = ex.GetType().Name;
+                if (ex is IOException) category += $" (0x{ex.HResult:X8})";
+                var hint = ex is IOException io && TargetDataMigration.IsFileInUse(io)
+                    ? UiLocalization.Text("TargetMigrationForm.Status.FileInUse", "A file is in use. Close other MyCodex instances and retry. Keep the original files and backups. Error: {0}")
+                    : UiLocalization.Text("TargetMigrationForm.Status.ErrorCategory", "Error category: {0}");
+                _status.Items.Add(string.Format(hint, category));
                 _retry.Enabled = true;
                 _retry.Focus();
             }

@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
+using System.Threading;
+using System.Xml;
 using MyCodex.Infrastructure.RemoteRelay;
 using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
@@ -33,6 +36,15 @@ namespace MyCodex.Infrastructure.Persistence
         public bool HasLegacyData
         {
             get { return Directory.Exists(_legacyPaths.GetConfigDirectory()) || Directory.Exists(_legacyConfigDirectory); }
+        }
+
+        public AppConfigSnapshot ReadLegacyPreferences()
+        {
+            // Display the migration UI without repairing the original before it has been backed up.
+            RejectReparsePoint(_legacyPaths.GetAppDataDirectory());
+            RejectReparsePoint(_legacyPaths.GetConfigDirectory());
+            RejectReparsePoint(_legacyConfigDirectory);
+            return ReadOrDefault<AppConfigSnapshot>(ResolveLegacyConfigFile("config.json"));
         }
 
         public TargetCatalogSnapshot Run()
@@ -73,7 +85,7 @@ namespace MyCodex.Infrastructure.Persistence
                 CopyDirectory(_legacyConfigDirectory, Path.Combine(backup, "legacy-config"));
                 Checkpoint("backup");
 
-                var config = ReadOrDefault<AppConfigSnapshot>(ResolveLegacyConfigFile("config.json"));
+                var config = ReadLegacyPreferences();
                 var appState = ReadOrDefault<AppStateSnapshot>(ResolveLegacyConfigFile("app-state.json"));
                 var automations = ReadOrDefault<AutomationStateSnapshot>(_legacyPaths.GetAutomationsFilePath());
                 MigrationDateNormalization.Apply(appState, automations);
@@ -213,7 +225,10 @@ namespace MyCodex.Infrastructure.Persistence
             if (File.Exists(path))
             {
                 try { return Read<T>(path); }
-                catch (Exception) when (File.Exists(path + ".bak")) { return Read<T>(path + ".bak"); }
+                catch (Exception ex) when ((ex is SerializationException || ex is XmlException) && File.Exists(path + ".bak"))
+                {
+                    return Read<T>(path + ".bak");
+                }
             }
             return File.Exists(path + ".bak") ? Read<T>(path + ".bak") : new T();
         }
@@ -268,7 +283,12 @@ namespace MyCodex.Infrastructure.Persistence
             using (var sha = SHA256.Create()) return Convert.ToBase64String(sha.ComputeHash(stream));
         }
 
-        private static void CopyDirectory(string source, string destination)
+        public static bool IsFileInUse(IOException error)
+        {
+            return error.HResult == unchecked((int)0x80070020) || error.HResult == unchecked((int)0x80070021);
+        }
+
+        private void CopyDirectory(string source, string destination)
         {
             if (!Directory.Exists(source)) return;
             RejectReparsePoint(source);
@@ -279,7 +299,24 @@ namespace MyCodex.Infrastructure.Persistence
                 RejectReparsePoint(file);
                 var backupPath = Path.Combine(destination, Path.GetFileName(file));
                 RejectReparsePoint(backupPath);
-                if (!File.Exists(backupPath)) File.Copy(file, backupPath);
+                if (File.Exists(backupPath)) continue;
+                for (var attempt = 0; ; attempt++)
+                {
+                    try
+                    {
+                        File.Copy(file, backupPath);
+                        break;
+                    }
+                    catch (IOException error) when (attempt < 5 && IsFileInUse(error) && !File.Exists(backupPath))
+                    {
+                        Checkpoint("backup-retry");
+                        Thread.Sleep(10 << attempt);
+                        RejectReparsePoint(source);
+                        RejectReparsePoint(destination);
+                        RejectReparsePoint(file);
+                        RejectReparsePoint(backupPath);
+                    }
+                }
             }
             foreach (var child in Directory.GetDirectories(source)) CopyDirectory(child, Path.Combine(destination, Path.GetFileName(child)));
         }

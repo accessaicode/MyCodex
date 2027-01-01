@@ -839,7 +839,7 @@ namespace MyCodex.Application.Tests
             var loaded = new List<string>();
             var forgotten = new List<string>();
             var processor = new AppServerNotificationEventProcessor(new AppServerNotificationEventContext(
-                events.Add, loaded.Add, forgotten.Add, (_, __) => { }, _ => { }, path => path, _ => { }));
+                events.Add, loaded.Add, forgotten.Add, (_, __) => { }, (_, __) => true, path => path, _ => { }));
 
             processor.HandleNotification("thread/started", AppServerJsonValue.DeserializeDictionary("{\"thread\":{\"id\":\"preview\",\"ephemeral\":true}}"));
             processor.HandleNotification("thread/status/changed", AppServerJsonValue.DeserializeDictionary("{\"threadId\":\"preview\",\"status\":{\"type\":\"idle\"}}"));

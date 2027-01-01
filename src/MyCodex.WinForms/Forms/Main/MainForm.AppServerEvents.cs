@@ -48,10 +48,14 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
+            var route = AppServerEventRouting.Resolve(e);
+            if ((AppServerEventRouting.IsTurnTerminal(route) || route == AppServerEventRoute.ThreadTokenUsageChanged) &&
+                !string.IsNullOrWhiteSpace(e.ThreadId) && _threadTurnSummaryStates.TryGetValue(e.ThreadId, out var currentTurn) &&
+                !TurnProgressSummaryReducer.MatchesTurn(currentTurn, e))
+                return;
+
             if (_remoteAppServerEventForwarder != null)
-            {
                 _ = _remoteAppServerEventForwarder.ForwardAsync(e, System.Threading.CancellationToken.None);
-            }
 
             // Late notifications must not rediscover deleted threads. Interactive requests still need a response.
             if (e != null && string.IsNullOrEmpty(e.RequestId) && _subAgentState.DeletedThreads.Contains(e.ThreadId)) return;
@@ -61,11 +65,15 @@ namespace MyCodex.WinForms.Forms
             if (deleted) HandleConfirmedThreadDeletion(e.ThreadId);
             if (e != null && string.Equals(e.EventType, "thread_archived", StringComparison.Ordinal))
                 RemoveConfirmedThreadLocally(e.ThreadId);
+            if (route == AppServerEventRoute.TurnStarted)
+            {
+                var session = FindSessionByThreadId(e.ThreadId);
+                if (session != null) session.AwaitingTurnTokenUsage = true;
+            }
             ForwardAppServerEventToSubAgentWorkbenches(e);
             ForwardAppServerEventToSessionWorkbenches(e);
             ForwardWindowsSandboxSetupCompletedToRuntimeSettings(e);
 
-            var route = AppServerEventRouting.Resolve(e);
             ForwardAppServerFileWindowEvent(e);
             switch (route)
             {
@@ -704,21 +712,12 @@ namespace MyCodex.WinForms.Forms
 
         private void HandleThreadTokenUsageChanged(AppServerEventArgs e)
         {
-            if (e == null || string.IsNullOrWhiteSpace(e.ThreadId) || e.ThreadTokenUsage == null)
-            {
+            if (e?.ThreadTokenUsage == null || string.IsNullOrWhiteSpace(e.ThreadId))
                 return;
-            }
 
             var session = FindSessionByThreadId(e.ThreadId);
-            if (session == null)
-            {
-                return;
-            }
-
             if (!ApplyThreadTokenUsageToSession(session, e.ThreadTokenUsage))
-            {
                 return;
-            }
 
             _backgroundStateSave.Request();
             RefreshWindowTitle();
@@ -727,14 +726,11 @@ namespace MyCodex.WinForms.Forms
 
         private static bool ApplyThreadTokenUsageToSession(ChatSession session, AppServerThreadTokenUsageSnapshot usage)
         {
-            if (session == null || usage == null)
-            {
-                return false;
-            }
+            if (session == null || usage == null) return false;
 
             var total = usage.Total ?? new AppServerTokenUsageBreakdown();
             var last = usage.Last ?? new AppServerTokenUsageBreakdown();
-            var changed =
+            var changed = session.AwaitingTurnTokenUsage ||
                 session.ThreadTokenUsageModelContextWindow != usage.ModelContextWindow ||
                 session.ThreadTokenUsageTotalTokens != total.TotalTokens ||
                 session.ThreadTokenUsageInputTokens != total.InputTokens ||
@@ -752,6 +748,7 @@ namespace MyCodex.WinForms.Forms
                 return false;
             }
 
+            session.AwaitingTurnTokenUsage = false;
             session.ThreadTokenUsageModelContextWindow = usage.ModelContextWindow;
             session.ThreadTokenUsageTotalTokens = total.TotalTokens;
             session.ThreadTokenUsageInputTokens = total.InputTokens;
@@ -1405,9 +1402,9 @@ namespace MyCodex.WinForms.Forms
             }
 
             if (_busyThreadIds.Add(threadId))
-            {
                 RefreshLiveWorkStatus();
-            }
+            else if (string.Equals(threadId, _currentSession?.ThreadId, StringComparison.OrdinalIgnoreCase))
+                RefreshWindowTitle();
         }
 
         private void ClearThreadBusy(string threadId)

@@ -46,7 +46,10 @@ namespace MyCodex.Application.DTOs
             AppServerThreadStatus threadStatus = null,
             AppServerCollaborationActivity collaboration = null,
             AppServerSubAgentActivity subAgentActivity = null,
-            bool isHistorical = false)
+            bool isHistorical = false,
+            int? commandExitCode = null,
+            long? commandDurationMs = null,
+            string commandOutput = null)
         {
             EventType = eventType;
             Content = content;
@@ -55,6 +58,9 @@ namespace MyCodex.Application.DTOs
             ItemId = itemId;
             RequestId = requestId;
             CommandText = commandText;
+            CommandExitCode = commandExitCode;
+            CommandDurationMs = commandDurationMs;
+            CommandOutput = commandOutput;
             WorkingDirectory = workingDirectory;
             Reason = reason;
             Details = details;
@@ -105,6 +111,12 @@ namespace MyCodex.Application.DTOs
         public string RequestId { get; }
 
         public string CommandText { get; }
+
+        public int? CommandExitCode { get; }
+
+        public long? CommandDurationMs { get; }
+
+        public string CommandOutput { get; }
 
         public string WorkingDirectory { get; }
 

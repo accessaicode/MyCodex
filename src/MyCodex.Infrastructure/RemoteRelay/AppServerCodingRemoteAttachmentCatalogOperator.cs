@@ -102,10 +102,10 @@ namespace MyCodex.Infrastructure.RemoteRelay
             };
         }
 
-        public async Task<CodingRemoteAttachmentCatalogResult> ListSkillAttachmentsAsync(string sessionId, bool forceReload, CancellationToken cancellationToken)
+        public async Task<CodingRemoteAttachmentCatalogResult> ListSkillAttachmentsAsync(string sessionId, bool forceReload, CancellationToken cancellationToken, AppStateSnapshot officeState = null)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var snapshot = _appStateStore.Load() ?? new AppStateSnapshot();
+            var snapshot = officeState ?? _appStateStore.Load() ?? new AppStateSnapshot();
             var session = FindCodingSession(snapshot, sessionId);
             if (session == null)
             {

@@ -23,7 +23,7 @@ namespace MyCodex.Infrastructure.AppServer
             switch (AppServerJsonValueReader.GetString(item, "type"))
             {
                 case "commandExecution":
-                    return MapCommand(item, threadId, turnId, itemId, mapServerPathToClient);
+                    return MapCommand(item, threadId, turnId, itemId, mapServerPathToClient, streamed?.CommandOutput);
                 case "reasoning":
                     return MapReasoning(item, threadId, turnId, itemId, streamed);
                 case "fileChange":
@@ -37,7 +37,7 @@ namespace MyCodex.Infrastructure.AppServer
                         turnId: turnId,
                         itemId: itemId,
                         details: fileChangeDetails,
-                        changedFiles: changedFiles);
+                        changedFiles: changedFiles, itemStatus: AppServerJsonValueReader.GetString(item, "status"));
                 case "mcpToolCall":
                     return MapMcpToolCall(item, threadId, turnId, itemId, streamed);
                 case "webSearch":
@@ -84,8 +84,10 @@ namespace MyCodex.Infrastructure.AppServer
             string threadId,
             string turnId,
             string itemId,
-            Func<string, string> mapServerPathToClient)
+            Func<string, string> mapServerPathToClient, string streamedOutput)
         {
+            var output = AppServerJsonValueReader.GetString(item, "aggregatedOutput");
+            if (string.IsNullOrEmpty(output) && streamedOutput != null) output = streamedOutput;
             var command = AppServerJsonValueReader.GetString(item, "command");
             var cwd = AppServerJsonValueReader.GetString(item, "cwd");
             var workingDirectory = mapServerPathToClient != null ? mapServerPathToClient(cwd) : cwd;
@@ -99,7 +101,10 @@ namespace MyCodex.Infrastructure.AppServer
                     ? string.Format(CultureInfo.CurrentCulture,
                         SharedLocalization.Text("AppServerClient.Command.ExitCodeSuffix.Template", ", exit code: {0}"), exitCode.Value)
                     : string.Empty);
-            return new AppServerEventArgs("command_completed", summary, threadId, turnId, itemId, commandText: command, workingDirectory: workingDirectory);
+            return new AppServerEventArgs("command_completed", summary, threadId, turnId, itemId,
+                commandText: command, workingDirectory: workingDirectory, itemStatus: status, commandExitCode: exitCode,
+                commandDurationMs: AppServerJsonValueReader.GetNullableLong(item, "durationMs"),
+                commandOutput: output);
         }
 
         private static AppServerEventArgs MapReasoning(
@@ -188,6 +193,8 @@ namespace MyCodex.Infrastructure.AppServer
         internal string ReasoningSummary { get; set; }
 
         internal string ReasoningContent { get; set; }
+
+        internal string CommandOutput { get; set; }
 
         internal string FileChangeOutput { get; set; }
 

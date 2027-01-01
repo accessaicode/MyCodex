@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using MyCodex.Domain.Entities;
 
 namespace MyCodex.Application.CodingRemote
 {
@@ -7,6 +8,6 @@ namespace MyCodex.Application.CodingRemote
     {
         Task<CodingRemoteAttachmentCatalogResult> ListPluginAttachmentsAsync(string sessionId, CancellationToken cancellationToken);
 
-        Task<CodingRemoteAttachmentCatalogResult> ListSkillAttachmentsAsync(string sessionId, bool forceReload, CancellationToken cancellationToken);
+        Task<CodingRemoteAttachmentCatalogResult> ListSkillAttachmentsAsync(string sessionId, bool forceReload, CancellationToken cancellationToken, AppStateSnapshot officeState = null);
     }
 }

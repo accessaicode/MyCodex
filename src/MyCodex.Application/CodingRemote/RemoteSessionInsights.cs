@@ -22,6 +22,9 @@ namespace MyCodex.Application.CodingRemote
         public string ExpectedGoalVersion { get; set; }
         public string OperationId { get; set; }
         public string DeviceId { get; set; }
+        public string ActivityId { get; set; }
+        public string Cursor { get; set; }
+        public bool StatusOnly { get; set; }
     }
 
     public interface IRemoteSessionInsights
@@ -43,6 +46,7 @@ namespace MyCodex.Application.CodingRemote
         private readonly Action<ChatSession, AppServerThreadGoal> _applyGoal;
         private readonly Func<CodingRemoteMessageSendRequest, bool, CancellationToken, Task<CodingRemoteMessageSendResult>> _send;
         private readonly RemoteGoalEventState _goalEvents;
+        private readonly RemoteActivityFeed _activities;
 
         public RemoteSessionInsights(IAppServerThreadClient client, Func<string, ChatSession> findSession,
             Func<ChatSession, WorkspaceInfo> findWorkspace, Func<ChatSession, bool> canManage,
@@ -50,12 +54,13 @@ namespace MyCodex.Application.CodingRemote
             Func<ChatSession, string> model, Func<ChatSession, string> reasoning,
             Action<ChatSession, AppServerThreadGoal> applyGoal,
             Func<CodingRemoteMessageSendRequest, bool, CancellationToken, Task<CodingRemoteMessageSendResult>> send,
-            RemoteGoalEventState goalEvents = null)
+            RemoteGoalEventState goalEvents = null, RemoteActivityFeed activities = null)
         {
             _client = client; _findSession = findSession; _findWorkspace = findWorkspace;
             _canManage = canManage; _ensureThread = ensureThread; _approval = approval;
             _model = model; _reasoning = reasoning; _applyGoal = applyGoal; _send = send;
             _goalEvents = goalEvents ?? new RemoteGoalEventState();
+            _activities = activities ?? new RemoteActivityFeed();
         }
 
         public async Task<Dictionary<string, object>> ExecuteAsync(RemoteSessionInsightsRequest request, CancellationToken cancellationToken)
@@ -64,6 +69,23 @@ namespace MyCodex.Application.CodingRemote
             var session = _findSession(request.SessionId);
             var mode = request.Office ? AppInteractionMode.Office : AppInteractionMode.Coding;
             if (session == null || session.Mode != mode) throw Error("session_not_found");
+            if (request.Action == "activities")
+            {
+                var activityThread = session.ThreadId;
+                var reading = _activities.BeginHistory(session);
+                if (reading != null)
+                {
+                    AppServerThreadDetails history = null;
+                    try { history = await _client.ReadThreadAsync(activityThread, cancellationToken); }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+                    catch (Exception) { /* The live timeline is still available without history. */ }
+                    finally { _activities.Restore(session, activityThread, reading, history); }
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var current = _findSession(request.SessionId);
+                    if (current == null || current.Mode != mode || current.ThreadId != activityThread) throw Error("session_not_found");
+                }
+                return _activities.Read(session, request.ActivityId, request.Cursor, request.StatusOnly);
+            }
             if (request.Action == "statistics") return Build(session);
             if (request.Action != "get" && request.Action != "set" && request.Action != "clear") throw Error("invalid_command");
             if (!SupportsGoals()) throw Error("goal_not_supported");

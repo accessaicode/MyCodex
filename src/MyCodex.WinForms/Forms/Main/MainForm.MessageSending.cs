@@ -299,7 +299,6 @@ namespace MyCodex.WinForms.Forms
                 }
 
                 InvalidateSessionHistoryCache(targetSession.ThreadId);
-                ResetTurnProgressSummaryBeforeSend(targetSession.ThreadId, ComposeAttachmentState.CollectTurnSkillNames(attachmentsSnapshot));
                 if (dispatchDecision.Mode == MainFormSendDispatchMode.TurnSteer)
                 {
                     TraceSendDiagnostic("Dispatch", "sending turn/steer; thread=" + FormatDiagnosticValue(targetSession.ThreadId));
@@ -328,6 +327,7 @@ namespace MyCodex.WinForms.Forms
                         "turn/steer fallback; reason=" + FormatDiagnosticValue(steerResult != null ? steerResult.FallbackReason : null));
                 }
 
+                ResetTurnProgressSummaryBeforeSend(targetSession.ThreadId, ComposeAttachmentState.CollectTurnSkillNames(attachmentsSnapshot));
                 TraceSendDiagnostic("Dispatch", "sending turn/start; thread=" + FormatDiagnosticValue(targetSession.ThreadId) + "; plannerReason=" + dispatchDecision.Reason);
                 MarkLocalDesktopRealtimeTurn(targetSession.ThreadId);
                 RegisterPendingInvalidEncryptedContentRetry(

@@ -232,6 +232,38 @@ namespace MyCodex.Infrastructure.Persistence
         private async Task<RuntimeCommandResult> ExecuteAsync(AppConfigSnapshot config, string script, string operationName,
             int timeoutMilliseconds, string standardInput, string[] arguments)
         {
+            var read = string.Equals(operationName, "mycodex-read-runtime-config", StringComparison.Ordinal);
+            var attempts = read ? RemoteReadAttempts : 1;
+            for (var attempt = 1; ; attempt++)
+            {
+                bool timedOut;
+                try
+                {
+                    var result = await ExecuteOnceAsync(config, script, operationName, timeoutMilliseconds, standardInput, arguments).ConfigureAwait(false);
+                    if (attempt >= attempts || !IsRemoteUnix(config) || result.ExitCode != 255 || string.IsNullOrWhiteSpace(result.StandardError))
+                        return result;
+
+                    timedOut = result.StandardError.IndexOf("Connection timed out", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (timedOut ? attempt != 1 : !ShouldRetryRemoteRead(result)) return result;
+                }
+                catch (TimeoutException) when (read && attempt == 1)
+                {
+                    timedOut = true;
+                }
+
+                if (timedOut)
+                {
+                    // WSL and SSH can still be waking. Allow one short retry under the same read lock.
+                    attempts = 2;
+                    timeoutMilliseconds = 5000;
+                }
+                await Task.Delay(RemoteReadRetryDelayMilliseconds).ConfigureAwait(false);
+            }
+        }
+
+        private async Task<RuntimeCommandResult> ExecuteOnceAsync(AppConfigSnapshot config, string script, string operationName,
+            int timeoutMilliseconds, string standardInput, string[] arguments)
+        {
             if (IsWsl(config))
             {
                 var result = standardInput == null
@@ -244,20 +276,12 @@ namespace MyCodex.Infrastructure.Persistence
 
             if (IsRemoteUnix(config))
             {
-                for (var attempt = 1; attempt <= RemoteReadAttempts; attempt++)
-                {
-                    var result = standardInput == null
-                        ? await _remoteExecutor.ExecuteAsync(config.GetSelectedRemoteUnixSshConfig(), ScriptPrelude + script,
-                            operationName, timeoutMilliseconds, arguments).ConfigureAwait(false)
-                        : await _remoteExecutor.ExecuteWithInputAsync(config.GetSelectedRemoteUnixSshConfig(), ScriptPrelude + script,
-                            operationName, timeoutMilliseconds, CancellationToken.None, standardInput, arguments).ConfigureAwait(false);
-                    if (attempt == RemoteReadAttempts || !ShouldRetryRemoteRead(operationName, result))
-                    {
-                        return new RuntimeCommandResult(result.ExitCode, result.StandardOutput, result.StandardError);
-                    }
-
-                    await Task.Delay(RemoteReadRetryDelayMilliseconds).ConfigureAwait(false);
-                }
+                var result = standardInput == null
+                    ? await _remoteExecutor.ExecuteAsync(config.GetSelectedRemoteUnixSshConfig(), ScriptPrelude + script,
+                        operationName, timeoutMilliseconds, arguments).ConfigureAwait(false)
+                    : await _remoteExecutor.ExecuteWithInputAsync(config.GetSelectedRemoteUnixSshConfig(), ScriptPrelude + script,
+                        operationName, timeoutMilliseconds, CancellationToken.None, standardInput, arguments).ConfigureAwait(false);
+                return new RuntimeCommandResult(result.ExitCode, result.StandardOutput, result.StandardError);
             }
 
             throw new InvalidOperationException("Current runtime does not use runtime endpoint storage.");
@@ -276,14 +300,8 @@ namespace MyCodex.Infrastructure.Persistence
             return error;
         }
 
-        private static bool ShouldRetryRemoteRead(string operationName, RemoteSshCommandExecutionResult result)
+        private static bool ShouldRetryRemoteRead(RuntimeCommandResult result)
         {
-            if (!string.Equals(operationName, "mycodex-read-runtime-config", StringComparison.Ordinal) ||
-                result == null || result.ExitCode != 255 || string.IsNullOrWhiteSpace(result.StandardError))
-            {
-                return false;
-            }
-
             return result.StandardError.IndexOf("Exceeded MaxStartups", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 result.StandardError.IndexOf("Connection closed by", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 result.StandardError.IndexOf("kex_exchange_identification", StringComparison.OrdinalIgnoreCase) >= 0;

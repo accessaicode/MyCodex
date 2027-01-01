@@ -1794,6 +1794,12 @@
   <data name="AppServerClient.HookRun.Template" xml:space="preserve">
     <value>{0} hook {1}：{2}</value>
   </data>
+  <data name="AppServerClient.HookRun.PonytailFailed" xml:space="preserve">
+    <value>Ponytail 退出码为 1。请检查当前目标的 Node.js 和插件设置。</value>
+  </data>
+  <data name="AppServerClient.HookRun.PonytailTimeout" xml:space="preserve">
+    <value>Ponytail 超时（{0}）。请检查当前目标的 Node.js 和插件设置。</value>
+  </data>
   <data name="AppServerClient.HookRun.Duration" xml:space="preserve">
     <value>（{0} 毫秒）</value>
   </data>

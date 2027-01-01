@@ -12563,6 +12563,12 @@ MyCodex 桌面客户端。</value>
   <data name="AuthenticationSavedAccounts.Title" xml:space="preserve">
     <value>已保存账号</value>
   </data>
+  <data name="AuthenticationSavedAccounts.PickerTitle" xml:space="preserve">
+    <value>选择已保存账号</value>
+  </data>
+  <data name="AuthenticationSavedAccounts.PickerHint" xml:space="preserve">
+    <value>如需管理账号，请返回认证中心，按 Alt+T 打开“已保存账号”。</value>
+  </data>
   <data name="AuthenticationSavedAccounts.Hint" xml:space="preserve">
     <value>删除供应商会保留已保存的账号。可以在这里单独删除账号。</value>
   </data>
@@ -12780,6 +12786,7 @@ MyCodex 桌面客户端。</value>
   <data name="TargetMigrationForm.Status.Complete" xml:space="preserve"><value>升级完成。旧文件及 migration-backup 备份均已保留；原活动目标保留原设置和手机配对。</value></data>
   <data name="TargetMigrationForm.Status.Failed" xml:space="preserve"><value>升级失败，尚未打开任何半迁移目标。请正常退出其他实例，检查原文件及 migration-backup 备份后重试。</value></data>
   <data name="TargetMigrationForm.Status.ErrorCategory" xml:space="preserve"><value>错误类别：{0}</value></data>
+  <data name="TargetMigrationForm.Status.FileInUse" xml:space="preserve"><value>文件被占用。请正常退出其他 MyCodex 窗口后重试，保留原文件和备份。错误类别：{0}</value></data>
   <data name="Program.Migration.OtherInstance" xml:space="preserve"><value>另一个实例正在使用旧目录或执行升级。请先正常退出该实例再升级；程序不会强行停止运行中的任务。</value></data>
   <data name="Settings.Menu.Targets" xml:space="preserve">
     <value>目标(&amp;T)</value>

@@ -406,6 +406,7 @@ namespace MyCodex.WinForms.Forms
                 modeSettingsLoader: config => _modeSettingsStore.LoadForCurrentRuntimeAsync(config));
             var planExecutionResponder = new WinFormsCodingRemotePlanExecutionResponder(RespondRemotePlanExecutionAsync);
             var goalEvents = new RemoteGoalEventState();
+            var activities = new RemoteActivityFeed();
             var dispatcher = new RemoteCommandDispatcher(
                 codingRemoteService,
                 officeRemoteService,
@@ -425,7 +426,8 @@ namespace MyCodex.WinForms.Forms
                         if (goal == null) ClearThreadGoalFromSession(session);
                         else ApplyThreadGoalToSession(session, BuildEffectiveThreadGoalForSession(session, goal));
                     },
-                    (request, office, token) => (office ? officeRemoteService : codingRemoteService).SendMessageAsync(request, token), goalEvents)));
+                    (request, office, token) => (office ? officeRemoteService : codingRemoteService).SendMessageAsync(request, token),
+                    goalEvents, activities)));
             _remoteCommandDispatcher = dispatcher;
             var settings = new JsonRemoteServiceConfigStore(_appConfigService);
             var cloud = OfficialCloudOrigin.CreateClient(_appConfigService);
@@ -438,7 +440,7 @@ namespace MyCodex.WinForms.Forms
                 WinFormsCodingRemoteEventMapper.TryMap,
                 snapshotCache,
                 pendingInteractions: _pendingRemoteInteractions,
-                goalEvents: goalEvents);
+                goalEvents: goalEvents, activities: activities);
             return realtimeClient;
         }
 

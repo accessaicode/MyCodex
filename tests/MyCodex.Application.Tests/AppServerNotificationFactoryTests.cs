@@ -176,6 +176,39 @@ namespace MyCodex.Application.Tests
             });
         }
 
+        [TestCase("failed", @"C:\cache\market\ponytail\5.4.0\hooks\claude-codex-hooks.json", true)]
+        [TestCase("failed", "/plugins/market/ponytail/5.3.2/hooks/claude-codex-hooks.json", true)]
+        [TestCase("failed", "/plugins/market/other/5.4.0/hooks/claude-codex-hooks.json", false)]
+        [TestCase("failed", "/plugins/cache/ponytail/other/5.4.0/hooks/claude-codex-hooks.json", false)]
+        [TestCase("failed", "/home/ponytail/.codex/plugins/cache/market/other/5.4.0/hooks/hooks.json", false)]
+        [TestCase("blocked", "/plugins/market/ponytail/5.4.0/hooks/claude-codex-hooks.json", false)]
+        [TestCase("failed", "/plugins/market/ponytail/5.3.2/hooks/claude-codex-hooks.json", true, "hook timed out after 5s")]
+        [TestCase("failed", "/plugins/market/other/5.3.2/hooks/claude-codex-hooks.json", false, "hook timed out after 5s")]
+        public void OnlyPonytailFailureSuggestsCheckingNodeWithoutClaimingItIsMissing(
+            string status, string path, bool hint, string reason = "hook exited with code 1")
+        {
+            WithCulture("zh-CN", () =>
+            {
+                var parameters = HookRun(status, 20);
+                var run = (Dictionary<string, object>)parameters["run"];
+                run["source"] = "plugin";
+                run["sourcePath"] = path;
+                run["eventName"] = "userPromptSubmit";
+                run["statusMessage"] = "Tracking ponytail mode...";
+                run["entries"] = new[] { new Dictionary<string, object>
+                    { { "kind", "error" }, { "text", reason } } };
+                var message = AppServerNotificationFactory.CreateHookRun(parameters).Content;
+                Assert.That(message.Contains("Node.js"), Is.EqualTo(hint));
+                Assert.That(message, Does.Not.Contain(path));
+                if (hint)
+                {
+                    Assert.That(message, Does.Contain("当前目标"));
+                    Assert.That(message, Does.Contain(reason.EndsWith("5s", StringComparison.Ordinal) ? "5s" : "1"));
+                }
+                else Assert.That(message, Does.Contain(reason));
+            });
+        }
+
         private static Dictionary<string, object> HookRun(string status, long? durationMs, long startedAt = 1700000000L)
         {
             return new Dictionary<string, object>

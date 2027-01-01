@@ -33,6 +33,7 @@ namespace MyCodex.WinForms.Forms
             }
 
             state.TurnId = string.Empty;
+            state.LastTurnTotalTokens = null;
             state.LastAssistantMessageText = string.Empty;
             state.Explanation = string.Empty;
             state.PlanSteps.Clear();
@@ -88,7 +89,8 @@ namespace MyCodex.WinForms.Forms
             }
 
             var eventType = (e.EventType ?? string.Empty).Trim();
-            if (eventType.Length == 0)
+            if (eventType.Length == 0 || (!MatchesTurn(state, e) &&
+                !string.Equals(eventType, "turn_started", StringComparison.OrdinalIgnoreCase)))
             {
                 return false;
             }
@@ -627,23 +629,20 @@ namespace MyCodex.WinForms.Forms
             return UiLocalization.Text("MainForm.TurnSummary.Empty", "No summary currently.");
         }
 
+        internal static bool MatchesTurn(TurnProgressSummaryState state, AppServerEventArgs e)
+        {
+            return string.IsNullOrWhiteSpace(e.TurnId) || string.IsNullOrWhiteSpace(state?.TurnId) ||
+                string.Equals(state.TurnId, e.TurnId, StringComparison.Ordinal);
+        }
+
         private static bool TryApplyTokenUsage(TurnProgressSummaryState state, AppServerEventArgs e)
         {
-            if (state == null || e == null || e.ThreadTokenUsage == null)
+            if (e.ThreadTokenUsage == null)
             {
                 return false;
             }
 
-            if (!string.IsNullOrWhiteSpace(e.TurnId))
-            {
-                if (!string.IsNullOrWhiteSpace(state.TurnId) &&
-                    !string.Equals(state.TurnId, e.TurnId, StringComparison.Ordinal))
-                {
-                    return false;
-                }
-
-                state.TurnId = e.TurnId;
-            }
+            SetTurnIdIfPresent(state, e);
 
             var usage = e.ThreadTokenUsage;
             var changed = false;

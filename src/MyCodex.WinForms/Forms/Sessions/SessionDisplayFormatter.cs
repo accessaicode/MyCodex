@@ -117,7 +117,9 @@ namespace MyCodex.WinForms.Forms
 
         internal static string BuildWorkingStatusText(ChatSession session)
         {
-            var remainingPercentage = CalculateContextRemainingPercentage(session);
+            var remainingPercentage = session?.AwaitingTurnTokenUsage == true
+                ? null
+                : CalculateContextRemainingPercentage(session);
             return remainingPercentage.HasValue
                 ? string.Format(
                     UiLocalization.Text(

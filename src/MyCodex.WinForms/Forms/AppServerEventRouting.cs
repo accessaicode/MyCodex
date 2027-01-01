@@ -67,6 +67,7 @@ namespace MyCodex.WinForms.Forms
                 case "fuzzy_file_search_session_updated":
                 case "fuzzy_file_search_session_completed":
                 case "windows_sandbox_setup_completed":
+                case "command_output_snapshot":
                     return AppServerEventRoute.Ignore;
                 case "protocol_notice":
                     return AppServerEventRoute.ProtocolNotice;
@@ -78,6 +79,7 @@ namespace MyCodex.WinForms.Forms
                 case "turn_plan_updated":
                 case "plan_delta":
                 case "turn_diff_updated":
+                case "command_started":
                 case "reasoning_started":
                 case "reasoning_summary_delta":
                 case "reasoning_text_delta":

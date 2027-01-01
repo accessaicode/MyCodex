@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -96,6 +97,9 @@ namespace MyCodex.Infrastructure.AppServer
             }
         }
 
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern bool GetBinaryType(string applicationName, out uint binaryType);
+
         // Local plugin hooks can call node even when browser control is off.
         internal static void ApplyHookNodeFallback(ProcessStartInfo start, AppServerHostPlatform platform, Func<BrowserUseComponents> load)
         {
@@ -103,10 +107,14 @@ namespace MyCodex.Infrastructure.AppServer
             try
             {
                 var path = start.EnvironmentVariables["PATH"] ?? string.Empty;
-                if (CodexRuntimeManager.FindExecutablePath("node.exe", path) != null) return;
+                var installed = CodexRuntimeManager.FindExecutablePath("node.exe", path);
+                // Check for a Windows executable without launching a PATH candidate before hook approval.
+                if (installed != null && GetBinaryType(installed, out var type) && (type == 0 || type == 6)) return;
                 var directory = Path.GetDirectoryName(load().NodePath);
                 if (string.IsNullOrEmpty(directory) || directory.IndexOf(Path.PathSeparator) >= 0) return;
-                start.EnvironmentVariables["PATH"] = path.Length == 0 ? directory : path + Path.PathSeparator + directory;
+                start.EnvironmentVariables["PATH"] = path.Length == 0 ? directory
+                    : installed == null ? path + Path.PathSeparator + directory
+                    : directory + Path.PathSeparator + path;
             }
             catch (Exception ex)
             {

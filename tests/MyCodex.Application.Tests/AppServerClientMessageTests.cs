@@ -356,6 +356,40 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public async Task InterruptThenResendDoesNotRequestCompactionOrOverrideItsThreshold()
+        {
+            var client = CreateClient();
+            using (var stream = new MemoryStream())
+            using (var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true))
+            {
+                FormTestDriver.SetField(client, "_isConnected", true);
+                FormTestDriver.SetField(client, "_process", Process.GetCurrentProcess());
+                FormTestDriver.SetField(client, "_inputWriter", writer);
+                FormTestDriver.Field<HashSet<string>>(client, "_loadedThreadIds").Add("thread-1");
+                FormTestDriver.Field<Dictionary<string, string>>(client, "_activeTurnIds")["thread-1"] = "stopped";
+
+                var interrupt = client.InterruptAsync("thread-1");
+                var stop = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
+                Assert.That(stop["method"], Is.EqualTo("turn/interrupt"));
+                CompleteRequest(client, Convert.ToString(stop["id"], CultureInfo.InvariantCulture), new Dictionary<string, object>());
+                await interrupt.ConfigureAwait(false);
+                var resend = client.SendUserMessageAsync("thread-1", TestContext.CurrentContext.WorkDirectory,
+                    new[] { new AppServerUserInputItem { Type = "text", Text = "continue" } }, ApprovalMode.Auto, "test", "medium");
+                var skills = ReadLastWrittenMessage(await WaitForWrittenLineCountAsync(stream, 2).ConfigureAwait(false));
+                Assert.That(skills["method"], Is.EqualTo("skills/list"));
+                CompleteRequest(client, Convert.ToString(skills["id"], CultureInfo.InvariantCulture),
+                    new Dictionary<string, object> { { "snapshots", new object[0] } });
+                var turn = ReadLastWrittenMessage(await WaitForWrittenLineCountAsync(stream, 3).ConfigureAwait(false));
+                Assert.That(turn["method"], Is.EqualTo("turn/start"));
+                Assert.That(AppServerJsonValueReader.GetDictionary(turn, "params").ContainsKey("config"), Is.False);
+                CompleteRequest(client, Convert.ToString(turn["id"], CultureInfo.InvariantCulture),
+                    new Dictionary<string, object> { { "turn", new Dictionary<string, object> { { "id", "new" } } } });
+                await resend.ConfigureAwait(false);
+                Assert.That(Encoding.UTF8.GetString(stream.ToArray()), Does.Not.Contain("thread/compact"));
+            }
+        }
+
+        [Test]
         public async Task SendUserMessageAsync_DoesNotRewriteAppServerModelCapabilities()
         {
             var client = CreateClient();
@@ -433,7 +467,7 @@ namespace MyCodex.Application.Tests
 
                 // The turn starts and finishes before its turn/start reply is read.
                 FormTestDriver.Invoke(client, "RememberActiveTurnId", "thread-1", "turn-1");
-                FormTestDriver.Invoke(client, "ForgetActiveTurnId", "thread-1");
+                FormTestDriver.Invoke(client, "TryForgetActiveTurnId", "thread-1", "turn-1");
                 CompleteRequest(client, Convert.ToString(message["id"], CultureInfo.InvariantCulture),
                     new Dictionary<string, object> { { "turn", new Dictionary<string, object> { { "id", "turn-1" } } } });
                 await task.ConfigureAwait(false);
@@ -547,6 +581,43 @@ namespace MyCodex.Application.Tests
                 Assert.That(loadedThreadIds.Contains("thread-1"), Is.False);
                 Assert.That(activeTurnIds.ContainsKey("thread-1"), Is.False);
                 Assert.That(approvalModes.ContainsKey("thread-1"), Is.False);
+            }
+        }
+
+        [Test]
+        public void RemoteActivityCommandOutputIsScopedAndSurvivesBatchedUiDelivery()
+        {
+            using (var client = CreateClient())
+            {
+                var events = new List<AppServerEventArgs>();
+                client.EventReceived += (sender, e) => events.Add(e);
+                void Notify(string thread, string method, string delta = null)
+                {
+                    var item = new Dictionary<string, object>
+                    {
+                        { "type", "commandExecution" }, { "id", "shared" }, { "command", "test" },
+                        { "status", method == "item/started" ? "inProgress" : "completed" }
+                    };
+                    var args = new Dictionary<string, object>
+                    {
+                        { "threadId", thread }, { "turnId", "turn" }, { "itemId", "shared" }, { "item", item }, { "delta", delta }
+                    };
+                    FormTestDriver.Invoke(client, "HandleNotification", new Dictionary<string, object> { { "method", method }, { "params", args } });
+                }
+                Notify("a", "item/commandExecution/outputDelta", "private");
+                Notify("b", "item/started");
+                Assert.That(events[0].EventType, Is.EqualTo("command_started"));
+                for (var i = 0; i < 65; i++) Notify("b", "item/commandExecution/outputDelta", "x\n");
+                Assert.That(events[1].Content, Is.EqualTo("x\n"));
+                Notify("b", "item/completed");
+                Assert.That(events[events.Count - 1].CommandOutput, Is.EqualTo(string.Concat(System.Linq.Enumerable.Repeat("x\n", 65))));
+                Notify("a", "item/completed");
+                Assert.That(events[events.Count - 1].CommandOutput, Is.EqualTo("private"));
+                NotifyTurnForResend(client, "turn/started", "turn");
+                Notify("thread-1", "item/commandExecution/outputDelta", "unflushed");
+                NotifyTurnForResend(client, "turn/completed", "turn");
+                Assert.That(events[events.Count - 2].CommandOutput, Is.EqualTo("unflushed"));
+                Assert.That(events[events.Count - 1].EventType, Is.EqualTo("turn_interrupted"));
             }
         }
 
@@ -1227,8 +1298,23 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        [Test]
-        public async Task InterruptAsync_WhenServerReportsNoActiveTurn_ClearsStaleActiveTurn()
+        [TestCase("new")]
+        [TestCase(null)]
+        public void LateInterruptedNotificationKeepsTheResentTurnInterruptible(string finalId)
+        {
+            using (var client = CreateClient())
+            {
+                NotifyTurnForResend(client, "turn/started", "new");
+                NotifyTurnForResend(client, "turn/completed", "stopped");
+                Assert.That(client.HasInterruptibleTurn("thread-1"), Is.True);
+                NotifyTurnForResend(client, "turn/completed", finalId);
+                Assert.That(client.HasInterruptibleTurn("thread-1"), Is.False);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task InterruptAsync_WhenServerReportsNoActiveTurn_ClearsOnlyTheInterruptedTurn(bool resent)
         {
             var client = CreateClient();
             using (var stream = new MemoryStream())
@@ -1252,12 +1338,12 @@ namespace MyCodex.Application.Tests
                 Assert.That(parameters["threadId"], Is.EqualTo("thread-1"));
                 Assert.That(parameters["turnId"], Is.EqualTo("turn-stale"));
 
+                if (resent) activeTurnIds["thread-1"] = "new";
                 CompleteRequestWithError(client, requestId, "no active turn to interrupt");
                 await task.ConfigureAwait(false);
 
-                Assert.That(activeTurnIds.ContainsKey("thread-1"), Is.False);
-                Assert.That(received, Is.Not.Null);
-                Assert.That(received.EventType, Is.EqualTo("status"));
+                Assert.That(activeTurnIds.ContainsKey("thread-1"), Is.EqualTo(resent));
+                Assert.That(received?.EventType, Is.EqualTo(resent ? null : "status"));
             }
         }
 
@@ -1300,8 +1386,23 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        [Test]
-        public async Task TrySteerTurnAsync_MapsResponseTurnId()
+        private static void NotifyTurnForResend(AppServerClient client, string method, string turnId) => FormTestDriver.Invoke(client, "HandleNotification",
+            new Dictionary<string, object>
+            {
+                { "method", method },
+                { "params", new Dictionary<string, object>
+                    {
+                        { "threadId", "thread-1" },
+                        { "turn", new Dictionary<string, object>
+                            { { "id", turnId }, { "status", method == "turn/started" ? "inProgress" : "interrupted" } } }
+                    }
+                }
+            });
+
+        [TestCase(null)]
+        [TestCase("turn/started")]
+        [TestCase("turn/completed")]
+        public async Task TrySteerTurnAsync_MapsResponseTurnIdWithoutRevivingOrReplacingAnotherTurn(string interveningEvent)
         {
             var client = CreateClient();
             using (var stream = new MemoryStream())
@@ -1318,11 +1419,16 @@ namespace MyCodex.Application.Tests
 
                 var message = ReadFirstWrittenMessage(await WaitForWrittenTextAsync(stream).ConfigureAwait(false));
                 var requestId = Convert.ToString(message["id"], CultureInfo.InvariantCulture);
+                if (interveningEvent != null)
+                    NotifyTurnForResend(client, interveningEvent, interveningEvent == "turn/started" ? "new" : "turn-1");
                 CompleteTurnSteerRequest(client, requestId, "turn-returned");
 
                 var result = await task.ConfigureAwait(false);
 
                 Assert.That(result.TurnId, Is.EqualTo("turn-returned"));
+                if (interveningEvent != "turn/completed")
+                    NotifyTurnForResend(client, "turn/completed", interveningEvent == null ? "turn-returned" : "new");
+                Assert.That(client.HasInterruptibleTurn("thread-1"), Is.False);
             }
         }
 

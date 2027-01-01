@@ -81,17 +81,11 @@ namespace MyCodex.Application.CodingRemote
 
             try
             {
+                if (IsSessionInsightsCommand(command.CommandType))
+                    return await DispatchSessionInsightsAsync(command, cancellationToken).ConfigureAwait(false);
+
                 switch (command.CommandType)
                 {
-                    case "coding.session.statistics.get":
-                    case "office.session.statistics.get":
-                    case "coding.session.goal.get":
-                    case "office.session.goal.get":
-                    case "coding.session.goal.set":
-                    case "office.session.goal.set":
-                    case "coding.session.goal.clear":
-                    case "office.session.goal.clear":
-                        return await DispatchSessionInsightsAsync(command, cancellationToken).ConfigureAwait(false);
                     case RemoteCommandTypes.InteractionPendingList:
                         return DispatchPendingInteractions(command);
                     case RemoteCommandTypes.CodingWorkspacesList:
@@ -148,7 +142,7 @@ namespace MyCodex.Application.CodingRemote
                         return CreateEvent(command, RemoteEventTypes.HostCapabilitiesResult, new Dictionary<string, object>
                         {
                             { "capabilities", new[] { "conversation.messages.pagination.v1", "conversation.message.contentChunks.v1" }
-                                .Concat(_sessionInsights == null ? new string[0] : new[] { "conversation.statistics.v1", "conversation.goals.v1" })
+                                .Concat(_sessionInsights == null ? new string[0] : new[] { "conversation.statistics.v1", "conversation.goals.v1", "conversation.activities.v1" })
                                 .Concat(_authenticationProviders == null ? new string[0] : new[] { "authentication.providers.v1" }).ToArray() }
                         });
                     case RemoteCommandTypes.OfficeMessageSend:

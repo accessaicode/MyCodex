@@ -18,6 +18,8 @@ namespace MyCodex.Application.Interfaces
 
         void SaveMessageActivity(ChatSession session);
 
+        AppStateSnapshot UpdateOfficeWorkspaces(AppConfigSnapshot config, System.Func<AppStateSnapshot, bool> update);
+
         // Returns the newer stored state on a revision conflict, null after a successful write.
         Task<AppStateSnapshot> SaveAsync(AppStateSnapshot snapshot, AppConfigSnapshot runtime);
     }

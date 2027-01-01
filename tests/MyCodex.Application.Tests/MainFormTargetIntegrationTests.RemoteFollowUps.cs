@@ -19,6 +19,131 @@ namespace MyCodex.Application.Tests
 {
     public sealed partial class MainFormTargetIntegrationTests
     {
+        private sealed partial class OfflineClient
+        {
+            public bool Steered;
+            public new Task<AppServerTurnSteerResult> TrySteerTurnAsync(string threadId,
+                IReadOnlyCollection<AppServerUserInputItem> inputItems, string clientUserMessageId = null)
+            {
+                Steered = true;
+                return Task.FromResult(AppServerTurnSteerResult.AcceptedResult("new", "new"));
+            }
+        }
+
+        [Test]
+        public void AcceptedSteerPreservesTheRunningTurnAndItsUsage()
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                _ = form.Handle;
+                ImportDraftTestThread(fixture, "steer");
+                fixture.Client.Connect = () => Task.CompletedTask;
+                fixture.Client.ReadOptions = _ => Task.FromResult(new AppServerConfigSnapshot { ModelId = "test" });
+                FormTestDriver.Field<AppConfigSnapshot>(form, "_appConfigSnapshot").ActiveTurnFollowUpMode = ActiveTurnFollowUpMode.Steer;
+                var summary = FormTestDriver.Invoke<TurnProgressSummaryState>(form, "EnsureThreadTurnSummaryState", "steer");
+                summary.TurnId = "new";
+                summary.LastTurnTotalTokens = 94000;
+                FormTestDriver.Invoke(form, "MarkThreadBusy", "steer");
+
+                var send = typeof(MainForm).GetMethod("SendCurrentInputAsync",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance,
+                    null, new[] { typeof(string), typeof(bool) }, null);
+                var task = (Task)send.Invoke(form, new object[] { "continue", false });
+                PumpUntil(() => task.IsCompleted);
+                task.GetAwaiter().GetResult();
+                Assert.That(fixture.Client.Steered, Is.True, "Expected to append to the current turn");
+                Assert.That(summary.TurnId, Is.EqualTo("new"));
+                Assert.That(summary.LastTurnTotalTokens, Is.EqualTo(94000));
+            }
+        }
+
+        [Test]
+        public void DetachedWindowWaitsForNewUsageEvenWhenTokenCountsAreIdentical()
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                _ = form.Handle;
+                ImportDraftTestThread(fixture, "detached");
+                var session = FormTestDriver.Field<List<ChatSession>>(form, "_sessions").Single();
+                session.ThreadTokenUsageLastTotalTokens = 5000;
+                session.ThreadTokenUsageModelContextWindow = 100000;
+                using (var window = new SessionWorkbenchForm(new SessionWorkbenchContext(
+                    session, new WorkspaceInfo(), null, ""), new SessionWorkbenchOperations { IsWorking = _ => true }))
+                {
+                    FormTestDriver.Field<Dictionary<string, SessionWorkbenchForm>>(form, "_sessionWorkbenches").Add(session.Id, window);
+                    Assert.That(window.Text, Does.Contain("95%"));
+                    FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", fixture.Client,
+                        new AppServerEventArgs("turn_started", "", session.ThreadId, "new"));
+                    Assert.That(window.Text, Does.Not.Contain("95%"));
+                    FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", fixture.Client,
+                        new AppServerEventArgs("token_usage", "", session.ThreadId, "new",
+                            threadTokenUsage: new AppServerThreadTokenUsageSnapshot
+                            {
+                                ModelContextWindow = 100000,
+                                Last = new AppServerTokenUsageBreakdown { TotalTokens = 5000 }
+                            }));
+                    Assert.That(window.Text, Does.Contain("95%"));
+                }
+            }
+        }
+
+        [TestCase(null)]
+        [TestCase("reasoning_summary_delta")]
+        [TestCase("turn_diff_updated")]
+        [TestCase("file_change_completed")]
+        [TestCase("turn_completed")]
+        [TestCase("turn_interrupted")]
+        public void LateUsageFromInterruptedTurnCannotReplaceCurrentContextPercentage(string lateEvent)
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                _ = form.Handle;
+                ImportDraftTestThread(fixture, "resend");
+                var session = FormTestDriver.Field<List<ChatSession>>(form, "_sessions").Single();
+                FormTestDriver.SetField(form, "_currentSession", session);
+                void Notify(AppServerEventArgs e) =>
+                    FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", fixture.Client, e);
+                void Usage(string turn, long tokens) => Notify(new AppServerEventArgs("token_usage", "",
+                    session.ThreadId, turn, threadTokenUsage: new AppServerThreadTokenUsageSnapshot
+                    {
+                        ModelContextWindow = 100000,
+                        Last = new AppServerTokenUsageBreakdown { TotalTokens = tokens }
+                    }));
+
+                Notify(new AppServerEventArgs("turn_started", "", session.ThreadId, "stopped"));
+                Usage("stopped", 5000);
+                Assert.That(form.Text, Does.Contain("95%"));
+                if (lateEvent != "turn_interrupted")
+                    Notify(new AppServerEventArgs("turn_interrupted", "", session.ThreadId, "stopped"));
+                Notify(new AppServerEventArgs("turn_started", "", session.ThreadId, "new"));
+                Assert.That(form.Text, Does.Not.Contain("95%"));
+                var summary = FormTestDriver.Invoke<TurnProgressSummaryState>(form, "EnsureThreadTurnSummaryState", session.ThreadId);
+                Assert.That(summary.LastTurnTotalTokens, Is.Null);
+                Assert.That(FormTestDriver.Invoke<string>(form, "GetWindowStatusText"), Does.Not.Contain("95%"));
+                Assert.That(session.ThreadTokenUsageLastTotalTokens, Is.EqualTo(5000));
+                Usage("new", 94000);
+                Assert.That(SessionDisplayFormatter.CalculateContextRemainingPercentage(session), Is.EqualTo(6));
+
+                if (lateEvent != null) Notify(new AppServerEventArgs(lateEvent, "old", session.ThreadId, "stopped"));
+                Usage("stopped", 5000);
+                Assert.That(SessionDisplayFormatter.CalculateContextRemainingPercentage(session), Is.EqualTo(6));
+                Assert.That(FormTestDriver.Invoke<string>(form, "GetWindowStatusText"), Does.Contain("6%"));
+                Usage("new", 96000);
+                Assert.That(FormTestDriver.Invoke<string>(form, "GetWindowStatusText"), Does.Contain("4%"));
+
+                Notify(new AppServerEventArgs("turn_completed", "", session.ThreadId, "new"));
+                if (lateEvent != null) Notify(new AppServerEventArgs(lateEvent, "old", session.ThreadId, "stopped"));
+                Usage("new", 97000);
+                Assert.That(summary.IsFinalized, Is.True);
+                Assert.That(summary.TurnId, Is.EqualTo("new"));
+                Assert.That(summary.LastTurnTotalTokens, Is.EqualTo(97000));
+                Assert.That(session.ThreadTokenUsageLastTotalTokens, Is.EqualTo(97000));
+            }
+        }
+
         [TestCase(true, null, 1)]
         [TestCase(true, null, 2)]
         [TestCase(true, "turn_started", 0)]

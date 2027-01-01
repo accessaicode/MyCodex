@@ -87,7 +87,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
             _activeTurnDispatcher = activeTurnDispatcher;
         }
 
-        public async Task<CodingRemoteMessageSendResult> SendMessageAsync(CodingRemoteMessageSendRequest request, CancellationToken cancellationToken)
+        public async Task<CodingRemoteMessageSendResult> SendMessageAsync(CodingRemoteMessageSendRequest request, CancellationToken cancellationToken, AppStateSnapshot officeState = null)
         {
             cancellationToken.ThrowIfCancellationRequested();
             request = request ?? new CodingRemoteMessageSendRequest();
@@ -103,7 +103,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 throw new CodingRemoteOperationException(RemoteErrorCodes.InvalidCommand, "Message text or input items are required.");
             }
 
-            var snapshot = _appStateStore.Load() ?? new AppStateSnapshot();
+            var snapshot = officeState ?? _appStateStore.Load() ?? new AppStateSnapshot();
             var session = FindSession(snapshot, request.SessionId);
             if (session == null)
             {

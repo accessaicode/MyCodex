@@ -1794,6 +1794,12 @@ This file is empty.</value>
   <data name="AppServerClient.HookRun.Template" xml:space="preserve">
     <value>{0} hook {1}: {2}</value>
   </data>
+  <data name="AppServerClient.HookRun.PonytailFailed" xml:space="preserve">
+    <value>Ponytail exited with code 1. Check Node.js on the current target and the plugin settings.</value>
+  </data>
+  <data name="AppServerClient.HookRun.PonytailTimeout" xml:space="preserve">
+    <value>Ponytail timed out after {0}. Check Node.js on the current target and the plugin settings.</value>
+  </data>
   <data name="AppServerClient.HookRun.Duration" xml:space="preserve">
     <value> ({0} ms)</value>
   </data>

@@ -237,7 +237,10 @@ namespace MyCodex.Application.Tests
         {
             Write(_legacy.GetConfigFilePath() + ".bak", CreateConfig("Wsl"));
             File.WriteAllText(_legacy.GetConfigFilePath(), "broken");
-            var catalog = new TargetDataMigration(_legacy).Run();
+            var migration = new TargetDataMigration(_legacy);
+            Assert.That(migration.ReadLegacyPreferences().CodexRuntimeSource, Is.EqualTo("Wsl"));
+            var catalog = migration.Run();
+            Assert.That(File.ReadAllText(Path.Combine(_root, "migration-backup", "config", "config.json")), Is.EqualTo("broken"));
             Assert.That(catalog.LastOpenedTargetId, Does.StartWith("wsl-"));
             Assert.That(File.ReadAllText(_legacy.GetConfigFilePath()), Is.EqualTo("broken"));
         }
@@ -292,6 +295,68 @@ namespace MyCodex.Application.Tests
             var second = planner.CreateCatalog(config, new AppStateSnapshot());
             Assert.That(second.LastOpenedTargetId, Is.EqualTo(first.LastOpenedTargetId));
             Assert.That(second.Targets.Single(t => t.Kind == "Ssh").Name, Is.EqualTo("Renamed server"));
+        }
+
+        [Test]
+        public void TransientSharingViolationDuringBackupRetainsTheLegacyConfiguration()
+        {
+            Write(_legacy.GetConfigFilePath(), CreateConfig("Wsl"));
+            var expected = File.ReadAllBytes(_legacy.GetConfigFilePath());
+            using (var writer = File.Open(_legacy.GetConfigFilePath(), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                var migration = new TargetDataMigration(_legacy, phase =>
+                {
+                    if (phase == "backup-retry") writer.Dispose();
+                });
+                Assert.That(migration.Run().LastOpenedTargetId, Does.StartWith("wsl-"));
+            }
+            Assert.That(File.ReadAllBytes(_legacy.GetConfigFilePath()), Is.EqualTo(expected));
+            Assert.That(File.ReadAllBytes(Path.Combine(_root, "migration-backup", "config", "config.json")), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void PersistentBackupLockStopsBeforePublicationAndManualRetryKeepsTheOriginalBackup()
+        {
+            Write(_legacy.GetConfigFilePath(), CreateConfig("Wsl"));
+            var original = File.ReadAllBytes(_legacy.GetConfigFilePath());
+            var retries = 0;
+            var migration = new TargetDataMigration(_legacy, phase =>
+            {
+                if (phase == "backup-retry") retries++;
+            });
+            using (File.Open(_legacy.GetConfigFilePath(), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Assert.Throws<IOException>(() => migration.Run());
+                Assert.That(retries, Is.InRange(1, 5));
+                Assert.That(Directory.Exists(Path.Combine(_root, "targets")), Is.False);
+            }
+            var backup = Path.Combine(_root, "migration-backup", "config", "config.json");
+            Assert.That(File.Exists(backup), Is.False);
+            File.WriteAllText(backup, "previous backup");
+            Assert.That(migration.Run().LastOpenedTargetId, Does.StartWith("wsl-"));
+            Assert.That(File.ReadAllText(backup), Is.EqualTo("previous backup"));
+            Assert.That(File.ReadAllBytes(_legacy.GetConfigFilePath()), Is.EqualTo(original));
+        }
+
+        [Test]
+        public void LockedPrimaryCannotBeSilentlyReplacedByAnOlderBackup()
+        {
+            Write(_legacy.GetConfigFilePath(), CreateConfig("Wsl"));
+            Write(_legacy.GetConfigFilePath() + ".bak", CreateConfig("Bundled"));
+            FileStream writer = null;
+            var migration = new TargetDataMigration(_legacy, phase =>
+            {
+                if (phase == "backup")
+                    writer = File.Open(_legacy.GetConfigFilePath(), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            });
+            try
+            {
+                Assert.Throws<IOException>(() => migration.Run());
+                Assert.That(Directory.Exists(Path.Combine(_root, "targets")), Is.False);
+            }
+            finally { writer?.Dispose(); }
+
+            Assert.That(new TargetDataMigration(_legacy).Run().LastOpenedTargetId, Does.StartWith("wsl-"));
         }
 
         [Test]

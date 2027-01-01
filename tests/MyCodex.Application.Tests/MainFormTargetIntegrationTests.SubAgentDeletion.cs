@@ -186,6 +186,7 @@ namespace MyCodex.Application.Tests
             public void Save(AppStateSnapshot snapshot) => throw new AssertionException("Synchronous save");
             public void Save(AppStateSnapshot snapshot, AppConfigSnapshot config) => Save(snapshot);
             public void SaveMessageActivity(ChatSession session) => throw new NotSupportedException();
+            public AppStateSnapshot UpdateOfficeWorkspaces(AppConfigSnapshot config, System.Func<AppStateSnapshot, bool> update) => throw new NotSupportedException();
             public async Task<AppStateSnapshot> SaveAsync(AppStateSnapshot snapshot, AppConfigSnapshot runtime)
             {
                 Saving = true;

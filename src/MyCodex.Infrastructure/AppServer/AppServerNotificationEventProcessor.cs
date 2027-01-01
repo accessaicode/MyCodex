@@ -14,11 +14,18 @@ namespace MyCodex.Infrastructure.AppServer
         private readonly AppServerNotificationEventContext _context;
         private readonly Dictionary<string, StringBuilder> _agentMessageBuffers = new Dictionary<string, StringBuilder>(StringComparer.Ordinal);
         private readonly Dictionary<string, StringBuilder> _planItemBuffers = new Dictionary<string, StringBuilder>(StringComparer.Ordinal);
-        private readonly Dictionary<string, StringBuilder> _commandOutputBuffers = new Dictionary<string, StringBuilder>(StringComparer.Ordinal);
+        private sealed class CommandBuffer
+        {
+            internal readonly StringBuilder Pending = new StringBuilder();
+            // UI output is batched and can reach the activity list after completion. Keep one extra character to signal truncation.
+            internal readonly StringBuilder Result = new StringBuilder();
+        }
+
+        private readonly Dictionary<Tuple<string, string, string>, CommandBuffer> _commandOutputBuffers =
+            new Dictionary<Tuple<string, string, string>, CommandBuffer>();
         private readonly Dictionary<string, StringBuilder> _fileChangeOutputBuffers = new Dictionary<string, StringBuilder>(StringComparer.Ordinal);
         private readonly Dictionary<string, PendingMcpToolCallItem> _mcpToolCalls = new Dictionary<string, PendingMcpToolCallItem>(StringComparer.Ordinal);
         private readonly Dictionary<string, PendingReasoningItem> _reasoningItems = new Dictionary<string, PendingReasoningItem>(StringComparer.Ordinal);
-        private readonly HashSet<string> _commandOutputDeltaItemIds = new HashSet<string>(StringComparer.Ordinal);
         // Trailing bytes of a UTF-8 character split across command output chunks, per process stream.
         private readonly Dictionary<string, byte[]> _commandOutputPendingBytes = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         // Temporary threads such as the voice preview never become sessions.
@@ -40,7 +47,6 @@ namespace MyCodex.Infrastructure.AppServer
                 _fileChangeOutputBuffers.Clear();
                 _mcpToolCalls.Clear();
                 _reasoningItems.Clear();
-                _commandOutputDeltaItemIds.Clear();
                 _commandOutputPendingBytes.Clear();
             }
         }
@@ -522,6 +528,11 @@ namespace MyCodex.Infrastructure.AppServer
 
             switch (itemType)
             {
+                case "commandExecution":
+                    _context.RaiseEvent(new AppServerEventArgs("command_started", string.Empty, threadId, turnId, itemId,
+                        commandText: AppServerJsonValueReader.GetString(item, "command"),
+                        workingDirectory: _context.MapServerPathToClient(AppServerJsonValueReader.GetString(item, "cwd"))));
+                    break;
                 case "mcpToolCall":
                     if (string.IsNullOrWhiteSpace(itemId))
                     {
@@ -685,15 +696,12 @@ namespace MyCodex.Infrastructure.AppServer
             string aggregatedOutput = null;
             lock (_syncRoot)
             {
-                StringBuilder builder;
-                if (!_commandOutputBuffers.TryGetValue(itemId, out builder))
-                {
-                    builder = new StringBuilder();
-                    _commandOutputBuffers[itemId] = builder;
-                }
-
+                var key = Tuple.Create(threadId, turnId, itemId);
+                if (!_commandOutputBuffers.TryGetValue(key, out var buffer))
+                    _commandOutputBuffers[key] = buffer = new CommandBuffer();
+                var builder = buffer.Pending;
                 builder.Append(delta);
-                _commandOutputDeltaItemIds.Add(itemId);
+                buffer.Result.Append(delta, 0, Math.Min(65537 - buffer.Result.Length, delta.Length));
 
                 if (delta.IndexOf('\n') >= 0 || delta.IndexOf('\r') >= 0 || builder.Length >= 2048)
                 {
@@ -959,7 +967,7 @@ namespace MyCodex.Infrastructure.AppServer
             string bufferedPlanText = null;
             string bufferedCommandOutput = null;
             string bufferedFileChangeOutput = null;
-            var sawCommandOutputDelta = false;
+            string streamedCommandOutput = null;
             PendingMcpToolCallItem pendingMcpToolCall = null;
             PendingReasoningItem pendingReasoningItem = null;
 
@@ -974,17 +982,12 @@ namespace MyCodex.Infrastructure.AppServer
                         _planItemBuffers.Remove(itemId);
                     }
 
-                    StringBuilder commandOutputBuilder;
-                    if (_commandOutputBuffers.TryGetValue(itemId, out commandOutputBuilder))
+                    var commandKey = Tuple.Create(threadId, turnId, itemId);
+                    if (_commandOutputBuffers.TryGetValue(commandKey, out var commandBuffer))
                     {
-                        bufferedCommandOutput = commandOutputBuilder.ToString();
-                        _commandOutputBuffers.Remove(itemId);
-                    }
-
-                    if (_commandOutputDeltaItemIds.Contains(itemId))
-                    {
-                        sawCommandOutputDelta = true;
-                        _commandOutputDeltaItemIds.Remove(itemId);
+                        bufferedCommandOutput = commandBuffer.Pending.ToString();
+                        streamedCommandOutput = commandBuffer.Result.ToString();
+                        _commandOutputBuffers.Remove(commandKey);
                     }
 
                     StringBuilder fileChangeOutputBuilder;
@@ -1079,7 +1082,7 @@ namespace MyCodex.Infrastructure.AppServer
                             workingDirectory: commandWorkingDirectory));
                     }
 
-                    if (!string.IsNullOrWhiteSpace(aggregatedOutput) && !sawCommandOutputDelta)
+                    if (!string.IsNullOrWhiteSpace(aggregatedOutput) && streamedCommandOutput == null)
                     {
                         _context.RaiseEvent(new AppServerEventArgs(
                             "command_output",
@@ -1091,7 +1094,7 @@ namespace MyCodex.Infrastructure.AppServer
                             workingDirectory: commandWorkingDirectory));
                     }
 
-                    RaiseCompletedItemEvent(item, threadId, turnId, null);
+                    RaiseCompletedItemEvent(item, threadId, turnId, new AppServerCompletedItemStreamState { CommandOutput = streamedCommandOutput });
                     break;
                 case "reasoning":
                     RaiseCompletedItemEvent(item, threadId, turnId, new AppServerCompletedItemStreamState
@@ -1131,7 +1134,22 @@ namespace MyCodex.Infrastructure.AppServer
             var turn = AppServerJsonValueReader.GetDictionary(parameters, "turn");
             var turnId = AppServerJsonValueReader.GetString(turn, "id");
 
-            _context.ForgetActiveTurnId(threadId);
+            var active = _context.TryForgetActiveTurnId(threadId, turnId);
+            if (!active && string.IsNullOrEmpty(turnId)) return;
+            // Interrupted commands need not get item/completed. Capture their full prefix before the terminal event.
+            var pending = new List<AppServerEventArgs>();
+            lock (_syncRoot)
+            {
+                foreach (var key in new List<Tuple<string, string, string>>(_commandOutputBuffers.Keys))
+                {
+                    if (key.Item1 != threadId || !string.IsNullOrEmpty(turnId) && key.Item2 != turnId) continue;
+                    if (active) pending.Add(new AppServerEventArgs("command_output_snapshot", "", threadId, key.Item2, key.Item3,
+                        commandOutput: _commandOutputBuffers[key].Result.ToString()));
+                    _commandOutputBuffers.Remove(key);
+                }
+            }
+            if (!active) return;
+            foreach (var output in pending) _context.RaiseEvent(output);
 
             var status = AppServerJsonValueReader.GetString(turn, "status");
             if (string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase))

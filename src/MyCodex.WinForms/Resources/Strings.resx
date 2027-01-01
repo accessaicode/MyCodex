@@ -12596,6 +12596,12 @@ Local configuration directory: {1}</value>
   <data name="AuthenticationSavedAccounts.Title" xml:space="preserve">
     <value>Saved accounts</value>
   </data>
+  <data name="AuthenticationSavedAccounts.PickerTitle" xml:space="preserve">
+    <value>Select a saved account</value>
+  </data>
+  <data name="AuthenticationSavedAccounts.PickerHint" xml:space="preserve">
+    <value>To manage accounts, return to Authentication Center and press Alt+T to open Saved accounts.</value>
+  </data>
   <data name="AuthenticationSavedAccounts.Hint" xml:space="preserve">
     <value>Deleting a provider keeps its saved account. Accounts can be removed here.</value>
   </data>
@@ -12813,6 +12819,7 @@ Local configuration directory: {1}</value>
   <data name="TargetMigrationForm.Status.Complete" xml:space="preserve"><value>Upgrade complete. Legacy files and a migration-backup copy are retained; the original target keeps its settings and phone pairing.</value></data>
   <data name="TargetMigrationForm.Status.Failed" xml:space="preserve"><value>Upgrade failed. No partial target was opened. Close other instances, check the original files and migration-backup, then retry.</value></data>
   <data name="TargetMigrationForm.Status.ErrorCategory" xml:space="preserve"><value>Error category: {0}</value></data>
+  <data name="TargetMigrationForm.Status.FileInUse" xml:space="preserve"><value>A file is in use. Close other MyCodex instances and retry. Keep the original files and backups. Error: {0}</value></data>
   <data name="Program.Migration.OtherInstance" xml:space="preserve"><value>Another instance is using the legacy layout or performing an upgrade. Exit it normally before upgrading; running tasks will not be stopped.</value></data>
   <data name="Settings.Menu.Targets" xml:space="preserve">
     <value>Targets(&amp;T)</value>

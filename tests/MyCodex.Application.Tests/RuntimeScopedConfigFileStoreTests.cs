@@ -216,8 +216,73 @@ namespace MyCodex.Application.Tests
             Assert.That(error.Message.IndexOfAny(new[] { '\0', '\uFFFD' }), Is.EqualTo(-1));
         }
 
-        [Test]
-        public void ReadTextFile_RetriesRemoteSshConnectionRejectedBeforeAuthentication()
+        [TestCase(CodexRuntimeSources.Wsl)]
+        [TestCase(CodexRuntimeSources.RemoteUnixSsh)]
+        [TestCase(CodexRuntimeSources.RemoteMacSsh)]
+        public async Task PhoneReadRetriesOneTimeoutWithoutBlockingDesktopSaves(string source)
+        {
+            var root = System.IO.Path.Combine(TestContext.CurrentContext.WorkDirectory, Guid.NewGuid().ToString("N"));
+            var paths = new AppConfigService(root);
+            try
+            {
+                var config = source == CodexRuntimeSources.Wsl
+                    ? new AppConfigSnapshot { CodexRuntimeSource = source }
+                    : CreateRemoteConfig(source, true, out _);
+                const string saved = "{\"RecentWorkspaces\":[{\"Id\":\"project\",\"RootPath\":\"/home/me/project\"}]}";
+                var commands = new CapturingCommandExecutors
+                {
+                    WslResult = new WslCommandExecutionResult { StandardOutput = saved },
+                    RemoteResult = new RemoteSshCommandExecutionResult { StandardOutput = saved }
+                };
+                var settings = new JsonAppConfigStore(paths);
+                settings.Save(config);
+                var store = new JsonAppStateStore(paths, settings, new RuntimeScopedConfigFileStore(commands, commands));
+                var desktop = store.Load(config);
+                commands.TimeoutCall = 2;
+                var phone = new MyCodex.Infrastructure.RemoteRelay.CodingRemoteService(store);
+                var workspaces = await phone.ListWorkspacesAsync(CancellationToken.None);
+                Assert.That(workspaces, Has.Count.EqualTo(1));
+                Assert.That(workspaces[0].WorkspaceId, Is.EqualTo("project"));
+                Assert.That(commands.WslCallCount + commands.RemoteCallCount, Is.EqualTo(3));
+                Assert.That(commands.TimeoutMilliseconds, Is.LessThan(20000));
+                Assert.That(await store.SaveAsync(desktop, config), Is.Null);
+                Assert.That(commands.OperationName, Is.EqualTo("mycodex-write-runtime-config"));
+            }
+            finally { if (System.IO.Directory.Exists(root)) System.IO.Directory.Delete(root, true); }
+        }
+
+        [TestCase(1)]
+        [TestCase(2)]
+        public void MixedSshTimeoutsShareOneRetry(int timeoutCall)
+        {
+            var commands = new CapturingCommandExecutors
+            {
+                TimeoutCall = timeoutCall,
+                RemoteResult = new RemoteSshCommandExecutionResult { ExitCode = 255, StandardError = "Connection timed out" }
+            };
+            var config = CreateRemoteConfig(CodexRuntimeSources.RemoteUnixSsh, true, out _);
+            var files = new RuntimeScopedConfigFileStore(commands, commands);
+            var store = new JsonAppStateStore(new AppConfigService(TestContext.CurrentContext.WorkDirectory), null, files);
+            Assert.Throws<RuntimeStateReadException>(() => store.Load(config));
+            Assert.Throws<PersistenceRecoveryRequiredException>(() => store.Save(new AppStateSnapshot(), config));
+            Assert.That(commands.RemoteCallCount, Is.EqualTo(2));
+        }
+
+        [TestCase(CodexRuntimeSources.Wsl)]
+        [TestCase(CodexRuntimeSources.RemoteUnixSsh)]
+        public void TimedOutWriteIsNeverReplayed(string source)
+        {
+            var commands = new CapturingCommandExecutors { TimeoutCall = 1 };
+            var files = new RuntimeScopedConfigFileStore(commands, commands);
+            var config = new AppConfigSnapshot { CodexRuntimeSource = source };
+            Assert.Throws<TimeoutException>(() => files.WriteTextFile(config, AppStatePath, "{}"));
+            Assert.That(commands.WslCallCount + commands.RemoteCallCount, Is.EqualTo(1));
+        }
+
+        [TestCase("Connection closed by remote host port 22")]
+        [TestCase("ssh: connect to host server port 22: Connection timed out")]
+        [TestCase("Connection timed out during banner exchange")]
+        public void ReadTextFile_RetriesRemoteSshConnectionRejectedBeforeAuthentication(string failure)
         {
             var executors = new CapturingCommandExecutors
             {
@@ -226,7 +291,7 @@ namespace MyCodex.Application.Tests
                     new RemoteSshCommandExecutionResult
                     {
                         ExitCode = 255,
-                        StandardError = "Connection closed by remote host port 22"
+                        StandardError = failure
                     },
                     new RemoteSshCommandExecutionResult
                     {
@@ -385,6 +450,7 @@ namespace MyCodex.Application.Tests
             public int WslCallCount { get; private set; }
 
             public int RemoteCallCount { get; private set; }
+            public int TimeoutCall { get; set; }
 
             public WslAppServerConfigSnapshot WslConfig { get; private set; }
 
@@ -452,6 +518,7 @@ namespace MyCodex.Application.Tests
 
             private void Capture(string script, string operationName, int timeoutMilliseconds, string[] arguments)
             {
+                if (TimeoutCall == WslCallCount + RemoteCallCount) throw new TimeoutException();
                 Script = script;
                 OperationName = operationName;
                 TimeoutMilliseconds = timeoutMilliseconds;

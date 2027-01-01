@@ -38,6 +38,30 @@ namespace MyCodex.Application.Tests
             Assert.That(insights.Calls, Is.Zero);
         }
 
+        [TestCase("coding")]
+        [TestCase("office")]
+        public async Task RemoteActivityRequestsAreReadOnlyAndScoped(string mode)
+        {
+            var insights = new RecordingInsights();
+            var dispatcher = new RemoteCommandDispatcher(new FakeCodingRemoteService(), null, new RemoteWriteCoordinator(), null, null, sessionInsights: insights);
+            var command = new RemoteRelayCommand { CommandType = mode + ".session.activities.list",
+                Payload = new Dictionary<string, object> { { "sessionId", "selected" } } };
+            var list = await dispatcher.DispatchAsync(command, CancellationToken.None);
+            Assert.That(list.EventType, Is.EqualTo(command.CommandType + ".result"));
+            Assert.That(insights.Request.Action, Is.EqualTo("activities"));
+            Assert.That(insights.Request.Office, Is.EqualTo(mode == "office"));
+            command.CommandType = mode + ".session.activity.read";
+            await dispatcher.DispatchAsync(command, CancellationToken.None);
+            Assert.That(insights.Calls, Is.EqualTo(1));
+            command.Payload["activityId"] = "012345678901234567890123456789ab";
+            command.Payload["cursor"] = "cursor";
+            command.Payload["statusOnly"] = true;
+            var detail = await dispatcher.DispatchAsync(command, CancellationToken.None);
+            Assert.That(detail.EventType, Is.EqualTo(command.CommandType + ".result"));
+            Assert.That(insights.Request.Cursor, Is.EqualTo("cursor"));
+            Assert.That(insights.Request.StatusOnly, Is.True);
+        }
+
         private sealed class RecordingInsights : IRemoteSessionInsights
         {
             internal int Calls;

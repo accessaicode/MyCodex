@@ -615,6 +615,13 @@ namespace MyCodex.Application.Tests
             Assert.That(threadClient.LastThreadId, Is.EqualTo("thread-a"));
             Assert.That(page.Messages, Has.Count.EqualTo(2));
             Assert.That(page.Messages[0].Text, Is.EqualTo("hello from file"));
+            Assert.That(page.Messages.Select(item => item.MessageId), Is.Unique);
+            var answer = page.Messages[1];
+            var content = await reader.ReadMessageContentAsync(new CodingRemoteMessageContentRequest
+            {
+                SessionId = "session-a", MessageId = answer.MessageId, ContentVersion = answer.ContentVersion
+            }, CancellationToken.None);
+            Assert.That(content.Text, Is.EqualTo("done from file"));
             Assert.That(page.Messages[0].Actions.Copy, Is.True);
             Assert.That(page.Messages[0].Actions.ForkFromTurn, Is.False);
         }

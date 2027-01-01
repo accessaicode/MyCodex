@@ -447,6 +447,16 @@ namespace MyCodex.Infrastructure.AppServer
             if (reason != null)
             {
                 reason = reason.Replace('\r', ' ').Replace('\n', ' ').Trim();
+                if (status == "failed" && AppServerJsonValueReader.GetString(run, "source") == "plugin" && IsPonytailHook(sourcePath))
+                {
+                    const string timeout = "hook timed out after ";
+                    if (reason == "hook exited with code 1")
+                        reason = SharedLocalization.Text("AppServerClient.HookRun.PonytailFailed",
+                            "Ponytail exited with code 1. Check Node.js on the current target and the plugin settings.");
+                    else if (reason.StartsWith(timeout, StringComparison.Ordinal))
+                        reason = LF("AppServerClient.HookRun.PonytailTimeout",
+                            "Ponytail timed out after {0}. Check Node.js on the current target and the plugin settings.", reason.Substring(timeout.Length));
+                }
                 content += " - " + (reason.Length > 200 ? reason.Substring(0, 200) + "..." : reason);
             }
 
@@ -465,6 +475,16 @@ namespace MyCodex.Infrastructure.AppServer
         }
 
         private static readonly string[] HookReasonKinds = { "error", "stop", "feedback" };
+
+        private static bool IsPonytailHook(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            var parts = path.Replace('\\', '/').Split('/');
+            return parts.Length >= 4 &&
+                string.Equals(parts[parts.Length - 4], "ponytail", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(parts[parts.Length - 2], "hooks", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(parts[parts.Length - 1], "claude-codex-hooks.json", StringComparison.OrdinalIgnoreCase);
+        }
 
         private static string DescribeHookRunStatus(string status)
         {

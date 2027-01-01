@@ -11,6 +11,7 @@ using MyCodex.Application.RemoteRelay;
 using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
+using MyCodex.Infrastructure.Persistence;
 using MyCodex.Infrastructure.RemoteRelay;
 using NUnit.Framework;
 
@@ -57,6 +58,130 @@ namespace MyCodex.Application.Tests
             Assert.That(workspaces[0].Path, Is.EqualTo(@"E:\Repos\A"));
             Assert.That(workspaces[0].LastUsedAt, Is.EqualTo(new DateTime(2026, 6, 7, 8, 0, 0, DateTimeKind.Utc)));
             Assert.That(workspaces[0].Kind, Is.EqualTo(CodingRemoteKinds.Coding));
+        }
+
+        [Test]
+        public async Task FirstOfficeListingKeepsTheDesktopSessionSavedWhileResolvingTheOfficeRoot()
+        {
+            var paths = new AppConfigService(CreateUniqueDirectoryPath("OfficeFirstConnection"));
+            var store = new JsonAppStateStore(paths);
+            var config = new AppConfigSnapshot();
+            var desktop = store.Load(config);
+            var service = CodingRemoteService.CreateOffice(store, new FakeAppConfigStore(config),
+                new OfficeWorkspaceService(() => null, () => null),
+                modeSettingsLoader: async _ =>
+                {
+                    desktop.Sessions.Add(new ChatSession
+                    {
+                        Id = "current", WorkspaceId = "repo", ThreadId = "thread", RuntimeProfileId = "windows"
+                    });
+                    desktop.CurrentCodingSessionId = "current";
+                    Assert.That(await store.SaveAsync(desktop, config), Is.Null);
+                    Assert.That(store.Load(config).Sessions.Single().ThreadId, Is.EqualTo("thread"));
+                    return new ModeSettingsSnapshot { OfficeRootPath = CreateUniqueDirectoryPath("OfficeFolder") };
+                });
+
+            var workspaces = await service.ListWorkspacesAsync(CancellationToken.None);
+
+            Assert.That(workspaces.Single().WorkspaceId, Is.EqualTo("office:windows"));
+            var saved = store.Load(config);
+            Assert.That(saved.Sessions.Select(s => s.ThreadId), Does.Contain("thread"));
+            Assert.That(saved.CurrentCodingSessionId, Is.EqualTo("current"));
+        }
+
+        [TestCase("localized")]
+        [TestCase("moved")]
+        [TestCase("unnamed")]
+        [TestCase("duplicate")]
+        [TestCase("legacy")]
+        public async Task ListingOfficeWorkspaceDoesNotForceDesktopToDiscardPendingChanges(string scenario)
+        {
+            var store = new JsonAppStateStore(new AppConfigService(CreateUniqueDirectoryPath("OfficeLocalized")));
+            var config = new AppConfigSnapshot();
+            var workspaceService = new OfficeWorkspaceService(() => null, () => null);
+            var root = CreateUniqueDirectoryPath("OfficeRoot");
+            var workspace = workspaceService.CreateOfficeWorkspace(scenario == "moved" ? CreateUniqueDirectoryPath("PreviousRoot") : root);
+            workspace.Name = scenario == "unnamed" ? "" : "办公模式";
+            if (scenario == "legacy") workspace.Id = "office:reports";
+            var saved = new AppStateSnapshot { RecentWorkspaces = { workspace } };
+            if (scenario == "duplicate") saved.RecentWorkspaces.Add(workspaceService.CreateOfficeWorkspace(root));
+            saved.Sessions.Add(new ChatSession { Id = "prior", WorkspaceId = workspace.Id, Mode = AppInteractionMode.Office, ThreadId = "old" });
+            store.Save(saved, config);
+            var desktop = store.Load(config);
+            var service = CodingRemoteService.CreateOffice(store, new FakeAppConfigStore(config), workspaceService,
+                modeSettingsLoader: _ => Task.FromResult(new ModeSettingsSnapshot { OfficeRootPath = root }));
+
+            var listed = (await service.ListWorkspacesAsync(CancellationToken.None)).Single();
+            Assert.That(listed.Path, Is.EqualTo(root));
+            var session = (await service.ListSessionsAsync(listed.WorkspaceId, CancellationToken.None)).Single();
+            Assert.That(session.SessionId, Is.EqualTo("prior"));
+            Assert.That(session.WorkspaceId, Is.EqualTo(listed.WorkspaceId));
+
+            desktop.Sessions.Add(new ChatSession { Id = "current", RuntimeProfileId = "windows", ThreadId = "latest" });
+            Assert.That(await store.SaveAsync(desktop, config), Is.Null);
+            Assert.That(store.Load(config).Sessions.Select(s => s.ThreadId), Is.EquivalentTo(new[] { "latest", "old" }));
+        }
+
+        [TestCase("moved")]
+        [TestCase("legacy")]
+        [TestCase("missing")]
+        public async Task OfficeActionsUseTheListedDirectoryWithoutRewritingDesktopWorkspaces(string scenario)
+        {
+            var store = new JsonAppStateStore(new AppConfigService(CreateUniqueDirectoryPath("OfficeActions")));
+            var config = new AppConfigSnapshot();
+            var root = CreateUniqueDirectoryPath("OfficeRoot");
+            var id = scenario == "legacy" ? "office:reports" : "office:windows";
+            var saved = new AppStateSnapshot();
+            if (scenario != "missing")
+                saved.RecentWorkspaces.Add(new WorkspaceInfo
+                {
+                    Id = id, Kind = WorkspaceKind.Office,
+                    RootPath = scenario == "legacy" ? Path.Combine(root, "Reports") : CreateUniqueDirectoryPath("PreviousRoot")
+                });
+            saved.Sessions.Add(new ChatSession { Id = "prior", WorkspaceId = id, Mode = AppInteractionMode.Office, ThreadId = "old" });
+            store.Save(saved, config);
+            var client = new AppServerCodingRemoteMessageSenderTests.RecordingThreadClient();
+            var skills = new AppServerCodingRemoteAttachmentCatalogOperatorTests.FakeAttachmentClient();
+            var sender = new AppServerCodingRemoteMessageSender(store, new SessionThreadService(client, new WorkspaceService(), _ => null),
+                _ => ApprovalMode.Auto, _ => "model", _ => "medium", null, null, AppInteractionMode.Office);
+            var catalog = new AppServerCodingRemoteAttachmentCatalogOperator(store, skills, skills, AppInteractionMode.Office);
+            var service = CodingRemoteService.CreateOffice(store, new FakeAppConfigStore(config), new OfficeWorkspaceService(),
+                messageSender: sender, attachmentCatalogOperator: catalog,
+                modeSettingsLoader: _ => Task.FromResult(new ModeSettingsSnapshot { OfficeRootPath = root }));
+
+            var listed = (await service.ListWorkspacesAsync(CancellationToken.None)).Single();
+            var session = (await service.ListSessionsAsync(listed.WorkspaceId, CancellationToken.None)).Single();
+            var result = await service.ListSkillAttachmentsAsync(session.SessionId, false, CancellationToken.None);
+            await service.SendMessageAsync(new CodingRemoteMessageSendRequest { SessionId = session.SessionId, Text = "draft" }, CancellationToken.None);
+            Assert.That(client.SentWorkspacePath, Is.EqualTo(root));
+            Assert.That(skills.LastSkillWorkspacePaths, Is.EqualTo(new[] { root }));
+            Assert.That(result.WorkspaceId, Is.EqualTo(listed.WorkspaceId));
+            var after = store.Load(config);
+            Assert.That(after.LastStructuralRevision, Is.EqualTo(saved.LastStructuralRevision));
+            Assert.That(after.Sessions.Single().Preview, Is.EqualTo("draft"));
+        }
+
+        [Test]
+        public async Task FirstOfficeListingKeepsPendingDesktopSessionAndAllowsOfficeCreation()
+        {
+            var store = new JsonAppStateStore(new AppConfigService(CreateUniqueDirectoryPath("OfficePending")));
+            var config = new AppConfigSnapshot();
+            var desktop = store.Load(config);
+            desktop.Sessions.Add(new ChatSession { Id = "current", ThreadId = "pending", RuntimeProfileId = "windows" });
+            var root = CreateUniqueDirectoryPath("OfficeRoot");
+            var service = CodingRemoteService.CreateOffice(store, new FakeAppConfigStore(config),
+                new OfficeWorkspaceService(() => null, () => null),
+                sessionCreator: new AppServerCodingRemoteSessionCreator(store, AppInteractionMode.Office),
+                modeSettingsLoader: _ => Task.FromResult(new ModeSettingsSnapshot { OfficeRootPath = root }));
+
+            var workspace = (await service.ListWorkspacesAsync(CancellationToken.None)).Single();
+            Assert.That(await store.SaveAsync(desktop, config), Is.Null);
+            var created = await service.CreateSessionAsync(
+                new CodingRemoteSessionCreateRequest { WorkspaceId = workspace.WorkspaceId }, CancellationToken.None);
+            var saved = store.Load(config);
+            Assert.That(saved.Sessions.Select(s => s.ThreadId), Does.Contain("pending"));
+            Assert.That(saved.Sessions.Select(s => s.Id), Does.Contain(created.SessionId));
+            Assert.That(saved.RecentWorkspaces.Single(w => w.Id == workspace.WorkspaceId).RootPath, Is.EqualTo(root));
         }
 
         [Test]
@@ -125,7 +250,13 @@ namespace MyCodex.Application.Tests
                 CodexRuntimeSource = MyCodex.Shared.Constants.CodexRuntimeSources.Wsl,
                 WslAppServer = new WslAppServerConfigSnapshot { DistributionName = "Ubuntu" }
             };
-            var wslStore = new FakeAppStateStore();
+            var wslStore = new FakeAppStateStore
+            {
+                Snapshot = new AppStateSnapshot
+                {
+                    RecentWorkspaces = { new WorkspaceInfo { Id = "office:wsl|ubuntu", RootPath = "/home/alice/Office", Kind = WorkspaceKind.Office } }
+                }
+            };
             var wslService = CodingRemoteService.CreateOffice(
                 wslStore,
                 new FakeAppConfigStore(wslConfig),

@@ -86,6 +86,9 @@ namespace MyCodex.Domain.Entities
         [DataMember]
         public long? ThreadGoalUpdatedAt { get; set; }
 
+        [IgnoreDataMember]
+        public bool AwaitingTurnTokenUsage { get; set; }
+
         [DataMember]
         public long? ThreadTokenUsageModelContextWindow { get; set; }
 

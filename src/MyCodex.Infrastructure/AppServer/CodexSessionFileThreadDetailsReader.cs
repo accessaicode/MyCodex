@@ -144,11 +144,13 @@ namespace MyCodex.Infrastructure.AppServer
                     events.Add((turnIndex, AppServerNotificationFactory.CreateTurnStarted(session.ThreadId, null)));
                     activeTurnId = null;
                 }
+                var previous = details.Messages.Count == 0 ? null : details.Messages[details.Messages.Count - 1];
                 details.Messages.Add(new AppServerThreadMessage
                 {
                     ThreadId = session.ThreadId,
                     TurnId = activeTurnId ?? "session-file-" + turnIndex.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     TurnIndex = turnIndex,
+                    TurnItemIndex = previous?.TurnIndex == turnIndex ? previous.TurnItemIndex + 1 : 1,
                     Sender = message.Sender,
                     Content = message.Content
                 });

@@ -27,7 +27,7 @@ namespace MyCodex.WinForms
                 try { migration.Run(); return true; }
                 catch { /* Show a retryable failure without starting a default target. */ }
             }
-            Program.InitializeUiPreferences(new JsonAppConfigStore(legacyPaths));
+            Program.InitializeUiPreferences(migration.ReadLegacyPreferences);
             using (var form = new TargetMigrationForm(migration))
             {
                 return form.ShowDialog() == DialogResult.OK;

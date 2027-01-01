@@ -237,7 +237,12 @@ namespace MyCodex.WinForms
 
         internal static void InitializeUiPreferences(JsonAppConfigStore appConfigStore)
         {
-            if (appConfigStore == null)
+            InitializeUiPreferences(appConfigStore == null ? null : new Func<AppConfigSnapshot>(appConfigStore.Load));
+        }
+
+        internal static void InitializeUiPreferences(Func<AppConfigSnapshot> readPreferences)
+        {
+            if (readPreferences == null)
             {
                 UiLocalization.ApplyPreferredCulture(UiLanguagePreference.Auto);
                 return;
@@ -245,7 +250,7 @@ namespace MyCodex.WinForms
 
             try
             {
-                var snapshot = appConfigStore.Load() ?? new AppConfigSnapshot();
+                var snapshot = readPreferences() ?? new AppConfigSnapshot();
                 UiLocalization.ApplyPreferredCulture(snapshot.UiLanguagePreference);
                 UiTheme.InitializeUiFontScale(snapshot.UiFontScalePercent);
             }

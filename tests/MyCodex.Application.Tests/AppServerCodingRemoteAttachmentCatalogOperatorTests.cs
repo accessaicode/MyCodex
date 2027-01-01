@@ -257,7 +257,7 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        private sealed class FakeAttachmentClient : IAppServerPluginClient, IAppServerSkillClient
+        internal sealed class FakeAttachmentClient : IAppServerPluginClient, IAppServerSkillClient
         {
             public FakeAttachmentClient()
             {

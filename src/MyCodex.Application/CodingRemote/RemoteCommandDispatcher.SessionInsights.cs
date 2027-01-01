@@ -9,6 +9,28 @@ namespace MyCodex.Application.CodingRemote
 {
     public sealed partial class RemoteCommandDispatcher
     {
+        public static bool IsActivityCommand(string type) =>
+            type == "coding.session.activities.list" || type == "office.session.activities.list" ||
+            type == "coding.session.activity.read" || type == "office.session.activity.read";
+
+        private static bool IsSessionInsightsCommand(string type)
+        {
+            if (IsActivityCommand(type)) return true;
+            switch (type)
+            {
+                case "coding.session.statistics.get":
+                case "office.session.statistics.get":
+                case "coding.session.goal.get":
+                case "office.session.goal.get":
+                case "coding.session.goal.set":
+                case "office.session.goal.set":
+                case "coding.session.goal.clear":
+                case "office.session.goal.clear":
+                    return true;
+                default: return false;
+            }
+        }
+
         private async Task<RemoteRelayEvent> DispatchSessionInsightsAsync(RemoteRelayCommand command, CancellationToken cancellationToken)
         {
             if (_sessionInsights == null) return CreateError(command.RequestId, command.OperationId, command.DeviceId, RemoteErrorCodes.UnsupportedCommand, "Session insights are not supported.");
@@ -16,6 +38,21 @@ namespace MyCodex.Application.CodingRemote
             var sessionId = JsonValueReader.GetString(command.Payload, "sessionId");
             if (string.IsNullOrWhiteSpace(sessionId) || sessionId.Length > 512)
                 return CreateError(command.RequestId, command.OperationId, command.DeviceId, RemoteErrorCodes.InvalidCommand, "Session ID is required.");
+            if (action == "list" || action == "read")
+            {
+                var id = JsonValueReader.GetString(command.Payload, "activityId");
+                var cursor = JsonValueReader.GetString(command.Payload, "cursor");
+                if (action == "read" && (!Guid.TryParseExact(id, "N", out _) || cursor?.Length > 64))
+                    return CreateError(command.RequestId, command.OperationId, command.DeviceId, RemoteErrorCodes.InvalidCommand, "Invalid activity request.");
+                var activity = new RemoteSessionInsightsRequest
+                {
+                    SessionId = sessionId, Office = command.CommandType.StartsWith("office.", StringComparison.Ordinal),
+                    Action = "activities", ActivityId = action == "read" ? id : null, Cursor = cursor,
+                    StatusOnly = !string.IsNullOrEmpty(cursor) && GetBool(command.Payload, "statusOnly")
+                };
+                return CreateEvent(command, command.CommandType + ".result",
+                    await _sessionInsights.ExecuteAsync(activity, cancellationToken).ConfigureAwait(false));
+            }
             long? budget = null;
             object raw;
             if (command.Payload.TryGetValue("tokenBudget", out raw) && raw != null)

@@ -117,7 +117,7 @@ namespace MyCodex.Application.Tests
         {
             var events = new List<AppServerEventArgs>();
             var processor = new AppServerNotificationEventProcessor(new AppServerNotificationEventContext(
-                events.Add, _ => { }, _ => { }, (_, __) => { }, _ => { }, path => path, _ => { }));
+                events.Add, _ => { }, _ => { }, (_, __) => { }, (_, __) => true, path => path, _ => { }));
             processor.HandleNotification("thread/started", Json("{\"thread\":{\"id\":\"a\",\"parentThreadId\":\"parent\",\"agentNickname\":\"Worker\"}}"));
             processor.HandleNotification("thread/status/changed", Json("{\"threadId\":\"a\",\"status\":{\"type\":\"active\",\"activeFlags\":[\"waitingOnUserInput\"]}}"));
             processor.HandleNotification("item/completed", Json("{\"threadId\":\"parent\",\"turnId\":\"turn\",\"item\":{\"id\":\"activity\",\"type\":\"subAgentActivity\",\"kind\":\"completed\",\"agentThreadId\":\"a\",\"agentPath\":\"worker\"}}"));

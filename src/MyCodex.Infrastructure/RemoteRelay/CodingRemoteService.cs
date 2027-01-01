@@ -155,27 +155,27 @@ namespace MyCodex.Infrastructure.RemoteRelay
         public async Task<IReadOnlyList<CodingRemoteWorkspaceSummary>> ListWorkspacesAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var snapshot = LoadSnapshot();
-            var officeResult = await EnsureDefaultOfficeWorkspaceAsync(snapshot, cancellationToken);
-            var workspaces = (snapshot.RecentWorkspaces ?? new List<WorkspaceInfo>())
-                .Where(workspace => workspace != null &&
-                    workspace.Kind == _workspaceKind &&
-                    (_interactionMode != AppInteractionMode.Office ||
-                     IsOfficeWorkspaceForTarget(workspace, officeResult.Context.Target)))
+            var office = await LoadOfficeWorkspacesAsync(null, cancellationToken).ConfigureAwait(false);
+            var snapshot = office.State ?? LoadSnapshot();
+
+            return (snapshot.RecentWorkspaces ?? new List<WorkspaceInfo>())
+                .Where(workspace => workspace != null && workspace.Kind == _workspaceKind &&
+                    (office.DefaultId == null || string.Equals(workspace.Id, office.DefaultId, StringComparison.OrdinalIgnoreCase)))
                 .Select(MapWorkspace)
                 .ToList();
-            if (officeResult.Saved)
-            {
-                _appStateStore.Save(snapshot);
-            }
-
-            return workspaces;
         }
 
-        public Task<IReadOnlyList<CodingRemoteSessionSummary>> ListSessionsAsync(string workspaceId, CancellationToken cancellationToken)
+        public async Task<IReadOnlyList<CodingRemoteSessionSummary>> ListSessionsAsync(string workspaceId, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var snapshot = LoadSnapshot();
+            // Older Office folders may still use category IDs. Map them without rewriting the desktop state.
+            if (_interactionMode == AppInteractionMode.Office && snapshot.RecentWorkspaces?.Any(workspace =>
+                workspace?.Kind == WorkspaceKind.Office && !string.Equals(workspace.Id, workspaceId, StringComparison.OrdinalIgnoreCase)) == true)
+            {
+                var context = await ResolveOfficeRuntimeContextAsync(LoadAppConfig(), cancellationToken).ConfigureAwait(false);
+                NormalizeOfficeWorkspacesForTarget(snapshot, context, ResolveOfficeWorkspaceService());
+            }
             var workspaceSessions = (snapshot.Sessions ?? new List<ChatSession>())
                 .Where(session => IsSessionForWorkspace(session, workspaceId))
                 .OrderByDescending(session => ResolveUpdatedAt(session))
@@ -184,7 +184,7 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 .Select(entry => MapSession(entry.Session, entry.SubAgentCount, entry.SubAgents))
                 .ToList();
 
-            return Task.FromResult((IReadOnlyList<CodingRemoteSessionSummary>)sessions);
+            return sessions;
         }
 
         public async Task<CodingRemoteSessionSummary> CreateSessionAsync(CodingRemoteSessionCreateRequest request, CancellationToken cancellationToken)
@@ -194,6 +194,9 @@ namespace MyCodex.Infrastructure.RemoteRelay
             {
                 throw new InvalidOperationException("Remote session creation is not available.");
             }
+
+            if (_interactionMode == AppInteractionMode.Office && !string.IsNullOrWhiteSpace(request?.WorkspaceId))
+                await LoadOfficeWorkspacesAsync(request.WorkspaceId, cancellationToken).ConfigureAwait(false);
 
             return await _sessionCreator.CreateSessionAsync(request, cancellationToken).ConfigureAwait(false);
         }
@@ -237,7 +240,8 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 throw new InvalidOperationException("Remote message sending is not available.");
             }
 
-            return await _messageSender.SendMessageAsync(request, cancellationToken).ConfigureAwait(false);
+            var office = await LoadOfficeWorkspacesAsync(null, cancellationToken, ensureDirectory: false).ConfigureAwait(false);
+            return await _messageSender.SendMessageAsync(request, cancellationToken, office.State).ConfigureAwait(false);
         }
 
         public async Task<CodingRemoteAttachmentCatalogResult> ListPluginAttachmentsAsync(string sessionId, CancellationToken cancellationToken)
@@ -259,7 +263,8 @@ namespace MyCodex.Infrastructure.RemoteRelay
                 throw new InvalidOperationException("Remote attachment catalog is not available.");
             }
 
-            return await _attachmentCatalogOperator.ListSkillAttachmentsAsync(sessionId, forceReload, cancellationToken).ConfigureAwait(false);
+            var office = await LoadOfficeWorkspacesAsync(null, cancellationToken, ensureDirectory: false).ConfigureAwait(false);
+            return await _attachmentCatalogOperator.ListSkillAttachmentsAsync(sessionId, forceReload, cancellationToken, office.State).ConfigureAwait(false);
         }
 
         public Task<CodingRemoteSessionStopResult> StopSessionAsync(CodingRemoteSessionStopRequest request, CancellationToken cancellationToken)
@@ -458,29 +463,35 @@ namespace MyCodex.Infrastructure.RemoteRelay
                    string.Equals(session.WorkspaceId, workspaceId, StringComparison.OrdinalIgnoreCase);
         }
 
-        private async Task<OfficeWorkspaceEnsureResult> EnsureDefaultOfficeWorkspaceAsync(
-            AppStateSnapshot snapshot,
-            CancellationToken cancellationToken)
+        private async Task<(AppStateSnapshot State, string DefaultId)> LoadOfficeWorkspacesAsync(
+            string requestedId, CancellationToken cancellationToken, bool ensureDirectory = true)
         {
-            if (_interactionMode != AppInteractionMode.Office)
-            {
-                return new OfficeWorkspaceEnsureResult(null, false);
-            }
+            if (_interactionMode != AppInteractionMode.Office) return default;
+            var config = LoadAppConfig();
+            var context = await ResolveOfficeRuntimeContextAsync(config, cancellationToken).ConfigureAwait(false);
+            var workspace = ResolveOfficeWorkspaceService().CreateOfficeWorkspace(
+                context.Target.RuntimeScopeId, context.Target.HostPlatform, context.RootPath);
+            if (requestedId != null && !string.Equals(requestedId, workspace.Id, StringComparison.OrdinalIgnoreCase))
+                throw new CodingRemoteOperationException(RemoteErrorCodes.WorkspaceNotFound, "Workspace was not found.");
 
+            if (ensureDirectory) await EnsureOfficeDirectoryAsync(config, context.RootPath).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Only creating a session may persist these changes. Listing must not invalidate pending desktop edits.
+            bool Prepare(AppStateSnapshot state) => EnsureDefaultOfficeWorkspace(state, context, workspace) && requestedId != null;
+            if (_appStateStore is IRuntimeConfigAppStateStore store)
+                return (store.UpdateOfficeWorkspaces(config, Prepare), workspace.Id);
+
+            var snapshot = LoadSnapshot();
+            if (Prepare(snapshot)) _appStateStore.Save(snapshot);
+            return (snapshot, workspace.Id);
+        }
+
+        private bool EnsureDefaultOfficeWorkspace(AppStateSnapshot snapshot, OfficeRuntimeContext context,
+            WorkspaceInfo defaultWorkspace)
+        {
             CodingRemoteStateLists.Ensure(snapshot);
-            var appConfig = LoadAppConfig();
-            var officeWorkspaceService = ResolveOfficeWorkspaceService();
-            var context = await ResolveOfficeRuntimeContextAsync(appConfig, cancellationToken);
-            await EnsureOfficeDirectoryAsync(appConfig, context.RootPath);
-            var defaultWorkspace = officeWorkspaceService.CreateOfficeWorkspace(
-                context.Target.RuntimeScopeId,
-                context.Target.HostPlatform,
-                context.RootPath);
-
-            var changed = NormalizeOfficeWorkspacesForTarget(
-                snapshot,
-                context,
-                officeWorkspaceService);
+            var changed = NormalizeOfficeWorkspacesForTarget(snapshot, context, ResolveOfficeWorkspaceService());
 
             var matches = snapshot.RecentWorkspaces.Where(workspace =>
                 workspace != null &&
@@ -490,9 +501,8 @@ namespace MyCodex.Infrastructure.RemoteRelay
             var existing = matches.FirstOrDefault();
             if (existing != null)
             {
-                existing.Kind = WorkspaceKind.Office;
-                if (!string.Equals(existing.Name, defaultWorkspace.Name, StringComparison.Ordinal) ||
-                    !PathsEqual(existing.RootPath, defaultWorkspace.RootPath))
+                // The desktop localizes the workspace name. A phone read must not rename it and force a state reload.
+                if (!PathsEqual(existing.RootPath, defaultWorkspace.RootPath, context.Target.UsesUnixPaths))
                 {
                     existing.Name = defaultWorkspace.Name;
                     existing.RootPath = defaultWorkspace.RootPath;
@@ -505,11 +515,11 @@ namespace MyCodex.Infrastructure.RemoteRelay
                     changed = true;
                 }
 
-                return new OfficeWorkspaceEnsureResult(context, changed);
+                return changed;
             }
 
             snapshot.RecentWorkspaces.Insert(0, defaultWorkspace);
-            return new OfficeWorkspaceEnsureResult(context, true);
+            return true;
         }
 
         private async Task<OfficeRuntimeContext> ResolveOfficeRuntimeContextAsync(
@@ -644,19 +654,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
             }
         }
 
-        private static bool IsOfficeWorkspaceForTarget(
-            WorkspaceInfo workspace,
-            OfficeRuntimeTarget target)
-        {
-            return workspace != null &&
-                target != null &&
-                !string.IsNullOrWhiteSpace(workspace.Id) &&
-                string.Equals(
-                    workspace.Id,
-                    "office:" + target.RuntimeScopeId,
-                    StringComparison.OrdinalIgnoreCase);
-        }
-
         private sealed class OfficeRuntimeContext
         {
             public OfficeRuntimeContext(OfficeRuntimeTarget target, string rootPath)
@@ -670,19 +667,6 @@ namespace MyCodex.Infrastructure.RemoteRelay
             public string RootPath { get; }
         }
 
-        private sealed class OfficeWorkspaceEnsureResult
-        {
-            public OfficeWorkspaceEnsureResult(OfficeRuntimeContext context, bool saved)
-            {
-                Context = context;
-                Saved = saved;
-            }
-
-            public OfficeRuntimeContext Context { get; }
-
-            public bool Saved { get; }
-        }
-
         private AppConfigSnapshot LoadAppConfig()
         {
             return _appConfigStore == null ? new AppConfigSnapshot() : _appConfigStore.Load() ?? new AppConfigSnapshot();
@@ -693,12 +677,14 @@ namespace MyCodex.Infrastructure.RemoteRelay
             return _officeWorkspaceService ?? new OfficeWorkspaceService();
         }
 
-        private static bool PathsEqual(string firstPath, string secondPath)
+        private static bool PathsEqual(string firstPath, string secondPath, bool unix)
         {
             if (string.IsNullOrWhiteSpace(firstPath) || string.IsNullOrWhiteSpace(secondPath))
             {
                 return false;
             }
+
+            if (unix) return string.Equals(firstPath.TrimEnd('/'), secondPath.TrimEnd('/'), StringComparison.Ordinal);
 
             return string.Equals(
                 Path.GetFullPath(firstPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),

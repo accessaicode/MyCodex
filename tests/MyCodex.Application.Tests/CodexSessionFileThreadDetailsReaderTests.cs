@@ -24,6 +24,8 @@ namespace MyCodex.Application.Tests
             });
             Assert.That(details.Messages.Select(message => message.Content), Is.EqualTo(expected));
             Assert.That(details.Messages.Last().TurnId, Is.EqualTo("three"));
+            foreach (var turn in details.Messages.GroupBy(message => message.TurnId))
+                Assert.That(turn.Select(message => message.TurnItemIndex), Is.EqualTo(Enumerable.Range(1, turn.Count())));
         }
 
         [Test]

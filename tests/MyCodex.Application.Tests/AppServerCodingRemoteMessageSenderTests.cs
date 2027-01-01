@@ -368,7 +368,7 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        private sealed class RecordingThreadClient : IAppServerThreadClient
+        internal sealed class RecordingThreadClient : IAppServerThreadClient
         {
             public RecordingThreadClient()
             {

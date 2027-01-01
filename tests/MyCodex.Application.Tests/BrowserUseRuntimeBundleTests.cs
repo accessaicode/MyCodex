@@ -59,6 +59,9 @@ namespace MyCodex.Application.Tests
 
         [TestCase(AppServerHostPlatform.Windows, "missing")]
         [TestCase(AppServerHostPlatform.Windows, "installed")]
+        [TestCase(AppServerHostPlatform.Windows, "empty")]
+        [TestCase(AppServerHostPlatform.Windows, "corrupt")]
+        [TestCase(AppServerHostPlatform.Windows, "both-damaged")]
         [TestCase(AppServerHostPlatform.Windows, "damaged")]
         [TestCase(AppServerHostPlatform.Wsl, "missing")]
         [TestCase(AppServerHostPlatform.RemoteMac, "missing")]
@@ -69,8 +72,12 @@ namespace MyCodex.Application.Tests
             var search = Path.Combine(installation, "tools");
             Directory.CreateDirectory(search);
             start.EnvironmentVariables["PATH"] = search;
-            if (scenario == "installed") File.WriteAllText(Path.Combine(search, "node.exe"), "user version");
-            if (scenario == "damaged") File.AppendAllText(Path.Combine(root, "bin", "node.exe"), "changed");
+            var systemNode = Path.Combine(search, "node.exe");
+            if (scenario == "installed") File.Copy(Path.Combine(Environment.SystemDirectory, "where.exe"), systemNode);
+            if (scenario == "empty") File.WriteAllBytes(systemNode, new byte[0]);
+            if (scenario == "corrupt" || scenario == "both-damaged") File.WriteAllText(systemNode, "broken");
+            if (scenario == "damaged" || scenario == "both-damaged")
+                File.AppendAllText(Path.Combine(root, "bin", "node.exe"), "changed");
 
             var checkedBundle = false;
             FormTestDriver.InvokeStatic<object>(typeof(AppServerRuntimeStartupCoordinator), "ApplyHookNodeFallback",
@@ -80,8 +87,10 @@ namespace MyCodex.Application.Tests
                     return Load();
                 }));
             Assert.That(checkedBundle, Is.EqualTo(platform == AppServerHostPlatform.Windows && scenario != "installed"));
-            Assert.That(start.EnvironmentVariables["PATH"], Is.EqualTo(checkedBundle && scenario == "missing"
-                ? search + Path.PathSeparator + Path.Combine(root, "bin") : search));
+            var expected = search;
+            if (checkedBundle && scenario == "missing") expected += Path.PathSeparator + Path.Combine(root, "bin");
+            if (scenario == "empty" || scenario == "corrupt") expected = Path.Combine(root, "bin") + Path.PathSeparator + search;
+            Assert.That(start.EnvironmentVariables["PATH"], Is.EqualTo(expected));
             Assert.That(Environment.GetEnvironmentVariable("PATH"), Is.EqualTo(inherited));
         }
 

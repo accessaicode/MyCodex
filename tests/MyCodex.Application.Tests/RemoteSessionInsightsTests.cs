@@ -98,9 +98,178 @@ namespace MyCodex.Application.Tests
             Assert.That(test.Sends, Is.EqualTo(1));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task RemoteActivityListAndDetailStayInTheirSession(bool office)
+        {
+            var h = new Harness(office);
+            h.Session.ThreadId = "thread";
+            var request = h.Request("activities");
+            var history = h.Client.History = new AppServerThreadDetails { ThreadId = "thread" };
+            history.ActivityEvents.Add(new AppServerEventArgs("command_completed", "", "thread", "a", "old",
+                commandText: "build", itemStatus: "failed", commandExitCode: 1, commandDurationMs: 41));
+            history.ActivityEvents.Add(new AppServerEventArgs("reasoning_completed", "private", "thread", "a", "r"));
+            history.ActivityEvents.Add(new AppServerEventArgs("command_completed", "", "another", "a", "other", commandText: "foreign"));
+            h.Feed.Observe(new AppServerEventArgs("command_started", "", "thread", "b", "cmd",
+                commandText: "curl -H 'Authorization: Bearer hidden'", workingDirectory: "/tmp"), h.Session);
+            var list = await h.Service.ExecuteAsync(request, CancellationToken.None);
+            var rows = (Dictionary<string, object>[])list["activities"];
+            Assert.That(rows.Length, Is.EqualTo(2));
+            Assert.That(rows[0]["status"], Is.EqualTo("running"));
+            Assert.That(rows[0]["label"], Is.EqualTo("[REDACTED]"));
+            Assert.That(rows[0].ContainsKey("output"), Is.False);
+            Assert.That(rows[1]["exitCode"], Is.EqualTo(1));
+            Assert.That(rows[1]["elapsedMs"], Is.EqualTo(41));
+            request.ActivityId = (string)rows[1]["id"];
+            async Task<Dictionary<string, object>> Detail() =>
+                (Dictionary<string, object>)(await h.Service.ExecuteAsync(request, CancellationToken.None))["activity"];
+            Assert.That((await Detail())["outputAvailable"], Is.False);
+            request.ActivityId = (string)rows[0]["id"];
+            h.Feed.Observe(new AppServerEventArgs("command_output", "stdout\nAPI_KE", "thread", "b", "cmd"), h.Session);
+            var first = await Detail();
+            Assert.That(first["output"], Is.EqualTo("stdout\n"));
+            request.Cursor = (string)first["cursor"];
+            h.Feed.Observe(new AppServerEventArgs("command_output", "Y=hidden\n", "thread", "b", "cmd"), h.Session);
+            h.Feed.Observe(new AppServerEventArgs("command_completed", "", "thread", "b", "cmd",
+                commandOutput: "stdout\nAPI_KEY=hidden\n", commandExitCode: 0, commandDurationMs: 1200), h.Session);
+            var last = await Detail();
+            Assert.That(last["status"], Is.EqualTo("completed"));
+            Assert.That(last["directory"], Is.EqualTo("/tmp"));
+            Assert.That(last["output"], Is.EqualTo("[REDACTED]\n"));
+            request.Office = !office;
+            Assert.ThrowsAsync<CodingRemoteOperationException>(async () => await Detail());
+            request.Office = office;
+            h.Session.ThreadId = "other";
+            Assert.ThrowsAsync<CodingRemoteOperationException>(async () => await Detail());
+        }
+
+        [Test]
+        public async Task RemoteActivityChunksRespectUnicodeAndInterrupts()
+        {
+            var h = new Harness(false);
+            h.Session.ThreadId = "thread";
+            var request = h.Request("activities");
+            var content = new string('A', 4095) + "🥇\n" + new string('B', 6000) + "\n";
+            h.Feed.Observe(new AppServerEventArgs("command_output", content, "thread", "turn", "item"), h.Session);
+            h.Feed.Observe(new AppServerEventArgs("turn_interrupted", "", "thread", "turn"), h.Session);
+            var list = await h.Service.ExecuteAsync(request, CancellationToken.None);
+            var row = ((Dictionary<string, object>[])list["activities"])[0];
+            Assert.That(row["status"], Is.EqualTo("stopped"));
+            request.ActivityId = (string)row["id"];
+            var actual = "";
+            for (var i = 0; i < 5; i++)
+            {
+                var data = (Dictionary<string, object>)(await h.Service.ExecuteAsync(request, CancellationToken.None))["activity"];
+                var chunk = (string)data["output"];
+                Assert.That(char.IsSurrogate(chunk[chunk.Length - 1]) && char.IsHighSurrogate(chunk[chunk.Length - 1]), Is.False);
+                actual += chunk;
+                request.Cursor = (string)data["cursor"];
+                if (i == 0)
+                {
+                    request.StatusOnly = true;
+                    var status = (Dictionary<string, object>)(await h.Service.ExecuteAsync(request, CancellationToken.None))["activity"];
+                    Assert.That(status["output"], Is.Empty);
+                    Assert.That(status["more"], Is.True);
+                    Assert.That(status["cursor"], Is.EqualTo(request.Cursor));
+                    request.StatusOnly = false;
+                }
+                if (!(bool)data["more"]) break;
+            }
+            Assert.That(actual, Is.EqualTo(content));
+        }
+
+        [Test]
+        public async Task RemoteActivityRestoresCompletionAcrossDisconnectWithoutDuplicatingOutput()
+        {
+            var h = new Harness(false);
+            h.Session.ThreadId = "thread";
+            var history = h.Client.History = new AppServerThreadDetails { ThreadId = "thread" };
+            var request = h.Request("activities");
+            h.Feed.Observe(new AppServerEventArgs("command_started", "", "thread", "turn", "item",
+                commandText: "curl --user=alice:demo-value example.invalid"), h.Session);
+            h.Feed.Observe(new AppServerEventArgs("command_output", "before\n", "thread", "turn", "item"), h.Session);
+            var list = await h.Service.ExecuteAsync(request, CancellationToken.None);
+            var row = ((Dictionary<string, object>[])list["activities"])[0];
+            Assert.That(row["label"], Is.EqualTo("[REDACTED]"));
+            request.ActivityId = (string)row["id"];
+            async Task<Dictionary<string, object>> Detail() =>
+                (Dictionary<string, object>)(await h.Service.ExecuteAsync(request, CancellationToken.None))["activity"];
+            request.Cursor = (string)(await Detail())["cursor"];
+            h.Feed.Observe(new AppServerEventArgs("app_server_disconnected", ""), null);
+            history.ActivityEvents.Add(new AppServerEventArgs("command_completed", "", "thread", "turn", "item",
+                commandOutput: "before\ncurl -ualice:demo-value example.invalid\n", commandExitCode: 2, commandDurationMs: 800));
+            var result = await Detail();
+            Assert.That(result["status"], Is.EqualTo("failed"));
+            Assert.That(result["exitCode"], Is.EqualTo(2));
+            Assert.That(result["output"], Is.EqualTo("[REDACTED]\n"));
+        }
+
+        [Test]
+        public async Task RemoteActivityOmitsPartialCredentialAtBothSizeLimits()
+        {
+            var h = new Harness(false);
+            h.Session.ThreadId = "thread";
+            var request = h.Request("activities");
+            string Overflow(int n) => "safe\n" + new string('a', n - 29) + " https://alice:demo-value@example.invalid";
+            h.Feed.Observe(new AppServerEventArgs("command_completed", "", "thread", "turn", "item",
+                commandText: Overflow(8192), commandOutput: Overflow(65536)), h.Session);
+            var list = await h.Service.ExecuteAsync(request, CancellationToken.None);
+            request.ActivityId = (string)((Dictionary<string, object>[])list["activities"])[0]["id"];
+            var result = (Dictionary<string, object>)(await h.Service.ExecuteAsync(request, CancellationToken.None))["activity"];
+            Assert.That(result["truncated"], Is.True);
+            Assert.That(result["command"], Is.EqualTo("safe\n…"));
+            Assert.That(result["output"], Is.EqualTo("safe\n"));
+        }
+
+        [Test]
+        public async Task RemoteActivityMatchesAgentLifecycleAndMissingTurnId()
+        {
+            var h = new Harness(false);
+            h.Session.ThreadId = "thread";
+            foreach (var n in new[] { 0, 1, 2, 1, 3 })
+            {
+                var kind = new[] { "started", "completed", "interacted", "completed" }[n];
+                h.Feed.Observe(new AppServerEventArgs("subagent_activity", "", "thread", "turn", "a" + n, itemStatus: kind,
+                    subAgentActivity: new AppServerSubAgentActivity { AgentThreadId = "same", AgentPath = "/root/sample", Kind = kind }), h.Session);
+            }
+            h.Feed.Observe(new AppServerEventArgs("command_started", "", "thread", "turn", "cmd"), h.Session);
+            h.Feed.Observe(new AppServerEventArgs("turn_interrupted", "", "thread"), h.Session);
+            var rows = (Dictionary<string, object>[])(await h.Service.ExecuteAsync(h.Request("activities"), CancellationToken.None))["activities"];
+            Assert.That(rows.Length, Is.EqualTo(3));
+            Assert.That(rows[0]["status"], Is.EqualTo("stopped"));
+            Assert.That(rows[1]["status"], Is.EqualTo("completed"));
+            Assert.That(rows[2]["status"], Is.EqualTo("completed"));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task RemoteActivityHistoryKeepsAgentEndIdentity(bool sawStart)
+        {
+            var h = new Harness(false);
+            h.Session.ThreadId = "thread";
+            var history = h.Client.History = new AppServerThreadDetails { ThreadId = "thread" };
+            AppServerEventArgs Agent(string id, string kind) => new AppServerEventArgs("subagent_activity", "",
+                "thread", "turn", id, itemStatus: kind, subAgentActivity: new AppServerSubAgentActivity
+                { AgentThreadId = "agent", AgentPath = "/root/one", Kind = kind });
+            var start = Agent("A", "started");
+            var end = Agent("B", "completed");
+            history.ActivityEvents.Add(start);
+            history.ActivityEvents.Add(end);
+            h.Feed.Observe(sawStart ? start : end, h.Session);
+            var request = h.Request("activities");
+            await h.Service.ExecuteAsync(request, CancellationToken.None);
+            h.Feed.Observe(Agent("C", "interacted"), h.Session);
+            h.Feed.Observe(end, h.Session);
+            var rows = (Dictionary<string, object>[])(await h.Service.ExecuteAsync(request, CancellationToken.None))["activities"];
+            Assert.That(rows.Length, Is.EqualTo(2));
+            Assert.That(rows[0]["status"], Is.EqualTo("running"));
+            Assert.That(rows[1]["status"], Is.EqualTo("completed"));
+        }
+
         private sealed class Harness
         {
             internal readonly ChatSession Session;
+            internal readonly RemoteActivityFeed Feed = new RemoteActivityFeed();
             internal readonly GoalClient Client = new GoalClient();
             internal readonly RemoteSessionInsights Service;
             internal bool Busy, FailSend, SentOffice;
@@ -123,7 +292,7 @@ namespace MyCodex.Application.Tests
                         Assert.That(Session.ThreadGoalObjective, Is.Not.Null, "Goal must be applied before starting.");
                         if (FailSend) throw new InvalidOperationException("private provider details");
                         return Task.FromResult(new CodingRemoteMessageSendResult { Accepted = true });
-                    });
+                    }, activities: Feed);
             }
             internal RemoteSessionInsightsRequest Request(string action) => new RemoteSessionInsightsRequest
             {
@@ -135,6 +304,7 @@ namespace MyCodex.Application.Tests
         // Fail unexpected calls instead of implementing unrelated thread operations in this test double.
         private sealed class GoalClient : RealProxy
         {
+            internal AppServerThreadDetails History;
             internal AppServerThreadGoal Goal;
             internal int ReadCount, SetCount;
             internal bool NoSetReply;
@@ -146,6 +316,7 @@ namespace MyCodex.Application.Tests
                 object result;
                 switch (call.MethodName)
                 {
+                    case "ReadThreadAsync": return new ReturnMessage(Task.FromResult(History), null, 0, call.LogicalCallContext, call);
                     case "GetThreadGoalAsync": ReadCount++; result = Task.FromResult(Goal); break;
                     case "SetThreadGoalAsync":
                         if (NoSetReply) { result = Task.FromResult<AppServerThreadGoal>(null); break; }

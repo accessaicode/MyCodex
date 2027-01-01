@@ -107,6 +107,23 @@ namespace MyCodex.Infrastructure.Persistence
             finally { _sync.Release(); }
         }
 
+        public AppStateSnapshot UpdateOfficeWorkspaces(AppConfigSnapshot config, Func<AppStateSnapshot, bool> update)
+        {
+            // Resolving the Office folder may have taken a remote round trip. Read and update under one gate.
+            _sync.Wait();
+            try
+            {
+                var snapshot = LoadCore(config, false);
+                if (update(snapshot))
+                {
+                    SaveCore(snapshot, config);
+                    snapshot.StoreRevision = snapshot.LastStructuralRevision = _lastStructuralRevision = ++_revision;
+                }
+                return snapshot;
+            }
+            finally { _sync.Release(); }
+        }
+
         public void SaveMessageActivity(ChatSession session)
         {
             // Do not replace sessions or preferences changed while the phone was waiting for its turn.
@@ -1195,6 +1212,7 @@ namespace MyCodex.Infrastructure.Persistence
                 ThreadGoalTimeUsedSeconds = session.ThreadGoalTimeUsedSeconds,
                 ThreadGoalCreatedAt = session.ThreadGoalCreatedAt,
                 ThreadGoalUpdatedAt = session.ThreadGoalUpdatedAt,
+                AwaitingTurnTokenUsage = session.AwaitingTurnTokenUsage,
                 ThreadTokenUsageModelContextWindow = session.ThreadTokenUsageModelContextWindow,
                 ThreadTokenUsageTotalTokens = session.ThreadTokenUsageTotalTokens,
                 ThreadTokenUsageInputTokens = session.ThreadTokenUsageInputTokens,

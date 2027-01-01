@@ -16,7 +16,7 @@ namespace MyCodex.Application.Tests
         {
             var events = new List<AppServerEventArgs>();
             var processor = new AppServerNotificationEventProcessor(new AppServerNotificationEventContext(
-                events.Add, _ => { }, _ => { }, (_, __) => { }, _ => { }, path => path, _ => { }));
+                events.Add, _ => { }, _ => { }, (_, __) => { }, (_, __) => true, path => path, _ => { }));
             processor.HandleNotification("error", new Dictionary<string, object>
             {
                 { "threadId", "thread-1" },
@@ -50,7 +50,7 @@ namespace MyCodex.Application.Tests
         {
             var events = new List<AppServerEventArgs>();
             var processor = new AppServerNotificationEventProcessor(new AppServerNotificationEventContext(
-                events.Add, _ => { }, _ => { }, (_, __) => { }, _ => { }, path => path, _ => { }));
+                events.Add, _ => { }, _ => { }, (_, __) => { }, (_, __) => true, path => path, _ => { }));
             processor.HandleNotification("item/agentMessage/delta", AppServerJsonValue.DeserializeDictionary(
                 "{\"threadId\":\"thread-1\",\"turnId\":\"turn-1\",\"itemId\":\"item-1\",\"delta\":\"partial\"}"));
 

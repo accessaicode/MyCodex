@@ -322,15 +322,18 @@ namespace MyCodex.Infrastructure.RemoteRelay
                         return;
                     }
 
-                    if (command.CommandType == RemoteCommandTypes.HostAccountGet || command.CommandType == RemoteCommandTypes.HostProvidersList ||
+                    // Reading activity history can take seconds. Keep the channel available for stop and approval requests.
+                    var activity = RemoteCommandDispatcher.IsActivityCommand(command.CommandType);
+                    if (activity || command.CommandType == RemoteCommandTypes.HostAccountGet || command.CommandType == RemoteCommandTypes.HostProvidersList ||
                         command.CommandType == RemoteCommandTypes.HostProviderApply)
                     {
                         if (!TryStartInBackground(command, cancellationToken))
                         {
+                            var busyCode = activity ? "activity_busy" : "account_busy";
                             var busy = new RemoteRelayEvent
                             {
                                 RequestId = command.RequestId, OperationId = command.OperationId, EventType = RemoteEventTypes.RemoteError,
-                                Payload = new Dictionary<string, object> { { "code", "account_busy" }, { "message", "account_busy" } }
+                                Payload = new Dictionary<string, object> { { "code", busyCode }, { "message", busyCode } }
                             };
                             await SendBusinessAsync(SecureRelayKinds.Response, SerializeResponseSafely(busy, command), cancellationToken).ConfigureAwait(false);
                         }
