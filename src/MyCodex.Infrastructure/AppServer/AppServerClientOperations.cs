@@ -443,7 +443,8 @@ namespace MyCodex.Infrastructure.AppServer
             return AppServerMcpToolCallMapper.BuildResult(result);
         }
 
-        public async Task<List<AppServerSkillsSnapshot>> ListSkillsAsync(IReadOnlyCollection<string> workspacePaths, bool forceReload)
+        public async Task<List<AppServerSkillsSnapshot>> ListSkillsAsync(
+            IReadOnlyCollection<string> workspacePaths, bool forceReload, int timeoutMs = DefaultRequestTimeoutMs)
         {
             _ensureConnected();
             EnsureSupported(capabilities => capabilities.SupportsSkills, "Skills");
@@ -462,12 +463,9 @@ namespace MyCodex.Infrastructure.AppServer
                 }
             }
 
-            if (forceReload)
-            {
-                parameters["forceReload"] = true;
-            }
+            if (forceReload) parameters["forceReload"] = true;
 
-            var result = await SendRequestAsync("skills/list", parameters).ConfigureAwait(false);
+            var result = await SendRequestAsync("skills/list", parameters, CancellationToken.None, timeoutMs).ConfigureAwait(false);
             var snapshots = AppServerPluginSkillMapper.BuildSkillsSnapshots(
                 result,
                 _mapServerPathToClient,

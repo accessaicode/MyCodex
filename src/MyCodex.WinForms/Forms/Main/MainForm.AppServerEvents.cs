@@ -57,6 +57,12 @@ namespace MyCodex.WinForms.Forms
             if (_remoteAppServerEventForwarder != null)
                 _ = _remoteAppServerEventForwarder.ForwardAsync(e, System.Threading.CancellationToken.None);
 
+            // Resume can report an empty goal even when nothing changed. Avoid a notice and a synchronous state save.
+            var goalSession = route == AppServerEventRoute.ThreadGoalChanged ? FindSessionByThreadId(e.ThreadId) : null;
+            if (goalSession != null && !SessionDisplayFormatter.HasGoal(goalSession) &&
+                string.Equals(e.EventType, "thread_goal_cleared", StringComparison.OrdinalIgnoreCase))
+                return;
+
             // Late notifications must not rediscover deleted threads. Interactive requests still need a response.
             if (e != null && string.IsNullOrEmpty(e.RequestId) && _subAgentState.DeletedThreads.Contains(e.ThreadId)) return;
             TrackSubAgentWork(e);
@@ -292,7 +298,7 @@ namespace MyCodex.WinForms.Forms
                 case AppServerEventRoute.ThreadArchivedChanged:
                     return;
                 case AppServerEventRoute.ThreadGoalChanged:
-                    HandleThreadGoalChanged(e);
+                    if (goalSession != null) HandleThreadGoalChanged(goalSession, e);
                     return;
                 case AppServerEventRoute.ThreadNameChanged:
                     ApplySyncedThreadTitles(new[]
@@ -679,24 +685,12 @@ namespace MyCodex.WinForms.Forms
             NotifyAutomationRunActivitySubscribers(threadId);
         }
 
-        private void HandleThreadGoalChanged(AppServerEventArgs e)
+        private void HandleThreadGoalChanged(ChatSession session, AppServerEventArgs e)
         {
-            if (e == null || string.IsNullOrWhiteSpace(e.ThreadId))
-            {
-                return;
-            }
-
-            var session = FindSessionByThreadId(e.ThreadId);
-            if (session == null)
-            {
-                return;
-            }
-
-            var shouldUpdateVisibleUi = false;
+            var shouldUpdateVisibleUi = true;
             if (string.Equals(e.EventType, "thread_goal_cleared", StringComparison.OrdinalIgnoreCase))
             {
-                shouldUpdateVisibleUi = SessionDisplayFormatter.HasGoal(session);
-                ClearThreadGoalFromSession(session, shouldUpdateVisibleUi, true);
+                ClearThreadGoalFromSession(session);
             }
             else
             {

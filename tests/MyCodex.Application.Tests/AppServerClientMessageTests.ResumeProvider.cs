@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using MyCodex.Application.DTOs;
 using MyCodex.Application.Services;
 using MyCodex.Application.Tests.TestSupport;
 using MyCodex.Infrastructure.AppServer;
@@ -14,6 +16,50 @@ namespace MyCodex.Application.Tests
 {
     public sealed partial class AppServerClientMessageTests
     {
+        [Test]
+        public async Task FirstSendAfterResumeDoesNotWaitForAnUnresponsiveSkillList()
+        {
+            var client = CreateClient();
+            using (var stream = new MemoryStream())
+            using (var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true))
+            {
+                FormTestDriver.SetField(client, "_isConnected", true);
+                FormTestDriver.SetField(client, "_process", Process.GetCurrentProcess());
+                FormTestDriver.SetField(client, "_inputWriter", writer);
+                var send = client.SendUserMessageAsync("thread-1", TestContext.CurrentContext.WorkDirectory,
+                    new[] { new AppServerUserInputItem { Type = "text", Text = "hello" } }, null, null, null);
+                await CompleteResumeProviderReadAsync(client, stream, 1);
+                var resume = ReadLastWrittenMessage(await WaitForWrittenLineCountAsync(stream, 2));
+                Assert.That(resume["method"], Is.EqualTo("thread/resume"));
+                CompleteRequest(client, resume["id"].ToString(), new Dictionary<string, object>
+                {
+                    { "thread", new Dictionary<string, object> { { "id", "thread-1" } } }
+                });
+                var skills = ReadLastWrittenMessage(await WaitForWrittenLineCountAsync(stream, 3));
+                Assert.That(skills["method"], Is.EqualTo("skills/list"));
+                var afterSkills = stream.Length;
+                FormTestDriver.Invoke(client, "HandleNotification", new Dictionary<string, object>
+                {
+                    { "method", "thread/goal/cleared" },
+                    { "params", new Dictionary<string, object> { { "threadId", "thread-1" } } }
+                });
+
+                // Deliver the late skill response while turn/start is still awaiting acknowledgement.
+                var dispatched = SpinWait.SpinUntil(() => stream.Length > afterSkills, 5000);
+                CompleteRequest(client, skills["id"].ToString(), new Dictionary<string, object>());
+                var turn = ReadLastWrittenMessage(await WaitForWrittenLineCountAsync(stream, 4));
+                Assert.That(turn["method"], Is.EqualTo("turn/start"));
+                Assert.That(send.IsCompleted, Is.False);
+                CompleteRequest(client, turn["id"].ToString(), new Dictionary<string, object>
+                {
+                    { "turn", new Dictionary<string, object> { { "id", "turn-1" } } }
+                });
+                await send;
+                Assert.That(dispatched, Is.True, "No turn/start until skills/list replied.");
+                Assert.That(Encoding.UTF8.GetString(stream.ToArray()).Split(new[] { "turn/start" }, StringSplitOptions.None), Has.Length.EqualTo(2));
+            }
+        }
+
         [TestCase(@"E:\work\project")]
         [TestCase("/home/test/wsl-project")]
         [TestCase("/Users/test/mac-project")]

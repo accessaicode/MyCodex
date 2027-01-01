@@ -23,6 +23,7 @@ namespace MyCodex.Infrastructure.AppServer
     public partial class AppServerClient : IAppServerClient, IAppServerLocalMarketplaceClient, IAppServerLocalThreadCatalogClient, IAppServerSubAgentClient, IDisposable
     {
         private const int DefaultRequestTimeoutMs = 60000;
+        private const int PreTurnSkillRefreshTimeoutMs = 2000;
         private const int LongRunningRequestTimeoutMs = 300000;
         private const int CommandRequestTimeoutBufferMs = 30000;
         private const int WslNetworkStartupProbeTimeoutMilliseconds = 12000;
@@ -563,11 +564,12 @@ namespace MyCodex.Infrastructure.AppServer
                     return;
                 }
 
-                var snapshots = await ListSkillsAsync(
+                // A best-effort inventory refresh must not hold the first message for the full list timeout.
+                var snapshots = await _operations.ListSkillsAsync(
                     string.IsNullOrWhiteSpace(workspacePath)
                         ? new string[0]
                         : new[] { workspacePath },
-                    true).ConfigureAwait(false);
+                    true, PreTurnSkillRefreshTimeoutMs).ConfigureAwait(false);
                 var skillCount = snapshots == null
                     ? 0
                     : snapshots.Sum(item => item == null || item.Skills == null ? 0 : item.Skills.Count);

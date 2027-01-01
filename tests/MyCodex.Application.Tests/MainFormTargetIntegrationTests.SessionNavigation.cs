@@ -17,6 +17,33 @@ namespace MyCodex.Application.Tests
 {
     public sealed partial class MainFormTargetIntegrationTests
     {
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ResumedSessionOnlyReportsAndSavesAnActualGoalRemoval(bool hadGoal)
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                ImportDraftTestThread(fixture, "resume");
+                var session = FormTestDriver.Field<List<ChatSession>>(form, "_sessions").Single();
+                FormTestDriver.SetField(form, "_currentSession", session);
+                if (hadGoal) session.ThreadGoalObjective = "Finish report";
+                var timeline = FormTestDriver.Invoke<ActivityTimelineState>(form, "EnsureThreadActivityTimelineState", session.ThreadId);
+                var saves = fixture.State.SaveCalls;
+                var cleared = new AppServerEventArgs("thread_goal_cleared", "Goal cleared", session.ThreadId);
+                FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", fixture.Client, cleared);
+                FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", fixture.Client, cleared);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(session.ThreadGoalObjective, Is.Null);
+                    Assert.That(timeline.HasItems, Is.EqualTo(hadGoal));
+                    Assert.That(fixture.State.SaveCalls - saves, Is.EqualTo(hadGoal ? 1 : 0));
+                    Assert.That(FormTestDriver.Invoke<bool>(form, "IsThreadCurrentlyRunning", session.ThreadId), Is.False);
+                });
+            }
+        }
+
         [TestCase(false, "selected message")]
         [TestCase(true, "last message")]
         public void EnterAndAltEnterOpenTheSelectedAndManuallyReadMessages(bool manual, string expected)

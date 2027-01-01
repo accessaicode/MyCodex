@@ -13,6 +13,20 @@ namespace MyCodex.Application.Tests
     public sealed class AppServerClientOperationsRequestTests
     {
         [Test]
+        public async Task ManualSkillRefreshKeepsTheNormalRequestTimeout()
+        {
+            var operations = CreateOperations((method, parameters, token, timeoutMs) =>
+            {
+                Assert.That(method, Is.EqualTo("skills/list"));
+                Assert.That(((IDictionary<string, object>)parameters)["forceReload"], Is.True);
+                Assert.That(timeoutMs, Is.EqualTo(60000));
+                return Task.FromResult<IDictionary<string, object>>(new Dictionary<string, object>());
+            }, (path, name) => path);
+
+            await operations.ListSkillsAsync(new[] { @"E:\Repo" }, true);
+        }
+
+        [Test]
         public async Task DetectExternalAgentConfigAsync_SendsMappedRequestWithCallerCancellation()
         {
             string requestedMethod = null;
