@@ -49,7 +49,7 @@ namespace MyCodex.WinForms.Forms
             };
 
             _installButton = UiControlFactory.CreateDialogButton(
-                UiLocalization.Text("TargetExitAllForm.Button.Update", "Exit all and install update(&X)"),
+                UiLocalization.Text("TargetExitAllForm.Button.Update", "Exit all and install update(&I)"),
                 UiLocalization.Text("AppUpdateDownloadForm.Accessible.Install", "Exit all and install update"),
                 0, UiGlyph.Ok, DialogResult.OK);
             _installButton.Enabled = false;
@@ -127,7 +127,6 @@ namespace MyCodex.WinForms.Forms
             _statusLabel.Text = UiLocalization.Text(
                 "AppUpdateDownloadForm.Status.Completed",
                 "Download complete. Setup will save and close all MyCodex targets using this installation, including those in the system tray. Running tasks will be interrupted.");
-            _installButton.AccessibleDescription = _cancelButton.AccessibleDescription = _statusLabel.Text;
             _installButton.Enabled = true;
             _installButton.Visible = true;
             _cancelButton.DialogResult = DialogResult.Cancel;

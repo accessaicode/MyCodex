@@ -13060,7 +13060,7 @@ MyCodex 桌面客户端。</value>
     <value>退出全部 {0} 并安装更新</value>
   </data>
   <data name="TargetExitAllForm.Button.Update" xml:space="preserve">
-    <value>退出全部并安装更新(&amp;X)</value>
+    <value>退出全部并安装更新(&amp;I)</value>
   </data>
   <data name="TargetExitAllForm.Button.Exit" xml:space="preserve">
     <value>退出全部(&amp;X)</value>

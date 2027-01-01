@@ -45,9 +45,10 @@ namespace MyCodex.WinForms.Forms
             _targets.Columns.Add(UiLocalization.Text("TargetManagerForm.Column.State", "State"), 400);
             _status = new Label { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(8), TabStop = false };
             _exit = UiControlFactory.CreateDialogButton(installingUpdate
-                ? UiLocalization.Text("TargetExitAllForm.Button.Update", "Exit all and install update(&X)")
+                ? UiLocalization.Text("TargetExitAllForm.Button.Update", "Exit all and install update(&I)")
                 : UiLocalization.Text("TargetExitAllForm.Button.Exit", "Exit all(&X)"),
-                UiLocalization.Text("TargetExitAllForm.Accessible.Exit", "Exit all"), 0, UiGlyph.Ok);
+                installingUpdate ? UiLocalization.Text("AppUpdateDownloadForm.Accessible.Install", "Exit all and install update")
+                    : UiLocalization.Text("TargetExitAllForm.Accessible.Exit", "Exit all"), 0, UiGlyph.Ok);
             _exit.Enabled = false;
             _wait = UiControlFactory.CreateDialogButton(UiLocalization.Text("TargetExitAllForm.Button.Wait", "Continue waiting(&W)"),
                 UiLocalization.Text("TargetExitAllForm.Accessible.Wait", "Continue waiting"), 1, UiGlyph.Ok);

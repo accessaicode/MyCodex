@@ -13093,7 +13093,7 @@ Local configuration directory: {1}</value>
     <value>Exit all {0} and install update</value>
   </data>
   <data name="TargetExitAllForm.Button.Update" xml:space="preserve">
-    <value>Exit all and install update(&amp;X)</value>
+    <value>Exit all and install update(&amp;I)</value>
   </data>
   <data name="TargetExitAllForm.Button.Exit" xml:space="preserve">
     <value>Exit all(&amp;X)</value>

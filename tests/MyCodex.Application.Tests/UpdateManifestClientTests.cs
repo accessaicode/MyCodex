@@ -7,6 +7,7 @@ using MyCodex.Domain.Entities;
 using MyCodex.Infrastructure.Persistence;
 using MyCodex.Infrastructure.Updates;
 using MyCodex.WinForms.Forms;
+using MyCodex.WinForms.Localization;
 using NUnit.Framework;
 
 namespace MyCodex.Application.Tests
@@ -214,8 +215,15 @@ namespace MyCodex.Application.Tests
                     Assert.That(form.CancelButton, Is.SameAs(cancel));
                     Assert.That(confirm.Enabled, Is.True);
                     Assert.That(confirm.AccessibleName, Is.Not.Empty.And.Not.EqualTo(cancel.AccessibleName));
+                    Assert.That(confirm.AccessibilityObject.KeyboardShortcut, Is.EqualTo("Alt+I").IgnoreCase);
+                    Assert.That(cancel.AccessibilityObject.KeyboardShortcut, Is.EqualTo("Alt+C").IgnoreCase);
                     var status = FormTestDriver.Field<Label>(form, "_statusLabel");
-                    Assert.That(confirm.AccessibleDescription, Is.EqualTo(status.Text));
+                    Assert.That(status.AccessibilityObject.Name, Is.EqualTo(UiLocalization.Text("AppUpdateDownloadForm.Status.Completed")));
+                    foreach (var button in new[] { confirm, cancel })
+                    {
+                        Assert.That(button.AccessibilityObject.Name, Is.EqualTo(UiLocalization.WithoutMnemonic(button.Text)));
+                        Assert.That(button.AccessibilityObject.Description, Is.Null.Or.Empty);
+                    }
                     Assert.That(confirm.TabIndex, Is.LessThan(cancel.TabIndex));
                     Assert.That(status.GetPreferredSize(status.Size).Height, Is.LessThanOrEqualTo(status.Height));
                     Assert.That(confirm.Visible && cancel.Visible, Is.True);
