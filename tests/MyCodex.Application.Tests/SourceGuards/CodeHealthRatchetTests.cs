@@ -17,7 +17,7 @@ namespace MyCodex.Application.Tests.SourceGuards
     public sealed class CodeHealthRatchetTests
     {
         // Includes phone session insights, goal events and the startup hook for opening in the tray.
-        private const int MainFormPartialNonEmptyLinesCeiling = 21778;
+        private const int MainFormPartialNonEmptyLinesCeiling = 21776;
         private const int MainFormCoreFileNonEmptyLinesCeiling = 2766;
         private const int MainFormFieldCeiling = 350;
         private const int MethodsOver150LinesCeiling = 12;

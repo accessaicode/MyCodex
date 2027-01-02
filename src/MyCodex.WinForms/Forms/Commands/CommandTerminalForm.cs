@@ -272,14 +272,15 @@ namespace MyCodex.WinForms.Forms
 
         private bool TryForwardScreenReaderHotkey(Keys keyData)
         {
-            if (!IsScreenReaderHotkey(ShortcutRuntime.Map("Reading", keyData)))
+            var mapped = ShortcutRuntime.Map("Reading", keyData);
+            if (IsScreenReaderHotkey(mapped))
             {
-                return false;
+                var args = new CommandTerminalHotkeyEventArgs(keyData);
+                ScreenReaderHotkeyPressed?.Invoke(this, args);
+                if (args.Handled) return true;
             }
-
-            var args = new CommandTerminalHotkeyEventArgs(keyData);
-            ScreenReaderHotkeyPressed?.Invoke(this, args);
-            return args.Handled;
+            // A reading chord containing Enter must never submit the pending command.
+            return keyData == (Keys.Alt | Keys.Enter) || (mapped != Keys.None && mapped != keyData);
         }
 
         private static bool IsScreenReaderHotkey(Keys keyData)

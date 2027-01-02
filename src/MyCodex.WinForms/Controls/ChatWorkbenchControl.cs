@@ -228,6 +228,13 @@ namespace MyCodex.WinForms.Controls
 
         internal string StatusText => _statusTextBox.Text;
 
+        internal void RefreshStatusHint(string previous, string next)
+        {
+            var status = StatusText;
+            if (previous == next || !status.EndsWith(previous, StringComparison.Ordinal)) return;
+            TextBoxCaretHelper.SetTextPreservingSelection(_statusTextBox, status.Substring(0, status.Length - previous.Length) + next);
+        }
+
         internal void SetStatus(string text)
         {
             if (string.Equals(_statusTextBox.Text, text ?? string.Empty, StringComparison.Ordinal)) return;

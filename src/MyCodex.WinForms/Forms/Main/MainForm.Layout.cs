@@ -16,10 +16,6 @@ namespace MyCodex.WinForms.Forms
         private void ApplyMainFormLocalizedText()
         {
             _statusLabel.Text = UiLocalization.Text("Status.Ready", "Ready");
-            _fileMenuItem.Text = UiLocalization.Text("MainMenu.File", "&File");
-            _gitMenuItem.Text = UiLocalization.Text("MainMenu.Git", "&Git");
-            _accountMenuItem.Text = UiLocalization.Text("MainMenu.Account", "A&ccount");
-            _helpMenuItem.Text = UiLocalization.Text("MainMenu.Help", "&Help");
             _openWorkspaceFileMenuItem.Text = UiLocalization.Text("MainMenu.OpenWorkspace", "&Open Workspace...");
             _openWslWorkspaceFileMenuItem.Text = UiLocalization.Text("MainMenu.OpenWslWorkspace", "Open &WSL Workspace...");
             _openGlobalFileBrowserMenuItem.Text = UiLocalization.Text("MainMenu.OpenGlobalFileBrowser", "Open Global File Browser(&E)");
@@ -57,9 +53,7 @@ namespace MyCodex.WinForms.Forms
             _workspaceSyncThreadsMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.SyncThreadHistory", "S&ync Thread History...");
             _workspaceImportOtherSessionsMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.ImportOtherSessions", "Import Other Sessions(&O)");
             _workspaceExternalAgentConfigImportMenuItem.Text = UiLocalization.Text("MainForm.ImportSync.ExternalAgentConfigImport", "Import External Agent Config(&C)");
-            _commandMenuButton.Text = UiLocalization.Text("MainForm.Button.Command", "Terminal(&K)");
             _commandMenuButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.Command", "Terminal");
-            _diffWorkbenchButton.Text = UiLocalization.Text("MainForm.Button.DiffWorkbench", "Git Workbench(&B)");
             _diffWorkbenchButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.DiffWorkbench", "Git Workbench");
             _attachmentButton.Text = UiLocalization.Text("MainForm.Button.Attach", "&Attach");
             _attachmentButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.Attach", "Attach");
@@ -79,12 +73,9 @@ namespace MyCodex.WinForms.Forms
             _clearActivityMenuItem.Text = UiLocalization.Text("MainForm.Activity.ClearAll", "Clear All Activity(&C)");
             _showActivityLogMenuItem.Text = UiLocalization.Text("MainForm.Log.ShowActivityLog", "Show Log(&S)");
             _clearLogMenuItem.Text = UiLocalization.Text("MainForm.Log.Clear", "Clear Log(&L)");
-            _sendButton.Text = UiLocalization.Text("MainForm.Button.Send", "&Send");
             _sendButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.Send", "Send");
-            _stopButton.Text = UiLocalization.Text("MainForm.Button.Stop", "Stop(&Q)");
             _stopButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.Stop", "Stop");
             RefreshPendingAsyncInputButton();
-            _voiceChat.RefreshControls();
             _openWorkspaceButton.Text = UiLocalization.Text("MainForm.Button.NewWorkspace", "&Open Workspace");
             _openWorkspaceButton.AccessibleName = UiLocalization.Text("MainForm.Accessible.NewWorkspace", "Open Workspace");
             _newSessionButton.Text = UiLocalization.Text("MainForm.Button.NewSession", "Ne&w Session");
@@ -120,7 +111,6 @@ namespace MyCodex.WinForms.Forms
 
             if (_inputSectionTitleLabel != null)
             {
-                _inputSectionTitleLabel.Text = UiLocalization.Text("MainForm.Label.Input", "Input(&I)");
                 _inputSectionTitleLabel.AccessibleName = UiLocalization.Text("MainForm.Accessible.Input", "Input");
             }
 
@@ -134,6 +124,7 @@ namespace MyCodex.WinForms.Forms
                 _repositoryActionsSectionTitleLabel.Text = UiLocalization.Text("MainForm.Section.Activity", "Activity");
             }
 
+            ApplyShortcutSettings();
             RefreshMainWindowHotKeyMenuText();
             RefreshWindowTitle();
         }

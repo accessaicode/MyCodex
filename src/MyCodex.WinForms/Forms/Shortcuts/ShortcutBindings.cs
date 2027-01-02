@@ -84,10 +84,10 @@ namespace MyCodex.WinForms.Forms
                 .Select(other => other.Id).ToList();
         }
 
-        private static bool InSubAgent(ShortcutEntry entry)
+        private static bool InChatWorkbench(ShortcutEntry entry)
         {
             return entry.Id == "MainForm.Button.Send" || entry.Id == "MainForm.Button.Attach" ||
-                entry.Id == "MainForm.Button.Stop" || entry.Id == "MainForm.Label.Input";
+                entry.Id == "MainForm.Button.Stop" || entry.Id == "MainForm.Label.Input" || entry.Id == "Command.Activity";
         }
 
         private static bool Overlaps(ShortcutEntry first, ShortcutEntry second)
@@ -95,12 +95,16 @@ namespace MyCodex.WinForms.Forms
             string left = first.Scope, right = second.Scope;
             if (first.Id == "Refresh.SubAgentWorkbenchForm" && (right == "Attachment" || second.Id == "Reading.Enter") ||
                 second.Id == "Refresh.SubAgentWorkbenchForm" && (left == "Attachment" || first.Id == "Reading.Enter")) return true;
-            if (left == "SubAgentWorkbenchForm" && InSubAgent(second) ||
-                right == "SubAgentWorkbenchForm" && InSubAgent(first)) return true;
+            if (left == "SubAgentWorkbenchForm" && InChatWorkbench(second) ||
+                right == "SubAgentWorkbenchForm" && InChatWorkbench(first)) return true;
             if (left == right) return true;
             if (left == "SessionWindow" || right == "SessionWindow")
-                return left == "Main" || right == "Main" || left == "Reading" || right == "Reading" ||
-                    left == "Attachment" || right == "Attachment";
+            {
+                var other = left == "SessionWindow" ? second : first;
+                return other.Scope == "Reading" || other.Scope == "Attachment" || InChatWorkbench(other) ||
+                    other.Id == "MainForm.Button.Command" || other.Id == "MainForm.Button.DiffWorkbench" ||
+                    other.Id == "Command.Messages";
+            }
             if (left == "Main" || right == "Main")
             {
                 string other = left == "Main" ? right : left;

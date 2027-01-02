@@ -7,6 +7,8 @@ namespace MyCodex.WinForms.Forms
 {
     internal sealed class MessageNavigationHelpForm : DismissibleDialog
     {
+        private readonly TextBox _body;
+
         internal MessageNavigationHelpForm()
         {
             Text = UiLocalization.Text("MessageText.HelpTitle", "Single-key navigation help");
@@ -18,12 +20,28 @@ namespace MyCodex.WinForms.Forms
             MinimumSize = new Size(440, 280);
             Padding = new Padding(UiTheme.OuterPadding);
 
-            var body = UiControlFactory.CreateFillTextBox(UiLocalization.Text("MessageText.Shortcuts", "Keyboard shortcuts"), 0);
+            var body = _body = UiControlFactory.CreateFillTextBox(UiLocalization.Text("MessageText.Shortcuts", "Keyboard shortcuts"), 0);
             body.Multiline = true;
             body.ReadOnly = true;
             body.WordWrap = false;
             body.ScrollBars = ScrollBars.Both;
-            body.Text = UiLocalization.Text("MessageText.Help",
+            body.Text = ShortcutHint;
+
+            var caption = UiLocalization.Text("MessageText.Close", "&Close");
+            var close = UiControlFactory.CreateDialogButton(caption, UiLocalization.WithoutMnemonic(caption),
+                0, UiGlyph.Cancel, DialogResult.Cancel);
+            var bar = UiControlFactory.CreateDialogButtonBar();
+            bar.Dock = DockStyle.Bottom;
+            bar.TabIndex = 1;
+            bar.Controls.Add(close);
+            Controls.AddRange(new Control[] { body, bar });
+            CancelButton = close;
+            // Set an empty selection before first focus so the reader never encounters a selected page.
+            Load += (s, e) => TextBoxCaretHelper.MoveToStart(body);
+            ActiveControl = body;
+        }
+
+        private static string ShortcutHint => UiLocalization.Text("MessageText.Help",
                 "In the message, press a key to move forward. Add Shift to go back.\r\n" +
                 "H  Heading\r\n" +
                 "1 to 6  Heading at that level, using the main keyboard\r\n" +
@@ -50,18 +68,9 @@ namespace MyCodex.WinForms.Forms
                 "F1  Open this help\r\n" +
                 "Esc  Close the current window");
 
-            var caption = UiLocalization.Text("MessageText.Close", "&Close");
-            var close = UiControlFactory.CreateDialogButton(caption, UiLocalization.WithoutMnemonic(caption),
-                0, UiGlyph.Cancel, DialogResult.Cancel);
-            var bar = UiControlFactory.CreateDialogButtonBar();
-            bar.Dock = DockStyle.Bottom;
-            bar.TabIndex = 1;
-            bar.Controls.Add(close);
-            Controls.AddRange(new Control[] { body, bar });
-            CancelButton = close;
-            // Set an empty selection before first focus so the reader never encounters a selected page.
-            Load += (s, e) => TextBoxCaretHelper.MoveToStart(body);
-            ActiveControl = body;
+        internal void RefreshShortcutHint()
+        {
+            TextBoxCaretHelper.SetTextPreservingSelection(_body, ShortcutHint);
         }
     }
 }

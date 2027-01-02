@@ -201,6 +201,26 @@ namespace MyCodex.Application.Tests
             }
         }
 
+        [Test, NonParallelizable]
+        public void SharedShortcutChangeRefreshesOrderingInAnOpenAuthenticationCenter()
+        {
+            using (var form = new AuthenticationCenterForm(new FakeClient()) { ShowInTaskbar = false })
+            {
+                var up = FormTestDriver.Field<MenuItem>(form, "_moveUpMenuItem");
+                var down = FormTestDriver.Field<MenuItem>(form, "_moveDownMenuItem");
+                form.Show();
+                try
+                {
+                    ShortcutRuntime.Apply(new Dictionary<string, int> { ["Providers.Up"] = (int)Keys.F7, ["Providers.Down"] = 0 });
+                    Assert.That(up.Shortcut, Is.EqualTo(Shortcut.F7));
+                    Assert.That(down.Shortcut, Is.EqualTo(Shortcut.None));
+                }
+                finally { ShortcutRuntime.Apply(new Dictionary<string, int>()); }
+                Assert.That(up.Shortcut, Is.EqualTo(Shortcut.AltUpArrow));
+                Assert.That(down.Shortcut, Is.EqualTo(Shortcut.AltDownArrow));
+            }
+        }
+
         [Test]
         public void InitialLoadKeepsFocusOnProviderListWhileWaitingForBackend()
         {

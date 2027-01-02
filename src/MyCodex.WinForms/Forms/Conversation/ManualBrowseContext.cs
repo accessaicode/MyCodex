@@ -53,7 +53,9 @@ namespace MyCodex.WinForms.Forms
 
         internal bool HandleHotkey(Keys keyData)
         {
-            return HandleMappedKey(ShortcutRuntime.Map("Reading", keyData));
+            var mapped = ShortcutRuntime.Map("Reading", keyData);
+            // A remapped reading shortcut must not reach the composer when the current area lacks that action.
+            return HandleMappedKey(mapped) || (mapped != Keys.None && mapped != keyData);
         }
 
         private bool HandleMappedKey(Keys keyData)

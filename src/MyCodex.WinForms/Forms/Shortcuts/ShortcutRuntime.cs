@@ -83,8 +83,10 @@ namespace MyCodex.WinForms.Forms
                 ? key != 0 && e.KeyData == (Keys)key : e.KeyCode == Keys.F5 && Map(window, e.KeyData) == e.KeyData;
         }
 
-        internal static bool InvokeMenu(MenuItem item)
+        internal static bool InvokeMenu(MenuItem item, EventHandler refresh)
         {
+            refresh(item.Parent, EventArgs.Empty);
+            if (!item.Enabled) return false;
             item.PerformClick();
             return true;
         }
@@ -146,7 +148,7 @@ namespace MyCodex.WinForms.Forms
 
         private static string ViewerHelp(string raw)
         {
-            raw = Regex.Replace(raw, @"Shift\+(?:Enter|回车)|(?<!\S)(Ctrl\+Shift\+G|Ctrl\+[CFG]|F1|Shift\+comma|Shift 加逗号|Comma|逗号|[HQKGFPCJLIXTS])(?= )",
+            raw = Regex.Replace(raw, @"Shift\+(?:Enter|回车)|(?<!\S)(Ctrl\+Shift\+G|Ctrl\+[FG]|F1|Shift\+comma|Shift 加逗号|Comma|逗号|[HQKGFPCJLIXTS])(?= )",
                 match =>
                 {
                     switch (match.Value)
@@ -155,7 +157,6 @@ namespace MyCodex.WinForms.Forms
                         case "Shift+回车":
                             if (!_current.Values.TryGetValue("Find.Backwards", out int backwards)) return match.Value;
                             return Format(backwards == 0 ? Keys.Alt | Keys.P : (Keys)backwards);
-                        case "Ctrl+C": return Format(Get("Viewer.Copy", Keys.Control | Keys.C));
                         case "Ctrl+F": return Format(Get("Viewer.Find", Keys.Control | Keys.F));
                         case "Ctrl+G": return Format(Get("Viewer.Next", Keys.Control | Keys.G));
                         case "Ctrl+Shift+G": return Format(Get("Viewer.Previous", Keys.Control | Keys.Shift | Keys.G));
@@ -170,6 +171,15 @@ namespace MyCodex.WinForms.Forms
                         default: return Format(Get("Navigate." + match.Value, (Keys)match.Value[0]));
                     }
                 });
+            var copy = Get("Viewer.Copy", Keys.Control | Keys.C);
+            if (copy != (Keys.Control | Keys.C) && raw.Contains("Ctrl+C  "))
+            {
+                var hint = "Ctrl+C  " + UiLocalization.WithoutMnemonic(UiLocalization.Text(
+                    "StructuredMessageViewerForm.Menu.CopySelection", "Copy Selected Text(&Y)"));
+                if (copy != Keys.None)
+                    hint += Environment.NewLine + Format(copy) + "  " + UiLocalization.Text("Shortcuts.Viewer.Copy", "Copy code or image");
+                raw = Regex.Replace(raw, @"(?m)^Ctrl\+C  [^\r\n]*", hint);
+            }
             if (_current.Values.Keys.Any(x => Regex.IsMatch(x, @"^Navigate\.[1-6]$")))
             {
                 var catalog = new ShortcutCatalog();

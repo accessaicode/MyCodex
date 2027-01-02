@@ -281,6 +281,10 @@ namespace MyCodex.Application.Tests
             using (var dialog = new ShortcutCaptureForm(entry))
             {
                 dialog.Show();
+                Assert.That(dialog.MinimumSize.Width, Is.Positive);
+                Assert.That(dialog.FormBorderStyle, Is.EqualTo(FormBorderStyle.Sizable));
+                var cancel = (Button)dialog.CancelButton;
+                Assert.That(cancel.AccessibleName, Is.EqualTo(cancel.Text).And.Not.Empty);
                 var msg = Message.Create(dialog.Handle, 0x0104, (IntPtr)Keys.H, IntPtr.Zero);
                 Assert.That(FormTestDriver.Invoke<bool>(dialog, "ProcessCmdKey", msg, Keys.Alt | Keys.H), Is.True);
                 Assert.That(dialog.Recorded, Is.EqualTo(Keys.Alt | Keys.H));

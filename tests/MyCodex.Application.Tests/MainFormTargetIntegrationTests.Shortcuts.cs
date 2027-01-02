@@ -83,6 +83,7 @@ namespace MyCodex.Application.Tests
                     var profiles = new ShortcutProfiles(fixture.Catalog.LoadShortcuts());
                     profiles.Overrides(ssh)["Session.Rename"] = (int)Keys.F7;
                     profiles.Assigned("windows").Keys["Session.Rename"] = 0;
+                    FormTestDriver.Invoke(fixture.Form, "SetHighPriorityStatus", "save failed");
                     var git = FormTestDriver.Field<Button>(fixture.Form, "_diffWorkbenchButton");
                     Assert.That(git.AccessibilityObject.KeyboardShortcut, Is.EqualTo("Alt+B").IgnoreCase);
                     using (var editor = new ShortcutManagerForm(profiles, "windows", "Windows",
@@ -95,8 +96,48 @@ namespace MyCodex.Application.Tests
                     }
                     FormTestDriver.Invoke(fixture.Form, "OnActivated", EventArgs.Empty);
                     Assert.That(git.AccessibilityObject.KeyboardShortcut, Is.EqualTo("Alt+Z").IgnoreCase);
+                    Assert.That(FormTestDriver.Field<ToolStripStatusLabel>(fixture.Form, "_statusLabel").Text, Is.EqualTo("save failed"));
                     Assert.That(FormTestDriver.Field<MenuItem>(fixture.Form, "_sessionRenameMenuItem").Shortcut,
                         Is.EqualTo(Shortcut.F7));
+                }
+            }
+            finally { ShortcutRuntime.Apply(new Dictionary<string, int>()); }
+        }
+
+        [Test]
+        public void ShortcutOpenChecksTheCurrentModeEvenWhenTheMenuHasNotReopened()
+        {
+            try
+            {
+                using (var fixture = new TargetFormFixture())
+                {
+                    var form = fixture.Form;
+                    var item = FormTestDriver.Field<MenuItem>(form, "_openWorkspaceFileMenuItem");
+                    item.Click -= (EventHandler)Delegate.CreateDelegate(typeof(EventHandler), form, "OnOpenWorkspaceFileMenuItemClick");
+                    int clicks = 0;
+                    item.Click += (sender, args) => clicks++;
+                    var key = Keys.Control | Keys.Alt | Keys.Y;
+                    ShortcutRuntime.Apply(new Dictionary<string, int> { ["Command.Open"] = (int)key });
+                    item.Enabled = false;
+                    Assert.That(FormTestDriver.ProcessCmdKey(form, key), Is.True);
+                    Assert.That(clicks, Is.EqualTo(1));
+                }
+            }
+            finally { ShortcutRuntime.Apply(new Dictionary<string, int>()); }
+        }
+
+        [Test]
+        public void ShortcutMenuHintsSurviveRefreshingLocalizedText()
+        {
+            try
+            {
+                using (var fixture = new TargetFormFixture())
+                {
+                    var key = Keys.Control | Keys.Alt | Keys.Y;
+                    ShortcutRuntime.Apply(new Dictionary<string, int> { ["Command.New"] = (int)key });
+                    FormTestDriver.Invoke(fixture.Form, "ApplyConfiguredUiLanguage");
+                    Assert.That(FormTestDriver.Field<MenuItem>(fixture.Form, "_newSessionFileMenuItem").Text,
+                        Does.EndWith("\t" + ShortcutRuntime.Format(key)));
                 }
             }
             finally { ShortcutRuntime.Apply(new Dictionary<string, int>()); }

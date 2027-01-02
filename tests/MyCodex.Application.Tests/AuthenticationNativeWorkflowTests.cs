@@ -200,6 +200,14 @@ namespace MyCodex.Application.Tests
                 Assert.That(form.Text, Is.EqualTo("选择已保存账号"));
                 Assert.That(accounts.AccessibleName, Is.EqualTo(form.Text));
                 Assert.That(accounts.AccessibleDescription, Does.Contain("认证中心").And.Contain("Alt+T"));
+                form.Show();
+                try
+                {
+                    ShortcutRuntime.Apply(new Dictionary<string, int> { ["AuthenticationCenter.Button.Accounts"] = (int)(Keys.Alt | Keys.Z) });
+                    Assert.That(accounts.AccessibleDescription, Does.Contain("Alt+Z"));
+                    Assert.That(FormTestDriver.Field<Label>(form, "_status").Text, Is.EqualTo(accounts.AccessibleDescription));
+                }
+                finally { ShortcutRuntime.Apply(new Dictionary<string, int>()); }
                 Assert.That(FormTestDriver.Field<Label>(form, "_status").Text, Is.EqualTo(accounts.AccessibleDescription));
                 Assert.That(((Button)form.AcceptButton).Enabled, Is.False);
                 accounts.Items[0].Selected = false;

@@ -163,9 +163,10 @@ namespace MyCodex.WinForms.Forms
             _aggregationMemberMenuItem = new MenuItem(MemberButtonText(false)) { Visible = false };
             // Shortcuts work while the list has focus, because ListView forwards keys to its context menu.
             _moveUpMenuItem = new MenuItem(UiLocalization.Text("AuthenticationCenter.Button.MoveUp", "Move &up"),
-                async (sender, args) => await MoveSelectedAsync(-1), ShortcutRuntime.MenuKey("Providers.Up", Shortcut.AltUpArrow)) { Visible = false };
+                async (sender, args) => await MoveSelectedAsync(-1)) { Visible = false };
             _moveDownMenuItem = new MenuItem(UiLocalization.Text("AuthenticationCenter.Button.MoveDown", "Move do&wn"),
-                async (sender, args) => await MoveSelectedAsync(1), ShortcutRuntime.MenuKey("Providers.Down", Shortcut.AltDownArrow)) { Visible = false };
+                async (sender, args) => await MoveSelectedAsync(1)) { Visible = false };
+            RefreshOrderingShortcuts();
             _usageMenuItem = new MenuItem(UiLocalization.Text("AuthenticationCenter.Button.Usage", "&Quota settings"),
                 async (sender, args) => await OpenUsageSettingsAsync()) { Visible = false };
             _providerContextMenu.MenuItems.Add(_enableMenuItem);
@@ -243,6 +244,12 @@ namespace MyCodex.WinForms.Forms
         }
 
         // queryUsage asks for fresh usage results; refreshes after edits keep the shown ones.
+        internal void RefreshOrderingShortcuts()
+        {
+            _moveUpMenuItem.Shortcut = ShortcutRuntime.MenuKey("Providers.Up", Shortcut.AltUpArrow);
+            _moveDownMenuItem.Shortcut = ShortcutRuntime.MenuKey("Providers.Down", Shortcut.AltDownArrow);
+        }
+
         internal async Task RefreshAsync(string selectedId = null, bool queryUsage = false)
         {
             if (_busy || IsDisposed)

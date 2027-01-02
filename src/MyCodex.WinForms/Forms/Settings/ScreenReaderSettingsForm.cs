@@ -226,6 +226,16 @@ namespace MyCodex.WinForms.Forms
                 _manualBrowseMainChannelCheckBox.Checked = false;
             }
 
+            TextBoxCaretHelper.SetTextAndMoveToStart(_descriptionTextBox, BuildDescription(provider));
+        }
+
+        internal void RefreshShortcutHint()
+        {
+            TextBoxCaretHelper.SetTextPreservingSelection(_descriptionTextBox, BuildDescription(GetSelectedProvider()));
+        }
+
+        private string BuildDescription(ScreenReaderProviderKind provider)
+        {
             var builder = new StringBuilder();
             builder.AppendLine(
                 string.Format(
@@ -264,7 +274,7 @@ namespace MyCodex.WinForms.Forms
             builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.ScenariosTitle", "Usage scenarios:"));
             builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.Scenarios.AutoRead", "The screen reader reads new replies in full and announces important status changes."));
             builder.AppendLine(UiLocalization.Text("ScreenReaderSettingsForm.Description.Scenarios.ManualBrowse", "Manual browse is used with Alt+Arrow keys to read messages and terminal output line by line."));
-            TextBoxCaretHelper.SetTextAndMoveToStart(_descriptionTextBox, builder.ToString().Trim());
+            return builder.ToString().Trim();
         }
 
         private void SelectProvider(ScreenReaderProviderKind provider)

@@ -15,6 +15,14 @@ namespace MyCodex.WinForms.Forms
             MoveToStart(textBox);
         }
 
+        internal static void SetTextPreservingSelection(TextBoxBase textBox, string text)
+        {
+            if (textBox.Text == text) return;
+            int start = textBox.SelectionStart, length = textBox.SelectionLength;
+            textBox.Text = text;
+            textBox.Select(start, length);
+        }
+
         internal static void MoveToStart(TextBoxBase textBox)
         {
             if (textBox == null || textBox.IsDisposed)

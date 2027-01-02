@@ -39,6 +39,20 @@ namespace MyCodex.Application.Tests
             Assert.That(_catalog.Valid(new Dictionary<string, int> { [History] = (int)(Keys.Alt | Keys.M) }), Is.False);
         }
 
+        [TestCase(Git, Keys.F, "MainMenu.File")]
+        [TestCase("Command.Messages", Keys.G, "MainMenu.Git")]
+        [TestCase("Session.Close", Keys.F, "MainMenu.File")]
+        [TestCase("MainForm.Button.Send", Keys.G, "MainMenu.Git")]
+        public void SessionToolButtonsKeepTheirKeysEvenWhenTheMainMenuChanges(string id, Keys letter, string menu)
+        {
+            var profiles = new ShortcutProfiles(new ShortcutSettings());
+            var key = Keys.Alt | letter;
+            Assert.That(_catalog.TryChange(profiles, "windows", true, id, key, ShortcutConflict.Swap), Is.False);
+            Assert.That(profiles.Effective("windows"), Is.Empty);
+            Assert.That(_catalog.Valid(new Dictionary<string, int> { [menu] = 0, [id] = (int)key }), Is.False);
+            Assert.That(_catalog.Valid(new Dictionary<string, int> { [menu] = (int)key }), Is.True);
+        }
+
         [Test]
         public void ConflictIsScopedAndCanSwapNativeMenuWithButton()
         {
@@ -131,6 +145,14 @@ namespace MyCodex.Application.Tests
             Assert.That(_catalog.TryChange(profiles, "ssh", false, id, null, ShortcutConflict.Cancel), Is.True);
             Assert.That(profiles.Overrides("ssh"), Is.Empty);
             Assert.That(_catalog.Valid(new Dictionary<string, int> { ["Refresh.SubAgentWorkbenchForm"] = (int)(Keys.Alt | Keys.S) }), Is.False);
+        }
+
+        [TestCase("Refresh.SubAgentWorkbenchForm")]
+        [TestCase("Agents.Delete")]
+        public void SubagentKeysCannotHideActivity(string id)
+        {
+            Assert.That(_catalog.Valid(new Dictionary<string, int>
+                { ["Command.Activity"] = (int)Keys.F7, [id] = (int)Keys.F7 }), Is.False);
         }
 
         [Test, SetUICulture("zh-CN")]

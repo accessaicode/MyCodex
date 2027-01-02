@@ -21,6 +21,8 @@ namespace MyCodex.WinForms.Forms
         private readonly MessageTextDocument _document;
         private readonly MessageElementNavigator _navigator;
         private readonly MessageNavigationFeedback _feedback;
+        private readonly MessageNavigationStatus _status;
+        private string _hint;
         private MessageElement _current;
         private bool _moving;
         private bool _locating;
@@ -51,11 +53,11 @@ namespace MyCodex.WinForms.Forms
             Text = string.IsNullOrWhiteSpace(item.Sender)
                 ? UiLocalization.Text("StructuredMessageViewerForm.Title.Content", "Message Content")
                 : string.Format(UiLocalization.Text("StructuredMessageViewerForm.Title.SenderContent", "{0} Message Content"), item.Sender);
-            var status = new MessageNavigationStatus
+            var status = _status = new MessageNavigationStatus
             {
                 Dock = DockStyle.Bottom, Height = Font.Height * 3, AutoEllipsis = true, UseMnemonic = false,
                 TabStop = false, AccessibleRole = AccessibleRole.StaticText, TextAlign = ContentAlignment.MiddleLeft,
-                Text = UiLocalization.Text("MessageText.Hint", "H headings   Q quotes   K links   F files   C code   J commands   Ctrl+F find   F1 help")
+                Text = _hint = ShortcutHint
             };
             UiTheme.ApplyLabel(status, true);
             _contentBox.AccessibleName = UiLocalization.Text("StructuredMessageViewerForm.Accessible.Content", "Message Content");
@@ -142,6 +144,14 @@ namespace MyCodex.WinForms.Forms
                 HandleBodyKey(keyData))
                 return true;
             return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        private static string ShortcutHint => UiLocalization.Text("MessageText.Hint",
+            "H headings   Q quotes   K links   F files   C code   J commands   Ctrl+F find   F1 help");
+
+        internal void RefreshShortcutHint()
+        {
+            if (_status.Text == _hint) _status.Text = _hint = ShortcutHint;
         }
 
         internal bool HandleBodyKey(Keys keyData)
@@ -338,12 +348,9 @@ namespace MyCodex.WinForms.Forms
                 (s, e) => ActivateElement(new MessageElement { Kind = Kind.File, Value = path }));
             var reviewSelection = items.Add(UiLocalization.Text("MessageText.ReviewSelected", "Review selection as a command…"),
                 (s, e) => ActivateElement(new MessageElement { Kind = Kind.Command, Value = selected }));
-            var copyKey = ShortcutRuntime.Get("Viewer.Copy", Keys.Control | Keys.C);
-            string copyHint = copyKey == Keys.None ? "" : "\t" + ShortcutRuntime.Format(copyKey);
-            var copyCode = items.Add(UiLocalization.Text("StructuredMessageViewerForm.Menu.CopyCode", "Copy Code(&C)") + copyHint,
-                (s, e) => Copy(element.Value));
+            var copyCode = items.Add("", (s, e) => Copy(element.Value));
             var preview = items.Add(UiLocalization.Text("MessageText.Preview", "Review command…"), (s, e) => ActivateElement(command));
-            var copyImage = items.Add(UiLocalization.Text("MessageText.CopyImage", "&Copy image") + copyHint, (s, e) => CopyImage(element.Value));
+            var copyImage = items.Add("", (s, e) => CopyImage(element.Value));
             var openImage = items.Add(UiLocalization.Text("MessageText.OpenImage", "&Open image"), (s, e) => ActivateElement(element));
             var imageAddress = items.Add(UiLocalization.Text("MessageText.ImageLink", "Copy image &address"), (s, e) => Copy(element.Value));
             var reveal = items.Add(UiLocalization.Text("MessageText.Reveal", "Show in folder"), (s, e) => ActivateElement(element));
@@ -357,6 +364,10 @@ namespace MyCodex.WinForms.Forms
 
             _menu.Popup += (sender, args) =>
             {
+                var copyKey = ShortcutRuntime.Get("Viewer.Copy", Keys.Control | Keys.C);
+                string copyHint = copyKey == Keys.None ? "" : "\t" + ShortcutRuntime.Format(copyKey);
+                copyCode.Text = UiLocalization.Text("StructuredMessageViewerForm.Menu.CopyCode", "Copy Code(&C)") + copyHint;
+                copyImage.Text = UiLocalization.Text("MessageText.CopyImage", "&Copy image") + copyHint;
                 selected = _contentBox.SelectedText;
                 bool hasSelection = selected.Length > 0;
                 element = hasSelection ? null : AtCaret();

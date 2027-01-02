@@ -224,7 +224,7 @@ namespace MyCodex.WinForms.Forms
                 _isLoadingHistory = false;
                 _runningTurns.Clear();
                 RefreshActionState();
-                SetStatus(UiLocalization.Text("SubAgentWorkbenchForm.RefreshFailed", "Refresh failed; status may be outdated. Press F5 to retry."));
+                SetStatus(_failureHint);
                 return;
             }
             if (e?.SubAgentActivity != null && !e.IsHistorical &&
@@ -982,7 +982,8 @@ namespace MyCodex.WinForms.Forms
             panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 26F));
             panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
-            var title = CreateSectionTitle(BuildActivitySectionTitleText());
+            var title = CreateSectionTitle(ShortcutRuntime.ActivityTitle);
+            title.Name = "ActivityTitle";
             title.AccessibleName = UiLocalization.Text("MainForm.Accessible.Activity", "Activity");
             title.Margin = new Padding(0);
             _activityCurrentStatusLabel.Margin = new Padding(0);
@@ -1046,12 +1047,6 @@ namespace MyCodex.WinForms.Forms
                 TextAlign = ContentAlignment.MiddleLeft
             };
         }
-
-        private static string BuildActivitySectionTitleText()
-        {
-            return UiLocalization.Text("MainForm.Label.Activity", "Activity") + "(&L)";
-        }
-
 
         private static Label CreateSectionTitle(string text)
         {
@@ -1133,6 +1128,8 @@ namespace MyCodex.WinForms.Forms
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (ShortcutRuntime.Matches("Command.Activity", keyData, Keys.Alt | Keys.L))
+                return FocusActivity() || base.ProcessCmdKey(ref msg, keyData);
             if (ShortcutRuntime.Matches("Refresh.SubAgentWorkbenchForm", keyData, Keys.F5))
             {
                 _ = RefreshObservedSubAgentsAsync();

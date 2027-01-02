@@ -75,6 +75,13 @@ namespace MyCodex.Application.Tests
                 Assert.That(code.Length, Is.EqualTo(2));
                 Assert.That(code.First().Text, Does.Contain("Ctrl+C"));
                 Assert.That(VisibleItems(menu).First(), Is.SameAs(code.First()));
+                try
+                {
+                    ShortcutRuntime.Apply(new Dictionary<string, int> { ["Viewer.Copy"] = (int)Keys.F6 });
+                    Assert.That(VisibleItems(menu).First().Text, Does.EndWith("\tF6"));
+                }
+                finally { ShortcutRuntime.Apply(new Dictionary<string, int>()); }
+                Assert.That(VisibleItems(menu).First().Text, Does.EndWith("\tCtrl+C"));
                 Assert.That(code.First(), Is.Not.SameAs(quote.First()));
                 Assert.That(box.Focused, Is.True);
                 Assert.That(FormTestDriver.PreprocessPlainKey(box, Keys.B), Is.EqualTo(PreProcessControlState.MessageProcessed));

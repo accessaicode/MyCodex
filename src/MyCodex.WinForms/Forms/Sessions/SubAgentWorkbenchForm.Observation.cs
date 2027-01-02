@@ -13,6 +13,19 @@ namespace MyCodex.WinForms.Forms
         private Timer _liveReloadTimer;
         private bool _refreshingObservation;
 
+        private string _observationHint = ObservationHint;
+        private string _failureHint = FailureHint;
+        private static string ObservationHint => UiLocalization.Text("SubAgentWorkbenchForm.Observation", "Updates as the agents work; Enter opens history, F5 refreshes.");
+        private static string FailureHint => UiLocalization.Text("SubAgentWorkbenchForm.RefreshFailed", "Refresh failed; status may be outdated. Press F5 to retry.");
+
+        internal void RefreshShortcutHint()
+        {
+            _chatWorkbench.RefreshStatusHint(_observationHint, ObservationHint);
+            _chatWorkbench.RefreshStatusHint(_failureHint, FailureHint);
+            _observationHint = ObservationHint;
+            _failureHint = FailureHint;
+        }
+
         private void ConfigureObservation()
         {
             var refresh = new MenuItem(UiLocalization.Text("SubAgentWorkbenchForm.Refresh", "Refresh (&R)"));
@@ -70,7 +83,7 @@ namespace MyCodex.WinForms.Forms
                 if (ActiveSession != null) await LoadActiveSessionHistoryAsync();
                 if (!IsDisposed && ActiveSession == null)
                 {
-                    SetStatus(UiLocalization.Text("SubAgentWorkbenchForm.Observation", "Updates as the agents work; Enter opens history, F5 refreshes."));
+                    SetStatus(_observationHint);
                 }
             }
             catch (Exception)
@@ -78,7 +91,7 @@ namespace MyCodex.WinForms.Forms
                 if (!IsDisposed)
                 {
                     _runningTurns.Clear();
-                    SetStatus(UiLocalization.Text("SubAgentWorkbenchForm.RefreshFailed", "Refresh failed; status may be outdated. Press F5 to retry."));
+                    SetStatus(_failureHint);
                     RefreshActionState();
                 }
             }
@@ -101,7 +114,7 @@ namespace MyCodex.WinForms.Forms
             }
             foreach (var activity in details.Activities) ApplySubAgentActivityEvent(activity);
             SetStatus(SubAgentDisplayPlanner.BuildStatus(details.ThreadStatus, _operations.GetAgentStatus?.Invoke(details.ThreadId)) +
-                "; " + UiLocalization.Text("SubAgentWorkbenchForm.Observation", "Updates as the agents work; Enter opens history, F5 refreshes."));
+                "; " + _observationHint);
             RefreshActivityDisplay();
             RefreshActionState();
         }

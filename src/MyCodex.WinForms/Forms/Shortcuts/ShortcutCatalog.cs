@@ -68,6 +68,7 @@ namespace MyCodex.WinForms.Forms
             }
 
             Reserve("Main", "MainForm.Button.", "NewWorkspace", "NewSession", "Attach", "PendingAsyncInput.Template");
+            Reserve("SessionWindow", "MainForm.", "Workspace.AppServerFiles", "Session.SubAgents");
             Reserve("MessageSearchForm", "MessageSearchForm.", "FindNext", "FindPrevious");
             Reserve("CommandTerminalForm", "CommandTerminalForm.Button.", "Send", "Presets", "Stop");
             Reserve("GitWorkbenchForm", "GitWorkbenchForm.Label.", "CommitSubject", "CommitBody");

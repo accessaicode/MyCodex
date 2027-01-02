@@ -115,11 +115,18 @@ namespace MyCodex.WinForms.Forms
 
         private void ApplyShortcutSettings()
         {
-            ApplyMainFormLocalizedText();
-            ApplySessionSettingsLocalizedText();
-            UpdateSessionSettingsMenuText();
-            RefreshHeader();
-            RefreshInputState();
+            _fileMenuItem.Text = UiLocalization.Text("MainMenu.File", "&File");
+            _gitMenuItem.Text = UiLocalization.Text("MainMenu.Git", "&Git");
+            _accountMenuItem.Text = UiLocalization.Text("MainMenu.Account", "A&ccount");
+            _helpMenuItem.Text = UiLocalization.Text("MainMenu.Help", "&Help");
+            if (_settingsMenuItem != null) _settingsMenuItem.Text = UiLocalization.Text("Menu.Settings", "Se&ttings");
+            _commandMenuButton.Text = UiLocalization.Text("MainForm.Button.Command", "Terminal(&K)");
+            _diffWorkbenchButton.Text = UiLocalization.Text("MainForm.Button.DiffWorkbench", "Git Workbench(&B)");
+            _sendButton.Text = UiLocalization.Text("MainForm.Button.Send", "&Send");
+            _stopButton.Text = UiLocalization.Text("MainForm.Button.Stop", "Stop(&Q)");
+            _voiceChat.RefreshControls();
+            if (_inputSectionTitleLabel != null)
+                _inputSectionTitleLabel.Text = UiLocalization.Text("MainForm.Label.Input", "Input(&I)");
 
             ShortcutRuntime.BindMenu("Command.Open", Shortcut.CtrlO, _openWorkspaceFileMenuItem, _workspaceNewMenuItem);
             ShortcutRuntime.BindMenu("Command.New", Shortcut.CtrlN, _newSessionFileMenuItem, _sessionNewMenuItem);

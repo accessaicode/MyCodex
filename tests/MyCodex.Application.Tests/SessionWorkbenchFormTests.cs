@@ -114,6 +114,30 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void ActivityShortcutFollowsProfileChangesInOpenWindow()
+        {
+            using (UseCulture("en-US"))
+            using (var form = CreateForm())
+            {
+                Show(form);
+                var title = form.Controls.Cast<Control>().SelectMany(Flatten).OfType<Label>().Single(l => l.AccessibleName == "Activity");
+                try
+                {
+                    ShortcutRuntime.Apply(new Dictionary<string, int> { ["Command.Activity"] = (int)Keys.F7 });
+                    Assert.That(title.Text, Does.Contain("F7").And.Not.Contain("&L"));
+                    FormTestDriver.Single<AttachmentComposerTextBox>(form).Focus();
+                    Assert.That(FormTestDriver.ProcessCmdKey(form, Keys.F7), Is.True);
+                    WaitForCondition(() => FormTestDriver.Single<ActivityVirtualBrowseControl>(form).Focused);
+                    ShortcutRuntime.Apply(new Dictionary<string, int> { ["Command.Activity"] = 0 });
+                    Assert.That(title.Text, Is.EqualTo("Activity"));
+                    Assert.That(FormTestDriver.ProcessCmdKey(form, Keys.F7), Is.False);
+                }
+                finally { ShortcutRuntime.Apply(new Dictionary<string, int>()); }
+                Assert.That(title.Text, Is.EqualTo("Activity(&L)"));
+            }
+        }
+
+        [Test]
         public void AltLFocusesActivityLikeMainForm()
         {
             using (UseCulture("en-US"))

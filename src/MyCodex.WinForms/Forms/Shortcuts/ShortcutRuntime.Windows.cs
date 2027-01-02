@@ -39,15 +39,31 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
-        // Modeless windows can outlive the editor. Only touch static mnemonic captions from their own resources.
+        internal static string ActivityTitle
+        {
+            get
+            {
+                var title = UiLocalization.Text("MainForm.Label.Activity", "Activity");
+                var key = Get("Command.Activity", Keys.Alt | Keys.L);
+                if (key == Keys.None) return title;
+                var code = key & Keys.KeyCode;
+                if ((key & Keys.Modifiers) == Keys.Alt &&
+                    (code >= Keys.A && code <= Keys.Z || code >= Keys.D0 && code <= Keys.D9))
+                    return title + "(&" + (char)code + ")";
+                return title + " (" + Format(key) + ")";
+            }
+        }
+
+        // Other targets may have these windows open when a shared profile changes.
         private static void RefreshOpenWindows(Dictionary<string, int> before, Dictionary<string, int> after)
         {
             if (before.Count + after.Count == 0) return;
             var changed = new Dictionary<string, Dictionary<string, string>>();
-            var resources = UiLocalization.RawResources;
+            var languages = new[] { UiLocalization.RawResources, UiLocalization.AlternateResources };
             foreach (var id in before.Keys.Union(after.Keys).Concat(new[] { "GitWorkbenchForm.Button.PushSetUpstream" }))
+            foreach (var language in languages)
             {
-                string raw = resources.GetString(id);
+                string raw = language.GetString(id);
                 if (raw == null || !raw.Contains("&")) continue;
                 string previous = NativeCaption(id, raw, before);
                 string current = NativeCaption(id, raw, after);
@@ -58,10 +74,18 @@ namespace MyCodex.WinForms.Forms
                     changed[prefix] = updates = new Dictionary<string, string>();
                 updates[previous] = current;
             }
-            if (changed.Count == 0) return;
             foreach (var form in System.Windows.Forms.Application.OpenForms.Cast<Form>().ToArray())
             {
                 if (form is MainForm || form.IsDisposed || form.InvokeRequired) continue;
+                if (form is AuthenticationCenterForm center) center.RefreshOrderingShortcuts();
+                if (form is AuthenticationAccountsForm accounts) accounts.RefreshShortcutHint();
+                if (form is MessageSearchForm search) search.RefreshShortcutHint();
+                if (form is StructuredMessageViewerForm viewer) viewer.RefreshShortcutHint();
+                if (form is MessageNavigationHelpForm help) help.RefreshShortcutHint();
+                if (form is ScreenReaderSettingsForm reader) reader.RefreshShortcutHint();
+                if (form is SubAgentWorkbenchForm agents) agents.RefreshShortcutHint();
+                if (form is SessionWorkbenchForm || form is SubAgentWorkbenchForm)
+                    foreach (var title in form.Controls.Find("ActivityTitle", true)) title.Text = ActivityTitle;
                 string prefix = form.GetType().Name;
                 changed.TryGetValue(prefix, out var own);
                 changed.TryGetValue("MainForm", out var main);

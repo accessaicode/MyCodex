@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MyCodex.Application.DTOs;
@@ -13,6 +15,99 @@ namespace MyCodex.Application.Tests
     [TestFixture, Apartment(ApartmentState.STA), NonParallelizable]
     public sealed class ShortcutRuntimeTests
     {
+        [Test]
+        public void RemappedReadingKeyDoesNotFallThroughToSendWhenReadingTerminalOrActivity()
+        {
+            var key = Keys.Control | Keys.Shift | Keys.Enter;
+            ShortcutRuntime.Apply(new Dictionary<string, int> { ["Reading.Left"] = (int)key });
+            var context = new ManualBrowseContext(new ManualBrowseContextCallbacks());
+            foreach (var target in new[] { ManualReadTarget.Terminal, ManualReadTarget.Activity })
+            {
+                context.HandleHotkey(Keys.Alt | Keys.Delete);
+                Assert.That(context.Target, Is.EqualTo(target));
+                Assert.That(context.HandleHotkey(key), Is.True);
+                Assert.That(context.HandleHotkey(Keys.Control | Keys.Enter), Is.False);
+            }
+        }
+
+        [Test]
+        public void TerminalProtectsAltEnterAndStillAllowsPlainEnter()
+        {
+            using (var form = new CommandTerminalForm(null, new CommandTerminalBuffer(1024), true, false, false))
+            {
+                Assert.That(form.ProcessTerminalShortcutForTesting(Keys.Alt | Keys.Enter), Is.True);
+                ShortcutRuntime.Apply(new Dictionary<string, int> { ["Reading.Enter"] = 0 });
+                Assert.That(form.ProcessTerminalShortcutForTesting(Keys.Alt | Keys.Enter), Is.True);
+                Assert.That(form.ProcessTerminalShortcutForTesting(Keys.Enter), Is.False);
+                var input = FormTestDriver.Field<TextBox>(form, "_inputTextBox");
+                input.Text = "pending";
+                string submitted = null;
+                form.CommandSubmitted += (sender, args) => submitted = args.CommandText;
+                FormTestDriver.Invoke(input, "OnKeyDown", new KeyEventArgs(Keys.Enter));
+                Assert.That(submitted, Is.EqualTo("pending"));
+            }
+        }
+
+        [TestCase("Reading.Left")]
+        [TestCase("Reading.Enter")]
+        public void RemappedReadingKeyCannotSubmitTerminalInput(string action)
+        {
+            var key = Keys.Control | Keys.Shift | Keys.Enter;
+            ShortcutRuntime.Apply(new Dictionary<string, int> { [action] = (int)key });
+            var context = new ManualBrowseContext(new ManualBrowseContextCallbacks());
+            using (var form = new CommandTerminalForm(null, new CommandTerminalBuffer(1024), true, false, false))
+            {
+                form.ScreenReaderHotkeyPressed += (sender, e) => e.Handled = context.HandleTerminalHotkey(e.KeyData);
+                Assert.That(form.ProcessTerminalShortcutForTesting(key), Is.True);
+                Assert.That(form.ProcessTerminalShortcutForTesting(Keys.Enter), Is.False);
+                Assert.That(form.ProcessTerminalShortcutForTesting(Keys.Alt | Keys.Left), Is.False);
+            }
+        }
+
+        [Test, SetUICulture("en-US")]
+        public void ReaderSettingsKeepSelectionWhileRefreshingTheManualBrowseHint()
+        {
+            using (var form = new ScreenReaderSettingsForm(MyCodex.Domain.Enums.ScreenReaderProviderKind.Auto, false, null))
+            {
+                form.Show();
+                var body = FormTestDriver.Field<TextBox>(form, "_descriptionTextBox");
+                var text = body.Text;
+                body.Select(4, 3);
+                ShortcutRuntime.Apply(new Dictionary<string, int> { ["Reading.Left"] = (int)Keys.F7 });
+                Assert.That(body.Text, Does.Contain(UiLocalization.Text("Shortcuts.ManualHint")));
+                Assert.That(body.SelectionStart, Is.EqualTo(4));
+                Assert.That(body.SelectionLength, Is.EqualTo(3));
+                ShortcutRuntime.Apply(new Dictionary<string, int>());
+                Assert.That(body.Text, Is.EqualTo(text));
+            }
+        }
+
+        [Test, SetUICulture("en-US")]
+        public void OpenViewerSearchAndHelpReflectNewKeysWithoutLosingFeedbackOrSelection()
+        {
+            using (var viewer = new StructuredMessageViewerForm(new MyCodex.WinForms.Controls.ChatHistoryItem { MarkdownText = "test" }))
+            using (var search = new MessageSearchForm("", true))
+            using (var help = new MessageNavigationHelpForm())
+            {
+                viewer.Show();
+                search.Show();
+                help.Show();
+                var body = FormTestDriver.Single<TextBox>(help);
+                body.Select(5, 3);
+                var status = FormTestDriver.Single<MessageNavigationStatus>(viewer);
+                ShortcutRuntime.Apply(new Dictionary<string, int>
+                    { ["Find.Backwards"] = (int)Keys.F6, ["Viewer.Find"] = (int)Keys.F7 });
+                Assert.That(status.Text, Does.Contain("F7"));
+                Assert.That(FormTestDriver.Descendants<Label>(search).Any(label => label.Text.Contains("F6")), Is.True);
+                Assert.That(body.Text, Does.Contain("F7").And.Contain("F6"));
+                Assert.That(body.SelectionStart, Is.EqualTo(5));
+                Assert.That(body.SelectionLength, Is.EqualTo(3));
+                status.Text = "no results";
+                ShortcutRuntime.Apply(new Dictionary<string, int>());
+                Assert.That(status.Text, Is.EqualTo("no results"));
+            }
+        }
+
         [Test]
         public void ContextCommandsChangeBothMenuAcceleratorsAndNavigation()
         {
@@ -55,6 +150,17 @@ namespace MyCodex.Application.Tests
             Assert.That(UiLocalization.Text(id), Does.Contain("F7").And.Not.Contain("Shift+"));
         }
 
+        [Test, SetUICulture("zh-CN")]
+        public void ViewerHelpKeepsNativeSelectionCopyWhenCodeCopyIsChanged()
+        {
+            ShortcutRuntime.Apply(new Dictionary<string, int> { ["Viewer.Copy"] = (int)Keys.F6 });
+            Assert.That(UiLocalization.Text("MessageText.Help"),
+                Does.Contain("Ctrl+C  复制所选文本").And.Contain("F6  复制代码或图片"));
+            ShortcutRuntime.Apply(new Dictionary<string, int> { ["Viewer.Copy"] = 0 });
+            Assert.That(UiLocalization.Text("MessageText.Help"),
+                Does.Contain("Ctrl+C  复制所选文本").And.Not.Contain("复制代码或图片"));
+        }
+
         [Test, SetUICulture("en-US")]
         public void SearchAndViewerHelpDoNotRewriteEachOthersKeys()
         {
@@ -79,7 +185,7 @@ namespace MyCodex.Application.Tests
                 new KeyEventArgs(Keys.Control | Keys.F5)), Is.False);
         }
 
-        [Test]
+        [Test, SetUICulture("en-US")]
         public void AlreadyOpenWorkbenchUsesTheNewAccessKeyAndRestoresTheOldOne()
         {
             using (var form = new Form())
@@ -88,6 +194,7 @@ namespace MyCodex.Application.Tests
                 form.Controls.Add(chat);
                 form.Show();
                 var button = MyCodex.Application.Tests.TestSupport.FormTestDriver.Field<Button>(chat, "_sendButton");
+                Thread.CurrentThread.CurrentUICulture = CultureInfo.GetCultureInfo("zh-CN");
                 ShortcutRuntime.Apply(new Dictionary<string, int> { ["MainForm.Button.Send"] = (int)(Keys.Alt | Keys.Z) });
                 Assert.That(button.AccessibilityObject.KeyboardShortcut, Is.EqualTo("Alt+Z").IgnoreCase);
                 ShortcutRuntime.Apply(new Dictionary<string, int>());

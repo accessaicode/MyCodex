@@ -842,10 +842,10 @@ namespace MyCodex.WinForms.Forms
 
             switch (MainWindowShortcuts.Resolve(keyData, Enabled))
             {
-                case MainWindowCommand.Open when _openWorkspaceFileMenuItem.Enabled:
-                    return ShortcutRuntime.InvokeMenu(_openWorkspaceFileMenuItem);
-                case MainWindowCommand.New when _newSessionFileMenuItem.Enabled:
-                    return ShortcutRuntime.InvokeMenu(_newSessionFileMenuItem);
+                case MainWindowCommand.Open:
+                    return ShortcutRuntime.InvokeMenu(_openWorkspaceFileMenuItem, FileMenuItem_Popup);
+                case MainWindowCommand.New:
+                    return ShortcutRuntime.InvokeMenu(_newSessionFileMenuItem, FileMenuItem_Popup);
                 case MainWindowCommand.Coding:
                     SelectInteractionModeTab(AppInteractionMode.Coding);
                     return true;

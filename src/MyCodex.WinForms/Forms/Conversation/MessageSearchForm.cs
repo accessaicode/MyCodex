@@ -9,6 +9,7 @@ namespace MyCodex.WinForms.Forms
     {
         private readonly TextBox _keywordTextBox;
         private readonly bool _inMessage;
+        private readonly Label _tip;
 
         public MessageSearchForm(string initialKeyword) : this(initialKeyword, false) { }
 
@@ -26,10 +27,8 @@ namespace MyCodex.WinForms.Forms
             MinimumSize = new Size(440, inMessage ? 200 : 270);
             ClientSize = new Size(580, inMessage ? 160 : 230);
 
-            var tip = UiControlFactory.CreateFillAutoSizeLabel(inMessage
-                ? UiLocalization.Text("MessageSearchForm.InMessageTip", "Enter finds the next match. Shift+Enter finds the previous match.")
-                : UiLocalization.Text("MessageSearchForm.Tip",
-                    "Enter a keyword. Press Enter for next match, Shift+Enter for previous match. Search only locates within the current list."));
+            var tip = _tip = UiControlFactory.CreateFillAutoSizeLabel(string.Empty);
+            RefreshShortcutHint();
             tip.Margin = new Padding(0, 0, 0, UiTheme.ControlSpacing);
             var fields = new TableLayoutPanel
             {
@@ -73,6 +72,14 @@ namespace MyCodex.WinForms.Forms
             AcceptButton = next;
             ActiveControl = _keywordTextBox;
             Load += (s, e) => _keywordTextBox.SelectAll();
+        }
+
+        internal void RefreshShortcutHint()
+        {
+            _tip.Text = _inMessage
+                ? UiLocalization.Text("MessageSearchForm.InMessageTip", "Enter finds the next match. Shift+Enter finds the previous match.")
+                : UiLocalization.Text("MessageSearchForm.Tip",
+                    "Enter a keyword. Press Enter for next match, Shift+Enter for previous match. Search only locates within the current list.");
         }
 
         public string SearchText => _inMessage ? _keywordTextBox.Text : _keywordTextBox.Text.Trim();

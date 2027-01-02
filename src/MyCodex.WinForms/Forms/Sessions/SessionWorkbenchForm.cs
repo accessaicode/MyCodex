@@ -746,7 +746,8 @@ namespace MyCodex.WinForms.Forms
             panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             var title = new Label
             {
-                Text = UiLocalization.Text("MainForm.Label.Activity", "Activity") + "(&L)",
+                Name = "ActivityTitle",
+                Text = ShortcutRuntime.ActivityTitle,
                 AccessibleName = UiLocalization.Text("MainForm.Accessible.Activity", "Activity"),
                 Dock = DockStyle.Fill,
                 Font = UiTheme.CreateUiFont(UiTheme.TitleFontSize, FontStyle.Bold),

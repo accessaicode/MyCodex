@@ -16,7 +16,7 @@ namespace MyCodex.WinForms.Forms
         private readonly Func<string, CancellationToken, Task<bool>> _delete;
         private readonly ListView _accounts;
         private readonly Label _status;
-        private readonly string _hint;
+        private string _hint;
         private readonly Button _deleteButton;
         private readonly Button _refresh;
         private readonly Button _select;
@@ -48,9 +48,8 @@ namespace MyCodex.WinForms.Forms
             _status = new Label { AutoSize = true, Dock = DockStyle.Fill, TabStop = false };
             if (selectAccount)
             {
-                _hint = UiLocalization.Text("AuthenticationSavedAccounts.PickerHint", "To manage accounts, return to Authentication Center and press Alt+T to open Saved accounts.");
-                _accounts.AccessibleDescription = _hint;
                 _select = AuthenticationCenterUiText.Button(UiLocalization.Text("AuthenticationSavedAccounts.Select", "&Use selected account"), 0);
+                RefreshShortcutHint();
                 _select.Click += (sender, args) =>
                 {
                     if (SelectedAccount == null || SelectedAccount.NeedsReauthentication || _busy) return;
@@ -99,6 +98,15 @@ namespace MyCodex.WinForms.Forms
 
         public bool ReconnectPending { get; private set; }
         public AuthenticationAccount Selected { get; private set; }
+
+        internal void RefreshShortcutHint()
+        {
+            if (_select == null) return;
+            var previous = _hint;
+            _hint = UiLocalization.Text("AuthenticationSavedAccounts.PickerHint", "To manage accounts, return to Authentication Center and press Alt+T to open Saved accounts.");
+            _accounts.AccessibleDescription = _hint;
+            if (_status.Text == previous) _status.Text = _hint;
+        }
 
         internal async Task RefreshAsync()
         {

@@ -12,6 +12,7 @@ using MyCodex.Domain.Entities;
 using MyCodex.Shared.Constants;
 using MyCodex.WinForms.Controls;
 using MyCodex.WinForms.Forms;
+using MyCodex.WinForms.Localization;
 using NUnit.Framework;
 
 namespace MyCodex.Application.Tests
@@ -729,6 +730,39 @@ namespace MyCodex.Application.Tests
                     WaitForCondition(() => FormTestDriver.Single<AttachmentComposerTextBox>(form).Focused);
                     Assert.That(FormTestDriver.Single<ListView>(form).Focused, Is.False);
                 }
+            }
+        }
+
+        [Test]
+        public void ActivityShortcutFollowsProfileChangesInOpenWindow()
+        {
+            using (UseCulture("en-US"))
+            using (var form = new SubAgentWorkbenchForm(
+                new ChatSession { Id = "main", ThreadId = "parent-thread" },
+                new List<ChatSession> { CreateSubAgent("child-1", "child-thread-1", "Ampere") },
+                CreateOperations(new List<string>())))
+            {
+                ShowAndActivateSelectedSubAgent(form);
+                var title = GetLabels(form).Single(l => l.AccessibleName == "Activity");
+                try
+                {
+                    var chat = FormTestDriver.Single<ChatWorkbenchControl>(form);
+                    chat.SetStatus("Agent: " + UiLocalization.Text("SubAgentWorkbenchForm.Observation"));
+                    ShortcutRuntime.Apply(new Dictionary<string, int>
+                        { ["Command.Activity"] = (int)Keys.F7, ["Refresh.SubAgentWorkbenchForm"] = (int)Keys.F6 });
+                    Assert.That(chat.StatusText, Does.StartWith("Agent: ").And.Contain("F6"));
+                    chat.SetStatus("send failed");
+                    Assert.That(title.Text, Does.Contain("F7").And.Not.Contain("&L"));
+                    FormTestDriver.Single<AttachmentComposerTextBox>(form).Focus();
+                    Assert.That(FormTestDriver.ProcessCmdKey(form, Keys.F7), Is.True);
+                    WaitForCondition(() => FormTestDriver.Single<ActivityVirtualBrowseControl>(form).Focused);
+                    ShortcutRuntime.Apply(new Dictionary<string, int> { ["Command.Activity"] = 0 });
+                    Assert.That(title.Text, Is.EqualTo("Activity"));
+                    Assert.That(chat.StatusText, Is.EqualTo("send failed"));
+                    Assert.That(FormTestDriver.ProcessCmdKey(form, Keys.F7), Is.False);
+                }
+                finally { ShortcutRuntime.Apply(new Dictionary<string, int>()); }
+                Assert.That(title.Text, Is.EqualTo("Activity(&L)"));
             }
         }
 
