@@ -1,5 +1,5 @@
 {
-    "bundleId":  "b11",
+    "bundleId":  "b12",
     "runtimeVersion":  "local",
     "nodeVersion":  "24.24.0-cua.1",
     "browserVersion":  "0.1.1",
@@ -27,5 +27,5 @@
                           "bin/node_modules/napi-macros/",
                           "bin/node_modules/node-gyp-build/"
                       ],
-    "manifestSha256":  "FEFB962A26DFE258FE72AE23821D803241B8CDD522E9D63F4DEE575F369C3A4D"
+    "manifestSha256":  "7BF2404593284F0B2423B0B010D79284725807DC68B067A639BFF2426C3D50C5"
 }
