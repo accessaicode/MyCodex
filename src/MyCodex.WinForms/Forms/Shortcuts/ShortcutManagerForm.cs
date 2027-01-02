@@ -25,7 +25,7 @@ namespace MyCodex.WinForms.Forms
         private readonly ListView _commands = new ListView
         {
             Dock = DockStyle.Fill, FullRowSelect = true, MultiSelect = false, View = View.Details,
-            TabIndex = 3, HideSelection = false, HeaderStyle = ColumnHeaderStyle.Nonclickable
+            TabIndex = 3, HideSelection = false, HeaderStyle = ColumnHeaderStyle.None
         };
         private readonly Button _edit;
         private readonly Button _reset;
@@ -44,7 +44,8 @@ namespace MyCodex.WinForms.Forms
         {
             _profiles = profiles;
             _target = target;
-            Text = string.Format(UiLocalization.Text("Shortcuts.Title", "Keyboard shortcuts · {0}"), displayName);
+            Text = UiLocalization.Text("Shortcuts.Title", "Keyboard shortcuts");
+            if (target != "windows") Text += " · " + displayName;
             StartPosition = FormStartPosition.CenterParent;
             ClientSize = new Size(910, 560);
             MinimumSize = new Size(740, 460);
@@ -150,8 +151,9 @@ namespace MyCodex.WinForms.Forms
 
         private void BuildList()
         {
-            _commands.Columns.Add(UiLocalization.Text("Shortcuts.Action", "Action"));
-            _commands.Columns.Add(UiLocalization.Text("Shortcuts.Current", "Shortcut"));
+            // Windows prefixes the key with its column title in the accessible description, even for hidden headers.
+            _commands.Columns.Add(string.Empty);
+            _commands.Columns.Add(string.Empty);
             _commands.ItemActivate += (sender, args) => Record();
             _commands.SelectedIndexChanged += (sender, args) => UpdateActions();
             _commands.KeyDown += (sender, args) =>

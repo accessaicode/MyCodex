@@ -55,14 +55,16 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        [TestCase("zh-CN")]
-        [TestCase("en-US")]
-        public void MinimumLayoutKeepsMenusAndActionsKeyboardAccessible(string language)
+        [TestCase("zh-CN", "快捷键管理")]
+        [TestCase("en-US", "Keyboard shortcuts")]
+        public void MinimumLayoutKeepsMenusAndActionsKeyboardAccessible(string language, string title)
         {
             var old = System.Globalization.CultureInfo.CurrentUICulture;
             try
             {
                 System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(language);
+                using (var local = new ShortcutManagerForm(new ShortcutProfiles(new ShortcutSettings()), "windows", "Windows"))
+                    Assert.That(local.Text, Is.EqualTo(title));
                 using (var editor = new ShortcutManagerForm(new ShortcutProfiles(new ShortcutSettings()), "ssh", "SSH"))
                 {
                     editor.Size = editor.MinimumSize;
@@ -131,7 +133,9 @@ namespace MyCodex.Application.Tests
                 Assert.That(tree.AccessibleName, Is.EqualTo("分类"));
                 Assert.That(tree.SelectedNode.Text, Is.EqualTo("主窗口与区域切换"));
                 Assert.That(tree.Nodes.Count, Is.EqualTo(11));
-                Assert.That(list.Columns.Cast<ColumnHeader>().Select(c => c.Text), Is.EqualTo(new[] { "操作", "快捷键" }));
+                Assert.That(list.Columns.Count, Is.EqualTo(2));
+                Assert.That(list.Columns[1].Text, Is.Empty);
+                Assert.That(list.HeaderStyle, Is.EqualTo(ColumnHeaderStyle.None));
                 Assert.That(list.Items.Count, Is.InRange(2, 20));
                 var shown = new HashSet<string>();
                 foreach (TreeNode group in tree.Nodes)
@@ -146,6 +150,8 @@ namespace MyCodex.Application.Tests
                 tree.SelectedNode = git;
                 Assert.That(git.Nodes.Count, Is.EqualTo(3));
                 Assert.That(((ShortcutEntry)list.Items[0].Tag).Id, Is.EqualTo(Git));
+                Assert.That(list.Items[0].Text, Is.EqualTo("打开 Git 工作台"));
+                Assert.That(list.Items[0].SubItems[1].Text, Is.EqualTo("Alt+B"));
                 Assert.That(((ShortcutEntry)list.Items[1].Tag).Id, Is.EqualTo("GitWorkbenchForm.Button.BranchesAndCommits"));
                 Assert.That(tree.Focused, Is.True);
                 Assert.That(FormTestDriver.PreprocessPlainEnter(tree), Is.EqualTo(PreProcessControlState.MessageProcessed));
