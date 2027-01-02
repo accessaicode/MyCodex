@@ -105,7 +105,8 @@ namespace MyCodex.WinForms.Forms
         {
             if (layer.Count == 0) return;
             foreach (var id in layer.Keys.ToArray())
-                if (!Entries.TryGetValue(id, out var entry) || ReservedConflict(entry, (Keys)layer[id]) != null)
+                if (!Entries.TryGetValue(id, out var entry) || !entry.Accepts((Keys)layer[id]) ||
+                    ReservedConflict(entry, (Keys)layer[id]) != null)
                     layer.Remove(id);
 
             // Retiring one side of a swap can restore a default used by the next action in a chain.
@@ -138,8 +139,15 @@ namespace MyCodex.WinForms.Forms
                 case "AuthenticationCenterForm": return UiLocalization.Text("Shortcuts.Location.AuthenticationCenterForm", "Authentication Center");
                 case "SubAgentWorkbenchForm": return UiLocalization.Text("Shortcuts.Location.SubAgentWorkbenchForm", "Subagents");
                 case "StructuredMessageViewerForm": return UiLocalization.Text("Shortcuts.Location.StructuredMessageViewerForm", "Message details");
-                default: return UiLocalization.WithoutMnemonic(_resources.GetString(scope + ".Title") ?? scope)
-                    .Replace("{0}", "").TrimEnd(' ', ':', '：', '-');
+                case "GitWorkbenchForm": return UiLocalization.Text("GitWorkbenchForm.Title", "Git Workbench");
+                case "GitCommitHistoryForm": return UiLocalization.Text("GitCommitHistoryForm.Title", "Branches and Commits");
+                case "AppServerFileBrowserForm": return UiLocalization.Text("AppServerFileBrowserForm.Title", "File Browser");
+                case "RuntimeFileBrowserForm": return UiLocalization.Text("RuntimeFileBrowserForm.Title", "Browse Runtime Files");
+                case "CommandTerminalForm": return UiLocalization.Text("CommandTerminalForm.Title", "Command Terminal");
+                case "MessageSearchForm": return UiLocalization.Text("MessageSearchForm.Title", "Find Messages");
+                case "AutomationsForm": return UiLocalization.Text("AutomationsForm.Title", "Automations");
+                case "OptionsForm": return UiLocalization.Text("OptionsForm.Title", "Options");
+                default: return scope;
             }
         }
     }

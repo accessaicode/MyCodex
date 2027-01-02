@@ -16,9 +16,13 @@ namespace MyCodex.Infrastructure.Persistence
             return WithLock(ReadShortcuts);
         }
 
-        public static void ExportShortcuts(string path, byte[] data)
+        public void ExportShortcuts(string path, byte[] data)
         {
-            AtomicFileWriter.Write(path, stream => stream.Write(data, 0, data.Length));
+            var destination = Path.GetFullPath(path);
+            if (string.Equals(destination, ShortcutFilePath, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(destination, ShortcutFilePath + ".bak", StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Cannot replace the active shortcut settings with a portable profile.");
+            AtomicFileWriter.Write(destination, stream => stream.Write(data, 0, data.Length));
         }
 
         public void WithShortcuts(Action<ShortcutSettings> action)
@@ -50,6 +54,34 @@ namespace MyCodex.Infrastructure.Persistence
         }
 
         // All target processes edit the same profiles. Do not overwrite a newer edit from another window.
+        public void ValidateShortcutKeys(Action<string, int, int, int> validate)
+        {
+            WithLock(() => { ValidateShortcutKeysCore(validate); return true; });
+        }
+
+        private void ValidateShortcutKeysCore(Action<string, int, int, int> validate)
+        {
+            foreach (var target in ReadCatalog().Targets)
+            {
+                var paths = CreatePaths(target.Id);
+                var path = paths.GetConfigFilePath();
+                RejectReparsePath(path);
+                var store = new JsonAppConfigStore(paths);
+                AppConfigSnapshot config;
+                try { config = store.LoadFile(path); }
+                catch (Exception ex) when (ex is SerializationException || ex is System.Xml.XmlException)
+                {
+                    // Validation must not repair another target's configuration.
+                    RejectReparsePath(path + ".bak");
+                    config = store.LoadFile(path + ".bak");
+                }
+                validate(target.Id, config.MainWindowHotKeyEnabled == false ? 0 :
+                    MainWindowHotKeyConfig.NormalizeModifiers(config.MainWindowHotKeyModifiers),
+                    MainWindowHotKeyConfig.NormalizeVirtualKey(config.MainWindowHotKeyVirtualKey),
+                    VoiceChatPreferences.NormalizeTalkVirtualKey(config.VoiceChat.TalkVirtualKey));
+            }
+        }
+
         public bool TrySaveShortcuts(ShortcutSettings settings, Action<string, int, int, int> validateTargetKeys = null)
         {
             ShortcutProfiles.Validate(settings);
@@ -58,19 +90,7 @@ namespace MyCodex.Infrastructure.Persistence
                 var current = ReadShortcuts();
                 // A restored backup can reuse a revision held by an editor in another target.
                 if (current.Revision != settings.Revision || current.WriteId != settings.WriteId) return false;
-                if (validateTargetKeys != null)
-                {
-                    foreach (var target in ReadCatalog().Targets)
-                    {
-                        var paths = CreatePaths(target.Id);
-                        RejectReparsePath(paths.GetConfigFilePath());
-                        var config = new JsonAppConfigStore(paths).LoadFile(paths.GetConfigFilePath());
-                        validateTargetKeys(target.Id, config.MainWindowHotKeyEnabled == false ? 0 :
-                            MainWindowHotKeyConfig.NormalizeModifiers(config.MainWindowHotKeyModifiers),
-                            MainWindowHotKeyConfig.NormalizeVirtualKey(config.MainWindowHotKeyVirtualKey),
-                            VoiceChatPreferences.NormalizeTalkVirtualKey(config.VoiceChat.TalkVirtualKey));
-                    }
-                }
+                if (validateTargetKeys != null) ValidateShortcutKeysCore(validateTargetKeys);
                 settings.Revision = checked(settings.Revision + 1);
                 try
                 {

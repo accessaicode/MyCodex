@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using MyCodex.Domain.Entities;
+using MyCodex.Shared.Helpers;
 
 namespace MyCodex.Application.Services
 {
@@ -77,7 +78,7 @@ namespace MyCodex.Application.Services
 
         public void Rename(ShortcutProfile profile, string name)
         {
-            name = name?.Trim();
+            name = TextValueHelper.TrimToNull(name);
             if (profile.Id == "default" || !IsValidName(name) || Settings.Profiles.Any(p =>
                 p != profile && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException(nameof(name));

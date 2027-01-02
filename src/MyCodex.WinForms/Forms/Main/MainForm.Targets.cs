@@ -43,7 +43,7 @@ namespace MyCodex.WinForms.Forms
             _targetLauncher = new TargetWindowLauncher(catalog, channelId, catalog.GetSharedRoot());
             _targetsMenuItem = new MenuItem(UiLocalization.Text("Settings.Menu.Targets", "Targets(&T)"));
             AssembleSettingsAndMainMenu();
-            var shortcuts = new ShortcutManagerMenu(this, catalog, _fixedTarget, ApplyShortcutSettings);
+            var shortcuts = new ShortcutManagerMenu(this, catalog, _fixedTarget, ApplyShortcutSettings, SetHighPriorityStatus);
             _settingsMenuItem.MenuItems.Add(3, shortcuts);
             _targetsMenuItem.Popup += (s, e) => RefreshTargetsMenu();
             ApplyTargetMenuText();

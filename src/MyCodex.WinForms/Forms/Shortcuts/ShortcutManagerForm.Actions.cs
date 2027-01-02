@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
-using MyCodex.Infrastructure.Persistence;
 using MyCodex.WinForms.Localization;
 using MyCodex.WinForms.Theming;
 
@@ -20,7 +19,7 @@ namespace MyCodex.WinForms.Forms
             var delete = menu.MenuItems.Add(UiLocalization.Text("Shortcuts.DeleteProfile", "De&lete"), (s, e) => DeleteProfile());
             menu.MenuItems.Add("-");
             menu.MenuItems.Add(UiLocalization.Text("Shortcuts.Import", "&Import"), (s, e) => Import());
-            menu.MenuItems.Add(UiLocalization.Text("Shortcuts.Export", "E&xport"), (s, e) => Export());
+            menu.MenuItems.Add(UiLocalization.Text("Shortcuts.Export", "E&xport"), (s, e) => Export()).Enabled = _export != null;
             menu.Popup += (s, e) => delete.Enabled = rename.Enabled = Profile.Id != "default";
             UiTheme.ApplyContextMenu(menu);
             return menu;
@@ -300,7 +299,7 @@ namespace MyCodex.WinForms.Forms
                 if (file.ShowDialog(this) != DialogResult.OK) return;
                 try
                 {
-                    TargetCatalogStore.ExportShortcuts(file.FileName, ShortcutExchange.Export(_catalog, Current));
+                    _export(file.FileName, ShortcutExchange.Export(_catalog, Current));
                 }
                 catch (Exception ex) when (ex is InvalidDataException || ex is IOException || ex is UnauthorizedAccessException)
                 {

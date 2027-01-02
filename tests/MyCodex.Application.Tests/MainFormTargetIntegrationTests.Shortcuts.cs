@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using MyCodex.Application.Services;
@@ -72,6 +73,94 @@ namespace MyCodex.Application.Tests
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void EscapeRespectsWindowCloseSetting(bool hide)
+        {
+            using (var host = new Panel())
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                FormTestDriver.AttachOfflineMainForm(host, form);
+                FormTestDriver.Field<AppConfigSnapshot>(form, "_appConfigSnapshot").CloseSessionWorkbenchOnEscape = hide;
+                form.Show();
+                Assert.That(FormTestDriver.ProcessCmdKey(form, Keys.Escape), Is.True);
+                Assert.That(form.Visible, Is.EqualTo(!hide));
+            }
+        }
+
+        [Test]
+        public void ShortcutValidationReadsDamagedTargetBackupWithoutRewritingItsConfiguration()
+        {
+            using (var fixture = new TargetFormFixture(withSshTarget: true))
+            {
+                var config = fixture.Paths.GetConfigFilePath();
+                var ssh = FormTestDriver.Field<TargetProfileSnapshot>(fixture.Form, "_fixedTarget").Id;
+                File.Copy(config, config + ".bak", true);
+                File.WriteAllText(config, "{");
+                var visited = new List<string>();
+                Assert.That(fixture.Catalog.TrySaveShortcuts(fixture.Catalog.LoadShortcuts(),
+                    (id, modifiers, key, talk) => visited.Add(id)), Is.True);
+                Assert.That(visited, Does.Contain(ssh).And.Contain("windows"));
+                Assert.That(File.ReadAllText(config), Is.EqualTo("{"));
+                File.WriteAllText(config + ".bak", "{");
+                Assert.Catch(() => fixture.Catalog.TrySaveShortcuts(fixture.Catalog.LoadShortcuts(),
+                    (id, modifiers, key, talk) => { }));
+                Assert.That(fixture.Catalog.LoadShortcuts().Revision, Is.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public void RecoveredTalkConflictInAnotherTargetDoesNotBlockLocalShortcuts()
+        {
+            try
+            {
+                using (var fixture = new TargetFormFixture(withSshTarget: true))
+                {
+                    var ssh = FormTestDriver.Field<TargetProfileSnapshot>(fixture.Form, "_fixedTarget").Id;
+                    var profiles = new ShortcutProfiles(fixture.Catalog.LoadShortcuts());
+                    profiles.Overrides(ssh)["Session.Rename"] = (int)Keys.F7;
+                    profiles.Overrides("windows")["Session.Rename"] = (int)Keys.F6;
+                    Assert.That(fixture.Catalog.TrySaveShortcuts(profiles.Settings), Is.True);
+                    profiles.Overrides("windows")["Session.Rename"] = (int)Keys.F9;
+                    Assert.That(fixture.Catalog.TrySaveShortcuts(profiles.Settings), Is.True);
+                    var windows = new MyCodex.Infrastructure.Persistence.JsonAppConfigStore(fixture.Catalog.GetPaths("windows"));
+                    var config = windows.Load();
+                    config.VoiceChat.TalkVirtualKey = (int)Keys.F6;
+                    windows.Save(config);
+                    File.WriteAllText(fixture.Catalog.ShortcutFilePath, "{");
+                    FormTestDriver.Invoke(fixture.Form, "OnActivated", EventArgs.Empty);
+                    Assert.That(FormTestDriver.Field<MenuItem>(fixture.Form, "_sessionRenameMenuItem").Shortcut,
+                        Is.EqualTo(Shortcut.F7));
+                }
+            }
+            finally { ShortcutRuntime.Apply(new Dictionary<string, int>()); }
+        }
+
+        [Test]
+        public void ShortcutRecoveryDoesNotActivateKeysReservedForVoice()
+        {
+            try
+            {
+                using (var fixture = new TargetFormFixture())
+                {
+                    var profiles = new ShortcutProfiles(fixture.Catalog.LoadShortcuts());
+                    profiles.Assigned("windows").Keys["Session.Rename"] = (int)Keys.F7;
+                    Assert.That(fixture.Catalog.TrySaveShortcuts(profiles.Settings), Is.True);
+                    profiles.Assigned("windows").Keys["Session.Rename"] = (int)Keys.F6;
+                    Assert.That(fixture.Catalog.TrySaveShortcuts(profiles.Settings), Is.True);
+                    var config = fixture.Config.Load();
+                    config.VoiceChat.TalkVirtualKey = (int)Keys.F7;
+                    fixture.Config.Save(config);
+                    File.WriteAllText(fixture.Catalog.ShortcutFilePath, "{");
+                    FormTestDriver.Invoke(fixture.Form, "OnActivated", EventArgs.Empty);
+                    Assert.That(FormTestDriver.Field<MenuItem>(fixture.Form, "_sessionRenameMenuItem").Shortcut,
+                        Is.Not.EqualTo(Shortcut.F7));
+                }
+            }
+            finally { ShortcutRuntime.Apply(new Dictionary<string, int>()); }
+        }
+
         [Test]
         public void ShortcutChangesFromWindowsReachAnOpenSshTargetWithoutReplacingItsOwnBindings()
         {
@@ -113,7 +202,7 @@ namespace MyCodex.Application.Tests
                 {
                     var form = fixture.Form;
                     var item = FormTestDriver.Field<MenuItem>(form, "_openWorkspaceFileMenuItem");
-                    item.Click -= (EventHandler)Delegate.CreateDelegate(typeof(EventHandler), form, "OnOpenWorkspaceFileMenuItemClick");
+                    FormTestDriver.DetachMenuClick(form, item, "OnOpenWorkspaceFileMenuItemClick");
                     int clicks = 0;
                     item.Click += (sender, args) => clicks++;
                     var key = Keys.Control | Keys.Alt | Keys.Y;

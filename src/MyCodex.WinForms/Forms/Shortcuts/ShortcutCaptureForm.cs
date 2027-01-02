@@ -35,12 +35,12 @@ namespace MyCodex.WinForms.Forms
             Padding = new Padding(UiTheme.OuterPadding);
             UiTheme.ApplyForm(this);
             string prompt = _prompt + " " + UiLocalization.Text("Shortcuts.Escape", "Press Esc to cancel.");
-            var field = new TextBox { ReadOnly = true, Multiline = true, Dock = DockStyle.Fill,
+            var field = new TextBox { TabIndex = 0, ReadOnly = true, Multiline = true, Dock = DockStyle.Fill,
                 AccessibleName = UiLocalization.Text("Shortcuts.NewKey", "New shortcut"), Text = prompt, ShortcutsEnabled = false };
             UiTheme.ApplyTextBox(field, false, true);
             Controls.Add(field);
             var cancel = new Button { Text = UiLocalization.Text("Shortcuts.Cancel", "&Cancel"), Dock = DockStyle.Bottom,
-                DialogResult = DialogResult.Cancel, UseMnemonic = false };
+                DialogResult = DialogResult.Cancel, UseMnemonic = false, TabIndex = 1 };
             cancel.AccessibleName = cancel.Text = UiLocalization.WithoutMnemonic(cancel.Text);
             UiTheme.ApplyButton(cancel, UiGlyph.Cancel);
             Controls.Add(cancel);

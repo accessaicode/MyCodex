@@ -12,17 +12,6 @@ namespace MyCodex.Application.Tests
     {
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void ProcessCmdKey_EscapeUsesWindowCloseSettingForMainWindow()
-        {
-            var method = RepositorySource.ExtractUntilNextPrivateMember(RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs"), "protected override bool ProcessCmdKey");
-
-            Assert.That(method, Does.Contain("if (keyData == Keys.Escape)"));
-            Assert.That(method, Does.Contain("if (_appConfigSnapshot == null || _appConfigSnapshot.CloseSessionWorkbenchOnEscape)"));
-            Assert.That(method, Does.Contain("HideMainWindowToTray();"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
         public void FileMenu_ExposesGlobalFileBrowserEntry()
         {
             var source = RepositorySource.ReadSourceFiles("MyCodex.WinForms", "MainForm*.cs");

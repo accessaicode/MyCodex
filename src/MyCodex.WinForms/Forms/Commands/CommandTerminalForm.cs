@@ -213,7 +213,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            SubmitInput();
+            if (e.KeyData == Keys.Enter) SubmitInput();
             e.SuppressKeyPress = true;
             e.Handled = true;
         }
@@ -279,8 +279,9 @@ namespace MyCodex.WinForms.Forms
                 ScreenReaderHotkeyPressed?.Invoke(this, args);
                 if (args.Handled) return true;
             }
-            // A reading chord containing Enter must never submit the pending command.
-            return keyData == (Keys.Alt | Keys.Enter) || (mapped != Keys.None && mapped != keyData);
+            // A modified Enter may belong to a shortcut outside this terminal.
+            return ((keyData & Keys.KeyCode) == Keys.Enter && keyData != Keys.Enter) ||
+                (mapped != Keys.None && mapped != keyData);
         }
 
         private static bool IsScreenReaderHotkey(Keys keyData)

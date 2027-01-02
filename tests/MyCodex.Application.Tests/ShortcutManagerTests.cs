@@ -89,6 +89,35 @@ namespace MyCodex.Application.Tests
         }
 
         [Test, SetUICulture("zh-CN")]
+        public void SearchKeepsArrowKeysInTheTextBoxAndEnterFocusesResults()
+        {
+            using (var editor = new ShortcutManagerForm(new ShortcutProfiles(new ShortcutSettings()), "windows", "Windows"))
+            {
+                editor.Show();
+                var search = FormTestDriver.Field<TextBox>(editor, "_search");
+                var list = FormTestDriver.Field<ListView>(editor, "_commands");
+                var original = list.Items.Cast<ListViewItem>().Select(item => item.Text).ToArray();
+                search.Focus();
+                search.Text = "重命名会话";
+                Assert.That(list.Items.Count, Is.EqualTo(1));
+                search.Clear();
+                Assert.That(list.Items.Cast<ListViewItem>().Select(item => item.Text), Is.EqualTo(original));
+                search.AppendText("Alt+B");
+                foreach (var key in new[] { Keys.Down, Keys.Up, Keys.Left, Keys.Right })
+                {
+                    Assert.That(FormTestDriver.PreprocessPlainKey(search, key), Is.Not.EqualTo(PreProcessControlState.MessageProcessed));
+                    var args = new KeyEventArgs(key);
+                    FormTestDriver.Invoke(search, "OnKeyDown", args);
+                    Assert.That(search.Focused, Is.True, key.ToString());
+                    Assert.That(args.Handled, Is.False, key.ToString());
+                }
+                FormTestDriver.Invoke(search, "OnKeyDown", new KeyEventArgs(Keys.Enter));
+                Assert.That(list.Focused, Is.True);
+                Assert.That(search.Text, Is.EqualTo("Alt+B"));
+            }
+        }
+
+        [Test, SetUICulture("zh-CN")]
         public void SearchingAgainPutsTheFirstMatchingActionUnderTheCursor()
         {
             var profiles = new ShortcutProfiles(new ShortcutSettings());

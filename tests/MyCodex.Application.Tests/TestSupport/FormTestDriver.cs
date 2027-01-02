@@ -21,6 +21,11 @@ namespace MyCodex.Application.Tests.TestSupport
         public static T Create<T>(params object[] args) =>
             (T)Activator.CreateInstance(typeof(T), InstanceMembers, null, args, null);
 
+        public static void DetachMenuClick(Form form, MenuItem item, string handler)
+        {
+            item.Click -= (EventHandler)Delegate.CreateDelegate(typeof(EventHandler), form, handler);
+        }
+
         public static void DetachShown(Form form, string handler)
         {
             form.Shown -= (EventHandler)Delegate.CreateDelegate(typeof(EventHandler), form, handler);

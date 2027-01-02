@@ -577,6 +577,34 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public async Task ModifiedEnterDoesNotSendSubAgentDraft()
+        {
+            var sends = 0;
+            var operations = CreateOperations(new List<string>());
+            operations.SendAsync = (session, request) =>
+            {
+                sends++;
+                return Task.FromResult(new ChatWorkbenchSendResult(true, true, "sent"));
+            };
+            using (var form = new SubAgentWorkbenchForm(
+                new ChatSession { Id = "main", ThreadId = "parent-thread" },
+                new[] { CreateSubAgent("child", "child-thread", "Ampere") }, operations))
+            {
+                await ShowAndActivateSelectedSubAgentAsync(form);
+                var workbench = FormTestDriver.Single<ChatWorkbenchControl>(form);
+                workbench.SetInputText("draft");
+                workbench.FocusInput();
+                var key = new KeyEventArgs(Keys.Control | Keys.Shift | Keys.Enter);
+                FormTestDriver.Invoke(workbench, "InputTextBox_KeyDown", null, key);
+                Assert.That(sends, Is.Zero);
+                Assert.That(key.SuppressKeyPress, Is.True);
+                Assert.That(workbench.InputText, Is.EqualTo("draft"));
+                FormTestDriver.Invoke(workbench, "InputTextBox_KeyDown", null, new KeyEventArgs(Keys.Control | Keys.Enter));
+                Assert.That(sends, Is.EqualTo(1));
+            }
+        }
+
+        [Test]
         public async Task SendCurrentInputUsesAttachmentAwareWorkbenchRequest()
         {
             using (UseCulture("en-US"))

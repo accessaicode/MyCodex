@@ -13,11 +13,12 @@ namespace MyCodex.WinForms.Forms
     internal sealed partial class ShortcutManagerForm : Form
     {
         private readonly ShortcutProfiles _profiles;
+        private readonly Action<string, byte[]> _export;
         private readonly string _target;
         private readonly ShortcutCatalog _catalog = new ShortcutCatalog();
-        private readonly ComboBox _profile = new ThemedComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
-        private readonly ComboBox _scope = new ThemedComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
-        private readonly TextBox _search = new TextBox();
+        private readonly ComboBox _profile = UiControlFactory.CreateDropDownList(null, 1, DockStyle.Fill);
+        private readonly ComboBox _scope = UiControlFactory.CreateDropDownList(null, 3, DockStyle.Fill);
+        private readonly TextBox _search = UiControlFactory.CreateFillTextBox(null, 1);
         private readonly TreeView _categories = new TreeView
         {
             Dock = DockStyle.Fill, HideSelection = false, TabIndex = 2, ShowLines = false
@@ -40,9 +41,11 @@ namespace MyCodex.WinForms.Forms
         private string DefaultName => UiLocalization.Text("Shortcuts.Default", "Default profile");
         private static string ListName => UiLocalization.Text("Shortcuts.List", "Shortcuts");
 
-        internal ShortcutManagerForm(ShortcutProfiles profiles, string target, string displayName, Func<bool> save = null)
+        internal ShortcutManagerForm(ShortcutProfiles profiles, string target, string displayName, Func<bool> save = null,
+            Action<string, byte[]> export = null)
         {
             _profiles = profiles;
+            _export = export;
             _target = target;
             Text = UiLocalization.Text("Shortcuts.Title", "Keyboard shortcuts");
             if (target != "windows") Text += " · " + displayName;
@@ -85,8 +88,9 @@ namespace MyCodex.WinForms.Forms
             BuildList();
             layout.Controls.Add(_commands, 1, 2);
 
-            var footer = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true,
-                TabStop = false, TabIndex = 4, FlowDirection = FlowDirection.RightToLeft };
+            var footer = UiControlFactory.CreateDialogButtonBar();
+            footer.TabIndex = 4;
+            footer.WrapContents = true;
             _edit = ButtonFor(UiLocalization.Text("Shortcuts.Record", "&Edit"), 0, UiGlyph.Command, Record);
             _reset = ButtonFor(UiLocalization.Text("Shortcuts.ResetDefault", "&Reset to default"), 1, UiGlyph.Refresh, () => Change(null));
             var ok = ButtonFor(UiLocalization.Text("Common.OK", "&OK"), 2, UiGlyph.Ok, () =>
@@ -112,8 +116,6 @@ namespace MyCodex.WinForms.Forms
             row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
             row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            UiTheme.ApplyComboBox(_profile);
-            UiTheme.ApplyComboBox(_scope);
             AddField(row, _profile, UiLocalization.Text("Shortcuts.Profile", "&Profile"));
             _profile.SelectionChangeCommitted += (sender, args) => SelectProfile();
             AddField(row, _scope, UiLocalization.Text("Shortcuts.Scope", "&Apply to"));
@@ -137,12 +139,11 @@ namespace MyCodex.WinForms.Forms
                 RowCount = 1, TabIndex = 1, TabStop = false };
             row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            UiTheme.ApplyTextBox(_search, false, false);
             AddField(row, _search, UiLocalization.Text("Shortcuts.Search", "&Find"));
             _search.TextChanged += (sender, args) => RefreshList();
             _search.KeyDown += (sender, args) =>
             {
-                if (args.KeyData != Keys.Enter && args.KeyData != Keys.Down) return;
+                if (args.KeyData != Keys.Enter) return;
                 args.SuppressKeyPress = true;
                 _commands.Focus();
             };

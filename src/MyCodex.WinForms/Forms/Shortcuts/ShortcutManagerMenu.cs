@@ -18,11 +18,12 @@ namespace MyCodex.WinForms.Forms
         private readonly TargetCatalogStore _store;
         private readonly TargetProfileSnapshot _target;
         private readonly Action _refresh;
+        private readonly Action<string> _report;
         private DateTime _loaded;
 
         private static string Caption => UiLocalization.Text("Shortcuts.Manager", "&Keyboard shortcuts...");
 
-        internal ShortcutManagerMenu(MainForm owner, TargetCatalogStore store, TargetProfileSnapshot target, Action refresh)
+        internal ShortcutManagerMenu(MainForm owner, TargetCatalogStore store, TargetProfileSnapshot target, Action refresh, Action<string> report)
             : base(Caption)
         {
             Name = "Shortcuts.Manager";
@@ -30,6 +31,7 @@ namespace MyCodex.WinForms.Forms
             _store = store;
             _target = target;
             _refresh = refresh;
+            _report = report;
             Click += (sender, args) => Edit();
             owner.Activated += (sender, args) => Reload();
         }
@@ -48,14 +50,20 @@ namespace MyCodex.WinForms.Forms
 
         internal void Reload()
         {
+            var stamp = DateTime.MinValue;
             try
             {
                 if (Text != Caption) Text = Caption;
-                var stamp = File.GetLastWriteTimeUtc(_store.ShortcutFilePath);
+                stamp = File.GetLastWriteTimeUtc(_store.ShortcutFilePath);
                 if (stamp == _loaded) return;
                 var settings = ReadProfiles(_store.LoadShortcuts());
                 var keys = settings.Effective(_target.Id);
-                if (keys.Count > 0 && !new ShortcutCatalog().Valid(keys)) throw new InvalidDataException();
+                if (keys.Count > 0)
+                {
+                    var catalog = new ShortcutCatalog();
+                    if (!catalog.Valid(keys)) throw new InvalidDataException();
+                    _store.ValidateShortcutKeys(ReservedKeyCheck(settings, catalog, _target.Id));
+                }
                 if (!ShortcutRuntime.IsCurrent(keys))
                 {
                     ShortcutRuntime.Apply(keys);
@@ -64,6 +72,11 @@ namespace MyCodex.WinForms.Forms
                 }
                 Text = Caption;
                 _loaded = stamp;
+            }
+            catch (ShortcutInUseException ex)
+            {
+                _loaded = stamp;
+                _report(ex.Message);
             }
             catch (Exception ex)
             {
@@ -84,12 +97,22 @@ namespace MyCodex.WinForms.Forms
             }
 
             using (var editor = new ShortcutManagerForm(profiles, _target.Id, TargetManagerForm.DisplayName(_target),
-                () => Save(profiles)))
+                () => Save(profiles), _store.ExportShortcuts))
             {
                 if (editor.ShowDialog(_owner) != DialogResult.OK) return;
             }
             _loaded = DateTime.MinValue;
             Reload();
+        }
+
+        private static Action<string, int, int, int> ReservedKeyCheck(ShortcutProfiles profiles, ShortcutCatalog catalog,
+            string loadingTarget = null)
+        {
+            return (id, modifiers, key, talk) =>
+            {
+                if (modifiers != 0) CheckGlobalKey(profiles, catalog, modifiers, key, false, loadingTarget);
+                if (loadingTarget == null || id == loadingTarget) CheckTalk(profiles, catalog, id, talk);
+            };
         }
 
         private bool Save(ShortcutProfiles profiles)
@@ -101,11 +124,7 @@ namespace MyCodex.WinForms.Forms
                 if (!profiles.Settings.Profiles.All(catalog.ValidProfile) ||
                     !profiles.Settings.Targets.Keys.All(id => catalog.Valid(profiles.Effective(id))))
                     error = UiLocalization.Text("Shortcuts.InvalidSettings", "Some shortcuts conflict or are invalid. Review them before saving.");
-                else if (_store.TrySaveShortcuts(profiles.Settings, (id, modifiers, key, talk) =>
-                {
-                    if (modifiers != 0) CheckGlobalKey(profiles, catalog, modifiers, key, false);
-                    CheckTalk(profiles, catalog, id, talk);
-                })) return true;
+                else if (_store.TrySaveShortcuts(profiles.Settings, ReservedKeyCheck(profiles, catalog))) return true;
                 else error = UiLocalization.Text("Shortcuts.Stale", "Another window changed these settings. Reopen the shortcut manager and try again.");
             }
             catch (ShortcutInUseException ex) { error = ex.Message; }
@@ -153,7 +172,8 @@ namespace MyCodex.WinForms.Forms
                     action.Name, ShortcutRuntime.Format((Keys)talk)));
         }
 
-        internal static void CheckGlobalKey(ShortcutProfiles profiles, ShortcutCatalog catalog, int modifiers, int code, bool defaults)
+        internal static void CheckGlobalKey(ShortcutProfiles profiles, ShortcutCatalog catalog, int modifiers, int code, bool defaults,
+            string loadingTarget = null)
         {
             if ((modifiers & MainWindowHotKeyConfig.ModifierWindows) != 0) return;
             Keys key = (Keys)code;
@@ -162,8 +182,9 @@ namespace MyCodex.WinForms.Forms
             if ((modifiers & MainWindowHotKeyConfig.ModifierShift) != 0) key |= Keys.Shift;
             if (key == (Keys.Alt | Keys.NumPad1)) key = Keys.Alt | Keys.D1;
             if (key == (Keys.Alt | Keys.NumPad2)) key = Keys.Alt | Keys.D2;
-            var layers = profiles.Settings.Profiles.Select(p => p.Keys)
-                .Concat(profiles.Settings.Targets.Values.Select(t => t.Overrides));
+            var layers = loadingTarget == null
+                ? profiles.Settings.Profiles.Select(p => p.Keys).Concat(profiles.Settings.Targets.Values.Select(t => t.Overrides))
+                : new[] { profiles.Effective(loadingTarget) };
             var match = layers.SelectMany(layer => layer).FirstOrDefault(pair => (Keys)pair.Value == key ||
                 (pair.Value != 0 && ((Keys)pair.Value | Keys.Shift) == key && pair.Key.StartsWith("Navigate.", StringComparison.Ordinal)));
             ShortcutEntry action = null;

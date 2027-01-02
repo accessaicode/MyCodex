@@ -15,9 +15,10 @@ namespace MyCodex.WinForms.Controls
     {
         internal static SendMessageShortcutAction ResolveAction(string mode, KeyEventArgs e)
         {
-            if (e.Alt && e.KeyCode == Keys.Enter)
+            if (e.KeyCode == Keys.Enter && (e.Alt || e.Shift))
             {
-                e.SuppressKeyPress = true;
+                // Leave plain Shift+Enter to the editor. Other modified chords can be remapped.
+                e.SuppressKeyPress = e.Alt || e.Control;
                 return SendMessageShortcutAction.None;
             }
             return ResolveAction(mode, e.KeyCode, e.Control);

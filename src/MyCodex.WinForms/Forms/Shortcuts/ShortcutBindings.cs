@@ -52,7 +52,8 @@ namespace MyCodex.WinForms.Forms
             if (keys == (Keys.Alt | Keys.Space) || keys == (Keys.Control | Keys.Enter) ||
                 keys == (Keys.Control | Keys.Shift | Keys.Escape) || keys == (Keys.Control | Keys.Alt | Keys.Delete) ||
                 keys == (Keys.Alt | Keys.NumPad1) || keys == (Keys.Alt | Keys.NumPad2)) return false;
-            if (modifiers == Keys.Control && (code == Keys.A || code == Keys.C || code == Keys.V ||
+            if (modifiers == (Keys.Control | Keys.Shift) && (code == Keys.Left || code == Keys.Right)) return false;
+            if (modifiers == Keys.Control && (code == Keys.Insert || code == Keys.A || code == Keys.C || code == Keys.V ||
                 code == Keys.X || code == Keys.Z || code == Keys.Y || code == Keys.Back ||
                 code == Keys.Left || code == Keys.Right || code == Keys.Home || code == Keys.End))
                 return false;

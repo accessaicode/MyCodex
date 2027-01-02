@@ -20,6 +20,18 @@ namespace MyCodex.Application.Tests
         private const string History = "GitWorkbenchForm.Button.BranchesAndCommits";
         private readonly ShortcutCatalog _catalog = new ShortcutCatalog();
 
+        [TestCase(Keys.Control | Keys.Shift | Keys.Left)]
+        [TestCase(Keys.Control | Keys.Shift | Keys.Right)]
+        [TestCase(Keys.Control | Keys.Insert)]
+        public void ShortcutCannotOverrideWordSelectionOrCopy(Keys chord)
+        {
+            Assert.That(_catalog.Entries["Command.Messages"].Accepts(chord), Is.False);
+            var saved = new Dictionary<string, int> { ["Command.Messages"] = (int)chord, ["Session.Rename"] = (int)Keys.F7 };
+            Assert.That(_catalog.Valid(saved), Is.False);
+            _catalog.KeepSupported(saved);
+            Assert.That(saved.Keys, Is.EquivalentTo(new[] { "Session.Rename" }));
+        }
+
         [Test]
         public void OnlyActionShortcutsCanBeEditedOrImported()
         {

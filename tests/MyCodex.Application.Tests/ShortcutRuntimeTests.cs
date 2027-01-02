@@ -43,6 +43,14 @@ namespace MyCodex.Application.Tests
                 input.Text = "pending";
                 string submitted = null;
                 form.CommandSubmitted += (sender, args) => submitted = args.CommandText;
+                var chord = Keys.Control | Keys.Shift | Keys.Enter;
+                ShortcutRuntime.Apply(new Dictionary<string, int> { ["Command.Activity"] = (int)chord });
+                Assert.That(form.ProcessTerminalShortcutForTesting(chord), Is.True);
+                var modified = new KeyEventArgs(chord);
+                FormTestDriver.Invoke(input, "OnKeyDown", modified);
+                Assert.That(submitted, Is.Null);
+                Assert.That(modified.SuppressKeyPress, Is.True);
+                Assert.That(input.Text, Is.EqualTo("pending"));
                 FormTestDriver.Invoke(input, "OnKeyDown", new KeyEventArgs(Keys.Enter));
                 Assert.That(submitted, Is.EqualTo("pending"));
             }
