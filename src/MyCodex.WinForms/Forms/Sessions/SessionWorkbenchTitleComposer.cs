@@ -16,12 +16,12 @@ namespace MyCodex.WinForms.Forms
             return workspaceName + " - " + sessionTitle;
         }
 
-        internal static string Build(WorkspaceInfo workspace, ChatSession session, bool isWorking)
+        internal static string Build(WorkspaceInfo workspace, ChatSession session, bool isWorking, bool waitingForStart = false)
         {
             var title = Build(workspace, session);
             return !isWorking
                 ? title
-                : SessionDisplayFormatter.BuildWorkingStatusText(session) + " - " + title;
+                : SessionDisplayFormatter.BuildWorkingStatusText(waitingForStart ? null : session) + " - " + title;
         }
     }
 }

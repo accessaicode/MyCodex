@@ -15,11 +15,8 @@ namespace MyCodex.Application.DTOs
 
     public sealed class AppServerThreadTokenUsageSnapshot
     {
-        public AppServerThreadTokenUsageSnapshot()
-        {
-            Total = new AppServerTokenUsageBreakdown();
-            Last = new AppServerTokenUsageBreakdown();
-        }
+        // An omitted breakdown is different from an explicit measurement of zero.
+        public bool HasContextUsage => Last != null || ModelContextWindow > 0;
 
         public AppServerTokenUsageBreakdown Total { get; set; }
 

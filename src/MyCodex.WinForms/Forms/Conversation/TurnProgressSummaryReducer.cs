@@ -34,6 +34,7 @@ namespace MyCodex.WinForms.Forms
 
             state.TurnId = string.Empty;
             state.LastTurnTotalTokens = null;
+            state.HasContextUsage = false;
             state.LastAssistantMessageText = string.Empty;
             state.Explanation = string.Empty;
             state.PlanSteps.Clear();
@@ -106,6 +107,8 @@ namespace MyCodex.WinForms.Forms
 
                     return false;
                 case "turn_started":
+                    // A late or repeated start must not erase a reply and usage already received for this turn.
+                    if (!state.IsFinalized && HasTokenUsageForTurn(state, e)) return false;
                     var pendingSkillNames = state.PendingSkillNames.Count > 0
                         ? state.PendingSkillNames.ToArray()
                         : null;
@@ -629,6 +632,9 @@ namespace MyCodex.WinForms.Forms
             return UiLocalization.Text("MainForm.TurnSummary.Empty", "No summary currently.");
         }
 
+        internal static bool HasTokenUsageForTurn(TurnProgressSummaryState state, AppServerEventArgs e) =>
+            !string.IsNullOrWhiteSpace(e.TurnId) && state.TurnId == e.TurnId && state.HasContextUsage;
+
         internal static bool MatchesTurn(TurnProgressSummaryState state, AppServerEventArgs e)
         {
             return string.IsNullOrWhiteSpace(e.TurnId) || string.IsNullOrWhiteSpace(state?.TurnId) ||
@@ -637,16 +643,13 @@ namespace MyCodex.WinForms.Forms
 
         private static bool TryApplyTokenUsage(TurnProgressSummaryState state, AppServerEventArgs e)
         {
-            if (e.ThreadTokenUsage == null)
-            {
-                return false;
-            }
+            var usage = e.ThreadTokenUsage;
+            if (usage == null || (!usage.HasContextUsage && usage.Total == null)) return false;
 
             SetTurnIdIfPresent(state, e);
-
-            var usage = e.ThreadTokenUsage;
+            state.HasContextUsage |= usage.HasContextUsage;
             var changed = false;
-            if (usage.Last != null && usage.Last.TotalTokens > 0)
+            if (usage.Last != null)
             {
                 changed = state.LastTurnTotalTokens != usage.Last.TotalTokens || changed;
                 state.LastTurnTotalTokens = usage.Last.TotalTokens;

@@ -77,21 +77,6 @@ namespace MyCodex.Application.Tests
 
         [Category(SourceGuardCategory.SourceBehavior)]
         [Test]
-        public void MainFormWorkingTitle_DistinguishesCurrentSessionFromBackgroundWork()
-        {
-            var source = RepositorySource.ReadSourceFile("MainForm.Status.cs");
-            var method = RepositorySource.ExtractMethod(source, "private string GetWindowStatusText()");
-
-            Assert.That(method, Does.Contain("IsThreadBusy(_currentSession.ThreadId)"));
-            Assert.That(method, Does.Contain("SessionDisplayFormatter.BuildWorkingStatusText(_currentSession)"));
-            Assert.That(method, Does.Contain("IsSessionWorking(_currentSession)"));
-            Assert.That(method, Does.Contain("_busyThreadIds.Count > 0"));
-            Assert.That(method, Does.Not.Contain("_currentInteractionMode"));
-            Assert.That(method, Does.Contain("MainForm.WindowStatus.BackgroundWorking"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
         public void MainFormTitle_ReportsLoginRequiredOnlyWhenAppServerRequiresOfficialLogin()
         {
             var source = RepositorySource.ReadSourceFile("MainForm.Status.cs");

@@ -420,7 +420,7 @@ namespace MyCodex.WinForms.Controls
             {
                 _isSending = false;
                 SetStatus(UiLocalization.Text("ChatWorkbenchControl.Status.SendFailed", "Send failed"));
-                AddHistoryItem(CreateHistoryItem(UiLocalization.Text("MainForm.Chat.Sender.Error", "Error"), ex.Message, ChatHistoryCategory.Error));
+                AddHistoryItem(ChatHistoryItemFactory.Create(UiLocalization.Text("MainForm.Chat.Sender.Error", "Error"), ex.Message, ChatHistoryCategory.Error));
             }
             finally
             {
@@ -779,31 +779,6 @@ namespace MyCodex.WinForms.Controls
                 ForeColor = UiTheme.MutedTextColor,
                 BackColor = UiTheme.PanelBackColor,
                 TabStop = false
-            };
-        }
-
-        private static ChatHistoryItem CreateHistoryItem(string sender, string message, ChatHistoryCategory category)
-        {
-            var prefix = sender + UiLocalization.Text("MainForm.Chat.Prefix.Separator", ":");
-            var normalized = message ?? string.Empty;
-            var shouldSanitize = ChatMessageTextSanitizer.ShouldSanitizeSender(sender);
-            var displayMessage = shouldSanitize
-                ? ChatMessageTextSanitizer.SanitizeForDisplay(normalized)
-                : normalized.Replace("\r", " ").Replace("\n", " ");
-            var accessibleMessage = shouldSanitize
-                ? ChatMessageTextSanitizer.SanitizeForReadableText(normalized)
-                : normalized;
-            var displayText = string.Format("{0} {1}", prefix, displayMessage).Trim();
-            var fullText = string.Format("{0} {1}", prefix, normalized).Trim();
-            var accessibleText = string.Format("{0} {1}", prefix, accessibleMessage).Trim();
-            return new ChatHistoryItem
-            {
-                Sender = sender,
-                Category = category,
-                DisplayText = displayText,
-                FullText = fullText,
-                AccessibleText = shouldSanitize ? accessibleText : fullText,
-                MarkdownText = normalized
             };
         }
 

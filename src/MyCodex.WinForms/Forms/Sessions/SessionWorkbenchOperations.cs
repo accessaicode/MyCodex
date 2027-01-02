@@ -27,6 +27,8 @@ namespace MyCodex.WinForms.Forms
 
         internal Func<ChatSession, bool> IsWorking { get; set; }
 
+        internal Func<ChatSession, bool> HasWorkingSubAgents { get; set; }
+
         internal Action OpenFileBrowser { get; set; }
 
         internal Action OpenGitWorkbench { get; set; }

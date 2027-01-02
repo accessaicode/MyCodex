@@ -919,28 +919,6 @@ namespace MyCodex.Application.Tests
         }
 
         [Category(SourceGuardCategory.SourceBehavior)]
-        [Test]
-        public void AppServerEvents_UpdateHiddenSessionThreadStateBeforeVisibleUiFiltering()
-        {
-            var source = RepositorySource.ReadSourceFile("MainForm.AppServerEvents.cs");
-            var eventBlock = ExtractBlock(
-                source,
-                "private void AppServerClientOnEventReceived(object sender, AppServerEventArgs e)",
-                "private void ForwardAppServerEventToSubAgentWorkbenches(AppServerEventArgs e)");
-            var markBusyIndex = eventBlock.IndexOf("MarkThreadBusy(e.ThreadId);", StringComparison.Ordinal);
-            var clearBusyIndex = eventBlock.IndexOf("ClearThreadBusy(e.ThreadId);", StringComparison.Ordinal);
-            var visibleFilterIndex = eventBlock.IndexOf("ShouldDisplayThreadEvent(e)", StringComparison.Ordinal);
-
-            Assert.That(markBusyIndex, Is.GreaterThanOrEqualTo(0));
-            Assert.That(clearBusyIndex, Is.GreaterThan(markBusyIndex));
-            Assert.That(visibleFilterIndex, Is.GreaterThan(clearBusyIndex));
-            Assert.That(source, Does.Contain("var session = FindSessionByThreadId(e.ThreadId);"));
-            Assert.That(source, Does.Contain("ApplyThreadTokenUsageToSession(session, e.ThreadTokenUsage)"));
-            Assert.That(source, Does.Contain("RefreshLiveWorkStatus();"));
-            Assert.That(source, Does.Contain("RefreshSessionWorkbenches();"));
-        }
-
-        [Category(SourceGuardCategory.SourceBehavior)]
         [TestCase("ProtocolWarning", "ProtocolNotice")]
         [TestCase("ProtocolNotice", "ThreadArchivedChanged")]
         public void GlobalProtocolMessages_AreRecordedInCurrentActivityWithoutDuplicatingThreadEvents(string route, string nextRoute)

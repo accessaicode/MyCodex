@@ -45,6 +45,13 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void CreateWithSenderName_KeepsAnAgentNicknameThatLooksLikeARole()
+        {
+            var item = ChatHistoryItemFactory.CreateWithSenderName("User", "**hello**", ChatHistoryCategory.Conversation);
+            Assert.That(item.DisplayText, Is.EqualTo("User" + UiLocalization.Text("MainForm.Chat.Prefix.Separator", ":") + " **hello**"));
+        }
+
+        [Test]
         public void Create_UsesDefaultPrefixForUnknownSender()
         {
             var item = ChatHistoryItemFactory.Create("Tool", "done", ChatHistoryCategory.System);

@@ -196,19 +196,11 @@ namespace MyCodex.WinForms.Forms
 
         private string GetWindowStatusText()
         {
-            if (_currentSession != null && IsThreadBusy(_currentSession.ThreadId))
-            {
-                return SessionDisplayFormatter.BuildWorkingStatusText(_currentSession);
-            }
-
-            if (_currentSession != null && IsSessionWorking(_currentSession))
-            {
-                return UiLocalization.Text("MainForm.WindowStatus.Working", "Working");
-            }
-
             if (_busyThreadIds.Count > 0)
             {
-                return UiLocalization.Text("MainForm.WindowStatus.BackgroundWorking", "Sessions working in background");
+                return _currentSession != null && (IsThreadBusy(_currentSession.ThreadId) || HasWorkingSubAgents(_currentSession))
+                    ? SessionDisplayFormatter.BuildWorkingStatusText(_currentSession)
+                    : UiLocalization.Text("MainForm.WindowStatus.BackgroundWorking", "Sessions working in background");
             }
 
             if (MainFormAuthenticationStatePlanner.RequiresOfficialLogin(_authenticationState))

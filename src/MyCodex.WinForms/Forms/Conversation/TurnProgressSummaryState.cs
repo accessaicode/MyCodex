@@ -56,6 +56,8 @@ namespace MyCodex.WinForms.Forms
 
         public string StatusText { get; set; }
 
+        public bool HasContextUsage { get; set; }
+
         public long? LastTurnTotalTokens { get; set; }
 
         public long? TotalTokens { get; set; }

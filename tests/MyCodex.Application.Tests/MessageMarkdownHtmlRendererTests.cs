@@ -82,6 +82,14 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void RenderDocument_KeepsOperatorsAndCodeAlongsideEmphasis()
+        {
+            var html = RenderDocument("**结果** 2**10 和 2**20，长*宽*高，`echo **x**`\n\n|名称|\n|---|\n|`a\\|b`|");
+            Assert.That(html, Does.Contain("<strong>结果</strong> 2**10 和 2**20，长*宽*高，<code>echo **x**</code>"));
+            Assert.That(html, Does.Contain("<code>a|b</code>"));
+        }
+
+        [Test]
         public void RenderDocument_RendersInlineEmphasisAndStrongText()
         {
             var html = RenderDocument("This is *important* and **critical**. Also _soft_ and __loud__.");

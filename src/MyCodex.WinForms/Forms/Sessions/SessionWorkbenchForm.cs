@@ -27,6 +27,7 @@ namespace MyCodex.WinForms.Forms
         private readonly Dictionary<string, ActivityTimelineState> _activityTimelineStates;
         private bool _isLoadingHistory;
         private bool _isSending;
+        private bool _waitingForStart;
         private bool _isClosingForSessionRemoval;
         private bool _isClosingForTargetExit;
         private int _pendingSends;
@@ -40,7 +41,7 @@ namespace MyCodex.WinForms.Forms
             _activityTimelineStates = new Dictionary<string, ActivityTimelineState>(StringComparer.OrdinalIgnoreCase);
             _isSending = _operations.IsWorking != null && _operations.IsWorking(_context.Session);
 
-            Text = SessionWorkbenchTitleComposer.Build(_context.Workspace, _context.Session, IsBusy);
+            RefreshWindowTitle();
             StartPosition = FormStartPosition.CenterScreen;
             MinimumSize = new Size(900, 600);
             Size = new Size(1040, 740);
@@ -181,9 +182,10 @@ namespace MyCodex.WinForms.Forms
             RefreshActionState();
         }
 
-        private void RefreshWindowTitle()
+        internal void RefreshWindowTitle()
         {
-            var title = SessionWorkbenchTitleComposer.Build(Workspace, Session, IsBusy);
+            var working = IsBusy || _operations.HasWorkingSubAgents?.Invoke(Session) == true;
+            var title = SessionWorkbenchTitleComposer.Build(Workspace, Session, working, _isSending && _waitingForStart);
             if (!string.Equals(Text, title, StringComparison.Ordinal))
             {
                 Text = title;
@@ -223,6 +225,7 @@ namespace MyCodex.WinForms.Forms
             var route = AppServerEventRouting.Resolve(e);
             if (route == AppServerEventRoute.TurnStarted)
             {
+                _waitingForStart = false;
                 _isSending = true;
                 SetStatus(e.Content);
                 RefreshActionState();
@@ -243,14 +246,14 @@ namespace MyCodex.WinForms.Forms
 
             if (route == AppServerEventRoute.Assistant && AssistantMessageUtility.HasDisplayableContent(e.Content))
             {
-                _chatWorkbench.AddHistoryItem(CreateHistoryItem("codex", e.Content, ChatHistoryCategory.Conversation));
+                _chatWorkbench.AddHistoryItem(ChatHistoryItemFactory.Create("codex", e.Content, ChatHistoryCategory.Conversation));
                 SetStatus(UiLocalization.Text("SubAgentWorkbenchForm.Status.ReplyReceived", "Reply received"));
                 return;
             }
 
             if (AppServerEventRouting.IsErrorDisplayEvent(route))
             {
-                _chatWorkbench.AddHistoryItem(CreateHistoryItem(
+                _chatWorkbench.AddHistoryItem(ChatHistoryItemFactory.Create(
                     UiLocalization.Text("MainForm.Chat.Sender.Error", "Error"),
                     e.Content,
                     ChatHistoryCategory.Error));
@@ -496,9 +499,10 @@ namespace MyCodex.WinForms.Forms
             }
 
             _pendingSends++;
+            if (!_isSending) _waitingForStart = true;
             _isSending = true;
             ResetActivityBeforeSend();
-            _chatWorkbench.AddHistoryItem(CreateHistoryItem(
+            _chatWorkbench.AddHistoryItem(ChatHistoryItemFactory.Create(
                 UiLocalization.Text("MainForm.Chat.Sender.User", "Me"),
                 request != null ? request.PreviewText : string.Empty,
                 ChatHistoryCategory.Conversation));
@@ -528,7 +532,7 @@ namespace MyCodex.WinForms.Forms
             catch (Exception ex)
             {
                 _isSending = false;
-                _chatWorkbench.AddHistoryItem(CreateHistoryItem(
+                _chatWorkbench.AddHistoryItem(ChatHistoryItemFactory.Create(
                     UiLocalization.Text("MainForm.Chat.Sender.Error", "Error"),
                     ex.Message,
                     ChatHistoryCategory.Error));
@@ -559,7 +563,7 @@ namespace MyCodex.WinForms.Forms
             }
             catch (Exception ex)
             {
-                _chatWorkbench.AddHistoryItem(CreateHistoryItem(
+                _chatWorkbench.AddHistoryItem(ChatHistoryItemFactory.Create(
                     UiLocalization.Text("MainForm.Chat.Sender.Error", "Error"),
                     ex.Message,
                     ChatHistoryCategory.Error));
@@ -776,28 +780,6 @@ namespace MyCodex.WinForms.Forms
             };
             UiTheme.ApplyButton(button, glyph);
             return button;
-        }
-
-        private static ChatHistoryItem CreateHistoryItem(string sender, string message, ChatHistoryCategory category)
-        {
-            var prefix = sender + UiLocalization.Text("MainForm.Chat.Prefix.Separator", ":");
-            var normalized = message ?? string.Empty;
-            var shouldSanitize = ChatMessageTextSanitizer.ShouldSanitizeSender(sender);
-            var displayMessage = shouldSanitize
-                ? ChatMessageTextSanitizer.SanitizeForDisplay(normalized)
-                : normalized.Replace("\r", " ").Replace("\n", " ");
-            var accessibleMessage = shouldSanitize
-                ? ChatMessageTextSanitizer.SanitizeForReadableText(normalized)
-                : normalized;
-            return new ChatHistoryItem
-            {
-                Sender = sender,
-                Category = category,
-                DisplayText = string.Format("{0} {1}", prefix, displayMessage).Trim(),
-                FullText = string.Format("{0} {1}", prefix, normalized).Trim(),
-                AccessibleText = string.Format("{0} {1}", prefix, accessibleMessage).Trim(),
-                MarkdownText = normalized
-            };
         }
     }
 }

@@ -289,9 +289,9 @@ namespace MyCodex.Infrastructure.AppServer
         {
             var usage = new AppServerThreadTokenUsageSnapshot
             {
-                ModelContextWindow = modelContextWindow
+                ModelContextWindow = modelContextWindow,
+                Total = totalTokens.HasValue ? new AppServerTokenUsageBreakdown { TotalTokens = totalTokens.Value } : null
             };
-            usage.Total.TotalTokens = totalTokens.GetValueOrDefault();
             return CreateTokenUsage(threadId, turnId, usage);
         }
 

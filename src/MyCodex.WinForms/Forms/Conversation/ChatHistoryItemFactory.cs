@@ -95,14 +95,22 @@ namespace MyCodex.WinForms.Forms
                 prefix = BuildDefaultSenderPrefix(sender);
             }
 
+            return CreateWithPrefix(sender, message, category, prefix);
+        }
+
+        internal static ChatHistoryItem CreateWithSenderName(string sender, string message, ChatHistoryCategory category)
+        {
+            return CreateWithPrefix(sender, message, category, BuildDefaultSenderPrefix(sender));
+        }
+
+        private static ChatHistoryItem CreateWithPrefix(string sender, string message, ChatHistoryCategory category, string prefix)
+        {
             var normalized = message ?? string.Empty;
             var shouldSanitize = IsCodexSender(sender);
+            var accessibleMessage = normalized;
             var displayMessage = shouldSanitize
-                ? ChatMessageTextSanitizer.SanitizeForDisplay(normalized)
+                ? ChatMessageTextSanitizer.SanitizeForDisplay(normalized, out accessibleMessage)
                 : normalized.Replace("\r", " ").Replace("\n", " ");
-            var accessibleMessage = shouldSanitize
-                ? ChatMessageTextSanitizer.SanitizeForReadableText(normalized)
-                : normalized;
             var displayText = string.Format("{0} {1}", prefix, displayMessage).Trim();
             var fullText = string.Format("{0} {1}", prefix, normalized).Trim();
             var accessibleText = string.Format("{0} {1}", prefix, accessibleMessage).Trim();

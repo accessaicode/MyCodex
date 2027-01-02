@@ -1,39 +1,43 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using Markdig;
+using Markdig.Extensions.Tables;
+using Markdig.Helpers;
+using Markdig.Renderers;
+using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 
 namespace MyCodex.WinForms.Forms
 {
     internal static class ChatMessageTextSanitizer
     {
-        private static readonly Regex LinkRegex = new Regex(@"\[([^\]\r\n]+)\]\(([^\)\r\n]+)\)", RegexOptions.Compiled);
-        private static readonly Regex BoldRegex = new Regex(@"(\*\*|__)(.+?)\1", RegexOptions.Compiled);
-        private static readonly Regex ItalicRegex = new Regex(@"(?<!\w)(\*|_)([^\*_]+?)\1(?!\w)", RegexOptions.Compiled);
-        private static readonly Regex InlineCodeRegex = new Regex(@"`([^`\r\n]+)`", RegexOptions.Compiled);
-        private static readonly Regex StrikeRegex = new Regex(@"~~(.+?)~~", RegexOptions.Compiled);
-        private static readonly Regex HeadingRegex = new Regex(@"^(\s*(?:[^:\r\n]{1,40}:\s*)?)#{1,6}\s+", RegexOptions.Compiled);
-        private static readonly Regex BlockQuoteRegex = new Regex(@"^\s{0,3}>\s?", RegexOptions.Compiled);
-        private static readonly Regex UnorderedListRegex = new Regex(@"^\s*[-*+]\s+", RegexOptions.Compiled);
-        private static readonly Regex OrderedListRegex = new Regex(@"^\s*\d+[\.)]\s+", RegexOptions.Compiled);
-        private static readonly Regex TableSeparatorRegex = new Regex(@"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$", RegexOptions.Compiled);
-        private static readonly Regex HorizontalRuleRegex = new Regex(@"^\s*([-*_])\s*(\1\s*){2,}$", RegexOptions.Compiled);
+        private static readonly MarkdownPipeline Pipeline = MessageMarkdown.CreateReadingBuilder().Build();
         private static readonly Regex WhitespaceRegex = new Regex(@"\s+", RegexOptions.Compiled);
+        private static readonly Regex TableSeparatorRegex = new Regex(@"^\|? *(?::-+:?|-+:|-{3,}) *(?:\| *(?::-+:?|-+:|-{3,}) *)*\|?$", RegexOptions.Compiled);
 
         internal static bool ShouldSanitizeSender(string sender)
         {
-            return string.Equals(sender, "codex", StringComparison.OrdinalIgnoreCase) ||
-                   string.Equals(sender, "Codex", StringComparison.OrdinalIgnoreCase);
+            return string.Equals(sender, "codex", StringComparison.OrdinalIgnoreCase);
         }
 
         internal static string SanitizeForDisplay(string text)
         {
-            return CollapseWhitespace(string.Join(" ", SanitizeForReadableLines(text)));
+            return SanitizeForDisplay(text, out _);
+        }
+
+        internal static string SanitizeForDisplay(string text, out string readableText)
+        {
+            readableText = SanitizeForReadableText(text);
+            return CollapseWhitespace(readableText);
         }
 
         internal static string SanitizeForReadableText(string text)
         {
-            return string.Join(Environment.NewLine, SanitizeForReadableLines(text)).Trim();
+            return string.Join(Environment.NewLine, SanitizeForReadableLines(text));
         }
 
         internal static string[] SanitizeForReadableLines(string text)
@@ -43,57 +47,61 @@ namespace MyCodex.WinForms.Forms
                 return Array.Empty<string>();
             }
 
-            var normalized = text
-                .Replace("\r\n", "\n")
-                .Replace('\r', '\n');
-            var lines = normalized.Split(new[] { '\n' }, StringSplitOptions.None);
+            var document = MessageMarkdown.Parse(text, Pipeline);
             var result = new List<string>();
-            var insideFence = false;
-
-            foreach (var rawLine in lines)
+            using (var writer = new StringWriter())
             {
-                var line = rawLine ?? string.Empty;
-                var trimmed = line.Trim();
-                if (trimmed.StartsWith("```", StringComparison.Ordinal) ||
-                    trimmed.StartsWith("~~~", StringComparison.Ordinal))
+                var renderer = new HtmlRenderer(writer) { EnableHtmlForInline = false, EnableHtmlEscape = false };
+                string ReadInline(LeafBlock leaf)
                 {
-                    insideFence = !insideFence;
-                    continue;
+                    // Clean prose only. Spaces and symbols inside code can change the command.
+                    foreach (var literal in leaf.Inline.Descendants<LiteralInline>())
+                        literal.Content = new StringSlice(RemoveEmoji(literal.Content.ToString()));
+                    foreach (var auto in leaf.Inline.Descendants<AutolinkInline>().ToArray())
+                        auto.ReplaceBy(new LiteralInline(auto.Url));
+                    foreach (var link in leaf.Inline.Descendants<LinkInline>())
+                    {
+                        if (string.IsNullOrWhiteSpace(link.Url)) continue;
+                        writer.GetStringBuilder().Clear();
+                        renderer.WriteChildren(link);
+                        if (string.IsNullOrWhiteSpace(writer.ToString())) link.AppendChild(new LiteralInline(link.Url));
+                    }
+                    writer.GetStringBuilder().Clear();
+                    renderer.WriteChildren(leaf.Inline);
+                    return writer.ToString().Trim();
                 }
 
-                if (!insideFence && (TableSeparatorRegex.IsMatch(line) || HorizontalRuleRegex.IsMatch(line)))
+                foreach (var block in document.Descendants<Block>())
                 {
-                    continue;
-                }
-
-                var cleaned = SanitizeLine(line, !insideFence);
-                if (!string.IsNullOrWhiteSpace(cleaned))
-                {
-                    result.Add(cleaned);
+                    if (block is CodeBlock code)
+                    {
+                        var indent = code is FencedCodeBlock ? string.Empty : "    ";
+                        foreach (var line in code.Lines.ToString().Split('\n'))
+                        {
+                            result.Add(indent + line.TrimEnd('\r'));
+                        }
+                    }
+                    else if (block is TableRow row)
+                    {
+                        result.Add(string.Join("，", row.Descendants<LeafBlock>().Select(ReadInline)));
+                    }
+                    else if (block is LeafBlock leaf && leaf.Inline != null && !(leaf.Parent is TableCell))
+                    {
+                        bool hasCode = leaf.Inline.Descendants<CodeInline>().Any();
+                        foreach (var line in ReadInline(leaf).Split('\n'))
+                        {
+                            var value = hasCode ? line.Trim() : CollapseWhitespace(line);
+                            if (value.Length == 0) continue;
+                            if (!hasCode && value.Contains("|") && TableSeparatorRegex.IsMatch(value)) continue;
+                            result.Add(value);
+                        }
+                    }
                 }
             }
 
-            return result.ToArray();
-        }
-
-        private static string SanitizeLine(string line, bool removeMarkdownLineMarkers)
-        {
-            var cleaned = RemoveEmoji(line ?? string.Empty);
-            if (removeMarkdownLineMarkers)
-            {
-                cleaned = BlockQuoteRegex.Replace(cleaned, string.Empty);
-                cleaned = HeadingRegex.Replace(cleaned, "$1");
-                cleaned = UnorderedListRegex.Replace(cleaned, string.Empty);
-                cleaned = OrderedListRegex.Replace(cleaned, string.Empty);
-            }
-
-            cleaned = LinkRegex.Replace(cleaned, "$1");
-            cleaned = InlineCodeRegex.Replace(cleaned, "$1");
-            cleaned = BoldRegex.Replace(cleaned, "$2");
-            cleaned = ItalicRegex.Replace(cleaned, "$2");
-            cleaned = StrikeRegex.Replace(cleaned, "$1");
-            cleaned = cleaned.Replace("`", string.Empty);
-            return CollapseWhitespace(cleaned);
+            return result.Any(line => !string.IsNullOrWhiteSpace(line))
+                ? result.ToArray()
+                : text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         }
 
         private static string CollapseWhitespace(string text)

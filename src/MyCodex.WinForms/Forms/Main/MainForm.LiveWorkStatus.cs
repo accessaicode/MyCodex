@@ -37,6 +37,8 @@ namespace MyCodex.WinForms.Forms
             }
 
             RefreshWindowTitle();
+            foreach (var window in _sessionWorkbenches.Values)
+                if (!window.IsDisposed) window.RefreshWindowTitle();
         }
 
         private int GetWorkingSessionCount(string workspaceId)
@@ -46,16 +48,12 @@ namespace MyCodex.WinForms.Forms
                 IsThreadBusy);
         }
 
-        private bool IsSessionWorking(ChatSession session)
+        private bool HasWorkingSubAgents(ChatSession session)
         {
-            if (session == null)
-            {
-                return false;
-            }
-
-            return SessionListProjection.IsWorking(
-                new SessionListEntry(session, GetSubAgentsForParent(session)),
-                IsThreadBusy);
+            if (_busyThreadIds.Count == 0) return false;
+            foreach (var agent in GetSubAgentsForParent(session))
+                if (IsThreadBusy(agent.ThreadId)) return true;
+            return false;
         }
     }
 }

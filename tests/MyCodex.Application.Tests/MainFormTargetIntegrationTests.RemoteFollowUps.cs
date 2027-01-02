@@ -13,6 +13,7 @@ using MyCodex.Domain.Entities;
 using MyCodex.Domain.Enums;
 using MyCodex.Shared.Constants;
 using MyCodex.WinForms.Forms;
+using MyCodex.WinForms.Localization;
 using NUnit.Framework;
 
 namespace MyCodex.Application.Tests
@@ -58,14 +59,165 @@ namespace MyCodex.Application.Tests
             }
         }
 
-        [Test]
-        public void DetachedWindowWaitsForNewUsageEvenWhenTokenCountsAreIdentical()
+        private static AppServerEventArgs ContextUsage(string thread, string turn, long tokens, long? window) =>
+            new AppServerEventArgs("token_usage", "", thread, turn, threadTokenUsage: new AppServerThreadTokenUsageSnapshot
+            {
+                ModelContextWindow = window,
+                Last = new AppServerTokenUsageBreakdown { TotalTokens = tokens }
+            });
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void WorkingTitleCombinesOnlyTheCurrentTurnsPartialUsage(bool windowFirst)
         {
             using (var fixture = new TargetFormFixture())
             {
                 var form = fixture.Form;
-                _ = form.Handle;
+                ImportDraftTestThread(fixture, "partial");
+                var session = FormTestDriver.Field<List<ChatSession>>(form, "_sessions").Single();
+                FormTestDriver.SetField(form, "_currentSession", session);
+                void Notify(AppServerEventArgs e) =>
+                    FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", fixture.Client, e);
+                Notify(new AppServerEventArgs("turn_started", "", session.ThreadId, "previous"));
+                Notify(ContextUsage(session.ThreadId, "previous", 10000, 50000));
+                Notify(new AppServerEventArgs("turn_started", "", session.ThreadId, "current"));
+                var window = new AppServerEventArgs("token_usage", "", session.ThreadId, "current",
+                    threadTokenUsage: new AppServerThreadTokenUsageSnapshot { ModelContextWindow = 100000 });
+                var last = ContextUsage(session.ThreadId, "current", 30000, null);
+                Notify(windowFirst ? window : last);
+                Assert.That(form.Text, Does.Not.Contain("%"));
+                Notify(windowFirst ? last : window);
+                Assert.That(form.Text, Does.Contain("70%"));
+                Notify(window);
+                Notify(new AppServerEventArgs("token_usage", "", session.ThreadId, "current",
+                    threadTokenUsage: new AppServerThreadTokenUsageSnapshot
+                    {
+                        Total = new AppServerTokenUsageBreakdown { TotalTokens = 350000 }
+                    }));
+                Assert.That(form.Text, Does.Contain("70%"));
+                Assert.That(session.ThreadTokenUsageTotalTokens, Is.EqualTo(350000));
+                Notify(ContextUsage(session.ThreadId, "current", 40000, null));
+                Assert.That(form.Text, Does.Contain("60%"));
+                Assert.That(session.ThreadTokenUsageTotalTokens, Is.EqualTo(350000));
+            }
+        }
+
+        [Test]
+        public void ReplayedStartCannotClearAReplyOrReopenAFinishedTurn()
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                ImportDraftTestThread(fixture, "replay");
+                var session = FormTestDriver.Field<List<ChatSession>>(form, "_sessions").Single();
+                FormTestDriver.SetField(form, "_currentSession", session);
+                void Notify(AppServerEventArgs e) =>
+                    FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", fixture.Client, e);
+                var start = new AppServerEventArgs("turn_started", "", session.ThreadId, "one");
+                Notify(start);
+                Notify(new AppServerEventArgs("assistant", "reply", session.ThreadId, "one"));
+                Notify(start);
+                var state = FormTestDriver.Invoke<TurnProgressSummaryState>(form, "EnsureThreadTurnSummaryState", session.ThreadId);
+                Assert.That(state.LastAssistantMessageText, Is.EqualTo("reply"));
+                Notify(ContextUsage(session.ThreadId, "one", 20000, 100000));
+                Notify(new AppServerEventArgs("turn_completed", "", session.ThreadId, "one"));
+                Notify(start);
+                Assert.That(state.IsFinalized, Is.True);
+                Assert.That(FormTestDriver.Invoke<bool>(form, "IsThreadBusy", session.ThreadId), Is.False);
+                Assert.That(form.Text, Does.Not.Contain("%"));
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void WorkingTitleKeepsUsageOnRepeatedOrLateStart(bool usageFirst)
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                ImportDraftTestThread(fixture, "context");
+                var session = FormTestDriver.Field<List<ChatSession>>(form, "_sessions").Single();
+                FormTestDriver.SetField(form, "_currentSession", session);
+                void Notify(AppServerEventArgs e) =>
+                    FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", fixture.Client, e);
+
+                var start = new AppServerEventArgs("turn_started", "", session.ThreadId, "current");
+                if (!usageFirst) Notify(start);
+                Notify(ContextUsage(session.ThreadId, "current", 20000, 100000));
+                Notify(new AppServerEventArgs("assistant", "reply", session.ThreadId, "current"));
+                if (!usageFirst) Assert.That(form.Text, Does.Contain("80%"));
+                Notify(start);
+                Assert.That(form.Text, Does.Contain("80%"));
+                var summary = FormTestDriver.Invoke<TurnProgressSummaryState>(form, "EnsureThreadTurnSummaryState", session.ThreadId);
+                Assert.That(summary.LastAssistantMessageText, Is.EqualTo("reply"));
+                Notify(ContextUsage(session.ThreadId, "current", 30000, null));
+                Assert.That(form.Text, Does.Contain("70%"));
+
+                Notify(new AppServerEventArgs("turn_started", "", session.ThreadId, "next"));
+                Notify(ContextUsage(session.ThreadId, "next", 35000, null));
+                Assert.That(form.Text, Does.Not.Contain("%"));
+                Notify(ContextUsage(session.ThreadId, "next", 35000, 50000));
+                Assert.That(form.Text, Does.Contain("30%"));
+                Notify(new AppServerEventArgs("token_usage", "", session.ThreadId, "next",
+                    threadTokenUsage: new AppServerThreadTokenUsageSnapshot()));
+                Assert.That(form.Text, Does.Contain("30%"));
+            }
+        }
+
+        [Test]
+        public void WorkingTitleKeepsParentUsageWhileItsSubAgentRuns()
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
+                ImportDraftTestThread(fixture, "parent");
+                var sessions = FormTestDriver.Field<List<ChatSession>>(form, "_sessions");
+                var parent = sessions.Single();
+                FormTestDriver.SetField(form, "_currentSession", parent);
+                sessions.Add(new ChatSession
+                {
+                    Id = "child", ThreadId = "child", ParentThreadId = parent.ThreadId, IsSubAgent = true,
+                    WorkspaceId = parent.WorkspaceId
+                });
+                void Notify(AppServerEventArgs e) =>
+                    FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", fixture.Client, e);
+
+                var context = new SessionWorkbenchContext(parent, new WorkspaceInfo(), null, "");
+                var operations = FormTestDriver.Invoke<SessionWorkbenchOperations>(
+                    form, "CreateSessionWorkbenchOperations", context, (Func<SessionWorkbenchForm>)(() => null));
+                using var detached = new SessionWorkbenchForm(context, operations);
+                FormTestDriver.Field<Dictionary<string, SessionWorkbenchForm>>(form, "_sessionWorkbenches").Add(parent.Id, detached);
+                Notify(new AppServerEventArgs("turn_started", "", parent.ThreadId, "one"));
+                Notify(ContextUsage(parent.ThreadId, "one", 20000, 100000));
+                Notify(new AppServerEventArgs("turn_started", "", "child", "two"));
+                Notify(ContextUsage("child", "two", 95000, 100000));
+                Assert.That(form.Text, Does.Contain("80%"));
+                Notify(new AppServerEventArgs("turn_completed", "", parent.ThreadId, "one"));
+                Assert.That(form.Text, Does.Contain("80%"));
+                Assert.That(detached.Text, Does.Contain("80%"));
+                Assert.That(detached.IsBusy, Is.False, "The parent itself can still accept input.");
+                Notify(ContextUsage(parent.ThreadId, "one", 30000, 100000));
+                Assert.That(form.Text, Does.Contain("70%"));
+                Assert.That(detached.Text, Does.Contain("70%"));
+                Notify(new AppServerEventArgs("turn_completed", "", "child", "two"));
+                Assert.That(detached.Text, Does.Not.Contain("%"));
+                Assert.That(form.Text, Does.Not.Contain("%"));
+            }
+        }
+
+        [TestCase(AppInteractionMode.Coding)]
+        [TestCase(AppInteractionMode.Office)]
+        public void DetachedWindowWaitsForNewUsageEvenWhenTokenCountsAreIdentical(AppInteractionMode mode)
+        {
+            using (var fixture = new TargetFormFixture())
+            {
+                var form = fixture.Form;
                 ImportDraftTestThread(fixture, "detached");
+                FormTestDriver.SetField(form, "_currentInteractionMode", mode);
+                FormTestDriver.SetField(form, "_currentSession", new ChatSession { ThreadId = "other" });
+                var background = UiLocalization.Text("MainForm.WindowStatus.BackgroundWorking", "Sessions working in background");
+                void Notify(AppServerEventArgs e) =>
+                    FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", fixture.Client, e);
                 var session = FormTestDriver.Field<List<ChatSession>>(form, "_sessions").Single();
                 session.ThreadTokenUsageLastTotalTokens = 5000;
                 session.ThreadTokenUsageModelContextWindow = 100000;
@@ -74,17 +226,18 @@ namespace MyCodex.Application.Tests
                 {
                     FormTestDriver.Field<Dictionary<string, SessionWorkbenchForm>>(form, "_sessionWorkbenches").Add(session.Id, window);
                     Assert.That(window.Text, Does.Contain("95%"));
-                    FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", fixture.Client,
-                        new AppServerEventArgs("turn_started", "", session.ThreadId, "new"));
+                    Notify(new AppServerEventArgs("turn_started", "", session.ThreadId, "new"));
                     Assert.That(window.Text, Does.Not.Contain("95%"));
-                    FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", fixture.Client,
-                        new AppServerEventArgs("token_usage", "", session.ThreadId, "new",
-                            threadTokenUsage: new AppServerThreadTokenUsageSnapshot
-                            {
-                                ModelContextWindow = 100000,
-                                Last = new AppServerTokenUsageBreakdown { TotalTokens = 5000 }
-                            }));
+                    Assert.That(form.Text, Does.Contain(background));
+                    Notify(ContextUsage(session.ThreadId, "new", 5000, 100000));
                     Assert.That(window.Text, Does.Contain("95%"));
+                    Notify(new AppServerEventArgs("turn_started", "", session.ThreadId, "new"));
+                    Notify(ContextUsage(session.ThreadId, "new", 10000, null));
+                    Assert.That(window.Text, Does.Contain("90%"));
+                    Assert.That(form.Text, Does.Contain(background).And.Not.Contain("%"));
+                    Notify(new AppServerEventArgs("turn_completed", "", session.ThreadId, "new"));
+                    Assert.That(form.Text, Does.Not.Contain(background));
+                    Assert.That(window.Text, Does.Not.Contain("%"));
                 }
             }
         }
@@ -106,12 +259,7 @@ namespace MyCodex.Application.Tests
                 FormTestDriver.SetField(form, "_currentSession", session);
                 void Notify(AppServerEventArgs e) =>
                     FormTestDriver.Invoke(form, "AppServerClientOnEventReceived", fixture.Client, e);
-                void Usage(string turn, long tokens) => Notify(new AppServerEventArgs("token_usage", "",
-                    session.ThreadId, turn, threadTokenUsage: new AppServerThreadTokenUsageSnapshot
-                    {
-                        ModelContextWindow = 100000,
-                        Last = new AppServerTokenUsageBreakdown { TotalTokens = tokens }
-                    }));
+                void Usage(string turn, long tokens) => Notify(ContextUsage(session.ThreadId, turn, tokens, 100000));
 
                 Notify(new AppServerEventArgs("turn_started", "", session.ThreadId, "stopped"));
                 Usage("stopped", 5000);

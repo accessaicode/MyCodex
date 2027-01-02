@@ -124,6 +124,7 @@ namespace MyCodex.WinForms.Forms
                 LoadMessageSelection = () => GetSessionWorkbenchMessageSelection(context.Session.Id),
                 StopAsync = StopSessionWorkbenchAsync,
                 IsWorking = session => session != null && IsThreadBusy(session.ThreadId),
+                HasWorkingSubAgents = HasWorkingSubAgents,
                 OpenFileBrowser = () => _appServerFileWindowManager.OpenBrowser(context.Workspace.RootPath, context.RuntimeScope),
                 OpenGitWorkbench = () => ShowGitWorkbenchForWorkspace(context.Workspace),
                 OpenSubAgents = () => OpenSubAgentWorkbench(context.Session, GetSubAgentsForParent(context.Session)),
@@ -565,6 +566,7 @@ namespace MyCodex.WinForms.Forms
                 ClearLocalDesktopRealtimeTurn(session.ThreadId);
             }
 
+            ResetTurnProgressSummaryBeforeSend(session.ThreadId, ComposeAttachmentState.CollectTurnSkillNames(request.Attachments));
             MarkLocalDesktopRealtimeTurn(session.ThreadId);
             RegisterPendingInvalidEncryptedContentRetry(
                 session,

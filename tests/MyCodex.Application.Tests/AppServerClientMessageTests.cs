@@ -2112,6 +2112,31 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void HandleThreadTokenUsageUpdated_OmittedBreakdownsAreNotZeroMeasurements()
+        {
+            using (var client = CreateClient())
+            {
+                AppServerEventArgs received = null;
+                client.EventReceived += (sender, args) => received = args;
+                var usage = new Dictionary<string, object> { ["modelContextWindow"] = 100000L };
+                void Receive() => FormTestDriver.Invoke(client, "HandleNotification", new Dictionary<string, object>
+                {
+                    ["method"] = "thread/tokenUsage/updated",
+                    ["params"] = new Dictionary<string, object>
+                    {
+                        ["threadId"] = "thread", ["turnId"] = "turn", ["tokenUsage"] = usage
+                    }
+                });
+                Receive();
+                Assert.That(received.ThreadTokenUsage.Last, Is.Null);
+                Assert.That(received.ThreadTokenUsage.Total, Is.Null);
+                usage["last"] = new Dictionary<string, object> { ["totalTokens"] = 0L };
+                Receive();
+                Assert.That(received.ThreadTokenUsage.Last.TotalTokens, Is.Zero);
+            }
+        }
+
+        [Test]
         public void HandleThreadTokenUsageUpdated_WithDetailedUsage_ShouldEmitBreakdownEvent()
         {
             using (var client = CreateClient())

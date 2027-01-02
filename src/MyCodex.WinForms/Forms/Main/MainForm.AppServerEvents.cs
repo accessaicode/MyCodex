@@ -49,6 +49,11 @@ namespace MyCodex.WinForms.Forms
             }
 
             var route = AppServerEventRouting.Resolve(e);
+            if (route == AppServerEventRoute.TurnStarted && !string.IsNullOrWhiteSpace(e.TurnId) &&
+                !string.IsNullOrWhiteSpace(e.ThreadId) && _threadTurnSummaryStates.TryGetValue(e.ThreadId, out var known) &&
+                known.TurnId == e.TurnId && (known.IsFinalized || IsThreadBusy(e.ThreadId)))
+                return;
+
             if ((AppServerEventRouting.IsTurnTerminal(route) || route == AppServerEventRoute.ThreadTokenUsageChanged) &&
                 !string.IsNullOrWhiteSpace(e.ThreadId) && _threadTurnSummaryStates.TryGetValue(e.ThreadId, out var currentTurn) &&
                 !TurnProgressSummaryReducer.MatchesTurn(currentTurn, e))
@@ -74,7 +79,7 @@ namespace MyCodex.WinForms.Forms
             if (route == AppServerEventRoute.TurnStarted)
             {
                 var session = FindSessionByThreadId(e.ThreadId);
-                if (session != null) session.AwaitingTurnTokenUsage = true;
+                if (session != null) session.AwaitingTurnTokenUsage = !HasTurnTokenUsage(e);
             }
             ForwardAppServerEventToSubAgentWorkbenches(e);
             ForwardAppServerEventToSessionWorkbenches(e);
@@ -704,57 +709,21 @@ namespace MyCodex.WinForms.Forms
             }
         }
 
+        private bool HasTurnTokenUsage(AppServerEventArgs e) =>
+            !string.IsNullOrWhiteSpace(e.ThreadId) && _threadTurnSummaryStates.TryGetValue(e.ThreadId, out var state) &&
+            TurnProgressSummaryReducer.HasTokenUsageForTurn(state, e);
+
         private void HandleThreadTokenUsageChanged(AppServerEventArgs e)
         {
-            if (e?.ThreadTokenUsage == null || string.IsNullOrWhiteSpace(e.ThreadId))
-                return;
+            var usage = e?.ThreadTokenUsage;
+            if (usage == null || string.IsNullOrWhiteSpace(e.ThreadId)) return;
 
-            var session = FindSessionByThreadId(e.ThreadId);
-            if (!ApplyThreadTokenUsageToSession(session, e.ThreadTokenUsage))
+            if (!SessionTokenUsage.Apply(FindSessionByThreadId(e.ThreadId), usage, HasTurnTokenUsage(e)))
                 return;
 
             _backgroundStateSave.Request();
             RefreshWindowTitle();
             RefreshSessionWorkbenches();
-        }
-
-        private static bool ApplyThreadTokenUsageToSession(ChatSession session, AppServerThreadTokenUsageSnapshot usage)
-        {
-            if (session == null || usage == null) return false;
-
-            var total = usage.Total ?? new AppServerTokenUsageBreakdown();
-            var last = usage.Last ?? new AppServerTokenUsageBreakdown();
-            var changed = session.AwaitingTurnTokenUsage ||
-                session.ThreadTokenUsageModelContextWindow != usage.ModelContextWindow ||
-                session.ThreadTokenUsageTotalTokens != total.TotalTokens ||
-                session.ThreadTokenUsageInputTokens != total.InputTokens ||
-                session.ThreadTokenUsageCachedInputTokens != total.CachedInputTokens ||
-                session.ThreadTokenUsageOutputTokens != total.OutputTokens ||
-                session.ThreadTokenUsageReasoningOutputTokens != total.ReasoningOutputTokens ||
-                session.ThreadTokenUsageLastTotalTokens != last.TotalTokens ||
-                session.ThreadTokenUsageLastInputTokens != last.InputTokens ||
-                session.ThreadTokenUsageLastCachedInputTokens != last.CachedInputTokens ||
-                session.ThreadTokenUsageLastOutputTokens != last.OutputTokens ||
-                session.ThreadTokenUsageLastReasoningOutputTokens != last.ReasoningOutputTokens;
-
-            if (!changed)
-            {
-                return false;
-            }
-
-            session.AwaitingTurnTokenUsage = false;
-            session.ThreadTokenUsageModelContextWindow = usage.ModelContextWindow;
-            session.ThreadTokenUsageTotalTokens = total.TotalTokens;
-            session.ThreadTokenUsageInputTokens = total.InputTokens;
-            session.ThreadTokenUsageCachedInputTokens = total.CachedInputTokens;
-            session.ThreadTokenUsageOutputTokens = total.OutputTokens;
-            session.ThreadTokenUsageReasoningOutputTokens = total.ReasoningOutputTokens;
-            session.ThreadTokenUsageLastTotalTokens = last.TotalTokens;
-            session.ThreadTokenUsageLastInputTokens = last.InputTokens;
-            session.ThreadTokenUsageLastCachedInputTokens = last.CachedInputTokens;
-            session.ThreadTokenUsageLastOutputTokens = last.OutputTokens;
-            session.ThreadTokenUsageLastReasoningOutputTokens = last.ReasoningOutputTokens;
-            return true;
         }
 
         private void ClearAllThreadBusy()

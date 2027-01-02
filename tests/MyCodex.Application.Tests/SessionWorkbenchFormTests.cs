@@ -221,6 +221,43 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public async Task ModeOnlyCommandKeepsParentUsageWhenSubAgentRuns()
+        {
+            using (var form = CreateForm(sendAsync: (_, request) =>
+                Task.FromResult(new ChatWorkbenchSendResult(true, true, false, ""))))
+            {
+                var operations = FormTestDriver.Field<SessionWorkbenchOperations>(form, "_operations");
+                operations.HasWorkingSubAgents = _ => true;
+                form.Session.ThreadTokenUsageModelContextWindow = 100000;
+                form.Session.ThreadTokenUsageLastTotalTokens = 5000;
+                var chat = FormTestDriver.Single<ChatWorkbenchControl>(form);
+                chat.SetInputText("/plan");
+                await chat.SendCurrentInputAsync();
+                Assert.That(form.Session.AwaitingTurnTokenUsage, Is.False);
+                Assert.That(form.Text, Does.Contain("95%"));
+            }
+        }
+
+        [Test]
+        public async Task DetachedSendDoesNotShowPreviousUsageWhileWaitingForStart()
+        {
+            var pending = new TaskCompletionSource<ChatWorkbenchSendResult>();
+            using (var form = CreateForm(sendAsync: (_, request) => pending.Task))
+            {
+                form.Session.ThreadTokenUsageModelContextWindow = 100000;
+                form.Session.ThreadTokenUsageLastTotalTokens = 5000;
+                var chat = FormTestDriver.Single<ChatWorkbenchControl>(form);
+                chat.SetInputText("next turn");
+                var sending = chat.SendCurrentInputAsync();
+                var title = form.Text;
+                pending.SetResult(new ChatWorkbenchSendResult(true, true, true, "sent"));
+                await sending;
+                Assert.That(title, Does.Not.Contain("95%"));
+                Assert.That(form.Text, Does.Not.Contain("95%"));
+            }
+        }
+
+        [Test]
         public void TurnTerminalClearsTheWindowTitleBeforeTheHostBusyStateIsCleared()
         {
             using (UseCulture("en-US"))

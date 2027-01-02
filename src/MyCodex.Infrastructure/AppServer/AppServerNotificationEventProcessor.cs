@@ -1259,9 +1259,11 @@ namespace MyCodex.Infrastructure.AppServer
 
         private static AppServerTokenUsageBreakdown BuildTokenUsageBreakdown(IDictionary<string, object> source)
         {
+            var count = AppServerJsonValueReader.GetNullableLong(source, "totalTokens");
+            if (!count.HasValue || count.Value < 0) return null;
             return new AppServerTokenUsageBreakdown
             {
-                TotalTokens = AppServerJsonValueReader.GetNullableLong(source, "totalTokens").GetValueOrDefault(),
+                TotalTokens = count.Value,
                 InputTokens = AppServerJsonValueReader.GetNullableLong(source, "inputTokens").GetValueOrDefault(),
                 CachedInputTokens = AppServerJsonValueReader.GetNullableLong(source, "cachedInputTokens").GetValueOrDefault(),
                 OutputTokens = AppServerJsonValueReader.GetNullableLong(source, "outputTokens").GetValueOrDefault(),

@@ -37,7 +37,7 @@ namespace MyCodex.WinForms.Forms
                 var session = GetSelectedListSession();
                 if (session == null) return;
                 var content = _operations.GetRecentWork?.Invoke(session.ThreadId) ?? session.Preview;
-                _operations.OpenMessageDetail?.Invoke(this, session, CreateHistoryItem(
+                _operations.OpenMessageDetail?.Invoke(this, session, ChatHistoryItemFactory.CreateWithSenderName(
                     session.SubAgentNickname ?? session.Title,
                     (session.ThreadId ?? string.Empty) + Environment.NewLine + (content ?? string.Empty),
                     MyCodex.WinForms.Controls.ChatHistoryCategory.Conversation));
