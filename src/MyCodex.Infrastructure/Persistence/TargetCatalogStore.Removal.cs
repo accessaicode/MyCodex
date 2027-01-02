@@ -26,6 +26,7 @@ namespace MyCodex.Infrastructure.Persistence
                 var directory = paths.GetAppDataDirectory();
                 var archive = Path.Combine(_targetsRoot, ".removed-" + Guid.NewGuid().ToString("N"));
                 RejectReparsePath(archive);
+                var shortcuts = ReadShortcuts();
                 var originalCatalog = File.ReadAllBytes(_catalogPath);
                 var catalogAttempted = false;
                 byte[] shortcutBackup = null;
@@ -39,10 +40,10 @@ namespace MyCodex.Infrastructure.Persistence
                     WriteAtomic(_catalogPath, catalog);
                     _saveCheckpoint?.Invoke("removal-catalog");
                     // Last fallible write before publication. A recreated WSL target may reuse the same ID.
-                    var shortcuts = ReadShortcuts();
                     if (shortcuts.Targets.Remove(id))
                     {
                         shortcuts.Revision = checked(shortcuts.Revision + 1);
+                        shortcuts.WriteId = Guid.NewGuid();
                         // Recovery must not resurrect the removed target's assignments.
                         var serializer = new DataContractJsonSerializer(typeof(ShortcutSettings));
                         var backup = ShortcutFilePath + ".bak";

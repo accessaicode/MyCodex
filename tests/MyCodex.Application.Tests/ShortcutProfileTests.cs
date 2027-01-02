@@ -12,6 +12,21 @@ namespace MyCodex.Application.Tests
     public sealed class ShortcutProfileTests
     {
         [Test]
+        public void FailedShortcutExportPreservesThePreviousFile()
+        {
+            var file = Path.Combine(TestContext.CurrentContext.WorkDirectory, Guid.NewGuid().ToString("N") + ".json");
+            var original = new byte[] { 1, 2, 3 };
+            var updated = new byte[] { 4, 5 };
+            TargetCatalogStore.ExportShortcuts(file, original);
+            using (File.OpenRead(file))
+                Assert.That(() => TargetCatalogStore.ExportShortcuts(file, updated),
+                    Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
+            Assert.That(File.ReadAllBytes(file), Is.EqualTo(original));
+            TargetCatalogStore.ExportShortcuts(file, updated);
+            Assert.That(File.ReadAllBytes(file), Is.EqualTo(updated));
+        }
+
+        [Test]
         public void MissingPrimaryCanRecoverThePreviousShortcutRevision()
         {
             var root = Path.Combine(TestContext.CurrentContext.WorkDirectory, "shortcuts", Guid.NewGuid().ToString("N"));
@@ -22,6 +37,24 @@ namespace MyCodex.Application.Tests
             File.Move(store.ShortcutFilePath, store.ShortcutFilePath + ".bak");
             Assert.That(store.LoadShortcuts().Revision, Is.EqualTo(1));
             Assert.That(File.Exists(store.ShortcutFilePath), Is.True);
+        }
+
+        [Test]
+        public void RecoverInvalidCurrentProfilesButNeverReplaceANewerFileFormat()
+        {
+            var root = Path.Combine(TestContext.CurrentContext.WorkDirectory, "shortcuts", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            var store = new TargetCatalogStore(root, root, "MyCodex");
+            var book = store.LoadShortcuts();
+            Assert.That(store.TrySaveShortcuts(book), Is.True);
+            Assert.That(store.TrySaveShortcuts(book), Is.True);
+            const string future = @"{""Version"":2}";
+            File.WriteAllText(store.ShortcutFilePath, future);
+            Assert.That(() => store.LoadShortcuts(), Throws.TypeOf<InvalidDataException>());
+            Assert.That(File.ReadAllText(store.ShortcutFilePath), Is.EqualTo(future));
+            File.WriteAllText(store.ShortcutFilePath, @"{""Version"":1}");
+            Assert.That(store.LoadShortcuts().Revision, Is.EqualTo(1));
+            Assert.That(File.ReadAllBytes(store.ShortcutFilePath), Is.EqualTo(File.ReadAllBytes(store.ShortcutFilePath + ".bak")));
         }
 
         [Test]

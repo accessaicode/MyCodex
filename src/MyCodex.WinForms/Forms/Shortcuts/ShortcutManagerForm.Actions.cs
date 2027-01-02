@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using MyCodex.Infrastructure.Persistence;
 using MyCodex.WinForms.Localization;
 using MyCodex.WinForms.Theming;
 
@@ -299,7 +300,7 @@ namespace MyCodex.WinForms.Forms
                 if (file.ShowDialog(this) != DialogResult.OK) return;
                 try
                 {
-                    File.WriteAllBytes(file.FileName, ShortcutExchange.Export(_catalog, Current));
+                    TargetCatalogStore.ExportShortcuts(file.FileName, ShortcutExchange.Export(_catalog, Current));
                 }
                 catch (Exception ex) when (ex is InvalidDataException || ex is IOException || ex is UnauthorizedAccessException)
                 {

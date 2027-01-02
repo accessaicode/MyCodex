@@ -60,6 +60,22 @@ namespace MyCodex.Application.Tests
             Assert.That(_catalog.LoadShortcuts().Targets.ContainsKey(id), Is.False);
         }
 
+        [Test]
+        public void RestoringAnOlderBackupBeforeRemovalCannotReviveAnOpenEditorsStaleAssignment()
+        {
+            var id = AddLinux().Id;
+            var profiles = new MyCodex.Application.Services.ShortcutProfiles(_catalog.LoadShortcuts());
+            profiles.Overrides(id)["MainMenu.Help"] = 0;
+            Assert.That(_catalog.TrySaveShortcuts(profiles.Settings), Is.True);
+            Assert.That(_catalog.TrySaveShortcuts(profiles.Settings), Is.True);
+            var stale = _catalog.LoadShortcuts();
+            File.WriteAllText(_catalog.ShortcutFilePath, @"{""Version"":1,""Revision"":2}");
+            _catalog.RemoveLocalData(id);
+            Assert.That(AddLinux().Id, Is.EqualTo(id));
+            Assert.That(_catalog.TrySaveShortcuts(stale), Is.False);
+            Assert.That(_catalog.LoadShortcuts().Targets.ContainsKey(id), Is.False);
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void FailedRemovalPreservesShortcutsOnRecovery(bool hasBackup)
@@ -121,6 +137,18 @@ namespace MyCodex.Application.Tests
             Assert.That(Directory.GetDirectories(Path.Combine(_root, "targets"), ".removed-*"), Is.Empty);
             Assert.That(File.ReadAllBytes(shared), Is.EqualTo(sharedBytes));
             Assert.That(File.ReadAllText(Path.Combine(project, "important.docx")), Is.EqualTo("keep"));
+        }
+
+        [Test]
+        public void UnreadableShortcutSettingsStopRemovalBeforeMovingTargetData()
+        {
+            var id = AddLinux().Id;
+            var checkpoints = new List<string>();
+            var store = new TargetCatalogStore(_root, _legacy.GetInstallationDirectory(), "MyCodex", checkpoints.Add);
+            File.WriteAllText(store.ShortcutFilePath, "damaged");
+            Assert.That(() => store.RemoveLocalData(id), Throws.InstanceOf<IOException>());
+            Assert.That(checkpoints, Is.Empty);
+            Assert.That(store.GetTarget(id).Id, Is.EqualTo(id));
         }
 
         [TestCase("removal-moved")]

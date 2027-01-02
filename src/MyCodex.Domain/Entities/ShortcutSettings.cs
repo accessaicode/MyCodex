@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
 
@@ -8,6 +9,7 @@ namespace MyCodex.Domain.Entities
     {
         [DataMember] public int Version { get; set; } = 1;
         [DataMember] public long Revision { get; set; }
+        [DataMember] public Guid WriteId { get; set; }
         [DataMember] public List<ShortcutProfile> Profiles { get; set; } =
             new List<ShortcutProfile> { new ShortcutProfile { Id = "default", Name = string.Empty } };
         [DataMember] public Dictionary<string, TargetShortcuts> Targets { get; set; } =

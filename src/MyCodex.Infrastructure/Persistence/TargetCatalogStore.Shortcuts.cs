@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.Serialization;
 using MyCodex.Shared.Constants;
 using MyCodex.Application.Services;
 using MyCodex.Domain.Entities;
@@ -13,6 +14,11 @@ namespace MyCodex.Infrastructure.Persistence
         public ShortcutSettings LoadShortcuts()
         {
             return WithLock(ReadShortcuts);
+        }
+
+        public static void ExportShortcuts(string path, byte[] data)
+        {
+            AtomicFileWriter.Write(path, stream => stream.Write(data, 0, data.Length));
         }
 
         public void WithShortcuts(Action<ShortcutSettings> action)
@@ -32,7 +38,15 @@ namespace MyCodex.Infrastructure.Persistence
                 WriteAtomic(path, backup);
                 return backup;
             }
-            return Read<ShortcutSettings>(path, ShortcutProfiles.Validate);
+            return Read<ShortcutSettings>(path, value =>
+            {
+                try { ShortcutProfiles.Validate(value); }
+                // Recover broken profiles from backup, but leave unknown file versions untouched.
+                catch (InvalidDataException ex) when (value.Version == 1)
+                {
+                    throw new SerializationException(ex.Message, ex);
+                }
+            });
         }
 
         // All target processes edit the same profiles. Do not overwrite a newer edit from another window.
@@ -41,7 +55,9 @@ namespace MyCodex.Infrastructure.Persistence
             ShortcutProfiles.Validate(settings);
             return WithLock(() =>
             {
-                if (ReadShortcuts().Revision != settings.Revision) return false;
+                var current = ReadShortcuts();
+                // A restored backup can reuse a revision held by an editor in another target.
+                if (current.Revision != settings.Revision || current.WriteId != settings.WriteId) return false;
                 if (validateTargetKeys != null)
                 {
                     foreach (var target in ReadCatalog().Targets)
@@ -58,12 +74,14 @@ namespace MyCodex.Infrastructure.Persistence
                 settings.Revision = checked(settings.Revision + 1);
                 try
                 {
+                    settings.WriteId = Guid.NewGuid();
                     WriteAtomic(ShortcutFilePath, settings);
                     return true;
                 }
                 catch
                 {
-                    settings.Revision--;
+                    settings.Revision = current.Revision;
+                    settings.WriteId = current.WriteId;
                     throw;
                 }
             });
