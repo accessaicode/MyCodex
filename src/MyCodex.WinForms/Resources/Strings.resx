@@ -14934,10 +14934,10 @@ A small background process will start when you sign in to Windows. The computer 
   <value>&amp;Apply to</value>
 </data>
 <data name="Shortcuts.TargetOnly" xml:space="preserve">
-  <value>This target only · {0}</value>
+  <value>This target only</value>
 </data>
 <data name="Shortcuts.AllUsers" xml:space="preserve">
-  <value>Shared profile · All linked targets</value>
+  <value>Shared profile</value>
 </data>
 <data name="Shortcuts.Search" xml:space="preserve">
   <value>&amp;Find</value>
@@ -14958,7 +14958,7 @@ A small background process will start when you sign in to Windows. The computer 
   <value>Source</value>
 </data>
 <data name="Shortcuts.Standard" xml:space="preserve">
-  <value>Default</value>
+  <value>Default shortcut</value>
 </data>
 <data name="Shortcuts.Record" xml:space="preserve">
   <value>&amp;Edit</value>

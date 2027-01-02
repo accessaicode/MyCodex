@@ -17,11 +17,14 @@ namespace MyCodex.Application.Tests
     {
         private const string Git = "MainForm.Button.DiffWorkbench";
 
-        [Test]
-        public void SearchByShortcutAndSwitchLayerWithoutChangingAnotherTarget()
+        [Test, SetUICulture("zh-CN")]
+        public void OpenOnAssignedProfileAndEditSharedKeysUnlessTargetOnlyIsSelected()
         {
             var profiles = new ShortcutProfiles(new ShortcutSettings());
-            profiles.Overrides("ssh")[Git] = (int)(Keys.Alt | Keys.Z);
+            var dev = profiles.Add("Dev");
+            profiles.Select("ssh", dev.Id);
+            profiles.Select("wsl", dev.Id);
+            profiles.Overrides("ssh")[Git] = 0;
             using (var editor = new ShortcutManagerForm(profiles, "ssh", "SSH preview"))
             {
                 editor.Show();
@@ -29,16 +32,26 @@ namespace MyCodex.Application.Tests
                 var search = FormTestDriver.Field<TextBox>(editor, "_search");
                 var commands = FormTestDriver.Field<ListView>(editor, "_commands");
                 var scope = FormTestDriver.Field<ComboBox>(editor, "_scope");
-                Assert.That(FormTestDriver.Field<TreeView>(editor, "_categories").Focused, Is.True);
+                var profile = FormTestDriver.Field<ComboBox>(editor, "_profile");
+                Assert.That(profile.Focused, Is.True);
+                Assert.That(profile.AccessibilityObject.Value, Is.EqualTo("Dev"));
+                Assert.That(scope.AccessibilityObject.Value, Is.EqualTo("共享方案"));
                 Assert.That(search.AccessibleName, Is.Not.Empty);
                 Assert.That(commands.AccessibleName, Is.Not.Empty);
                 Assert.That(scope.AccessibleName, Is.Not.Empty);
+                search.Text = "打开 Git 工作台";
+                FormTestDriver.Invoke(editor, "Change", (Keys?)(Keys.Alt | Keys.Z));
+                Assert.That(profiles.Effective("wsl")[Git], Is.EqualTo((int)(Keys.Alt | Keys.Z)));
+                Assert.That(profiles.Effective("windows"), Is.Empty);
+                Assert.That(profiles.Effective("ssh")[Git], Is.Zero);
                 search.Text = "alt+z";
                 Assert.That(commands.Items.Cast<ListViewItem>().Any(i => ((ShortcutEntry)i.Tag).Id == Git), Is.True);
-                scope.SelectedIndex = 1;
+                scope.SelectedItem = "仅当前目标";
                 Assert.That(commands.Items.Cast<ListViewItem>().Any(i => ((ShortcutEntry)i.Tag).Id == Git), Is.False);
-                Assert.That(profiles.Effective("windows"), Is.Empty);
-                Assert.That(profiles.Effective("ssh").ContainsKey(Git), Is.True);
+                search.Text = "打开 Git 工作台";
+                FormTestDriver.Invoke(editor, "Change", (Keys?)(Keys.Alt | Keys.B));
+                Assert.That(profiles.Effective("ssh")[Git], Is.EqualTo((int)(Keys.Alt | Keys.B)));
+                Assert.That(profiles.Effective("wsl")[Git], Is.EqualTo((int)(Keys.Alt | Keys.Z)));
             }
         }
 
@@ -61,7 +74,8 @@ namespace MyCodex.Application.Tests
                     var manage = editor.Controls.Find("ManageProfiles", true).OfType<Button>().Single();
                     Assert.That(manage.ContextMenu.MenuItems.Count, Is.EqualTo(7));
                     Assert.That(profile.AccessibilityObject.Value, Is.Not.Empty);
-                    Assert.That(scope.AccessibilityObject.Value, Does.Contain("SSH"));
+                    Assert.That(scope.AccessibilityObject.Value, Is.EqualTo(language == "zh-CN" ? "共享方案" : "Shared profile"));
+                    Assert.That(editor.Text, Does.Contain("SSH"));
                     Assert.That(tree.Right, Is.LessThan(list.Left));
                     Assert.That(list.Columns.Cast<ColumnHeader>().Sum(c => c.Width), Is.LessThanOrEqualTo(list.ClientSize.Width));
                     Assert.That(manage.Right, Is.LessThanOrEqualTo(manage.Parent.ClientSize.Width));
@@ -105,11 +119,19 @@ namespace MyCodex.Application.Tests
                 var tree = FormTestDriver.Field<TreeView>(editor, "_categories");
                 var list = FormTestDriver.Field<ListView>(editor, "_commands");
                 var search = FormTestDriver.Field<TextBox>(editor, "_search");
+                var profile = FormTestDriver.Field<ComboBox>(editor, "_profile");
+                var scope = FormTestDriver.Field<ComboBox>(editor, "_scope");
+                var manage = editor.Controls.Find("ManageProfiles", true).OfType<Button>().Single();
+                foreach (Control field in new Control[] { profile, scope, manage, search })
+                {
+                    Assert.That(field.Focused, Is.True, field.AccessibleName);
+                    FormTestDriver.PreprocessPlainKey(field, Keys.Tab);
+                }
                 Assert.That(tree.Focused, Is.True);
                 Assert.That(tree.AccessibleName, Is.EqualTo("分类"));
                 Assert.That(tree.SelectedNode.Text, Is.EqualTo("主窗口与区域切换"));
                 Assert.That(tree.Nodes.Count, Is.EqualTo(11));
-                Assert.That(list.Columns.Count, Is.EqualTo(3));
+                Assert.That(list.Columns.Cast<ColumnHeader>().Select(c => c.Text), Is.EqualTo(new[] { "操作", "快捷键" }));
                 Assert.That(list.Items.Count, Is.InRange(2, 20));
                 var shown = new HashSet<string>();
                 foreach (TreeNode group in tree.Nodes)
@@ -125,13 +147,21 @@ namespace MyCodex.Application.Tests
                 Assert.That(git.Nodes.Count, Is.EqualTo(3));
                 Assert.That(((ShortcutEntry)list.Items[0].Tag).Id, Is.EqualTo(Git));
                 Assert.That(((ShortcutEntry)list.Items[1].Tag).Id, Is.EqualTo("GitWorkbenchForm.Button.BranchesAndCommits"));
-                Assert.That(editor.SelectNextControl(tree, true, true, true, true), Is.True);
+                Assert.That(tree.Focused, Is.True);
+                Assert.That(FormTestDriver.PreprocessPlainEnter(tree), Is.EqualTo(PreProcessControlState.MessageProcessed));
+                Assert.That(list.Focused, Is.True);
+                Assert.That(list.FocusedItem, Is.SameAs(list.Items[0]));
+                Assert.That(list.FocusedItem.Selected, Is.True);
+                Assert.That(FormTestDriver.Invoke<bool>(editor, "ProcessDialogKey", Keys.Shift | Keys.Tab), Is.True);
+                Assert.That(tree.Focused, Is.True);
+                FormTestDriver.PreprocessPlainKey(tree, Keys.Tab);
                 Assert.That(list.Focused, Is.True);
                 Assert.That(FormTestDriver.Invoke<bool>(editor, "ProcessCmdKey", new Message(), Keys.Control | Keys.F), Is.True);
                 Assert.That(search.Focused, Is.True);
                 search.Text = "重命名会话";
                 Assert.That(list.Items.Count, Is.EqualTo(1));
                 Assert.That(list.Items[0].Text, Does.Contain("工作区与会话"));
+                Assert.That(list.Items[0].SubItems.Count, Is.EqualTo(2));
                 Assert.That(FormTestDriver.ProcessCmdKey(editor, Keys.Tab), Is.True);
                 Assert.That(list.Focused, Is.True);
                 Assert.That(search.Text, Is.EqualTo("重命名会话"));
@@ -153,6 +183,7 @@ namespace MyCodex.Application.Tests
             using (var editor = new ShortcutManagerForm(profiles, "ssh", "Test"))
             {
                 editor.Show();
+                FormTestDriver.Field<ComboBox>(editor, "_scope").SelectedItem = "仅当前目标";
                 var search = FormTestDriver.Field<TextBox>(editor, "_search");
                 var list = FormTestDriver.Field<ListView>(editor, "_commands");
                 search.Text = "打开 Git 工作台";
@@ -176,6 +207,7 @@ namespace MyCodex.Application.Tests
             using (var editor = new ShortcutManagerForm(profiles, "windows", "Test"))
             {
                 editor.Show();
+                FormTestDriver.Field<ComboBox>(editor, "_scope").SelectedItem = "仅当前目标";
                 FormTestDriver.Field<TextBox>(editor, "_search").Text = "重命名会话";
                 var list = FormTestDriver.Field<ListView>(editor, "_commands");
                 FormTestDriver.Invoke(list, "OnKeyDown", new KeyEventArgs(Keys.Delete));
@@ -198,6 +230,7 @@ namespace MyCodex.Application.Tests
                 FormTestDriver.Invoke(editor, "Change", (Keys?)key);
                 Assert.That(list.Focused, Is.True);
                 Assert.That(((ShortcutEntry)list.SelectedItems[0].Tag).Id, Is.EqualTo(id));
+                Assert.That(list.SelectedItems[0].SubItems.Count, Is.EqualTo(2));
                 Assert.That(list.SelectedItems[0].SubItems[1].Text, Is.EqualTo(ShortcutRuntime.Format(key)));
             }
         }
@@ -229,6 +262,7 @@ namespace MyCodex.Application.Tests
             var before = profiles.Effective("windows");
             using (var editor = new ShortcutManagerForm(profiles, "windows", "Test"))
             {
+                FormTestDriver.Field<ComboBox>(editor, "_scope").SelectedIndex = 1;
                 Assert.That(FormTestDriver.Invoke<bool>(editor, "TryRestore", catalog.Entries[Git].Category.Actions), Is.False);
                 Assert.That(profiles.Effective("windows"), Is.EquivalentTo(before));
             }

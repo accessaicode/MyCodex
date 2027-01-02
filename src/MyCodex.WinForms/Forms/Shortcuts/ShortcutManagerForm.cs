@@ -31,7 +31,7 @@ namespace MyCodex.WinForms.Forms
         private readonly Button _reset;
         private readonly Dictionary<Keys, string> _formatted = new Dictionary<Keys, string>();
 
-        private bool Shared => _scope.SelectedIndex == 1;
+        private bool Shared => _scope.SelectedIndex == 0;
         private ShortcutProfile Profile => _profiles.Assigned(_target);
         private Dictionary<string, int> Layer => Shared ? Profile.Keys : _profiles.Overrides(_target);
         private Dictionary<string, int> Current => Shared ? Profile.Keys : _profiles.Effective(_target);
@@ -58,7 +58,7 @@ namespace MyCodex.WinForms.Forms
             for (int i = 0; i < 4; i++)
                 layout.RowStyles.Add(i == 2 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
             Controls.Add(layout);
-            var header = BuildHeader(displayName);
+            var header = BuildHeader();
             layout.Controls.Add(header, 0, 0);
             layout.SetColumnSpan(header, 2);
             var searchRow = BuildSearch();
@@ -99,10 +99,10 @@ namespace MyCodex.WinForms.Forms
             layout.Controls.Add(footer, 0, 3);
             layout.SetColumnSpan(footer, 2);
             RefreshProfiles();
-            ActiveControl = _categories;
+            ActiveControl = _profile;
         }
 
-        private Control BuildHeader(string displayName)
+        private Control BuildHeader()
         {
             var row = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 5,
                 RowCount = 1, TabIndex = 0, TabStop = false };
@@ -116,8 +116,8 @@ namespace MyCodex.WinForms.Forms
             AddField(row, _profile, UiLocalization.Text("Shortcuts.Profile", "&Profile"));
             _profile.SelectionChangeCommitted += (sender, args) => SelectProfile();
             AddField(row, _scope, UiLocalization.Text("Shortcuts.Scope", "&Apply to"));
-            _scope.Items.Add(string.Format(UiLocalization.Text("Shortcuts.TargetOnly", "This target only · {0}"), displayName));
-            _scope.Items.Add(UiLocalization.Text("Shortcuts.AllUsers", "Shared profile · All linked targets"));
+            _scope.Items.Add(UiLocalization.Text("Shortcuts.AllUsers", "Shared profile"));
+            _scope.Items.Add(UiLocalization.Text("Shortcuts.TargetOnly", "This target only"));
             _scope.SelectedIndex = 0;
             _scope.SelectedIndexChanged += (sender, args) => RefreshList();
             var menu = ProfileMenu();
@@ -152,7 +152,6 @@ namespace MyCodex.WinForms.Forms
         {
             _commands.Columns.Add(UiLocalization.Text("Shortcuts.Action", "Action"));
             _commands.Columns.Add(UiLocalization.Text("Shortcuts.Current", "Shortcut"));
-            _commands.Columns.Add(UiLocalization.Text("Shortcuts.Standard", "Default"));
             _commands.ItemActivate += (sender, args) => Record();
             _commands.SelectedIndexChanged += (sender, args) => UpdateActions();
             _commands.KeyDown += (sender, args) =>
@@ -164,10 +163,10 @@ namespace MyCodex.WinForms.Forms
             _commands.ClientSizeChanged += (sender, args) =>
             {
                 int width = _commands.ClientSize.Width - SystemInformation.VerticalScrollBarWidth;
-                if (width < 100) return;
-                int keyWidth = Math.Max(110, width / 4);
-                _commands.Columns[0].Width = Math.Max(150, width - keyWidth * 2);
-                _commands.Columns[1].Width = _commands.Columns[2].Width = keyWidth;
+                if (width < 300) return;
+                int keyWidth = Math.Max(150, width / 3);
+                _commands.Columns[0].Width = width - keyWidth;
+                _commands.Columns[1].Width = keyWidth;
             };
             UiTheme.ApplyListView(_commands);
             var menu = ActionMenu();
@@ -198,6 +197,11 @@ namespace MyCodex.WinForms.Forms
             {
                 _search.Focus();
                 _search.SelectAll();
+                return true;
+            }
+            if (keyData == Keys.Enter && _categories.Focused)
+            {
+                _commands.Focus();
                 return true;
             }
             if (_search.TextLength > 0 && keyData == Keys.Tab && _search.Focused)
@@ -247,7 +251,7 @@ namespace MyCodex.WinForms.Forms
                         name += " · " + group;
                     }
                     if (entry.Id == selected) index = _commands.Items.Count;
-                    _commands.Items.Add(new ListViewItem(new[] { name, key, Format(entry.Default) }) { Tag = entry });
+                    _commands.Items.Add(new ListViewItem(new[] { name, key }) { Tag = entry });
                 }
                 _commands.AccessibleName = _commands.Items.Count == 0 ? UiLocalization.Text("Shortcuts.NoResults", "No matching shortcuts") : ListName;
             }

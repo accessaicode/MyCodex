@@ -14901,10 +14901,10 @@ MyCodex 桌面客户端。</value>
   <value>修改范围(&amp;A)</value>
 </data>
 <data name="Shortcuts.TargetOnly" xml:space="preserve">
-  <value>仅当前目标 · {0}</value>
+  <value>仅当前目标</value>
 </data>
 <data name="Shortcuts.AllUsers" xml:space="preserve">
-  <value>共享方案 · 所有使用此方案的目标</value>
+  <value>共享方案</value>
 </data>
 <data name="Shortcuts.Search" xml:space="preserve">
   <value>搜索(&amp;F)</value>
@@ -14916,7 +14916,7 @@ MyCodex 桌面客户端。</value>
   <value>操作</value>
 </data>
 <data name="Shortcuts.Current" xml:space="preserve">
-  <value>当前按键</value>
+  <value>快捷键</value>
 </data>
 <data name="Shortcuts.Where" xml:space="preserve">
   <value>使用位置</value>

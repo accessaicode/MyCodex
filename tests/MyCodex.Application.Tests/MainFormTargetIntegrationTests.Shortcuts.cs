@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows.Forms;
 using MyCodex.Application.Services;
 using MyCodex.Application.Tests.TestSupport;
+using MyCodex.Domain.Entities;
 using MyCodex.WinForms.Forms;
 using NUnit.Framework;
 
@@ -69,6 +70,36 @@ namespace MyCodex.Application.Tests
                     Assert.That(clicks, Is.EqualTo(1), key.ToString());
                 }
             }
+        }
+
+        [Test]
+        public void ShortcutChangesFromWindowsReachAnOpenSshTargetWithoutReplacingItsOwnBindings()
+        {
+            try
+            {
+                using (var fixture = new TargetFormFixture(withSshTarget: true))
+                {
+                    var ssh = FormTestDriver.Field<TargetProfileSnapshot>(fixture.Form, "_fixedTarget").Id;
+                    var profiles = new ShortcutProfiles(fixture.Catalog.LoadShortcuts());
+                    profiles.Overrides(ssh)["Session.Rename"] = (int)Keys.F7;
+                    profiles.Assigned("windows").Keys["Session.Rename"] = 0;
+                    var git = FormTestDriver.Field<Button>(fixture.Form, "_diffWorkbenchButton");
+                    Assert.That(git.AccessibilityObject.KeyboardShortcut, Is.EqualTo("Alt+B").IgnoreCase);
+                    using (var editor = new ShortcutManagerForm(profiles, "windows", "Windows",
+                        () => fixture.Catalog.TrySaveShortcuts(profiles.Settings)))
+                    {
+                        editor.Show();
+                        FormTestDriver.Field<TextBox>(editor, "_search").Text = "Alt+B";
+                        FormTestDriver.Invoke(editor, "Change", (Keys?)(Keys.Alt | Keys.Z));
+                        editor.Controls.Find("Save", true).OfType<Button>().Single().PerformClick();
+                    }
+                    FormTestDriver.Invoke(fixture.Form, "OnActivated", EventArgs.Empty);
+                    Assert.That(git.AccessibilityObject.KeyboardShortcut, Is.EqualTo("Alt+Z").IgnoreCase);
+                    Assert.That(FormTestDriver.Field<MenuItem>(fixture.Form, "_sessionRenameMenuItem").Shortcut,
+                        Is.EqualTo(Shortcut.F7));
+                }
+            }
+            finally { ShortcutRuntime.Apply(new Dictionary<string, int>()); }
         }
 
         [Test]

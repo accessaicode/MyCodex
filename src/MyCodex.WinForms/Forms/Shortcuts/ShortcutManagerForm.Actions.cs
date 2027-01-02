@@ -80,6 +80,7 @@ namespace MyCodex.WinForms.Forms
             string source = !Shared && Layer.ContainsKey(entry.Id) ? UiLocalization.Text("Shortcuts.Local", "Target")
                 : Profile.Keys.ContainsKey(entry.Id) ? UiLocalization.Text("Shortcuts.Shared", "Profile") : UiLocalization.Text("Shortcuts.BuiltIn", "Default");
             MessageBox.Show(this, string.Join(Environment.NewLine, entry.Category.Name,
+                UiLocalization.Text("Shortcuts.Standard", "Default shortcut") + " · " + Format(entry.Default),
                 UiLocalization.Text("Shortcuts.Where", "Where") + " · " + _catalog.DescribeScope(entry.Scope),
                 UiLocalization.Text("Shortcuts.From", "Source") + " · " + source),
                 entry.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
