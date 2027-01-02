@@ -38,7 +38,7 @@ namespace MyCodex.WinForms.Forms
         private ShortcutEntry Selected => _commands.SelectedItems.Count == 0 ? null : (ShortcutEntry)_commands.SelectedItems[0].Tag;
         private ShortcutCategory Category => (ShortcutCategory)_categories.SelectedNode?.Tag;
         private string DefaultName => UiLocalization.Text("Shortcuts.Default", "Default profile");
-        private static string ListName => UiLocalization.Text("Shortcuts.List", "Shortcut list");
+        private static string ListName => UiLocalization.Text("Shortcuts.List", "Shortcuts");
 
         internal ShortcutManagerForm(ShortcutProfiles profiles, string target, string displayName, Func<bool> save = null)
         {
