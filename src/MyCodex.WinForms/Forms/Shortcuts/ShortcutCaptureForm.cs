@@ -20,9 +20,6 @@ namespace MyCodex.WinForms.Forms
                 case ShortcutKind.Access:
                     _prompt = UiLocalization.Text("Shortcuts.CaptureAccess", "Press Alt and a letter or number.");
                     break;
-                case ShortcutKind.Menu:
-                    _prompt = UiLocalization.Text("Shortcuts.CaptureMenu", "Press a letter or number to use when the menu is open.");
-                    break;
                 case ShortcutKind.Navigation:
                     _prompt = UiLocalization.Text("Shortcuts.CaptureNavigation", "Press a letter, number or comma. Shift reverses navigation.");
                     break;
@@ -39,7 +36,7 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyForm(this);
             string prompt = _prompt + " " + UiLocalization.Text("Shortcuts.Escape", "Press Esc to cancel.");
             var field = new TextBox { ReadOnly = true, Multiline = true, Dock = DockStyle.Fill,
-                AccessibleName = prompt, Text = prompt, ShortcutsEnabled = false };
+                AccessibleName = UiLocalization.Text("Shortcuts.NewKey", "New shortcut"), Text = prompt, ShortcutsEnabled = false };
             UiTheme.ApplyTextBox(field, false, true);
             Controls.Add(field);
             var cancel = new Button { Text = UiLocalization.Text("Shortcuts.Cancel", "&Cancel"), Dock = DockStyle.Bottom,

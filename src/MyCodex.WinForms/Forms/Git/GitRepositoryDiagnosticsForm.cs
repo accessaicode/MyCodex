@@ -111,7 +111,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (ShortcutRuntime.IsRefresh("GitRepositoryDiagnosticsForm", e) && IsDiagnosticsTabSelected())
+            if (e.KeyCode == Keys.F5 && IsDiagnosticsTabSelected())
             {
                 e.SuppressKeyPress = true;
                 await LoadDiagnosticsAsync();

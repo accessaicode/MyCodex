@@ -29,6 +29,8 @@ namespace MyCodex.Application.Tests
             Assert.That(ShortcutExchange.Import(_catalog, new MemoryStream(output)), Is.EquivalentTo(profiles.Effective("private-host")));
         }
 
+        [TestCase(@"{""Version"":1,""Keys"":{""Common.OK"":0}}")]
+        [TestCase(@"{""Version"":1,""Keys"":{""MainForm.Session.Rename"":66}}")]
         [TestCase(@"{""Version"":2,""Keys"":{}}")]
         [TestCase(@"{""Version"":1,""Keys"":{""Unknown"":0}}")]
         [TestCase(@"{""Version"":1,""Keys"":{""Command.Find"":65}}")]

@@ -99,7 +99,7 @@ namespace MyCodex.WinForms.Forms
 
         private async void GitHubReleaseDetailsForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (ShortcutRuntime.IsRefresh("GitHubReleaseDetailsForm", e) && _loadCancellation == null)
+            if (e.KeyCode == Keys.F5 && _loadCancellation == null)
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;

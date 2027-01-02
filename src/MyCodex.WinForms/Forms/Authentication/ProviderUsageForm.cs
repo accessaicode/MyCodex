@@ -85,7 +85,7 @@ namespace MyCodex.WinForms.Forms
             _timer.Tick += async (sender, args) => await RefreshAsync(false);
             KeyDown += async (sender, args) =>
             {
-                if (ShortcutRuntime.IsRefresh("ProviderUsageForm", args))
+                if (args.KeyCode == Keys.F5)
                 {
                     args.Handled = args.SuppressKeyPress = true;
                     await RefreshAsync(true);

@@ -538,7 +538,7 @@ namespace MyCodex.WinForms.Forms
                 return true;
             }
 
-            if (ShortcutRuntime.Matches("AppServerFileBrowserForm.Label.Address", keyData, Keys.Alt | Keys.D))
+            if (keyData == (Keys.Alt | Keys.D))
             {
                 _addressTextBox.Focus();
                 _addressTextBox.SelectAll();

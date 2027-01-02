@@ -112,7 +112,7 @@ namespace MyCodex.WinForms.Forms
 
         private async void GitRemoteCredentialsForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (!ShortcutRuntime.IsRefresh("GitRemoteCredentialsForm", e))
+            if (e.KeyCode != Keys.F5)
             {
                 return;
             }

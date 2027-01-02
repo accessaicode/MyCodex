@@ -21,6 +21,25 @@ namespace MyCodex.Application.Tests
         private readonly ShortcutCatalog _catalog = new ShortcutCatalog();
 
         [Test]
+        public void OnlyActionShortcutsCanBeEditedOrImported()
+        {
+            var entries = _catalog.Entries;
+            foreach (var id in new[] { Git, Help, History, "Command.Open", "Command.New", "Session.Rename",
+                "Navigate.H", "MainForm.Button.Stop", "VoiceChat.Button.Start", "GitWorkbenchForm.Button.Push" })
+                Assert.That(entries.ContainsKey(id), Is.True, id);
+            foreach (var id in new[] { "Common.OK", "Common.Cancel", "Shortcuts.Manager", "Shortcuts.Record",
+                "OptionsForm.FontSize", "MainForm.Session.Rename", "MainForm.ExitAll.Menu", "AppServerFileBrowserForm.Menu.Delete",
+                "GitCommitHistoryForm.Menu.CopySubject", "ApprovalRequestForm.Button.AllowOnce.Generic",
+                "Settings.Menu.Options", "GitWorkbenchForm.Label.CommitBody", "Prefixes.Edit", "Pairs.New" })
+            {
+                Assert.That(entries.ContainsKey(id), Is.False, id);
+                Assert.That(_catalog.Valid(new Dictionary<string, int> { [id] = 0 }), Is.False);
+            }
+            Assert.That(entries.Values.Any(x => x.Id.Contains(".Menu.")), Is.False);
+            Assert.That(_catalog.Valid(new Dictionary<string, int> { [History] = (int)(Keys.Alt | Keys.M) }), Is.False);
+        }
+
+        [Test]
         public void ConflictIsScopedAndCanSwapNativeMenuWithButton()
         {
             var profiles = new ShortcutProfiles(new ShortcutSettings());
@@ -39,6 +58,18 @@ namespace MyCodex.Application.Tests
             Assert.That(_catalog.TryChange(profiles, "ssh", false, Git, null, ShortcutConflict.Swap), Is.True);
             Assert.That(profiles.Effective("ssh")[Help], Is.EqualTo((int)h));
             Assert.That(profiles.Effective("ssh").ContainsKey(Git), Is.False);
+        }
+
+        [TestCase(Keys.Z)]
+        [TestCase(Keys.D3)]
+        [TestCase(Keys.D4)]
+        [TestCase(Keys.D5)]
+        public void FixedControlsOnlyReserveKeysInTheirWindowAndForGlobalHotkeys(Keys key)
+        {
+            var profiles = new ShortcutProfiles(new ShortcutSettings());
+            Assert.That(_catalog.Valid(new Dictionary<string, int> { [Git] = (int)(Keys.Alt | key) }), Is.True);
+            Assert.Catch<InvalidOperationException>(() => ShortcutManagerMenu.CheckGlobalKey(
+                profiles, _catalog, MyCodex.Shared.Constants.MainWindowHotKeyConfig.ModifierAlt, (int)key, true));
         }
 
         [Test]
@@ -95,7 +126,7 @@ namespace MyCodex.Application.Tests
         public void RestoringAnInheritedKeyDoesNotDisableAnotherLanguageDefault()
         {
             var profiles = new ShortcutProfiles(new ShortcutSettings());
-            var id = "MainForm.Button.NewWorkspace";
+            var id = "MainMenu.File";
             profiles.Overrides("ssh")[id] = (int)(Keys.Alt | Keys.Z);
             Assert.That(_catalog.TryChange(profiles, "ssh", false, id, null, ShortcutConflict.Cancel), Is.True);
             Assert.That(profiles.Overrides("ssh"), Is.Empty);
@@ -109,22 +140,27 @@ namespace MyCodex.Application.Tests
             var raw = catalog.Entries.Values.Select(x => x.Scope).Distinct()
                 .Where(x => !catalog.DescribeScope(x).Any(c => c >= 0x4e00 && c <= 0x9fff)).ToList();
             Assert.That(raw, Is.Empty, string.Join(", ", raw));
-            Assert.That(catalog.Entries["AuthenticationModels.Edit"].Kind, Is.EqualTo(ShortcutKind.Menu));
-            Assert.That(catalog.Entries["AuthenticationCenter.Button.MoveUp"].Kind, Is.EqualTo(ShortcutKind.Menu));
-            Assert.That(catalog.Entries["Prefixes.Edit"].Default, Is.EqualTo(Keys.F2));
+            Assert.That(catalog.Entries["Providers.Up"].Default, Is.EqualTo(Keys.Alt | Keys.Up));
             Assert.That(catalog.Entries["Find.Backwards"].Default, Is.EqualTo(Keys.Shift | Keys.Enter));
-            Assert.That(catalog.Entries["Models.Delete"].Default, Is.EqualTo(Keys.Delete));
-            Assert.That(catalog.Entries["Pairs.New"].Default, Is.EqualTo(Keys.Insert));
-            Assert.That(catalog.Entries.Values.Count(x => x.Id.StartsWith("ApprovalRequestForm.Button.AllowOnce.")), Is.EqualTo(1));
+            Assert.That(catalog.Entries[History].Category.Name, Is.EqualTo("Git 工作台"));
+            Assert.That(catalog.Entries.ContainsKey("VoiceChat.Button.Stop"), Is.False);
+            Assert.That(catalog.Entries.ContainsKey("GitWorkbenchForm.Button.PushSetUpstream"), Is.False);
+            Assert.That(catalog.Categories.SelectMany(c => c.Actions), Is.EquivalentTo(catalog.Entries.Values));
         }
 
-        [TestCase("GitRemoteRepositoriesForm.VisibilityForm.Button.Save", Keys.Alt | Keys.C)]
-        [TestCase("Shortcuts.AccountDelete", Keys.Alt | Keys.R)]
-        [TestCase("AppServerFileBrowserForm.Menu.Delete", Keys.C)]
-        [TestCase("AppServerFileBrowserForm.Menu.Delete", Keys.H)]
-        [TestCase("AppServerFileBrowserForm.Menu.NewFile", Keys.H)]
-        [TestCase("AppServerFileBrowserForm.Menu.NewFolder", Keys.H)]
-        [TestCase("AppServerFileBrowserForm.Button.Home", Keys.Alt | Keys.N)]
+        [Test]
+        public void DeleteIsLocalToTheFocusedList()
+        {
+            Assert.That(_catalog.Valid(new Dictionary<string, int>
+                { ["Agents.Delete"] = (int)Keys.Delete, ["Attachment.Remove"] = (int)Keys.Delete }), Is.True);
+        }
+
+        [TestCase("Find.Backwards", Keys.Alt | Keys.N)]
+        [TestCase("Find.Backwards", Keys.Alt | Keys.P)]
+        [TestCase("Files.New", Keys.Alt | Keys.H)]
+        [TestCase("Files.New", Keys.Alt | Keys.N)]
+        [TestCase("Files.New", Keys.Alt | Keys.X)]
+        [TestCase("Refresh.GitWorkbenchForm", Keys.Alt | Keys.D)]
         [TestCase("Reading.Enter", Keys.F5)]
         [TestCase("Attachment.Remove", Keys.F5)]
         public void ReusedControlsRespectTheirHostShortcuts(string id, Keys key)
@@ -133,11 +169,23 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void RetiredDialogKeysCannotOverrideFixedControlsInOldProfiles()
+        {
+            var older = new Dictionary<string, int>
+            {
+                [Git] = (int)(Keys.Alt | Keys.Z), ["Common.OK"] = 0, ["MainForm.Session.Rename"] = (int)Keys.B,
+                [History] = (int)(Keys.Alt | Keys.M), ["GitWorkbenchForm.Label.CommitSubject"] = (int)(Keys.Alt | Keys.H)
+            };
+            _catalog.KeepSupported(older);
+            Assert.That(older.Keys, Is.EquivalentTo(new[] { Git }));
+            Assert.That(_catalog.Valid(older), Is.True);
+        }
+
+        [Test]
         public void FileMenuKeysDoNotBlockCtrlCommands()
         {
             Assert.That(_catalog.Valid(new Dictionary<string, int>
             {
-                ["AppServerFileBrowserForm.Menu.NewFile"] = (int)Keys.N,
                 ["Files.New"] = (int)(Keys.Control | Keys.N)
             }), Is.True);
         }

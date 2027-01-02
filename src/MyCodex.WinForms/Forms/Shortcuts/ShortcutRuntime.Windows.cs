@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
@@ -45,16 +44,16 @@ namespace MyCodex.WinForms.Forms
         {
             if (before.Count + after.Count == 0) return;
             var changed = new Dictionary<string, Dictionary<string, string>>();
-            foreach (DictionaryEntry pair in UiLocalization.RawResources)
+            var resources = UiLocalization.RawResources;
+            foreach (var id in before.Keys.Union(after.Keys).Concat(new[] { "GitWorkbenchForm.Button.PushSetUpstream" }))
             {
-                string id = (string)pair.Key;
-                string canonical = ShortcutCatalog.Canonical(id);
-                if ((!before.ContainsKey(canonical) && !after.ContainsKey(canonical)) || !(pair.Value is string raw)) continue;
+                string raw = resources.GetString(id);
+                if (raw == null || !raw.Contains("&")) continue;
                 string previous = NativeCaption(id, raw, before);
                 string current = NativeCaption(id, raw, after);
-                if (previous == current || raw.Contains("{")) continue;
+                if (previous == current) continue;
                 string prefix = id.Split('.')[0];
-                if (prefix == "GitWorkbenchForm" && id.Contains(".Menu.")) prefix = ShortcutCatalog.NativeScope(id);
+                if (prefix == "AuthenticationCenter") prefix = "AuthenticationCenterForm";
                 if (!changed.TryGetValue(prefix, out var updates))
                     changed[prefix] = updates = new Dictionary<string, string>();
                 updates[previous] = current;
@@ -66,34 +65,15 @@ namespace MyCodex.WinForms.Forms
                 string prefix = form.GetType().Name;
                 changed.TryGetValue(prefix, out var own);
                 changed.TryGetValue("MainForm", out var main);
-                if (own == null && main == null && !(form is GitWorkbenchForm) && !changed.ContainsKey("ChatWorkbenchControl")) continue;
-                var visited = new HashSet<ContextMenu>();
+                if (own == null && main == null) continue;
                 void Update(Control control, bool chat)
                 {
-                    if (control is ChatWorkbenchControl workbench)
-                    {
-                        workbench.RefreshAttachmentShortcuts();
-                        chat = true;
-                    }
+                    if (control is ChatWorkbenchControl) chat = true;
                     if ((control is ButtonBase button && button.UseMnemonic) || (control is Label label && label.UseMnemonic))
                     {
                         if (own != null && own.TryGetValue(control.Text, out string next)) control.Text = next;
                         else if ((chat || form is SessionWorkbenchForm) && main != null && main.TryGetValue(control.Text, out next))
                             control.Text = next;
-                    }
-                    if (own != null && control is ToolStrip strip)
-                        foreach (ToolStripItem item in strip.Items)
-                            if (item is ToolStripButton && own.TryGetValue(item.Text, out var caption)) item.Text = caption;
-                    if (control.ContextMenu is ContextMenu menu && visited.Add(menu))
-                    {
-                        var captions = own;
-                        if (form is GitWorkbenchForm) changed.TryGetValue(menu.Name, out captions);
-                        if (captions != null)
-                        {
-                            foreach (MenuItem item in menu.MenuItems)
-                                if (captions.TryGetValue(item.Text, out var caption)) item.Text = caption;
-                            RefreshMnemonics(menu);
-                        }
                     }
                     foreach (Control child in control.Controls) Update(child, chat);
                 }

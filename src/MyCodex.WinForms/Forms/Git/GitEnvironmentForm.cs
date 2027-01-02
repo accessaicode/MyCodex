@@ -83,7 +83,7 @@ namespace MyCodex.WinForms.Forms
 
         private async void GitEnvironmentForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (ShortcutRuntime.IsRefresh("GitEnvironmentForm", e) && _refreshCancellation == null)
+            if (e.KeyCode == Keys.F5 && _refreshCancellation == null)
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;

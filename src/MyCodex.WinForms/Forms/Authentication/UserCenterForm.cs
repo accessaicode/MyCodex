@@ -181,7 +181,7 @@ namespace MyCodex.WinForms.Forms
 
         private async void UserCenterForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (ShortcutRuntime.IsRefresh("UserCenterForm", e) && !_isRefreshing && !_isResettingQuota)
+            if (e.KeyCode == Keys.F5 && !_isRefreshing && !_isResettingQuota)
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;

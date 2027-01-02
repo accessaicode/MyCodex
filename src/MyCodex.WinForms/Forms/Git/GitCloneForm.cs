@@ -307,7 +307,7 @@ namespace MyCodex.WinForms.Forms
 
         private async void GitCloneForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (!ShortcutRuntime.IsRefresh("GitCloneForm", e) || !IsGitHubSourceSelected() || _repositoriesCancellation != null)
+            if (e.KeyCode != Keys.F5 || !IsGitHubSourceSelected() || _repositoriesCancellation != null)
             {
                 return;
             }

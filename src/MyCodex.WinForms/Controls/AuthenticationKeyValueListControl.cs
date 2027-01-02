@@ -40,12 +40,12 @@ namespace MyCodex.WinForms.Controls
             _list.DoubleClick += (sender, args) => Edit(false);
             _list.KeyDown += (sender, args) =>
             {
-                var command = ShortcutRuntime.Map("AuthenticationKeyValue", args.KeyData);
-                if (command == Keys.Enter || command == Keys.Insert || command == Keys.Delete)
+                if (args.Modifiers != Keys.None) return;
+                if (args.KeyCode == Keys.Enter || args.KeyCode == Keys.Insert || args.KeyCode == Keys.Delete)
                 {
                     args.Handled = args.SuppressKeyPress = true;
-                    if (command == Keys.Delete) DeleteSelected();
-                    else Edit(command == Keys.Insert);
+                    if (args.KeyCode == Keys.Delete) DeleteSelected();
+                    else Edit(args.KeyCode == Keys.Insert);
                 }
             };
             _add = AuthenticationCenterUiText.Button(texts.Add, 0);

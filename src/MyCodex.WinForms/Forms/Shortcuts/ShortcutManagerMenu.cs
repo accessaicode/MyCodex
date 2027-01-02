@@ -34,6 +34,18 @@ namespace MyCodex.WinForms.Forms
             owner.Activated += (sender, args) => Reload();
         }
 
+        private static ShortcutProfiles ReadProfiles(ShortcutSettings settings)
+        {
+            var profiles = new ShortcutProfiles(settings);
+            if (settings.Profiles.All(p => p.Keys.Count == 0) &&
+                settings.Targets.Values.All(t => t.Overrides.Count == 0)) return profiles;
+            var catalog = new ShortcutCatalog();
+            foreach (var profile in settings.Profiles) catalog.KeepSupported(profile.Keys);
+            foreach (var target in settings.Targets)
+                catalog.KeepSupported(target.Value.Overrides, profiles.Assigned(target.Key).Keys);
+            return profiles;
+        }
+
         internal void Reload()
         {
             try
@@ -41,7 +53,7 @@ namespace MyCodex.WinForms.Forms
                 if (Text != Caption) Text = Caption;
                 var stamp = File.GetLastWriteTimeUtc(_store.ShortcutFilePath);
                 if (stamp == _loaded) return;
-                var settings = new ShortcutProfiles(_store.LoadShortcuts());
+                var settings = ReadProfiles(_store.LoadShortcuts());
                 var keys = settings.Effective(_target.Id);
                 if (keys.Count > 0 && !new ShortcutCatalog().Valid(keys)) throw new InvalidDataException();
                 if (!ShortcutRuntime.IsCurrent(keys))
@@ -63,7 +75,7 @@ namespace MyCodex.WinForms.Forms
         private void Edit()
         {
             ShortcutProfiles profiles;
-            try { profiles = new ShortcutProfiles(_store.LoadShortcuts()); }
+            try { profiles = ReadProfiles(_store.LoadShortcuts()); }
             catch (Exception)
             {
                 MessageBox.Show(_owner, UiLocalization.Text("Shortcuts.ReadFailed", "Could not read the shortcut settings. The original file was preserved."),
@@ -124,7 +136,7 @@ namespace MyCodex.WinForms.Forms
             }
             store.WithShortcuts(settings =>
             {
-                var profiles = new ShortcutProfiles(settings);
+                var profiles = ReadProfiles(settings);
                 var catalog = new ShortcutCatalog();
                 if (hotKeyChanged && after.MainWindowHotKeyEnabled != false)
                     CheckGlobalKey(profiles, catalog, after.MainWindowHotKeyModifiers, after.MainWindowHotKeyVirtualKey, true);
@@ -154,11 +166,12 @@ namespace MyCodex.WinForms.Forms
                 .Concat(profiles.Settings.Targets.Values.Select(t => t.Overrides));
             var match = layers.SelectMany(layer => layer).FirstOrDefault(pair => (Keys)pair.Value == key ||
                 (pair.Value != 0 && ((Keys)pair.Value | Keys.Shift) == key && pair.Key.StartsWith("Navigate.", StringComparison.Ordinal)));
-            var id = match.Key;
-            if (id == null && defaults)
-                id = catalog.Entries.Values.FirstOrDefault(e => e.Default == key || e.Alternate == key ||
-                    (e.Kind == ShortcutKind.Navigation && (e.Default | Keys.Shift) == key))?.Id;
-            if (id != null && catalog.Entries.TryGetValue(id, out var action))
+            ShortcutEntry action = null;
+            if (match.Key != null) catalog.Entries.TryGetValue(match.Key, out action);
+            if (action == null && defaults)
+                action = catalog.AllDefaults.FirstOrDefault(e => e.Default == key || e.Alternate == key ||
+                    (e.Kind == ShortcutKind.Navigation && (e.Default | Keys.Shift) == key));
+            if (action != null)
                 throw new ShortcutInUseException(string.Format(UiLocalization.Text("Shortcuts.GlobalInUse", "{0} conflicts with the global show/hide shortcut and “{1}”. Choose another key or change the global shortcut in Settings > Options."),
                     ShortcutRuntime.Format(key), action.Name));
         }

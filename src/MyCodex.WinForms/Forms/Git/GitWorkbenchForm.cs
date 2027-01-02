@@ -183,7 +183,7 @@ namespace MyCodex.WinForms.Forms
             UiTheme.ApplyButton(_stashButton, UiGlyph.Download);
             UiTheme.ApplyButton(_diagnosticsButton, UiGlyph.Info);
 
-            _fileContextMenu = new ContextMenu { Name = "Menu.GitWorkbenchForm" };
+            _fileContextMenu = new ContextMenu();
             _stageMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.Stage", "Stage(&S)"));
             _stageAllMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.StageAll", "Stage All(&A)"));
             _unstageMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.Unstage", "Unstage(&U)"));
@@ -199,7 +199,7 @@ namespace MyCodex.WinForms.Forms
             _copyPathMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.CopyPath", "Copy Path(&Y)"));
             _copySummaryMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.CopySummary", "Copy Repository Summary(&R)"));
             _copyOperationLogMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.CopyOperationLog", "Copy Last Output(&L)"));
-            _worktreeContextMenu = new ContextMenu { Name = "Menu.Worktrees" };
+            _worktreeContextMenu = new ContextMenu();
             _switchWorktreeMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.SwitchWorktree", "Switch to Workspace(&S)"));
             _integrateWorktreeBranchMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.IntegrateWorktreeBranch", "Integrate Branch with Current...(&I)"));
             _createWorktreeMenuItem = new MenuItem(UiLocalization.Text("GitWorkbenchForm.Menu.CreateWorktree", "Create(&C)"));
@@ -2711,19 +2711,19 @@ namespace MyCodex.WinForms.Forms
 
         private async void FileListView_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.Enter)
+            if (ShortcutRuntime.Matches("Git.Stage", e.KeyData, Keys.Space))
             {
-                OpenSelectedFile();
                 e.SuppressKeyPress = true;
                 e.Handled = true;
+                await ToggleSelectedStagingAsync().ConfigureAwait(true);
                 return;
             }
 
-            if (ShortcutRuntime.Matches("Git.Stage", e.KeyData, Keys.Space))
+            if (e.KeyCode == Keys.Enter)
             {
-                await ToggleSelectedStagingAsync().ConfigureAwait(true);
                 e.SuppressKeyPress = true;
                 e.Handled = true;
+                OpenSelectedFile();
                 return;
             }
 

@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
+using MyCodex.Application.DTOs;
+using MyCodex.Application.Tests.TestSupport;
 using System.Windows.Forms;
 using MyCodex.WinForms.Forms;
 using MyCodex.WinForms.Localization;
@@ -44,6 +47,25 @@ namespace MyCodex.Application.Tests
             Assert.That(UiLocalization.Text("SubAgentWorkbenchForm.Observation"), Does.Contain("F7").And.Not.Contain("F5"));
         }
 
+        [TestCase("MessageSearchForm.Tip")]
+        [TestCase("MessageSearchForm.InMessageTip")]
+        public void FindTipsUseTheNewBackwardsShortcut(string id)
+        {
+            ShortcutRuntime.Apply(new Dictionary<string, int> { ["Find.Backwards"] = (int)Keys.F7 });
+            Assert.That(UiLocalization.Text(id), Does.Contain("F7").And.Not.Contain("Shift+"));
+        }
+
+        [Test, SetUICulture("en-US")]
+        public void SearchAndViewerHelpDoNotRewriteEachOthersKeys()
+        {
+            ShortcutRuntime.Apply(new Dictionary<string, int>
+            {
+                ["Find.Backwards"] = (int)Keys.F1, ["Viewer.Help"] = (int)Keys.F7
+            });
+            var help = UiLocalization.Text("MessageText.Help");
+            Assert.That(help, Does.Contain("F1").And.Contain("F7").And.Not.Contain("Shift+Enter"));
+        }
+
         [Test]
         public void SwappingNavigationAndLevelDoesNotTranslateTwice()
         {
@@ -74,12 +96,21 @@ namespace MyCodex.Application.Tests
         }
 
         [Test]
+        public void UnsupportedControlKeysNeverChangeTheirCaptions()
+        {
+            var original = UiLocalization.Text("Common.OK");
+            var rename = UiLocalization.Text("MainForm.Session.Rename");
+            ShortcutRuntime.Apply(new Dictionary<string, int> { ["Common.OK"] = 0, ["MainForm.Session.Rename"] = (int)Keys.B });
+            Assert.That(UiLocalization.Text("Common.OK"), Is.EqualTo(original));
+            Assert.That(UiLocalization.Text("MainForm.Session.Rename"), Is.EqualTo(rename));
+        }
+
+        [Test]
         public void CustomChordsAppearInMenuAndHintsDoNotRecommendDisabledKeys()
         {
             ShortcutRuntime.Apply(new Dictionary<string, int>
             {
                 ["Command.WorkspaceFiles"] = (int)(Keys.Control | Keys.Alt | Keys.Y),
-                ["Refresh.McpManagementForm"] = (int)(Keys.Control | Keys.R),
                 ["Refresh.SubAgentWorkbenchForm"] = 0
             });
             using (var menu = new MenuItem("Files"))
@@ -148,6 +179,59 @@ namespace MyCodex.Application.Tests
                 Assert.That(Control.IsMnemonic('Z', UiLocalization.Text("GitWorkbenchForm.Button.BranchesAndCommits")), Is.True);
                 Assert.That(Control.IsMnemonic('Q', UiLocalization.Text("MainForm.Button.Stop")), Is.False);
                 Assert.That(MainWindowShortcuts.Resolve(Keys.Alt | Keys.Q, true), Is.EqualTo(MainWindowCommand.None));
+            }
+        }
+
+        [Test]
+        public void ViewerHelpPreservesLongerChordsThatIncludeShiftEnter()
+        {
+            ShortcutRuntime.Apply(new Dictionary<string, int>
+            {
+                ["Find.Backwards"] = (int)Keys.F1, ["Viewer.Help"] = (int)(Keys.Control | Keys.Shift | Keys.Enter)
+            });
+            Assert.That(UiLocalization.Text("MessageText.Help"),
+                Does.Contain("Ctrl+Shift+Enter").And.Not.Contain("Ctrl+F1"));
+        }
+
+        [Test]
+        public void GitStageChordRunsBeforeOpeningTheFileOnEnter()
+        {
+            var chord = Keys.Alt | Keys.Enter;
+            ShortcutRuntime.Apply(new Dictionary<string, int> { ["Git.Stage"] = (int)chord });
+            using (var form = FormTestDriver.InvokeStatic<Form>(typeof(UiScalingTests), "CreateForm", "Git"))
+            {
+                FormTestDriver.SetField(form, "_workspacePath", "/home/project");
+                var log = FormTestDriver.Field<TextBox>(form, "_operationLogTextBox");
+                log.Text = "before";
+                var args = new KeyEventArgs(chord);
+                FormTestDriver.Invoke(form, "FileListView_KeyDown", null, args);
+                Assert.That(args.SuppressKeyPress, Is.True);
+                Assert.That(log.Text, Is.EqualTo("before"));
+                FormTestDriver.Invoke(form, "FileListView_KeyDown", null, new KeyEventArgs(Keys.Enter));
+                Assert.That(log.Text, Is.Not.EqualTo("before"));
+            }
+        }
+
+        [TestCase("Runtime.Up", "/home")]
+        [TestCase("Refresh.RuntimeFileBrowserForm", "/home/project")]
+        public void FileBrowserChordRunsBeforeSelectingTheDirectory(string id, string expected)
+        {
+            var chord = Keys.Alt | Keys.Enter;
+            ShortcutRuntime.Apply(new Dictionary<string, int> { [id] = (int)chord });
+            string requested = null;
+            using (var form = new RuntimeFileBrowserForm("Test", "/home/project", RuntimeFileBrowserSelectionMode.Directory,
+                path =>
+                {
+                    requested = path;
+                    return Task.FromResult<IReadOnlyList<RuntimeFileSystemEntrySnapshot>>(new RuntimeFileSystemEntrySnapshot[0]);
+                }))
+            {
+                _ = form.Handle;
+                var args = new KeyEventArgs(chord);
+                FormTestDriver.Invoke(form, "EntryListView_KeyDown", null, args);
+                Assert.That(args.SuppressKeyPress, Is.True);
+                Assert.That(requested, Is.EqualTo(expected));
+                Assert.That(form.DialogResult, Is.EqualTo(DialogResult.None));
             }
         }
 

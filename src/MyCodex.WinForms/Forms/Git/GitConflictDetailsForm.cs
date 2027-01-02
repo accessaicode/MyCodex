@@ -87,7 +87,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (ShortcutRuntime.IsRefresh("GitConflictDetailsForm", e))
+            if (e.KeyCode == Keys.F5)
             {
                 e.SuppressKeyPress = true;
                 await LoadDetailsAsync();

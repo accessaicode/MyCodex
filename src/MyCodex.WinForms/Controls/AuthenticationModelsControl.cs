@@ -40,11 +40,11 @@ namespace MyCodex.WinForms.Controls
             };
             _list.KeyDown += (sender, args) =>
             {
-                var command = ShortcutRuntime.Map("AuthenticationModels", args.KeyData);
-                if (command == Keys.Enter || command == Keys.Delete)
+                if (args.Modifiers != Keys.None) { return; }
+                if (args.KeyCode == Keys.Enter || args.KeyCode == Keys.Delete)
                 {
                     args.Handled = args.SuppressKeyPress = true;
-                    if (command == Keys.Delete) { DeleteSelected(); }
+                    if (args.KeyCode == Keys.Delete) { DeleteSelected(); }
                     else { Edit(false); }
                 }
             };

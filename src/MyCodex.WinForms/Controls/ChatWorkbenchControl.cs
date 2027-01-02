@@ -69,15 +69,14 @@ namespace MyCodex.WinForms.Controls
                 UiGlyph.Stop);
             _pendingAttachmentContextMenu = new ContextMenu();
             _attachmentMenu = new ContextMenu();
-            _selectImageAttachmentMenuItem = new MenuItem();
-            _selectFileAttachmentMenuItem = new MenuItem();
-            _selectFolderAttachmentMenuItem = new MenuItem();
-            _selectSkillAttachmentMenuItem = new MenuItem();
-            _selectPluginAttachmentMenuItem = new MenuItem();
-            _removeSelectedAttachmentMenuItem = new MenuItem();
-            _clearAttachmentsMenuItem = new MenuItem();
+            _selectImageAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.Image", "Image(&I)"));
+            _selectFileAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.File", "File(&F)"));
+            _selectFolderAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.Folder", "Folder(&D)"));
+            _selectSkillAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.Skill", "Skill(&K)"));
+            _selectPluginAttachmentMenuItem = new MenuItem(UiLocalization.Text("MainForm.Attachment.Plugin", "Plugin(&P)"));
+            _removeSelectedAttachmentMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.RemoveSelected", "Remove Selected(&R)"));
+            _clearAttachmentsMenuItem = new MenuItem(UiLocalization.Text("ChatWorkbenchControl.Attachment.ClearItems", "Clear Items(&C)"));
 
-            RefreshAttachmentShortcuts();
             _insertButton.Click += async (sender, e) => await SelectAndAddAttachmentsAsync();
             _selectImageAttachmentMenuItem.Click += async (sender, e) => await SelectAndAddAttachmentsAsync(_callbacks.SelectImageAttachmentsAsync);
             _selectFileAttachmentMenuItem.Click += async (sender, e) => await SelectAndAddAttachmentsAsync(_callbacks.SelectFileAttachmentsAsync);
@@ -799,18 +798,6 @@ namespace MyCodex.WinForms.Controls
                 AccessibleText = shouldSanitize ? accessibleText : fullText,
                 MarkdownText = normalized
             };
-        }
-
-        internal void RefreshAttachmentShortcuts()
-        {
-            _selectImageAttachmentMenuItem.Text = UiLocalization.Text("ChatWorkbenchControl.Attachment.Image", "Image(&I)");
-            _selectFileAttachmentMenuItem.Text = UiLocalization.Text("ChatWorkbenchControl.Attachment.File", "File(&F)");
-            _selectFolderAttachmentMenuItem.Text = UiLocalization.Text("ChatWorkbenchControl.Attachment.Folder", "Folder(&D)");
-            _selectSkillAttachmentMenuItem.Text = UiLocalization.Text("ChatWorkbenchControl.Attachment.Skill", "Skill(&K)");
-            _selectPluginAttachmentMenuItem.Text = UiLocalization.Text("MainForm.Attachment.Plugin", "Plugin(&P)");
-            _removeSelectedAttachmentMenuItem.Text = UiLocalization.Text("ChatWorkbenchControl.Attachment.RemoveSelected", "Remove Selected(&R)");
-            _clearAttachmentsMenuItem.Text = UiLocalization.Text("ChatWorkbenchControl.Attachment.ClearItems", "Clear Items(&C)");
-            ShortcutRuntime.RefreshMnemonics(_attachmentMenu, _pendingAttachmentContextMenu);
         }
 
         private async void InputTextBox_KeyDown(object sender, KeyEventArgs e)

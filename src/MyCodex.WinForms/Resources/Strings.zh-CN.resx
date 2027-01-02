@@ -14651,27 +14651,6 @@ MyCodex 桌面客户端。</value>
 <data name="Shortcuts.SessionWindow" xml:space="preserve">
   <value>独立会话窗口</value>
 </data>
-<data name="Shortcuts.Worktrees" xml:space="preserve">
-  <value>Git 工作树菜单</value>
-</data>
-<data name="Shortcuts.Branches" xml:space="preserve">
-  <value>Git 分支菜单</value>
-</data>
-<data name="Shortcuts.Settings" xml:space="preserve">
-  <value>设置菜单</value>
-</data>
-<data name="Shortcuts.Context" xml:space="preserve">
-  <value>消息菜单</value>
-</data>
-<data name="Shortcuts.WorkspaceMenu" xml:space="preserve">
-  <value>工作区菜单</value>
-</data>
-<data name="Shortcuts.SessionMenu" xml:space="preserve">
-  <value>会话菜单</value>
-</data>
-<data name="Shortcuts.MenuName" xml:space="preserve">
-  <value>{0}菜单</value>
-</data>
 <data name="Shortcuts.Coding" xml:space="preserve">
   <value>切换到编程</value>
 </data>
@@ -14784,7 +14763,7 @@ MyCodex 桌面客户端。</value>
   <value>上级目录</value>
 </data>
 <data name="Shortcuts.Runtime.Up" xml:space="preserve">
-  <value>上级目录</value>
+  <value>运行时文件浏览器上级目录</value>
 </data>
 <data name="Shortcuts.Agents.Delete" xml:space="preserve">
   <value>删除子代理</value>
@@ -14824,9 +14803,6 @@ MyCodex 桌面客户端。</value>
 </data>
 <data name="Shortcuts.Viewer.Help" xml:space="preserve">
   <value>按键帮助</value>
-</data>
-<data name="Shortcuts.Refresh" xml:space="preserve">
-  <value>刷新</value>
 </data>
 <data name="Shortcuts.Navigate.H" xml:space="preserve">
   <value>标题</value>
@@ -14928,13 +14904,10 @@ MyCodex 桌面客户端。</value>
   <value>仅当前目标 · {0}</value>
 </data>
 <data name="Shortcuts.AllUsers" xml:space="preserve">
-  <value>共享方案 · 使用此方案的所有目标</value>
+  <value>共享方案 · 所有使用此方案的目标</value>
 </data>
 <data name="Shortcuts.Search" xml:space="preserve">
-  <value>搜索操作、窗口或按键(&amp;F)</value>
-</data>
-<data name="Shortcuts.Modified" xml:space="preserve">
-  <value>只看当前范围的改动(&amp;Y)</value>
+  <value>搜索(&amp;F)</value>
 </data>
 <data name="Shortcuts.List" xml:space="preserve">
   <value>快捷键列表</value>
@@ -14965,12 +14938,6 @@ MyCodex 桌面客户端。</value>
 </data>
 <data name="Shortcuts.ResetAll" xml:space="preserve">
   <value>全部恢复(&amp;T)</value>
-</data>
-<data name="Shortcuts.OptionsHint" xml:space="preserve">
-  <value>发送方式、语音按键和全局显隐热键可在“设置 › 选项”中单独设置。</value>
-</data>
-<data name="Shortcuts.Save" xml:space="preserve">
-  <value>保存(&amp;S)</value>
 </data>
 <data name="Shortcuts.Cancel" xml:space="preserve">
   <value>取消(&amp;C)</value>
@@ -15029,9 +14996,6 @@ MyCodex 桌面客户端。</value>
 <data name="Shortcuts.CaptureAccess" xml:space="preserve">
   <value>请按 Alt 加字母或数字。</value>
 </data>
-<data name="Shortcuts.CaptureMenu" xml:space="preserve">
-  <value>请按菜单打开后要使用的字母或数字。</value>
-</data>
 <data name="Shortcuts.CaptureNavigation" xml:space="preserve">
   <value>请按字母、数字或逗号。加 Shift 可反向导航。</value>
 </data>
@@ -15065,101 +15029,11 @@ MyCodex 桌面客户端。</value>
 <data name="Shortcuts.TalkReserved" xml:space="preserve">
   <value>“{0}”与语音对话的说话键 {1} 冲突。请换一个按键。</value>
 </data>
-<data name="Shortcuts.Location.AuthenticationUsage" xml:space="preserve">
-  <value>额度查询设置</value>
-</data>
-<data name="Shortcuts.Location.AuthenticationAdvanced" xml:space="preserve">
-  <value>提供商高级设置</value>
-</data>
-<data name="Shortcuts.Location.Common" xml:space="preserve">
-  <value>通用对话框</value>
-</data>
-<data name="Shortcuts.Location.GitConfigValueForm" xml:space="preserve">
-  <value>Git 用户信息</value>
-</data>
-<data name="Shortcuts.Location.McpServerSettingsForm" xml:space="preserve">
-  <value>MCP 服务设置</value>
-</data>
-<data name="Shortcuts.Location.AuthenticationContext" xml:space="preserve">
-  <value>上下文设置</value>
-</data>
-<data name="Shortcuts.Location.GitRemoteEditForm" xml:space="preserve">
-  <value>编辑远程仓库</value>
-</data>
-<data name="Shortcuts.Location.AutomationEditForm" xml:space="preserve">
-  <value>编辑自动化</value>
-</data>
 <data name="Shortcuts.Location.AppServerFilePreviewForm" xml:space="preserve">
   <value>文件预览与编辑</value>
 </data>
 <data name="Shortcuts.Location.AuthenticationCenterForm" xml:space="preserve">
   <value>认证中心</value>
-</data>
-<data name="Shortcuts.Location.AuthenticationModels" xml:space="preserve">
-  <value>模型列表</value>
-</data>
-<data name="Shortcuts.Location.GitSshKeyForm" xml:space="preserve">
-  <value>Git SSH 密钥</value>
-</data>
-<data name="Shortcuts.Location.SkillEditForm" xml:space="preserve">
-  <value>编辑技能</value>
-</data>
-<data name="Shortcuts.Location.GitHubRepositoryDetailsForm" xml:space="preserve">
-  <value>GitHub 仓库详情</value>
-</data>
-<data name="Shortcuts.Location.Automation" xml:space="preserve">
-  <value>自动化</value>
-</data>
-<data name="Shortcuts.Location.McpApplicationChoiceForm" xml:space="preserve">
-  <value>MCP 使用应用</value>
-</data>
-<data name="Shortcuts.Location.GitHubReleaseDetailsForm" xml:space="preserve">
-  <value>GitHub 发行版</value>
-</data>
-<data name="Shortcuts.Location.Aggregation" xml:space="preserve">
-  <value>聚合提供商</value>
-</data>
-<data name="Shortcuts.Location.AuthenticationLogin" xml:space="preserve">
-  <value>登录</value>
-</data>
-<data name="Shortcuts.Location.SessionTitleForm" xml:space="preserve">
-  <value>会话标题</value>
-</data>
-<data name="Shortcuts.Location.MessageText" xml:space="preserve">
-  <value>消息操作</value>
-</data>
-<data name="Shortcuts.Location.AppServerFileBrowserForm.NameDialog" xml:space="preserve">
-  <value>创建文件或文件夹</value>
-</data>
-<data name="Shortcuts.Location.VoiceSettings" xml:space="preserve">
-  <value>语音设置</value>
-</data>
-<data name="Shortcuts.Location.AuthenticationKeyValue" xml:space="preserve">
-  <value>名称与值</value>
-</data>
-<data name="Shortcuts.Location.PermissionSettingsForm" xml:space="preserve">
-  <value>权限设置</value>
-</data>
-<data name="Shortcuts.Location.CommandDefinitionEditForm" xml:space="preserve">
-  <value>编辑命令</value>
-</data>
-<data name="Shortcuts.Location.PluginSkillPreviewForm" xml:space="preserve">
-  <value>插件技能说明</value>
-</data>
-<data name="Shortcuts.Location.GitRemoteAccountsForm" xml:space="preserve">
-  <value>Git 远程账号</value>
-</data>
-<data name="Shortcuts.Location.AuthenticationAccountsForm" xml:space="preserve">
-  <value>已保存账号</value>
-</data>
-<data name="Shortcuts.Location.GitHubDiscussionForm" xml:space="preserve">
-  <value>GitHub 讨论</value>
-</data>
-<data name="Shortcuts.Location.ProviderUsageForm" xml:space="preserve">
-  <value>提供商额度</value>
-</data>
-<data name="Shortcuts.Location.GitHubRepositoryCreateForm" xml:space="preserve">
-  <value>创建 GitHub 仓库</value>
 </data>
 <data name="Shortcuts.Location.SubAgentWorkbenchForm" xml:space="preserve">
   <value>子代理工作台</value>
@@ -15167,74 +15041,14 @@ MyCodex 桌面客户端。</value>
 <data name="Shortcuts.Location.StructuredMessageViewerForm" xml:space="preserve">
   <value>消息详情</value>
 </data>
-<data name="Shortcuts.Location.GitRemoteRepositoriesForm.MetadataForm" xml:space="preserve">
-  <value>远程仓库描述</value>
-</data>
-<data name="Shortcuts.Location.GitRemoteRepositoriesForm.VisibilityForm" xml:space="preserve">
-  <value>远程仓库可见性</value>
-</data>
-<data name="Shortcuts.Location.GitRemoteRepositoriesForm.DefaultBranchForm" xml:space="preserve">
-  <value>远程仓库默认分支</value>
-</data>
-<data name="Shortcuts.Location.GitRemoteRepositoriesForm.RenameForm" xml:space="preserve">
-  <value>远程仓库重命名</value>
-</data>
-<data name="Shortcuts.Location.Attachment" xml:space="preserve">
-  <value>附件</value>
-</data>
-<data name="Shortcuts.Location.Tray" xml:space="preserve">
-  <value>托盘</value>
-</data>
-<data name="Shortcuts.Location.Log" xml:space="preserve">
-  <value>日志</value>
-</data>
-<data name="Shortcuts.Location.Activity" xml:space="preserve">
-  <value>活动</value>
-</data>
-<data name="Shortcuts.Location.Goal" xml:space="preserve">
-  <value>会话目标</value>
-</data>
-<data name="Shortcuts.Location.ImportSync" xml:space="preserve">
-  <value>导入与同步</value>
-</data>
-<data name="Shortcuts.Location.ChatHistoryListBox" xml:space="preserve">
-  <value>消息列表</value>
-</data>
-<data name="Shortcuts.Location.ChatWorkbenchControl" xml:space="preserve">
-  <value>独立会话附件</value>
-</data>
-<data name="Shortcuts.EditPrefix" xml:space="preserve">
-  <value>编辑自定义命令前缀</value>
-</data>
-<data name="Shortcuts.DeletePrefix" xml:space="preserve">
-  <value>删除自定义命令前缀</value>
-</data>
-<data name="Shortcuts.DeleteModel" xml:space="preserve">
-  <value>删除所选模型</value>
-</data>
-<data name="Shortcuts.AddPair" xml:space="preserve">
-  <value>添加键值对</value>
-</data>
-<data name="Shortcuts.DeletePair" xml:space="preserve">
-  <value>删除键值对</value>
-</data>
 <data name="Shortcuts.FindPrevious" xml:space="preserve">
   <value>向上查找</value>
-</data>
-<data name="Shortcuts.AccountDelete" xml:space="preserve">
-  <value>删除(&amp;D)</value>
 </data>
 <data name="Shortcuts.Observe" xml:space="preserve">
   <value>子代理工作时自动更新。按 Enter 打开历史。</value>
 </data>
 <data name="Shortcuts.RefreshFailed" xml:space="preserve">
   <value>刷新失败，状态可能已过期。</value>
-</data>
-<data name="Shortcuts.ThreadTip" xml:space="preserve">
-  <value>方向键浏览，空格勾选，按 Esc 关闭。这里只显示尚未导入的会话。</value>
-</data>
-<data name="Shortcuts.McpTip" xml:space="preserve">
-  <value>可筛选全部、已启用或已禁用服务。在列表上按 Enter 打开详情。</value>
 </data>
 <data name="Shortcuts.AccountsTip" xml:space="preserve">
   <value>如需管理账号，请在认证中心打开“已保存账号”。</value>
@@ -15247,5 +15061,146 @@ MyCodex 桌面客户端。</value>
 </data>
 <data name="Shortcuts.DefaultTalkKey" xml:space="preserve">
   <value>新目标默认使用 F8 说话。请换一个按键，或只修改当前目标。</value>
+</data>
+<data name="Shortcuts.Category.Main" xml:space="preserve">
+  <value>主窗口与区域切换</value>
+</data>
+<data name="Shortcuts.FocusInput" xml:space="preserve">
+  <value>焦点移到输入框</value>
+</data>
+<data name="Shortcuts.Terminal" xml:space="preserve">
+  <value>打开终端</value>
+</data>
+<data name="Shortcuts.Menu.File" xml:space="preserve">
+  <value>打开文件菜单</value>
+</data>
+<data name="Shortcuts.Menu.Settings" xml:space="preserve">
+  <value>打开设置菜单</value>
+</data>
+<data name="Shortcuts.Menu.Git" xml:space="preserve">
+  <value>打开 Git 菜单</value>
+</data>
+<data name="Shortcuts.Menu.Account" xml:space="preserve">
+  <value>打开账户菜单</value>
+</data>
+<data name="Shortcuts.Menu.Help" xml:space="preserve">
+  <value>打开帮助菜单</value>
+</data>
+<data name="Shortcuts.Category.Sessions" xml:space="preserve">
+  <value>工作区与会话</value>
+</data>
+<data name="Shortcuts.Category.Composer" xml:space="preserve">
+  <value>消息输入与附件</value>
+</data>
+<data name="Shortcuts.Send" xml:space="preserve">
+  <value>发送消息</value>
+</data>
+<data name="Shortcuts.Stop" xml:space="preserve">
+  <value>停止回复</value>
+</data>
+<data name="Shortcuts.Category.Reading" xml:space="preserve">
+  <value>消息阅读</value>
+</data>
+<data name="Shortcuts.Category.Viewer" xml:space="preserve">
+  <value>消息查看器</value>
+</data>
+<data name="Shortcuts.Category.Git" xml:space="preserve">
+  <value>Git</value>
+</data>
+<data name="Shortcuts.Category.Workbench" xml:space="preserve">
+  <value>Git 工作台</value>
+</data>
+<data name="Shortcuts.OpenGit" xml:space="preserve">
+  <value>打开 Git 工作台</value>
+</data>
+<data name="Shortcuts.OpenHistory" xml:space="preserve">
+  <value>查看分支和提交</value>
+</data>
+<data name="Shortcuts.Refresh.Workbench" xml:space="preserve">
+  <value>刷新 Git 工作台</value>
+</data>
+<data name="Shortcuts.Category.History" xml:space="preserve">
+  <value>分支与提交历史</value>
+</data>
+<data name="Shortcuts.LoadCommit" xml:space="preserve">
+  <value>加载提交详情</value>
+</data>
+<data name="Shortcuts.Refresh.History" xml:space="preserve">
+  <value>刷新分支与提交历史</value>
+</data>
+<data name="Shortcuts.Category.OtherGit" xml:space="preserve">
+  <value>其他 Git 操作</value>
+</data>
+<data name="Shortcuts.Category.Files" xml:space="preserve">
+  <value>文件管理</value>
+</data>
+<data name="Shortcuts.Refresh.Browser" xml:space="preserve">
+  <value>刷新文件列表</value>
+</data>
+<data name="Shortcuts.Refresh.Runtime" xml:space="preserve">
+  <value>刷新运行时文件列表</value>
+</data>
+<data name="Shortcuts.Category.Agents" xml:space="preserve">
+  <value>子代理</value>
+</data>
+<data name="Shortcuts.Refresh.Agents" xml:space="preserve">
+  <value>刷新子代理列表</value>
+</data>
+<data name="Shortcuts.Category.Automations" xml:space="preserve">
+  <value>自动化</value>
+</data>
+<data name="Shortcuts.Refresh.Automation" xml:space="preserve">
+  <value>刷新自动化任务</value>
+</data>
+<data name="Shortcuts.Category.Auth" xml:space="preserve">
+  <value>认证中心</value>
+</data>
+<data name="Shortcuts.Refresh.Auth" xml:space="preserve">
+  <value>刷新提供商列表</value>
+</data>
+<data name="Shortcuts.Category.Voice" xml:space="preserve">
+  <value>语音对话</value>
+</data>
+<data name="Shortcuts.VoiceToggle" xml:space="preserve">
+  <value>开启或关闭语音对话</value>
+</data>
+<data name="Shortcuts.Categories" xml:space="preserve">
+  <value>分类</value>
+</data>
+<data name="Shortcuts.Manage" xml:space="preserve">
+  <value>管理方案(&amp;M)</value>
+</data>
+<data name="Shortcuts.NoResults" xml:space="preserve">
+  <value>没有匹配的快捷键</value>
+</data>
+<data name="Shortcuts.DeleteProfile" xml:space="preserve">
+  <value>删除(&amp;L)</value>
+</data>
+<data name="Shortcuts.ProfileInUse" xml:space="preserve">
+  <value>其他目标正在使用此方案，请先为它们切换方案。</value>
+</data>
+<data name="Shortcuts.ConfirmDelete" xml:space="preserve">
+  <value>删除方案“{0}”并切换到默认方案吗？</value>
+</data>
+<data name="Shortcuts.Details" xml:space="preserve">
+  <value>详细信息(&amp;D)</value>
+</data>
+<data name="Shortcuts.ResetCategory" xml:space="preserve">
+  <value>恢复当前分类(&amp;G)</value>
+</data>
+<data name="Shortcuts.ResetSharedGroup" xml:space="preserve">
+  <value>将共享方案中“{0}”的快捷键全部恢复为默认值吗？</value>
+</data>
+<data name="Shortcuts.ResetLocalGroup" xml:space="preserve">
+  <value>让当前目标中“{0}”的所有快捷键跟随方案吗？</value>
+</data>
+<data name="Shortcuts.Reserved" xml:space="preserve">
+  <value>{0} 已用于“{1}”，请换一个按键。</value>
+</data>
+<data name="Shortcuts.PartialConflict" xml:space="preserve">
+  <value>恢复后会与其他快捷键冲突，已保留原设置。请单独恢复冲突的操作。</value>
+</data>
+<data name="Shortcuts.NewKey" xml:space="preserve">
+  <value>新快捷键</value>
 </data>
 </root>

@@ -120,9 +120,7 @@ namespace MyCodex.WinForms.Forms
             UpdateSessionSettingsMenuText();
             RefreshHeader();
             RefreshInputState();
-            RefreshTargetTrayMenuText();
-            _fileMenuItem.MenuItems["MainForm.ExitAll.Menu"].Text = _trayContextMenu.MenuItems["MainForm.ExitAll.Menu"].Text =
-                UiLocalization.Text("MainForm.ExitAll.Menu", "Exit all MyCodex targets(&Q)");
+
             ShortcutRuntime.BindMenu("Command.Open", Shortcut.CtrlO, _openWorkspaceFileMenuItem, _workspaceNewMenuItem);
             ShortcutRuntime.BindMenu("Command.New", Shortcut.CtrlN, _newSessionFileMenuItem, _sessionNewMenuItem);
             ShortcutRuntime.BindMenu("Command.WorkspaceFiles", Shortcut.CtrlE, _workspaceAppServerFilesMenuItem);
@@ -130,8 +128,7 @@ namespace MyCodex.WinForms.Forms
             ShortcutRuntime.BindMenu("Session.Delete", Shortcut.Del, _sessionRemoveMenuItem);
             ShortcutRuntime.BindMenu("Session.Rename", Shortcut.F2, _sessionRenameMenuItem);
             ShortcutRuntime.BindMenu("Attachment.Remove", Shortcut.Del, _removeSelectedAttachmentMenuItem);
-            ShortcutRuntime.RefreshMnemonics(_mainMenu, _trayContextMenu, _workspaceContextMenu, _sessionContextMenu,
-                _attachmentMenu, _pendingAttachmentContextMenu, _logContextMenu, _chatHistoryContextMenu);
+            ShortcutRuntime.RefreshMnemonics(_mainMenu);
         }
 
         private void ApplySessionSettingsLocalizedText()

@@ -146,7 +146,7 @@ namespace MyCodex.WinForms.Forms
                 return;
             }
 
-            if (ShortcutRuntime.IsRefresh("GitRemoteManagementForm", e))
+            if (e.KeyCode == Keys.F5)
             {
                 e.SuppressKeyPress = true;
                 await LoadRemotesAsync();

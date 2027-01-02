@@ -166,7 +166,7 @@ namespace MyCodex.WinForms.Forms
 
         private async void ExternalAgentConfigImportForm_KeyDown(object sender, KeyEventArgs e)
         {
-            if (ShortcutRuntime.IsRefresh("ExternalAgentConfigImportForm", e))
+            if (e.KeyCode == Keys.F5)
             {
                 e.Handled = true;
                 e.SuppressKeyPress = true;

@@ -98,11 +98,8 @@ namespace MyCodex.Application.Tests
                             layer["MainForm.Button.DiffWorkbench"] = (int)(Keys.Alt | Keys.H);
                             layer["MainMenu.Help"] = (int)(Keys.Alt | Keys.B);
                             layer["Session.Rename"] = (int)Keys.F7;
-                            layer["MainForm.Session.Rename"] = (int)Keys.Z;
                             layer["Command.Open"] = 0;
-                            layer["MainForm.ExitAll.Menu"] = (int)Keys.Z;
                             layer["Menu.Settings"] = (int)(Keys.Alt | Keys.Z);
-                            layer["Shortcuts.Manager"] = (int)Keys.Q;
                             var save = editor.Controls.Find("Save", true).OfType<Button>().Single();
                             save.PerformClick();
                         }
@@ -112,17 +109,13 @@ namespace MyCodex.Application.Tests
                     if (error != null) throw error;
                     Assert.That(fixture.Catalog.LoadShortcuts().Targets["windows"].Overrides["Command.Open"], Is.Zero);
                     Assert.That(char.ToUpperInvariant(settings.Mnemonic), Is.EqualTo('Z'));
-                    Assert.That(char.ToUpperInvariant(command.Mnemonic), Is.EqualTo('Q'));
+                    Assert.That(char.ToUpperInvariant(command.Mnemonic), Is.EqualTo('K'));
                     Assert.That(settings.MenuItems["Shortcuts.Manager"], Is.SameAs(command));
-                    var file = FormTestDriver.Field<MenuItem>(form, "_fileMenuItem");
-                    var tray = FormTestDriver.Field<ContextMenu>(form, "_trayContextMenu");
-                    Assert.That(char.ToUpperInvariant(file.MenuItems["MainForm.ExitAll.Menu"].Mnemonic), Is.EqualTo('Z'));
-                    Assert.That(char.ToUpperInvariant(tray.MenuItems["MainForm.ExitAll.Menu"].Mnemonic), Is.EqualTo('Z'));
                     var git = FormTestDriver.Field<Button>(form, "_diffWorkbenchButton");
                     Assert.That(git.AccessibilityObject.KeyboardShortcut, Is.EqualTo("Alt+H").IgnoreCase);
                     var rename = FormTestDriver.Field<MenuItem>(form, "_sessionRenameMenuItem");
                     Assert.That(rename.Shortcut, Is.EqualTo(Shortcut.F7));
-                    Assert.That(char.ToUpperInvariant(rename.Mnemonic), Is.EqualTo('Z'));
+                    Assert.That(char.ToUpperInvariant(rename.Mnemonic), Is.EqualTo('E'));
                     Assert.That(FormTestDriver.Field<MenuItem>(form, "_openWorkspaceFileMenuItem").Shortcut, Is.EqualTo(Shortcut.None));
                     Assert.That(char.ToUpperInvariant(FormTestDriver.Field<MenuItem>(form, "_helpMenuItem").Mnemonic), Is.EqualTo('B'));
                 }

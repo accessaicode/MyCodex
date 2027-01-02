@@ -17,9 +17,18 @@ namespace MyCodex.Application.Tests
         [Category(SourceGuardCategory.Assets)]
         [TestCase("ShortcutManagerForm", new[]
         {
-            "Shortcuts.Profile", "Shortcuts.New", "Shortcuts.Duplicate", "Shortcuts.Rename", "Shortcuts.Import",
-            "Shortcuts.Export", "Shortcuts.Scope", "Shortcuts.Search", "Shortcuts.Modified", "Shortcuts.Record",
-            "Shortcuts.Clear", "Shortcuts.ResetDefault", "Shortcuts.ResetAll", "Shortcuts.Save", "Shortcuts.Cancel"
+            "Shortcuts.Profile", "Shortcuts.Scope", "Shortcuts.Manage", "Shortcuts.Search",
+            "Shortcuts.Record", "Shortcuts.ResetDefault", "Common.OK", "Common.Cancel"
+        })]
+        [TestCase("ShortcutProfileMenu", new[]
+        {
+            "Shortcuts.New", "Shortcuts.Duplicate", "Shortcuts.Rename", "Shortcuts.DeleteProfile",
+            "Shortcuts.Import", "Shortcuts.Export"
+        })]
+        [TestCase("ShortcutActionMenu", new[]
+        {
+            "Shortcuts.Record", "Shortcuts.Clear", "Shortcuts.Reset", "Shortcuts.Details",
+            "Shortcuts.ResetCategory", "Shortcuts.ResetAll"
         })]
         [TestCase("WorkspaceContextMenu", new[]
         {

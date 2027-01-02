@@ -1167,12 +1167,12 @@ namespace MyCodex.WinForms.Forms
 
         private void CustomCommandPrefixesListView_KeyDown(object sender, KeyEventArgs e)
         {
-            if (ShortcutRuntime.Matches("Prefixes.Delete", e.KeyData, Keys.Delete))
+            if (e.KeyCode == Keys.Delete)
             {
                 DeleteSelectedCustomCommandPrefix();
                 e.Handled = true;
             }
-            else if (ShortcutRuntime.Matches("Prefixes.Edit", e.KeyData, Keys.F2) || e.KeyCode == Keys.Enter)
+            else if (e.KeyCode == Keys.F2 || e.KeyCode == Keys.Enter)
             {
                 EditSelectedCustomCommandPrefix();
                 e.Handled = true;

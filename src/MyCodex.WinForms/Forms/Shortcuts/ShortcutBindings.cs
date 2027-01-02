@@ -8,10 +8,11 @@ using MyCodex.Domain.Entities;
 namespace MyCodex.WinForms.Forms
 {
     internal enum ShortcutConflict { Cancel, Replace, Swap }
-    internal enum ShortcutKind { Command, Access, Menu, Navigation }
+    internal enum ShortcutKind { Command, Access, Navigation }
 
     internal sealed class ShortcutEntry
     {
+        internal ShortcutCategory Category;
         internal readonly string Id;
         internal readonly string Name;
         internal readonly string Scope;
@@ -41,7 +42,6 @@ namespace MyCodex.WinForms.Forms
             var modifiers = keys & Keys.Modifiers;
             bool letter = code >= Keys.A && code <= Keys.Z;
             bool digit = code >= Keys.D0 && code <= Keys.D9;
-            if (Kind == ShortcutKind.Menu) return modifiers == Keys.None && (letter || digit);
             if (Kind == ShortcutKind.Access) return modifiers == Keys.Alt && (letter || digit);
             if (Kind == ShortcutKind.Navigation)
                 return modifiers == Keys.None && (letter || digit || code == Keys.Oemcomma);
@@ -79,73 +79,24 @@ namespace MyCodex.WinForms.Forms
         {
             var entry = Entries[id];
             if (keys == Keys.None) return new List<string>();
-            bool Matches(ShortcutEntry other, Keys current)
-            {
-                if (entry.Kind != other.Kind && (entry.Kind == ShortcutKind.Menu || other.Kind == ShortcutKind.Menu))
-                    // A caption reused on the toolbar has the same access key with Alt.
-                    return current != Keys.None && (entry.Kind == ShortcutKind.Menu
-                        ? (keys | Keys.Alt) == current : keys == (current | Keys.Alt));
-                return current == keys;
-            }
             return Entries.Values.Where(other => other.Id != id && Overlaps(entry, other) &&
-                (Matches(other, other.Read(values)) || (!values.ContainsKey(other.Id) && Matches(other, other.Alternate))) &&
-                !(keys == entry.Default && keys == other.Default && entry.Alternate == other.Alternate))
+                (keys == other.Read(values) || (!values.ContainsKey(other.Id) && keys == other.Alternate)))
                 .Select(other => other.Id).ToList();
         }
 
-        private static readonly HashSet<string> ConfirmForms = new HashSet<string>
+        private static bool InSubAgent(ShortcutEntry entry)
         {
-            "CustomCommandPrefixEditForm",
-            "CredentialVaultForm", "WslAppServerSettingsForm", "WorkspaceDirectories", "AutomationEditForm",
-            "SessionTitleForm", "AuthenticationSessionHistoryConfirmForm", "StartupModeOnboardingForm", "ScreenReaderSettingsForm",
-            "McpManagementForm", "OptionsForm", "OfficialCodexSettingsForm", "NotificationSettingsForm", "ModelSettingsForm", "ActivitySettingsForm", "HookEditForm"
-        };
-
-        private static readonly HashSet<string> CancelForms = new HashSet<string>
-        {
-            "CustomCommandPrefixEditForm",
-            "TargetExitAllForm", "CredentialVaultForm", "GitRemoteRepositoriesForm", "WslAppServerSettingsForm",
-            "WorkspaceDirectories", "AutomationEditForm", "GuardianDeniedActionApprovalForm", "AuthenticationSessionHistoryConfirmForm",
-            "ScreenReaderSettingsForm", "McpManagementForm", "OptionsForm", "OfficialCodexSettingsForm",
-            "NotificationSettingsForm", "ModelSettingsForm", "LocalSessionDeleteConfirmationForm", "Aggregation", "ActivitySettingsForm", "HookEditForm"
-        };
-
-        private static bool CommonIn(string id, string scope)
-        {
-            switch (id)
-            {
-                case "Common.OK": return ConfirmForms.Contains(scope);
-                case "Common.Cancel": return CancelForms.Contains(scope) ||
-                    scope.StartsWith("GitRemoteRepositoriesForm.", StringComparison.Ordinal);
-                case "AppServerFileBrowserForm.Menu.NewFile":
-                case "AppServerFileBrowserForm.Menu.NewFolder":
-                case "AppServerFileBrowserForm.Menu.Delete": return scope == "AppServerFileBrowserForm";
-                case "AppServerFileBrowserForm.Button.Preview":
-                case "AppServerFileBrowserForm.Button.Copy":
-                case "AppServerFileBrowserForm.Button.CopyPath":
-                case "AppServerFileBrowserForm.Button.Attach":
-                case "AppServerFileBrowserForm.Button.Refresh": return scope == "Menu.AppServerFileBrowserForm";
-                case "AuthenticationCenter.Button.Refresh": return scope == "AuthenticationAccountsForm";
-                case "Common.Browse": return scope == "OptionsForm";
-                case "MainForm.Button.Send":
-                case "MainForm.Button.Attach":
-                case "MainForm.Button.Stop":
-                case "MainForm.Label.Input": return scope == "SubAgentWorkbenchForm";
-                case "MainForm.Attachment.Plugin": return scope == "Menu.ChatWorkbenchControl";
-                default: return false;
-            }
+            return entry.Id == "MainForm.Button.Send" || entry.Id == "MainForm.Button.Attach" ||
+                entry.Id == "MainForm.Button.Stop" || entry.Id == "MainForm.Label.Input";
         }
 
         private static bool Overlaps(ShortcutEntry first, ShortcutEntry second)
         {
             string left = first.Scope, right = second.Scope;
-            if (first.Id == "Refresh.SubAgentWorkbenchForm" && (second.Id == "Reading.Enter" || second.Scope == "Attachment") ||
-                second.Id == "Refresh.SubAgentWorkbenchForm" && (first.Id == "Reading.Enter" || first.Scope == "Attachment")) return true;
-            if (CommonIn(first.Id, right) || CommonIn(second.Id, left)) return true;
-            if (first.Id == "MainForm.ImportSync.Menu" && right == "Menu.Workspace" ||
-                second.Id == "MainForm.ImportSync.Menu" && left == "Menu.Workspace" ||
-                first.Id == "MainForm.ExitAll.Menu" && right == "Menu.Tray" ||
-                second.Id == "MainForm.ExitAll.Menu" && left == "Menu.Tray") return true;
+            if (first.Id == "Refresh.SubAgentWorkbenchForm" && (right == "Attachment" || second.Id == "Reading.Enter") ||
+                second.Id == "Refresh.SubAgentWorkbenchForm" && (left == "Attachment" || first.Id == "Reading.Enter")) return true;
+            if (left == "SubAgentWorkbenchForm" && InSubAgent(second) ||
+                right == "SubAgentWorkbenchForm" && InSubAgent(first)) return true;
             if (left == right) return true;
             if (left == "SessionWindow" || right == "SessionWindow")
                 return left == "Main" || right == "Main" || left == "Reading" || right == "Reading" ||
@@ -165,7 +116,8 @@ namespace MyCodex.WinForms.Forms
         internal bool Valid(Dictionary<string, int> values)
         {
             return values != null && values.All(pair => Entries.TryGetValue(pair.Key, out var entry) &&
-                entry.Accepts((Keys)pair.Value) && Conflicts(pair.Key, (Keys)pair.Value, values).Count == 0);
+                entry.Accepts((Keys)pair.Value) && ReservedConflict(entry, (Keys)pair.Value) == null &&
+                Conflicts(pair.Key, (Keys)pair.Value, values).Count == 0);
         }
 
         internal ShortcutEntry TalkConflict(Dictionary<string, int> keys, int talk)
@@ -211,7 +163,7 @@ namespace MyCodex.WinForms.Forms
             var effective = shared ? profile.Keys : profiles.Effective(target);
             var entry = Entries[id];
             var next = requested ?? (shared ? entry.Default : entry.Read(profile.Keys));
-            if (!entry.Accepts(next)) return false;
+            if (!entry.Accepts(next) || ReservedConflict(entry, next) != null) return false;
             if (!requested.HasValue && layer.TryGetValue(id, out int previous))
             {
                 layer.Remove(id);

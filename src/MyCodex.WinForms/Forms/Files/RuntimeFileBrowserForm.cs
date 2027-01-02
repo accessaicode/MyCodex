@@ -190,7 +190,7 @@ namespace MyCodex.WinForms.Forms
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (ShortcutRuntime.Matches("RuntimeFileBrowserForm.Label.Address", keyData, Keys.Alt | Keys.D))
+            if (keyData == (Keys.Alt | Keys.D))
             {
                 _pathTextBox.Focus();
                 _pathTextBox.SelectAll();
@@ -430,6 +430,22 @@ namespace MyCodex.WinForms.Forms
 
         private void EntryListView_KeyDown(object sender, KeyEventArgs e)
         {
+            if (ShortcutRuntime.Matches("Runtime.Up", e.KeyData, Keys.Back))
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                _ = NavigateUpAsync();
+                return;
+            }
+
+            if (ShortcutRuntime.IsRefresh("RuntimeFileBrowserForm", e))
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                _ = LoadEntriesAsync(_currentPath, GetSelectedEntryName());
+                return;
+            }
+
             if (e.KeyCode == Keys.Enter && _openingTrustedWorkspace)
             {
                 e.Handled = e.SuppressKeyPress = true;
@@ -458,21 +474,6 @@ namespace MyCodex.WinForms.Forms
                 e.SuppressKeyPress = true;
                 SelectCurrentTarget();
                 return;
-            }
-
-            if (ShortcutRuntime.Matches("Runtime.Up", e.KeyData, Keys.Back))
-            {
-                e.Handled = true;
-                e.SuppressKeyPress = true;
-                _ = NavigateUpAsync();
-                return;
-            }
-
-            if (ShortcutRuntime.IsRefresh("RuntimeFileBrowserForm", e))
-            {
-                e.Handled = true;
-                e.SuppressKeyPress = true;
-                _ = LoadEntriesAsync(_currentPath, GetSelectedEntryName());
             }
         }
 

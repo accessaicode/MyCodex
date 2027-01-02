@@ -18,12 +18,13 @@ namespace MyCodex.WinForms.Forms
 
             internal Snapshot(Dictionary<string, int> keys)
             {
-                Values = new Dictionary<string, int>(keys);
+                Values = new Dictionary<string, int>();
                 if (keys.Count == 0) return;
                 var catalog = new ShortcutCatalog();
                 foreach (string id in keys.Keys)
                 {
                     if (!catalog.Entries.TryGetValue(id, out var entry)) continue;
+                    Values.Add(id, keys[id]);
                     if (!Mappings.TryGetValue(entry.Scope, out var map))
                         Mappings[entry.Scope] = map = new Dictionary<Keys, Keys>();
                     Bind(map, entry.Default, entry.Read(keys));
@@ -57,7 +58,7 @@ namespace MyCodex.WinForms.Forms
         {
             var old = _current.Values;
             _current = new Snapshot(keys);
-            RefreshOpenWindows(old, keys);
+            RefreshOpenWindows(old, _current.Values);
         }
 
         internal static Keys Map(string scope, Keys pressed)
@@ -112,25 +113,18 @@ namespace MyCodex.WinForms.Forms
             if (values.Count == 0) return raw;
             switch (id)
             {
+                case "MessageSearchForm.Tip":
+                case "MessageSearchForm.InMessageTip":
                 case "MessageText.Hint":
                 case "MessageText.Help":
-                    if (values.ContainsKey("Find.Backwards"))
-                    {
-                        var previous = Format(Get("Find.Backwards", Keys.Shift | Keys.Enter));
-                        raw = raw.Replace("Shift+Enter", previous).Replace("Shift+回车", previous);
-                    }
-                    if (_current.Mappings.ContainsKey("StructuredMessageViewerForm")) return ViewerHelp(raw);
-                    break;
+                    return values.ContainsKey("Find.Backwards") || _current.Mappings.ContainsKey("StructuredMessageViewerForm")
+                        ? ViewerHelp(raw) : raw;
                 case "SubAgentWorkbenchForm.Observation":
                 case "SubAgentWorkbenchForm.RefreshFailed":
-                case "ThreadImportForm.Tip":
-                case "McpManagementForm.Tip":
                     var refresh = Get("Refresh." + id.Split('.')[0], Keys.F5);
                     if (refresh != Keys.None) return raw.Replace("F5", Format(refresh));
                     if (id == "SubAgentWorkbenchForm.Observation") return UiLocalization.Text("Shortcuts.Observe", "Updates as agents work. Press Enter for history.");
-                    if (id == "SubAgentWorkbenchForm.RefreshFailed") return UiLocalization.Text("Shortcuts.RefreshFailed", "Refresh failed. Status may be outdated.");
-                    if (id == "ThreadImportForm.Tip") return UiLocalization.Text("Shortcuts.ThreadTip", "Browse with the arrows, select with Space and close with Esc. Only unimported conversations are shown.");
-                    return UiLocalization.Text("Shortcuts.McpTip", "Filter servers by status. Press Enter in the list for details.");
+                    return UiLocalization.Text("Shortcuts.RefreshFailed", "Refresh failed. Status may be outdated.");
                 case "AuthenticationSavedAccounts.PickerHint":
                     var accounts = Get("AuthenticationCenter.Button.Accounts", Keys.Alt | Keys.T);
                     return accounts == Keys.None ? UiLocalization.Text("Shortcuts.AccountsTip", "Open Saved accounts in Authentication Center to manage accounts.")
@@ -152,11 +146,15 @@ namespace MyCodex.WinForms.Forms
 
         private static string ViewerHelp(string raw)
         {
-            raw = Regex.Replace(raw, @"(?<!\S)(Ctrl\+Shift\+G|Ctrl\+[CFG]|F1|Shift\+comma|Shift 加逗号|Comma|逗号|[HQKGFPCJLIXTS])(?= )",
+            raw = Regex.Replace(raw, @"Shift\+(?:Enter|回车)|(?<!\S)(Ctrl\+Shift\+G|Ctrl\+[CFG]|F1|Shift\+comma|Shift 加逗号|Comma|逗号|[HQKGFPCJLIXTS])(?= )",
                 match =>
                 {
                     switch (match.Value)
                     {
+                        case "Shift+Enter":
+                        case "Shift+回车":
+                            if (!_current.Values.TryGetValue("Find.Backwards", out int backwards)) return match.Value;
+                            return Format(backwards == 0 ? Keys.Alt | Keys.P : (Keys)backwards);
                         case "Ctrl+C": return Format(Get("Viewer.Copy", Keys.Control | Keys.C));
                         case "Ctrl+F": return Format(Get("Viewer.Find", Keys.Control | Keys.F));
                         case "Ctrl+G": return Format(Get("Viewer.Next", Keys.Control | Keys.G));
