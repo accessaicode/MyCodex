@@ -56,6 +56,13 @@ namespace MyCodex.Application.Tests
             });
         }
 
+        private static bool ParentIsWorking(MainForm form)
+        {
+            var parent = FormTestDriver.Field<ChatSession>(form, "_currentSession");
+            return FormTestDriver.Invoke<string>(form, "GetWindowStatusText") ==
+                SessionDisplayFormatter.BuildWorkingStatusText(parent);
+        }
+
         [TestCase("idle")]
         [TestCase("notLoaded")]
         [TestCase("systemError")]
@@ -67,17 +74,17 @@ namespace MyCodex.Application.Tests
             {
                 client.Status = "active";
                 Activity(form, client, "started");
-                Assert.That(FormTestDriver.Invoke(form, "IsSessionWorking", FormTestDriver.Field<object>(form, "_currentSession")), Is.True);
+                Assert.That(ParentIsWorking(form), Is.True);
 
                 client.Status = "idle";
                 Activity(form, client, "completed");
-                Assert.That(FormTestDriver.Invoke(form, "IsSessionWorking", FormTestDriver.Field<object>(form, "_currentSession")), Is.False);
+                Assert.That(ParentIsWorking(form), Is.False);
 
                 // Recorded sequence: completed, then send_message (no new turn), then parent finishes.
                 client.Status = observedStatus;
                 Activity(form, client, "interacted");
                 Event(form, client, "turn_completed", "parent");
-                Assert.That(FormTestDriver.Invoke(form, "IsSessionWorking", FormTestDriver.Field<object>(form, "_currentSession")), Is.False,
+                Assert.That(ParentIsWorking(form), Is.False,
                     "Sending a message to a completed agent must not leave its parent working.");
                 Assert.That(FormTestDriver.Field<SubAgentRuntimeState>(form, "_subAgentState").GetStatus("child"), Is.EqualTo("completed"));
                 Assert.That(form.Text, Does.Not.Contain(UiLocalization.Text("MainForm.WindowStatus.Working", "Working")));
@@ -94,11 +101,11 @@ namespace MyCodex.Application.Tests
                 client.Status = "active";
                 Activity(form, client, "interacted");
                 Event(form, client, "turn_completed", "parent");
-                Assert.That(FormTestDriver.Invoke(form, "IsSessionWorking", FormTestDriver.Field<object>(form, "_currentSession")), Is.True);
+                Assert.That(ParentIsWorking(form), Is.True);
                 Assert.That(form.Text, Does.Contain(UiLocalization.Text("MainForm.WindowStatus.Working", "Working")));
                 client.Status = "idle";
                 Activity(form, client, "completed");
-                Assert.That(FormTestDriver.Invoke(form, "IsSessionWorking", FormTestDriver.Field<object>(form, "_currentSession")), Is.False);
+                Assert.That(ParentIsWorking(form), Is.False);
             });
         }
 
@@ -131,7 +138,7 @@ namespace MyCodex.Application.Tests
                 }
                 Assert.That(read.IsCompleted, Is.True);
                 read.GetAwaiter().GetResult();
-                Assert.That(FormTestDriver.Invoke(form, "IsSessionWorking", FormTestDriver.Field<object>(form, "_currentSession")), Is.EqualTo(working));
+                Assert.That(ParentIsWorking(form), Is.EqualTo(working));
             });
         }
 
